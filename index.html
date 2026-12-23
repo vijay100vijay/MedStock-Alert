@@ -185,7 +185,7 @@
   const CLOUD_SYNC_META_KEY='medstock-cloud-sync-meta-v1';
   const CLOUD_LOCAL_EDIT_KEY='medstock-cloud-local-edit-v1';
   let cloudOrgId=localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)||'', cloudOrgName='', cloudOrgRole='', cloudVersion=0, cloudMemberships=[], cloudNotifications=[], cloudSyncTimer=null, cloudSyncBusy=false, cloudApplying=false, cloudBootstrapPromise=null, cloudNotificationLoadBusy=false;
-  let supabaseClient=null, supabaseLoadPromise=null, authSession=null, authMode='signin';
+  let supabaseClient=null, supabaseLoadPromise=null, authSession=null, authMode='signin', nativeDeepLinkInitialized=false;
   function cloudHasLocalRecords(){return ['products','batches','movements','discarded','alerts','equipment'].some(k=>Array.isArray(state[k])&&state[k].length>0)}
   function cloudPayload(){return {schemaVersion:1,products:state.products||[],batches:state.batches||[],movements:state.movements||[],discarded:state.discarded||[],alerts:state.alerts||[],equipment:state.equipment||[],settings:{orgName:state.settings.orgName||'My Organisation',lowStockDefault:Number(state.settings.lowStockDefault||10)}}}
   function readCloudMeta(){try{return JSON.parse(localStorage.getItem(CLOUD_SYNC_META_KEY)||'{}')}catch{return {}}}
@@ -224,7 +224,7 @@
   }
   function loadSupabaseSdk(){if(window.supabase?.createClient)return Promise.resolve();if(supabaseLoadPromise)return supabaseLoadPromise;supabaseLoadPromise=new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';sc.onload=()=>window.supabase?.createClient?resolve():reject(new Error('Supabase library did not load'));sc.onerror=()=>reject(new Error('Could not load Supabase library. Check your internet connection.'));document.head.appendChild(sc)});return supabaseLoadPromise;}
   async function getSupabaseClient(){const cfg=readAuthConfig();if(!cfg.url||!cfg.anonKey)throw new Error('First connect your Supabase project in Settings & backup.');if(supabaseClient)return supabaseClient;await loadSupabaseSdk();supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});supabaseClient.auth.onAuthStateChange((event,session)=>{if(session?.user&&!isGoogleAuthSession(session)){authSession=null;updateAuthButtons();supabaseClient.auth.signOut().catch(()=>{});setTimeout(()=>toast('Access denied. Sign in with Google to use MedStock cloud services.'),0);setTimeout(()=>handleCloudAuthChange(null),0);return}authSession=session;updateAuthButtons();setTimeout(()=>handleCloudAuthChange(session),0)});const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;authSession=data.session;if(authSession?.user&&!isGoogleAuthSession(authSession)){authSession=null;await supabaseClient.auth.signOut().catch(()=>{});toast('This account is not authorised. Continue with Google to access MedStock cloud services.')}updateAuthButtons();if(authSession?.user)setTimeout(()=>handleCloudAuthChange(authSession),0);return supabaseClient;}
-  async function initAuth(){try{if(readAuthConfig().url&&readAuthConfig().anonKey)await getSupabaseClient();else updateAuthButtons()}catch(e){updateAuthButtons();console.warn('Supabase auth is not ready:',e.message)}}
+  async function initAuth(){try{if(readAuthConfig().url&&readAuthConfig().anonKey){await getSupabaseClient();await setupNativeDeepLinks()}else updateAuthButtons()}catch(e){updateAuthButtons();console.warn('Supabase auth is not ready:',e.message)}}
   function authModal(){
     const connected=!!(readAuthConfig().url&&readAuthConfig().anonKey);
     if(!connected){
@@ -233,7 +233,29 @@
     }
     openModal(`<div class="modal-head"><div><div class="eyebrow">SECURE ACCOUNT ACCESS</div><h2>Welcome to MedStock Alert</h2><p>Continue using your authorised Google account.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><div class="note">Only Google sign-in is supported. Email/password, email OTP and magic-link sign-in are not available in MedStock.</div><button class="btn btn-dark" style="width:100%;justify-content:center;margin-bottom:10px" type="button" data-action="auth-google">G &nbsp; Continue with Google</button><div class="hint">Your organisation and inventory access are checked by the MedStock database after Google authentication.</div></div>`,true);
   }
-  async function authGoogle(){try{const client=await getSupabaseClient();const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});if(error)throw error;}catch(e){toast(e.message||'Google sign-in failed. Enable Google under Supabase Authentication → Providers and configure its OAuth credentials.')}}
+  async function handleNativeAuthCallback(url){
+    if(!url||!String(url).startsWith('com.medstock.alert://login-callback'))return false;
+    const client=await getSupabaseClient();const {error}=await client.auth.exchangeCodeForSession(String(url));if(error)throw error;
+    try{await window.MedStockBrowser?.close?.()}catch{}
+    toast('Google sign-in completed. Loading your organisation workspace.');return true;
+  }
+  async function setupNativeDeepLinks(){
+    const cap=window.Capacitor,app=window.MedStockApp;if(!cap||typeof cap.getPlatform!=='function'||cap.getPlatform()!=='android'||!app||nativeDeepLinkInitialized)return;
+    nativeDeepLinkInitialized=true;
+    await app.addListener('appUrlOpen',async event=>{try{await handleNativeAuthCallback(event?.url||'')}catch(error){toast('Google sign-in could not return to MedStock: '+(error.message||'callback failed'))}});
+    try{const launch=await app.getLaunchUrl();if(launch?.url)await handleNativeAuthCallback(launch.url)}catch(error){console.warn('Native launch URL was not an OAuth callback:',error.message)}
+  }
+  async function authGoogle(){
+    try{const client=await getSupabaseClient();const cap=window.Capacitor;
+      if(cap&&typeof cap.getPlatform==='function'&&cap.getPlatform()==='android'){
+        if(!window.MedStockBrowser?.open)throw new Error('Android secure browser plugin is missing. Reinstall the latest MedStock APK.');
+        await setupNativeDeepLinks();
+        const {data,error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:'com.medstock.alert://login-callback',skipBrowserRedirect:true}});
+        if(error)throw error;if(!data?.url)throw new Error('Supabase did not return a Google authorisation URL.');
+        await window.MedStockBrowser.open({url:data.url});return;
+      }
+      const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});if(error)throw error;
+    }catch(e){toast(e.message||'Google sign-in failed. Check the Google OAuth provider and redirect URLs.')}}
   async function signOut(){try{if(cloudOrgId){const synced=await pushCloudSnapshot();if(!synced&&!confirm('Cloud sync did not complete. Signing out will clear this browser’s local inventory cache. Download a JSON backup first. Continue signing out and clearing the local cache?'))return}else if(cloudHasLocalRecords()&&!confirm('Signing out will clear this browser’s local inventory cache to prevent the next account from seeing this stock. Download a JSON backup first. Continue?'))return;if(supabaseClient)await supabaseClient.auth.signOut();cloudOrgId='';cloudOrgName='';cloudOrgRole='';localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY);localStorage.removeItem(CLOUD_LOCAL_EDIT_KEY);state=defaultState();localStorage.setItem(KEY,JSON.stringify(state));updateHeader();updateAuthButtons();if(page!=='dashboard')nav('dashboard');else render();toast('Signed out. This browser’s inventory cache was cleared; cloud records remain in the organisation workspace.')}catch(e){toast(e.message||'Could not sign out.')}}
   function saveNotificationChannels(){state.settings.emailNotificationsEnabled=$('#emailNotificationsEnabled')?.checked||false;state.settings.whatsappNotificationsEnabled=$('#whatsappNotificationsEnabled')?.checked||false;state.settings.emailRecipients=String($('#emailRecipients')?.value||'').trim();state.settings.whatsappRecipient=String($('#whatsappRecipient')?.value||'').trim();const emails=state.settings.emailRecipients.split(/[;,]/).map(x=>x.trim()).filter(Boolean);if(state.settings.emailNotificationsEnabled&&emails.some(x=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))){toast('Check the email recipient list.');return}if(state.settings.whatsappNotificationsEnabled&&state.settings.whatsappRecipient.replace(/\D/g,'').length<8){toast('Enter a WhatsApp number with country code.');return}save();toast('Email and WhatsApp send preferences saved.');}
   function batchAlertText(batch,stageLabel='Expiry reminder'){const p=productOf(batch),days=remainingDays(batch);return `MedStock Alert – ${stageLabel}\nProduct: ${p.name||'Unnamed item'}\nManufacturer: ${p.manufacturer||'Not entered'}\nBatch: ${batch.batchNumber||'Not entered'}\nExpiry date: ${batch.expiryDate||'Not entered'}\nAvailable stock: ${Number(batch.currentQty||0)} ${batch.unit||'units'}\nWarehouse: ${batch.warehouse||'Not entered'}\nStatus: ${days===null?'Expiry date unavailable':days<0?`${Math.abs(days)} days overdue`:days===0?'Expires today':`${days} days remaining`}\nPlease review this batch and take the appropriate inventory action.`}
