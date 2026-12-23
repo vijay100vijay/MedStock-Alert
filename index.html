@@ -353,7 +353,7 @@
     }catch(error){console.error('Export save failed:',error);toast('Could not save '+name+': '+(error.message||'Check device storage and permissions.'));return false}
   }
   function ensureXlsx(onReady){if(window.XLSX){onReady();return}if(window._medstockXlsxLoading){const wait=setInterval(()=>{if(window.XLSX){clearInterval(wait);onReady()}},250);setTimeout(()=>clearInterval(wait),20000);return}window._medstockXlsxLoading=true;const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';script.onload=()=>{window._medstockXlsxLoading=false;onReady()};script.onerror=()=>{window._medstockXlsxLoading=false;toast('Excel tools could not load. Connect to the internet and try again.')};document.head.appendChild(script)}
-  function backup(){const payload={app:'MedStock Alert',version:1,exportedAt:new Date().toISOString(),data:state};download(`medstock-backup-${todayISO()}.json`,JSON.stringify(payload,null,2),'application/json');toast('Backup downloaded.')}
+  async function backup(){const payload={app:'MedStock Alert',version:2,exportedAt:new Date().toISOString(),data:state};const ok=await download(`medstock-backup-${todayISO()}.json`,JSON.stringify(payload,null,2),'application/json');if(ok)toast('Backup file is ready. Complete the save/share action if Android opens the share sheet.')}
   function validateBackupPayload(root){
     if(!root||typeof root!=='object'||Array.isArray(root))throw new Error('Backup must be a JSON object.');
     const data=root.data||root;if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('Backup data is missing.');
@@ -382,22 +382,22 @@
       finally{e.target.value=''}
     };reader.readAsText(file);
   }function csvCell(v){let value=String(v??'');if(typeof v==='string'&&/^[\\s]*[=+@-]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"'}
-  function exportCSV(){
+  async function exportCSV(){
     const headers=['Product ID','Product Name','Category','Manufacturer','Brand','Generic Name','Form / Model','Batch ID','Batch Number','Serial Number','MFG Date','Expiry Date','Opening Quantity','Current Quantity','Unit','Purchase Price','Minimum Stock','Supplier','Warehouse','Batch Status','Warranty Expiry','Calibration Due','Maintenance Due','Notes','Reminder 1 Day','Reminder 7 Days','Reminder 30 Days','Reminder 45 Days','Reminder 90 Days'];
     const rows=[headers];
     for(const batch of state.batches){const product=productOf(batch),prefs=reminderSettingsFor(batch);rows.push([product.id||batch.productId,product.name,product.category,product.manufacturer,product.brand,product.generic,product.form,batch.id,batch.batchNumber,batch.serialNumber,batch.mfgDate,batch.expiryDate,batch.openingQty,batch.currentQty,batch.unit,batch.purchasePrice,batch.minStock,batch.supplier,batch.warehouse,batch.status,batch.warrantyExpiry,batch.calibrationDue,batch.maintenanceDue,batch.notes,prefs['1d']!==false,prefs['7d']!==false,prefs['30d']!==false,prefs['45d']!==false,prefs['90d']!==false])}
-    const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n');download('medstock-live-stock-'+todayISO()+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');toast('Complete live-stock CSV exported. It can be re-imported without an internet connection.');
+    const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n');const ok=await download('medstock-live-stock-'+todayISO()+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');if(ok)toast('Live-stock CSV download started. It can be re-imported offline.');
   }
-  function exportMovements(){const rows=[['Date','Product','Batch','Type','Quantity','Before','After','Reason','Employee','Warehouse','Reference']];for(const m of state.movements){const b=state.batches.find(x=>x.id===m.batchId),p=b?productOf(b):state.products.find(x=>x.id===m.productId)||{};rows.push([m.date,p.name,b?.batchNumber,m.type,m.quantity,m.before,m.after,m.reason,m.performedBy,m.warehouse,m.reference])}download(`medstock-movements-${todayISO()}.csv`,rows.map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');toast('Movement history exported.')}
-  function exportExcel(){if(!window.XLSX){toast('Excel tools are unavailable offline. Saving the inventory as CSV instead.');exportCSV();return}const wb=XLSX.utils.book_new();const add=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Note:'No records'}]),name);add('Products',state.products);add('Batches',state.batches.map(b=>({...b,productName:productOf(b).name,manufacturer:productOf(b).manufacturer||''})));add('Stock Movements',state.movements);add('Discarded History',state.discarded);add('Alerts',state.alerts);add('Equipment Care',state.equipment);add('Settings',[state.settings]);download(`medstock-data-${todayISO()}.xlsx`,XLSX.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');toast('Excel workbook exported.')}
-  function exportDiscardedCSV(){
+  async function exportMovements(){const rows=[['Date','Product','Batch','Type','Quantity','Before','After','Reason','Employee','Warehouse','Reference']];for(const m of state.movements){const b=state.batches.find(x=>x.id===m.batchId),p=b?productOf(b):state.products.find(x=>x.id===m.productId)||{};rows.push([m.date,p.name,b?.batchNumber,m.type,m.quantity,m.before,m.after,m.reason,m.performedBy,m.warehouse,m.reference])}const ok=await download(`medstock-movements-${todayISO()}.csv`,rows.map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');if(ok)toast('Movement history CSV download started.')}
+  async function exportExcel(){if(!window.XLSX){toast('Excel tools are unavailable offline. Saving the inventory as CSV instead.');await exportCSV();return}const wb=XLSX.utils.book_new();const add=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Note:'No records'}]),name);add('Products',state.products);add('Batches',state.batches.map(b=>({...b,productName:productOf(b).name,manufacturer:productOf(b).manufacturer||''})));add('Stock Movements',state.movements);add('Discarded History',state.discarded);add('Alerts',state.alerts);add('Equipment Care',state.equipment);add('Settings',[state.settings]);const ok=await download(`medstock-data-${todayISO()}.xlsx`,XLSX.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');if(ok)toast('Excel workbook download started.')}
+  async function exportDiscardedCSV(){
     const headers=['Discard Date/Time (ISO)','Product Name','Category','Manufacturer','Brand','Batch Number','Product ID','Batch ID','Removal Type','Discarded Quantity','Unit','Reason','Quantity Before','Quantity After','Warehouse','Recorded By','Reference'];
     const rows=[headers];
     for(const d of filteredDiscardedRecords()){const b=state.batches.find(x=>x.id===d.batchId),p=b?productOf(b):state.products.find(x=>x.id===d.productId)||{};rows.push([d.date||'',p.name||'Unknown',p.category||'',p.manufacturer||'',p.brand||'',d.batchNumber||b?.batchNumber||'',d.productId||b?.productId||'',d.batchId||'',d.removalType||'discarded',Number(d.quantity||0),d.unit||b?.unit||'units',d.reason||'',d.before??'',d.after??'',d.warehouse||b?.warehouse||'',d.performedBy||'',d.reference||''])}
-    const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n');download('medstock-discarded-history-'+todayISO()+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');toast('Discarded history CSV exported for offline use.');
+    const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n');const ok=await download('medstock-discarded-history-'+todayISO()+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');if(ok)toast('Discarded history CSV download started.');
   }
-  function exportDiscardedExcel(){
-    if(!window.XLSX){toast('Excel tools are unavailable offline. Saving discarded history as CSV instead.');exportDiscardedCSV();return}
+  async function exportDiscardedExcel(){
+    if(!window.XLSX){toast('Excel tools are unavailable offline. Saving discarded history as CSV instead.');await exportDiscardedCSV();return}
     const items=filteredDiscardedRecords();
     const rows=items.map(d=>{
       const b=state.batches.find(x=>x.id===d.batchId);
@@ -429,11 +429,11 @@
     if(rows.length)ws['!autofilter']={ref:ws['!ref']};
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,ws,'Discarded History');
-    download(`medstock-discarded-history-${todayISO()}.xlsx`,XLSX.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    toast(`Discarded history Excel exported (${rows.length} record(s), including discard date/time).`);
+    const ok=await download(`medstock-discarded-history-${todayISO()}.xlsx`,XLSX.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    if(ok)toast(`Discarded history Excel download started (${rows.length} record(s), including discard date/time).`);
   }
-  function exportLiveStockExcel(){
-    if(!window.XLSX){toast('Excel tools are unavailable offline. Saving current live stock as CSV instead.');exportCSV();return}
+  async function exportLiveStockExcel(){
+    if(!window.XLSX){toast('Excel tools are unavailable offline. Saving current live stock as CSV instead.');await exportCSV();return}
     const rows=state.batches.map(b=>{
       const p=productOf(b),prefs=reminderSettingsFor(b);
       return {
@@ -484,8 +484,8 @@
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,ws,'Live Stock');
     XLSX.utils.book_append_sheet(wb,guide,'Import Instructions');
-    download(`medstock-live-stock-${todayISO()}.xlsx`,XLSX.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    toast(`Live stock Excel exported (${rows.length} batch record(s)).`);
+    const ok=await download(`medstock-live-stock-${todayISO()}.xlsx`,XLSX.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    if(ok)toast(`Live stock Excel download started (${rows.length} batch record(s)).`);
   }
   function parseCsvRows(text){
     const source=String(text||'').replace(/^\uFEFF/,'');const matrix=[];let row=[],field='',quoted=false;
