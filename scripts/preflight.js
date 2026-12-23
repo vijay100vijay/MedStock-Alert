@@ -44,6 +44,7 @@ for (const [source, mirror] of [
   ['manifest.webmanifest', 'www/manifest.webmanifest'],
   ['service-worker.js', 'www/service-worker.js'],
   ['icon.svg', 'www/icon.svg'],
+  ['native-bridge.js', 'www/native-bridge.js'],
 ]) checkMirror(source, mirror);
 
 if (config) {
@@ -65,6 +66,9 @@ if (pkg) {
     errors.push('package.json must expose the preflight script.');
   }
 }
+
+const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
+if (!/native-bridge\\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
 
 const webFiles = ['www/index.html', 'www/service-worker.js', 'www/manifest.webmanifest'];
 for (const relative of webFiles) {
