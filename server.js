@@ -4,7 +4,7 @@ const path = require('path');
 const os = require('os');
 const root = __dirname;
 const port = Number(process.env.PORT || 4173);
-const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
+const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.mp4':'video/mp4','.webm':'video/webm','.ico':'image/x-icon'};
 const appDataDir = process.env.APPDATA ? path.join(process.env.APPDATA, 'MedStockAlert') : path.join(os.homedir(), '.medstock-alert');
 const brevoConfigFile = path.join(appDataDir, 'brevo-config.json');
 const whatsappConfigFile = path.join(appDataDir, 'whatsapp-config.json');
