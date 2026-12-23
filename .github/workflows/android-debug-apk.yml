@@ -35,6 +35,9 @@ jobs:
       - name: Install project dependencies
         run: npm install
 
+      - name: Build native plugin bridge
+        run: npm run build:native-bridge
+
       - name: Validate app before Android build
         run: npm run preflight
 
