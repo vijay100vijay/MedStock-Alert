@@ -54,6 +54,9 @@ jobs:
       - name: Validate app before Android build
         run: npm run preflight
 
+      - name: Run medicine expiry and data-safety regression tests
+        run: npm run test:logic
+
       - name: Audit dependencies and block high-risk vulnerabilities
         run: |
           npm audit --json > npm-audit.json || true
