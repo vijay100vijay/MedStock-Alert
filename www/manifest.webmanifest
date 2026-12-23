@@ -1,0 +1,12 @@
+{
+  "name": "MedStock Alert – Business Inventory",
+  "short_name": "MedStock Alert",
+  "description": "Business inventory and batch-wise expiry management.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f7fa",
+  "theme_color": "#102b3f",
+  "icons": [
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}
