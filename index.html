@@ -60,7 +60,7 @@
   const $=(sel,root=document)=>root.querySelector(sel);
   const $$=(sel,root=document)=>Array.from(root.querySelectorAll(sel));
   const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
-  const todayISO=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+  const todayISO=()=>localBusinessISO(new Date());
   const dateObj=(s)=>{if(!s)return null;const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
   const dateText=(s)=>s?dateObj(s).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—';
   const daysBetween=(a,b)=>Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000);
