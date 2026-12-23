@@ -3,14 +3,23 @@ cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
   echo Node.js is not installed or is not available in PATH.
-  echo Install Node.js LTS from https://nodejs.org/ and try again.
+  echo Install Node.js from https://nodejs.org/ and try again.
   pause
   exit /b 1
 )
-node -e "if(Number(process.versions.node.split('.')[0])<18)process.exit(1)" >nul 2>nul
+if not exist node_modules (
+  echo Installing MedStock dependencies for the first run...
+  call npm install
+  if errorlevel 1 (
+    echo Dependency installation failed. Check your internet connection and try again.
+    pause
+    exit /b 1
+  )
+)
+call npm run build:native-bridge
 if errorlevel 1 (
-  echo MedStock WhatsApp document reports require Node.js 18 or later.
-  echo Install the latest Node.js LTS from https://nodejs.org/ and try again.
+  echo Could not prepare the optional Android notification bridge.
+  echo You can still use MedStock in your browser; Android builds need the dependencies installed correctly.
   pause
   exit /b 1
 )
