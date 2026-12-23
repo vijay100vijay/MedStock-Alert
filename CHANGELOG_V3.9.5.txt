@@ -1,0 +1,32 @@
+MEDSTOCK ALERT V3.9.5 – GOOGLE-ONLY ACCESS, VIDEO TOUR AND HARDENING
+
+AUTHENTICATION
+- Removed email/password sign-up and sign-in, email OTP, magic-link and password-recovery login flows from the application.
+- The only app sign-in button is Google OAuth.
+- The app rejects restored or newly issued non-Google sessions.
+- The database validates Google provider metadata when a user account is created or provider metadata is changed.
+- Organisation RLS helper functions require Google authentication as well as organisation membership and role permissions.
+- Moved privileged organisation RPC logic into the non-exposed private schema. Public API RPCs are SECURITY INVOKER wrappers.
+- Anonymous execution is revoked from organisation and inventory RPC workflows.
+- The scheduler-secret verification RPC is service_role-only.
+
+APP TOUR
+- Replaced the animated text-only placeholder with a real MP4 player and eight chapter jump controls.
+- Added an automated narrated MP4 generator for the CI build.
+- The Android workflow publishes the MP4 as a GitHub release asset and a separate Actions artifact.
+
+SECURITY AND DEPLOYMENT
+- Added Cloudflare Pages _headers with common security headers.
+- Added public/ as the static deployment folder and mirrored the app shell.
+- Extended preflight checks for web/Android/public mirrors, Google-only auth references, the MP4 player, native plugin bridge, and dependency pins.
+- Server API and static responses now include defensive HTTP security headers.
+- CI blocks builds when npm audit reports high or critical vulnerabilities.
+- The transitive plist dependency is pinned to patched version 5.1.2; the previous audit run reported zero vulnerabilities.
+
+STILL REQUIRES MANUAL VERIFICATION
+- Disable the Email sign-in provider in the Supabase dashboard if you want it globally disabled. Available connected tools cannot edit that Auth dashboard setting.
+- Confirm Google OAuth credentials and redirect URLs for the hosted website and Android app.
+- Test Google sign-in, cloud inventory sync, invitation roles and conflict resolution with a non-production organisation.
+- Test Android lock-screen notifications and app-closed delivery on a physical device. Battery optimisation and reboot behavior can vary by manufacturer.
+- Test the actual MP4 asset and APK from the latest successful Actions workflow before distributing.
+- A debug APK is not a signed Play Store release.
