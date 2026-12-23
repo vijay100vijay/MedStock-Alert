@@ -95,6 +95,13 @@ if (!appHtml.includes('medstock-app-tour.mp4')) {
   errors.push('The actual MP4 app tour must be embedded in the application.');
 }
 
+const inlineScripts = [...appHtml.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(match => match[1]).filter(code => code.trim());
+for (let index = 0; index < inlineScripts.length; index++) {
+  try { new Function(inlineScripts[index]); }
+  catch (error) { errors.push(`Inline app JavaScript block ${index + 1} has a syntax error: ${error.message}`); }
+}
+
+
 for (const relative of [
   'media/medstock-app-tour.mp4','media/medstock-app-tour-poster.png',
   'www/media/medstock-app-tour.mp4','www/media/medstock-app-tour-poster.png',
