@@ -88,10 +88,10 @@ const googleOnlyTokens = ['signInWithPassword','signInWithOtp','auth-signup','au
 for (const token of googleOnlyTokens) {
   if (appHtml.includes(token)) errors.push(`Legacy email authentication reference remains in the client app: ${token}`);
 }
-if (!/auth\\.signInWithOAuth\\(\\{provider:'google'/.test(appHtml)) {
+if (!appHtml.includes("client.auth.signInWithOAuth({provider:'google'")) {
   errors.push('Google OAuth sign-in must remain available.');
 }
-if (!/medstock-app-tour\\.mp4/.test(appHtml)) {
+if (!appHtml.includes('medstock-app-tour.mp4')) {
   errors.push('The actual MP4 app tour must be embedded in the application.');
 }
 
