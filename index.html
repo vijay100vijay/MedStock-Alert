@@ -113,7 +113,7 @@
     const unread=state.alerts.filter(a=>a.status==='new').length,nc=$('#navAlertCount'),nn=$('#navNotificationCount'),bc=$('#notificationBellCount');if(nc)nc.textContent=unread;if(nn)nn.textContent=unread;if(bc)bc.textContent=unread;return created;
   }
   function currentOperator(){return authSession?.user?.email||authSession?.user?.id||state.settings.userName||'Local operator'}
-  function movement(batch,type,qty,reason,extra={}){const before=Number(batch.currentQty||0);let after=before;if(type==='received'||type==='returned'||type==='adjustment-in')after+=qty;if(['dispatched','discarded','damaged','adjustment-out'].includes(type))after-=qty;if(type==='transfer'){after=before;}batch.currentQty=Math.max(0,after);batch.updatedAt=new Date().toISOString();state.movements.unshift({id:uid(),batchId:batch.id,productId:batch.productId,type,quantity:qty,before,after:batch.currentQty,reason:reason||'',date:new Date().toISOString(),performedBy:currentOperator(),performedByUserId:authSession?.user?.id||'',performedByEmail:authSession?.user?.email||'',warehouse:extra.warehouse||batch.warehouse||'',reference:extra.reference||''});save();}
+  function movement(batch,type,qty,reason,extra={}){const before=Number(batch.currentQty||0);let after=before;if(type==='received'||type==='returned'||type==='adjustment-in')after+=qty;if(['dispatched','discarded','damaged','adjustment-out'].includes(type))after-=qty;if(type==='transfer'){after=before;}batch.currentQty=Math.max(0,after);batch.updatedAt=new Date().toISOString();state.movements.unshift({id:uid(),batchId:batch.id,productId:batch.productId,type,quantity:qty,before,after:batch.currentQty,reason:reason||'',date:new Date().toISOString(),performedBy:currentOperator(),performedByUserId:authSession?.user?.id||'',performedByEmail:authSession?.user?.email||'',warehouse:extra.warehouse||batch.warehouse||'',reference:extra.reference||''});}
   const nav=(p)=>{page=p;$$('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===p));render()};
   $$('.nav-btn').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.page)));
   function pageHead(title,sub,actions=''){return `<div class="page-head"><div><div class="eyebrow">MedStock Alert / ${esc(title)}</div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><div class="head-actions">${actions}</div></div>`}
@@ -322,8 +322,8 @@
       if(earlier)reason=(reason?reason+' · ':'')+'FEFO override: earlier batch '+(earlier.batchNumber||'—')+' was not issued.';
     }
     const before=Number(b.currentQty||0);movement(b,type,qty,reason,{warehouse,reference:String(f.get('reference')||'')});
-    if(['discarded','damaged'].includes(type)){state.discarded.unshift({id:uid(),batchId:b.id,productId:b.productId,batchNumber:b.batchNumber,quantity:qty,unit:b.unit,reason,removalType:type,date:new Date().toISOString(),performedBy:currentOperator(),performedByUserId:authSession?.user?.id||'',performedByEmail:authSession?.user?.email||'',warehouse:b.warehouse,reference:String(f.get('reference')||''),before,after:Number(b.currentQty||0)});save()}
-    closeModal();render();toast(type==='discarded'?'Discard recorded with reason and date.':'Stock transaction recorded.');
+    if(['discarded','damaged'].includes(type)){state.discarded.unshift({id:uid(),batchId:b.id,productId:b.productId,batchNumber:b.batchNumber,quantity:qty,unit:b.unit,reason,removalType:type,date:new Date().toISOString(),performedBy:currentOperator(),performedByUserId:authSession?.user?.id||'',performedByEmail:authSession?.user?.email||'',warehouse:b.warehouse,reference:String(f.get('reference')||''),before,after:Number(b.currentQty||0)})}
+    save();closeModal();render();toast(type==='discarded'?'Discard recorded with reason and date.':'Stock transaction recorded.');
   }
   function deleteBatch(id){
     const b=state.batches.find(x=>x.id===id);if(!b)return;const product=productOf(b),qty=Number(b.currentQty||0);
@@ -506,7 +506,7 @@
     const isCsv=/\.csv$/i.test(file.name);if(!isCsv&&!window.XLSX){ensureXlsx(()=>importLiveStock(e));return}
     const reader=new FileReader();
     reader.onload=()=>{
-      let added=0,updated=0,adjusted=0,skipped=0;const previousState=JSON.parse(JSON.stringify(state));
+      let added=0,updated=0,adjusted=0,skipped=0;const previousState=JSON.parse(JSON.stringify(state)),previousCloudApplying=cloudApplying;cloudApplying=true;
       try{
         let rows;if(isCsv){rows=parseCsvRows(reader.result)}else{const wb=XLSX.read(reader.result,{type:'array',cellDates:true});const sheet=wb.Sheets['Live Stock']||wb.Sheets[wb.SheetNames[0]];if(!sheet)throw new Error('No worksheet found');rows=XLSX.utils.sheet_to_json(sheet,{defval:''})}
         if(!rows.length)throw new Error('No stock rows found');
@@ -574,9 +574,9 @@
             added++;
           }
         }
-        save();render();
+        cloudApplying=previousCloudApplying;save();render();
         toast(`Live stock import complete: ${added} added, ${updated} updated, ${adjusted} quantity adjustment(s), ${skipped} skipped.`);
-      }catch(err){state=previousState;console.error(err);toast('Live-stock import stopped and previous inventory was restored: '+(err.message||'invalid file'));}
+      }catch(err){state=previousState;cloudApplying=previousCloudApplying;save();console.error(err);toast('Live-stock import stopped and previous inventory was restored: '+(err.message||'invalid file'));}
       finally{e.target.value=''}
     };
     if(isCsv)reader.readAsText(file,'utf-8');else reader.readAsArrayBuffer(file);
