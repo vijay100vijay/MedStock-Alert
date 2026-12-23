@@ -1,33 +1,27 @@
-MEDSTOCK ALERT V3.8.2 – EMAIL OTP SIGN-IN
+DEPRECATED – EMAIL OTP LOGIN REMOVED IN MEDSTOCK ALERT V3.9.5
 
-WHAT IS NEW
-- Log in screen includes Sign in with email OTP.
-- User enters registered email and requests a one-time code.
-- User enters the six-digit code and verifies it to sign in.
-- Resend code action is available. Supabase controls its rate limit and token expiry.
-- OTP sign-in uses shouldCreateUser:false, so it does not silently create a new account.
-- Existing password login, Google sign-in, magic link and password reset options remain available.
+MedStock Alert now uses Google OAuth as its only supported app sign-in method.
 
-REQUIRED SUPABASE SETUP
-1. Open Supabase Dashboard > Authentication > Email Templates.
-2. Open the Magic Link / OTP template.
-3. Change the template so it includes the numeric token variable {{ .Token }}. Example:
+The following email-based login flows have been removed from the application:
+- Email/password registration and login
+- Six-digit email OTP login
+- Magic-link login
+- Password recovery login flow
 
-   <h2>MedStock Alert sign-in code</h2>
-   <p>Your one-time sign-in code is: <strong>{{ .Token }}</strong></p>
-   <p>Enter this code in MedStock Alert. Do not share it with anyone.</p>
+Do not follow the old email OTP setup instructions below. They applied to earlier releases only.
 
-4. Save the template. If you also want OTP code for signup confirmation, update Confirm signup template to use {{ .Token }} too.
-5. Set the application Site URL and add the app URL to Authentication > URL Configuration > Redirect URLs where required.
-6. In MedStock Settings & backup > Sign up & sign in connection, save your Supabase Project URL and publishable/anon key.
-7. Open Log in, enter an existing registered email address and click Sign in with email OTP.
-8. Enter the six-digit code received by email.
+CURRENT GOOGLE-ONLY SETUP
+1. Open Supabase Dashboard > Authentication > Sign In / Providers > Google.
+2. Enable Google and configure the OAuth Client ID and Client Secret from Google Cloud Console.
+3. Add the Supabase callback URL displayed in the Google provider settings to the authorised redirect URI list in Google Cloud.
+4. In Supabase Authentication > URL Configuration, add the hosted MedStock HTTPS URL and the local web URL when testing.
+5. Test Google sign-in on the website. Test the Android OAuth callback separately on a physical device before distributing an APK.
+6. The app and database both reject non-Google identities for organisation cloud data.
 
-EMAIL DELIVERY
-Supabase's built-in email service is for testing and sends only to pre-authorised project team addresses. For ordinary external staff accounts, configure custom SMTP in Supabase Authentication settings. A custom SMTP provider may have its own sending limits and charges.
+GLOBAL PROVIDER SETTING
+If you want email sign-in disabled at the Supabase project level as well, manually turn off the Email provider in Authentication > Sign In / Providers > Email. The connected Supabase tool cannot change that Auth dashboard setting. The MedStock app and database already reject non-Google sessions for organisation data.
 
-IMPORTANT DISTINCTIONS
-- This release implements EMAIL OTP, not SMS/phone OTP.
-- Phone OTP requires enabling phone authentication and configuring a supported SMS provider; provider charges may apply.
-- Authentication verifies the account identity only. Existing stock, batches, history and settings remain stored in this browser on this computer. Signing in on another device does not synchronise inventory.
-- Do not expose the Supabase service-role key. The app uses only the public/publishable client key.
+EMAIL NOTIFICATIONS ARE SEPARATE
+Removing email login does not remove email-based expiry alerts. Brevo and cloud scheduler email delivery can still be configured separately using server-side provider credentials and verified recipients.
+
+Never place service-role keys, SMTP passwords, OAuth client secrets or provider tokens in browser code or a public repository.
