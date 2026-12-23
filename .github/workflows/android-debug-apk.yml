@@ -1,4 +1,4 @@
-name: Build MedStock Alert Android APK
+name: Build MedStock Alert Android APK # v3.9.6 resource-script fix
 
 on:
   workflow_dispatch:
