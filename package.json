@@ -6,9 +6,9 @@
   "scripts": {
     "preflight": "node scripts/preflight.js",
     "android:add": "cap add android",
-    "android:sync": "npm run build:native-bridge && npx cap sync android",
+    "android:sync": "npm run build:native-bridge && npx cap sync android && node scripts/add-android-resources.js",
     "android:open": "cap open android",
-    "android:build:debug": "npm run build:native-bridge && npx cap sync android && cd android && gradlew.bat assembleDebug",
+    "android:build:debug": "npm run build:native-bridge && npx cap sync android && node scripts/add-android-resources.js && cd android && gradlew.bat assembleDebug",
     "build:native-bridge": "node scripts/build-native-bridge.js"
   },
   "dependencies": {
