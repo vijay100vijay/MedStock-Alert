@@ -521,7 +521,7 @@
           if(!productName||productName==='Unnamed item'||!manufacturer||!form||!batchNumber||!isSaneInventoryDate(expiry,mfgDate)){skipped++;continue}
           const rawProductId=String(val(raw,'Product ID','productId')||'');const sourceProductId=/^[A-Za-z0-9_-]{1,80}$/.test(rawProductId)?rawProductId:'';
           let product=sourceProductId?state.products.find(p=>p.id===sourceProductId):null;
-          if(!product&&productName!=='Unnamed item')product=state.products.find(p=>String(p.name||'').toLowerCase()===productName.toLowerCase()&&String(p.manufacturer||'').toLowerCase()===manufacturer.toLowerCase());
+          if(!product&&productName!=='Unnamed item')product=state.products.find(p=>String(p.name||'').toLowerCase()===productName.toLowerCase()&&String(p.manufacturer||'').toLowerCase()===manufacturer.toLowerCase()&&String(p.form||'').toLowerCase()===form.toLowerCase());
           if(!product){
             const requestedId=sourceProductId&&!state.products.some(p=>p.id===sourceProductId)?sourceProductId:uid();
             product={id:requestedId,name:productName,category:String(val(raw,'Category','category')||'Other'),manufacturer,brand:String(val(raw,'Brand','brand')||''),generic:String(val(raw,'Generic Name','generic')||''),form,createdAt:new Date().toISOString()};
