@@ -599,7 +599,7 @@
     const permission=await plugin.checkPermissions();if(permission?.display!=='granted')return 0;
     const now=new Date(),today=dateObj(todayISO()),groups=new Map(),used=new Set();
     const add=(when,item)=>{const key=iso(when);if(!groups.has(key))groups.set(key,{at:when,items:[]});groups.get(key).items.push(item)};
-    let missedCount=0;
+    let missedCount=0,catchupKeyToMark='';const expiredKeysToMark=[];
     for(const batch of state.batches){
       if(batch.status==='inactive'||Number(batch.currentQty||0)<=0||!batch.expiryDate)continue;
       const expiry=dateObj(batch.expiryDate);if(!expiry||Number.isNaN(expiry.getTime()))continue;
@@ -613,18 +613,18 @@
         const expiryAt=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate(),9,0,0,0);if(expiryAt>now&&expiryAt.getTime()-now.getTime()<=450*86400000)add(expiryAt,{name:product.name,batch:batch.batchNumber||'—',stage:'expires today',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});
       }else{
         // Expired batches get one near-immediate device warning when the app next refreshes reminders.
-        const at=new Date(now.getTime()+60000);add(at,{name:product.name,batch:batch.batchNumber||'—',stage:'EXPIRED – stop issue/dispatch',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});
+        const expiredKey='medstock-expired-notified-'+batch.id+'-'+batch.expiryDate;if(localStorage.getItem(expiredKey)!=='done'){const at=new Date(now.getTime()+60000);add(at,{name:product.name,batch:batch.batchNumber||'—',stage:'EXPIRED – stop issue/dispatch',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});expiredKeysToMark.push(expiredKey)}
       }
     }
     // Recover missed pre-expiry dates into one catch-up digest after reopening the app.
-    if(missedCount){const catchupKey='medstock-native-catchup-'+todayISO();if(localStorage.getItem(catchupKey)!=='done'){const at=new Date(now.getTime()+90000);add(at,{name:missedCount+' batch(es)',batch:'Multiple batches',stage:'Missed reminder dates – review now',expiry:'Check MedStock watchlist',quantity:0,unit:''});localStorage.setItem(catchupKey,'done')}}
+    if(missedCount){const catchupKey='medstock-native-catchup-'+todayISO();if(localStorage.getItem(catchupKey)!=='done'){const at=new Date(now.getTime()+90000);add(at,{name:missedCount+' batch(es)',batch:'Multiple batches',stage:'Missed reminder dates – review now',expiry:'Check MedStock watchlist',quantity:0,unit:''});catchupKeyToMark=catchupKey}}
     const selected=Array.from(groups.entries()).sort((a,b)=>a[1].at-b[1].at).slice(0,449);
     let previous=[];try{previous=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]')}catch{}
     if(previous.length){try{await plugin.cancel({notifications:previous.map(id=>({id:Number(id)}))})}catch(error){console.warn('Could not clear old MedStock reminders:',error.message)}}
     const notifications=selected.map(([date,group])=>{const rows=group.items.slice(0,5).map(x=>x.name+' · '+x.batch+' · '+x.stage).join(' | ');const extra=group.items.length>5?' | +'+(group.items.length-5)+' more batch(es)':'';return {id:nativeNotificationId('medstock-digest-'+date,used),title:'MedStock · '+group.items.length+' batch reminder(s)',body:rows+extra,schedule:{at:group.at,isExactNotification:false},extra:{source:'medstock-alert',date,batchCount:group.items.length}}});
     // One recurring stock-review prompt keeps longer-dated batches from being silently forgotten beyond the rolling schedule window.
     const dailyId=2147483000;notifications.push({id:dailyId,title:'MedStock · Daily expiry review',body:'Open MedStock Alert to refresh expiry reminders and review the expiry watchlist before issuing stock.',schedule:{on:{hour:9,minute:15}},extra:{source:'medstock-alert',stage:'daily-review'}});
-    await plugin.schedule({notifications});localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,JSON.stringify(notifications.map(n=>n.id)));
+    await plugin.schedule({notifications});if(catchupKeyToMark)localStorage.setItem(catchupKeyToMark,'done');expiredKeysToMark.forEach(key=>localStorage.setItem(key,'done'));localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,JSON.stringify(notifications.map(n=>n.id)));
     return notifications.length-1;
   }
   async function disableDeviceNotifications(){
