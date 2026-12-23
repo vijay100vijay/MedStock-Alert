@@ -1,23 +1,25 @@
-MEDSTOCK ALERT – LIVE DEPLOYMENT STATUS (2026-12-23)
+MEDSTOCK ALERT – LIVE DEPLOYMENT STATUS (2026-12-23, updated for v3.9.5)
 
 LIVE SUPABASE PROJECT
 - Project: MedStock-Alert; region EU West (Ireland); PostgreSQL 17.
 - Seven public tables exist and all have Row Level Security enabled.
 - pg_cron 1.6.4 and pg_net 0.20.4 are installed.
 - Vault contains the randomly generated medstock_cron_secret; its value is not included in this package.
-- Edge Function medstock-scheduler is active (version 2) and checks the x-cron-secret header against Vault through a service_role-only RPC.
+- Edge Function medstock-scheduler is active and checks the x-cron-secret header against Vault through a service_role-only RPC.
 - Cron job medstock-alert-scheduler is active every minute.
 - A direct scheduler invocation returned HTTP 200 and ok=true; Cron history recorded a successful run.
 - The scheduler found zero organisations because no organisation or inventory data has been created yet.
 
 SECURITY REVIEW
 - All seven public tables have RLS enabled; tenant policies use organisation membership and role checks.
-- Four SECURITY DEFINER RPCs are intentionally callable by authenticated users for organisation creation, invitation acceptance/creation and versioned inventory sync. Each uses an empty search_path and explicit auth.uid()/membership/role checks; anonymous execution is denied. Supabase still reports four warnings because authenticated users can execute SECURITY DEFINER functions in public. Do not remove their grants without replacing these app RPC workflows.
+- Google-only identity is enforced by the auth.users trigger and the private.is_google_authenticated() helper. Organisation RLS checks require Google provider metadata plus membership and role permissions.
+- Public organisation and inventory RPCs are SECURITY INVOKER wrappers. Their privileged implementation functions are in the non-exposed private schema with empty search_path and explicit Google/user/role checks. Anonymous execute is revoked; service-role-only scheduler-secret verification remains inaccessible to anon/authenticated clients.
+- The Supabase Security Advisor no longer reports the four public SECURITY DEFINER RPC warnings after the wrapper migration. The remaining warning is leaked-password protection disabled; email authentication still needs to be switched off in the Supabase dashboard if you want the provider globally disabled.
 - Scheduler secret verification helper is executable only by service_role; the private cron invocation is not executable by anon/authenticated.
 
 NOT YET LIVE-TESTED WITH A REAL USER
 - Cloud inventory upload/download and conflict handling need a signed-in test user, an organisation and a test inventory record.
 - Cloud notification inbox fetch/read UI is implemented, but no live notification rows exist yet; real expiry event testing needs inventory data.
 - Brevo/WhatsApp delivery requires provider credentials, verified sender/phone, approved templates and recipient opt-in.
-- OTP delivery and Google OAuth require SMTP and OAuth configuration.
+- Google OAuth still needs valid Google Cloud Client ID/Secret and the correct Supabase redirect URLs. MedStock no longer uses SMTP for account login.
 - Android APK is intentionally left as the final step after app-level cloud/auth tests.
