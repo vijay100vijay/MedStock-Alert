@@ -310,14 +310,32 @@
     b.status='inactive';b.archivedAt=new Date().toISOString();save();closeModal();render();toast('Batch archived. All historical links have been preserved.');
   }
   function saveSettings(e){e.preventDefault();const f=new FormData(e.target);state.settings.orgName=String(f.get('orgName')).trim()||'My Organisation';state.settings.userName=String(f.get('userName')).trim()||'Administrator';state.settings.lowStockDefault=Number(f.get('lowStockDefault')||10);save();render();toast('Settings saved.')}
-  function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+  async function download(name,content,type){
+    try{
+      const cap=window.Capacitor,fs=window.MedStockFilesystem,share=window.MedStockShare;
+      if(cap&&typeof cap.getPlatform==='function'&&cap.getPlatform()!=='web'&&fs?.plugin){
+        let bytes;
+        if(typeof content==='string')bytes=new TextEncoder().encode(content);
+        else if(content instanceof ArrayBuffer)bytes=new Uint8Array(content);
+        else if(ArrayBuffer.isView(content))bytes=new Uint8Array(content.buffer,content.byteOffset,content.byteLength);
+        else bytes=new TextEncoder().encode(String(content??''));
+        let binary='';for(let i=0;i<bytes.length;i+=0x6000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x6000));
+        const saved=await fs.plugin.writeFile({path:name,data:btoa(binary),directory:fs.Directory.Cache,recursive:true});
+        if(share?.share){await share.share({title:name,text:'MedStock Alert export',url:saved.uri,dialogTitle:'Save or share MedStock file'});toast(name+' is ready to save or share.')}
+        else toast(name+' saved in MedStock temporary files.');
+        return true;
+      }
+      const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);return true;
+    }catch(error){console.error('Export save failed:',error);toast('Could not save '+name+': '+(error.message||'Check device storage and permissions.'));return false}
+  }
   function ensureXlsx(onReady){if(window.XLSX){onReady();return}if(window._medstockXlsxLoading){const wait=setInterval(()=>{if(window.XLSX){clearInterval(wait);onReady()}},250);setTimeout(()=>clearInterval(wait),20000);return}window._medstockXlsxLoading=true;const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';script.onload=()=>{window._medstockXlsxLoading=false;onReady()};script.onerror=()=>{window._medstockXlsxLoading=false;toast('Excel tools could not load. Connect to the internet and try again.')};document.head.appendChild(script)}
   function backup(){const payload={app:'MedStock Alert',version:1,exportedAt:new Date().toISOString(),data:state};download(`medstock-backup-${todayISO()}.json`,JSON.stringify(payload,null,2),'application/json');toast('Backup downloaded.')}
   function restoreBackup(e){const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const obj=JSON.parse(reader.result);const data=obj.data||obj;if(!data.products||!data.batches)throw new Error('Invalid backup');if(!confirm('Restore this backup? Current local data will be replaced.'))return;state={...defaultState(),...data};save();render();toast('Backup restored successfully.')}catch(err){toast('Could not restore: invalid backup file.')}finally{e.target.value=''}};reader.readAsText(file)}
   function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
   function exportCSV(){const rows=[['Product','Category','Manufacturer','Batch','MFG Date','Expiry Date','Current Quantity','Unit','Purchase Price','Supplier','Warehouse','Status']];for(const b of state.batches){const p=productOf(b);rows.push([p.name,p.category,p.manufacturer,b.batchNumber,b.mfgDate,b.expiryDate,b.currentQty,b.unit,b.purchasePrice,b.supplier,b.warehouse,expiryStatus(b).label])}download(`medstock-inventory-${todayISO()}.csv`,rows.map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');toast('Inventory CSV exported.')}
   function exportMovements(){const rows=[['Date','Product','Batch','Type','Quantity','Before','After','Reason','Employee','Warehouse','Reference']];for(const m of state.movements){const b=state.batches.find(x=>x.id===m.batchId),p=b?productOf(b):state.products.find(x=>x.id===m.productId)||{};rows.push([m.date,p.name,b?.batchNumber,m.type,m.quantity,m.before,m.after,m.reason,m.performedBy,m.warehouse,m.reference])}download(`medstock-movements-${todayISO()}.csv`,rows.map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');toast('Movement history exported.')}
-  function exportExcel(){if(!window.XLSX){ensureXlsx(exportExcel);return}const wb=XLSX.utils.book_new();const add=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Note:'No records'}]),name);add('Products',state.products);add('Batches',state.batches.map(b=>({...b,productName:productOf(b).name,manufacturer:productOf(b).manufacturer||''})));add('Stock Movements',state.movements);add('Discarded History',state.discarded);add('Alerts',state.alerts);add('Equipment Care',state.equipment);add('Settings',[state.settings]);XLSX.writeFile(wb,`medstock-data-${todayISO()}.xlsx`);toast('Excel workbook exported.')}
+  function exportExcel(){if(!window.XLSX){toast('Excel tools are unavailable offline. Saving the inventory as CSV instead.');exportCSV();return}const wb=XLSX.utils.book_new();const add=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Note:'No records'}]),name);add('Products',state.products);add('Batches',state.batches.map(b=>({...b,productName:productOf(b).name,manufacturer:productOf(b).manufacturer||''})));add('Stock Movements',state.movements);add('Discarded History',state.discarded);add('Alerts',state.alerts);add('Equipment Care',state.equipment);add('Settings',[state.settings]);XLSX.writeFile(wb,`medstock-data-${todayISO()}.xlsx`);toast('Excel workbook exported.')}
   function exportDiscardedExcel(){
     if(!window.XLSX){ensureXlsx(exportDiscardedExcel);return}
     const items=filteredDiscardedRecords();
@@ -355,7 +373,7 @@
     toast(`Discarded history Excel exported (${rows.length} record(s), including discard date/time).`);
   }
   function exportLiveStockExcel(){
-    if(!window.XLSX){ensureXlsx(exportLiveStockExcel);return}
+    if(!window.XLSX){toast('Excel tools are unavailable offline. Saving current live stock as CSV instead.');exportCSV();return}
     const rows=state.batches.map(b=>{
       const p=productOf(b),prefs=reminderSettingsFor(b);
       return {
