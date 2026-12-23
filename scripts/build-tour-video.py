@@ -98,11 +98,20 @@ def main():
             page.locator(".main h1").wait_for(state="visible", timeout=30000)
             page.wait_for_timeout(1200)
 
-            # The tour uses only clearly labelled sample records in a fresh browser context.
+            # Seed only from the Settings demo-data tool, then reload to the dashboard.
+            settings_nav = page.locator('.nav-btn[data-page="settings"]').first
+            if settings_nav.count() == 0:
+                raise RuntimeError("Settings navigation is missing; cannot prepare safe demo data.")
+            settings_nav.click()
+            page.wait_for_timeout(250)
             seed = page.locator('[data-action="seed"]').first
-            if seed.count():
-                seed.click()
-                page.wait_for_timeout(900)
+            if seed.count() == 0:
+                raise RuntimeError("The sample-data action is missing from Settings.")
+            seed.click()
+            page.wait_for_timeout(700)
+            page.goto(url, wait_until="domcontentloaded", timeout=60000)
+            page.locator(".main h1").wait_for(state="visible", timeout=30000)
+            page.wait_for_timeout(450)
 
             selectors = [
                 ("dashboard", None),
