@@ -1,24 +1,32 @@
-HOST MEDSTOCK ALERT WEB APP ON CLOUDFLARE PAGES
+MEDSTOCK ALERT 3.9.5 – CLOUDFLARE PAGES DEPLOYMENT
 
-This folder intentionally contains ONLY the static public assets. Do not upload the project root.
+The static website output is the public/ folder. Do not upload the repository root.
 
-Option A – Direct Upload
+OPTION A – DIRECT UPLOAD
 1. Open https://dash.cloudflare.com/ and sign in.
-2. Go to Workers & Pages > Create > Pages > Upload assets (wording may vary).
+2. Go to Workers & Pages > Create > Pages > Upload assets.
 3. Create a project named medstock-alert.
-4. Upload the contents of the public/ folder (index.html, service-worker.js, manifest.webmanifest, icon.svg).
+4. Upload the contents of the public/ folder, including index.html, service-worker.js, manifest.webmanifest, icon.svg, and _headers.
 5. Deploy and open the assigned HTTPS URL.
 
-Option B – Git integration
-1. Push this repository to GitHub.
-2. Create a Cloudflare Pages project from the repository.
-3. Set build command to empty / no build command.
-4. Set build output directory to public.
+OPTION B – GIT INTEGRATION
+1. Connect the GitHub repository vijay100vijay/MedStock-Alert.
+2. Set the framework preset to None.
+3. Leave the build command empty.
+4. Set the build output directory to public.
 5. Deploy.
 
-After deployment
-- Add the HTTPS URL in Supabase Authentication > URL Configuration > Redirect URLs.
-- Set the app's site URL in Supabase Auth URL Configuration.
-- Open the hosted MedStock app, enter Supabase URL and publishable key in Settings, sign in, and select the organisation.
-- Do NOT upload index.html from the project root if it is newer than public/index.html; public/ is refreshed as part of this release package.
-- Local Brevo/WhatsApp server API setup cards are hidden on hosted domains. Configure the cloud notifications card and deploy the Supabase scheduler instead.
+AFTER DEPLOYMENT
+1. Add the exact HTTPS site URL to Supabase Authentication > URL Configuration > Redirect URLs.
+2. Set that HTTPS URL as the Supabase Site URL.
+3. Open the hosted app and press Continue with Google. Google OAuth must be enabled and have the correct authorised redirect/callback URL in Google Cloud and Supabase.
+4. Sign in with Google, create or join an organisation, and sync a non-production test inventory first.
+5. The tour player loads the narrated MP4 from the GitHub release:
+   https://github.com/vijay100vijay/MedStock-Alert/releases/download/medstock-tour-v3.9.5/medstock-app-tour.mp4
+
+SECURITY / OPERATIONS
+- The public/ folder contains only static client assets and security headers. Never upload the project root, server.js, setup SQL, provider credentials, or private keys.
+- Google is the only supported app sign-in method. The database rejects non-Google providers for organisation data. The Supabase dashboard Email provider should also be disabled manually if you want the provider globally switched off.
+- Local Brevo and WhatsApp server cards are hidden on hosted domains. Configure cloud provider secrets only in Supabase Edge Function Secrets.
+- A successful cloud login is not proof of a successful inventory sync or notification delivery. Test with a separate non-sensitive organisation and opted-in test recipients.
+- Do not expose the local Node server port 4173 to the public internet.
