@@ -315,7 +315,7 @@
       if(expired&&!/(quarantine|hold|expired)/i.test(warehouse)){toast('Expired stock may only be transferred to a clearly labelled quarantine/hold location.');return}
       if(!warehouse){toast('Enter a destination warehouse.');return}
       if(qty!==Number(b.currentQty)){toast('This workflow transfers a whole batch at a time. Enter the full available quantity.');return}
-      const old=b.warehouse;b.warehouse=warehouse;state.movements.unshift({id:uid(),batchId:b.id,productId:b.productId,type:'transfer',quantity:qty,before:b.currentQty,after:b.currentQty,reason:'Transferred from '+old+' to '+warehouse+(reason?'. '+reason:''),date:new Date().toISOString(),performedBy:currentOperator(),performedByUserId:authSession?.user?.id||'',performedByEmail:authSession?.user?.email||'',warehouse,reference:String(f.get('reference')||'')});save();closeModal();render();toast('Warehouse transfer recorded.');return;
+      const old=b.warehouse;b.warehouse=warehouse;state.movements.unshift({id:uid(),batchId:b.id,productId:b.productId,type:'transfer',quantity:qty,before:b.currentQty,after:b.currentQty,reason:'Transferred from '+old+' to '+warehouse+(reason?'. '+reason:''),date:new Date().toISOString(),performedBy:currentOperator(),performedByUserId:authSession?.user?.id||'',performedByEmail:authSession?.user?.email||'',warehouse,reference:String(f.get('reference')||'')});if(!save())return;closeModal();render();toast('Warehouse transfer recorded.');return;
     }
     if(type==='dispatched'&&!expired){
       const earlier=state.batches.filter(x=>x.id!==b.id&&x.productId===b.productId&&x.status!=='inactive'&&Number(x.currentQty||0)>0&&x.expiryDate&&remainingDays(x)>=0&&String(x.expiryDate)<String(b.expiryDate||'')).sort((x,y)=>String(x.expiryDate).localeCompare(String(y.expiryDate)))[0];
@@ -332,7 +332,7 @@
     if(!confirm('Archive batch '+(b.batchNumber||'(no batch number)')+' of '+product.name+'? Its product and batch record will remain linked to stock history for audit, but disappear from Live Inventory.'))return;
     b.status='inactive';b.archivedAt=new Date().toISOString();if(!save())return;closeModal();render();toast('Batch archived. All historical links have been preserved.');
   }
-  function saveSettings(e){e.preventDefault();const f=new FormData(e.target);state.settings.orgName=String(f.get('orgName')).trim()||'My Organisation';state.settings.userName=String(f.get('userName')).trim()||'Administrator';state.settings.lowStockDefault=Number(f.get('lowStockDefault')||10);save();render();toast('Settings saved.')}
+  function saveSettings(e){e.preventDefault();const f=new FormData(e.target);state.settings.orgName=String(f.get('orgName')).trim()||'My Organisation';state.settings.userName=String(f.get('userName')).trim()||'Administrator';state.settings.lowStockDefault=Number(f.get('lowStockDefault')||10);if(!save())return;render();toast('Settings saved.')}
   async function download(name,content,type){
     try{
       const cap=window.Capacitor,fs=window.MedStockFilesystem,share=window.MedStockShare;
