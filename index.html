@@ -594,7 +594,7 @@
   function getNativeLocalNotifications(){const cap=window.Capacitor;if(!cap||typeof cap.getPlatform!=='function'||cap.getPlatform()==='web')return null;return window.MedStockLocalNotifications||cap.Plugins?.LocalNotifications||null}
   function nativeNotificationId(key,used){let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(id===0)id=1;while(used.has(id)){id=id>=2147483646?1:id+1}used.add(id);return id}
   function queueNativeNotificationRefresh(){if(!state.settings.deviceNotificationsEnabled||!getNativeLocalNotifications())return;clearTimeout(nativeNotificationTimer);nativeNotificationTimer=setTimeout(()=>scheduleNativeExpiryNotifications().catch(e=>console.warn('Android reminder scheduling:',e.message)),1800)}
-  async function scheduleNativeExpiryNotifications(){
+  async async function scheduleNativeExpiryNotifications(){
     const plugin=getNativeLocalNotifications();if(!plugin||!state.settings.deviceNotificationsEnabled)return 0;
     const permission=await plugin.checkPermissions();if(permission?.display!=='granted')return 0;
     const now=new Date(),today=dateObj(todayISO()),groups=new Map(),used=new Set();
