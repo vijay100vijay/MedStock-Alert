@@ -97,6 +97,7 @@
     due.filter(x=>x.due.getTime()===today.getTime()).forEach(x=>{if(!already(x.key))result.push({key:x.key,label:x.label,due:x.due,missedStages:[]})});
     const missed=due.filter(x=>x.due<today);
     if(missed.length&&!already('catchup')){const latest=missed.slice().sort((a,b)=>b.due-a.due)[0];result.push({key:'catchup',label:'Missed expiry reminders',due:latest.due,missedStages:missed.map(x=>x.label)})}
+    if(remaining>0&&remaining<=7&&!already('urgent7'))result.push({key:'urgent7',label:'Urgent expiry warning',due:today,missedStages:[]});
     if(remaining===0&&!already('0d'))result.push({key:'0d',label:'Expires today',due:expiry,missedStages:[]});
     if(remaining<0&&!already('expired'))result.push({key:'expired',label:'Expired stock alert',due:expiry,missedStages:[]});
     return result;
@@ -105,7 +106,7 @@
     let created=0;const newlyCreated=[];
     for(const batch of state.batches)for(const stage of getAlertStages(batch)){
       const product=productOf(batch),days=remainingDays(batch);
-      const detail=stage.key==='expired'?'Expired on '+batch.expiryDate+'. Stop issue/dispatch and quarantine or dispose through the approved workflow.':stage.key==='0d'?'Expires today. Review remaining stock before the end of the labelled expiry period.':stage.key==='catchup'?stage.missedStages.join(', ')+' were missed while the app was closed; '+dayLabel(days)+' remain before expiry.':days===0?'Expires today':dayLabel(days)+' remaining';
+      const detail=stage.key==='expired'?'Expired on '+batch.expiryDate+'. Stop issue/dispatch and quarantine or dispose through the approved workflow.':stage.key==='urgent7'?'Only '+dayLabel(days)+' remain. Review urgently and apply FEFO; do not issue on or after expiry.':stage.key==='0d'?'Expires today. Review remaining stock before the end of the labelled expiry period.':stage.key==='catchup'?stage.missedStages.join(', ')+' were missed while the app was closed; '+dayLabel(days)+' remain before expiry.':days===0?'Expires today':dayLabel(days)+' remaining';
       const alert={id:uid(),batchId:batch.id,expiryDate:batch.expiryDate,stage:stage.key,title:stage.label,message:product.name+' · Batch '+(batch.batchNumber||'—')+' · '+Number(batch.currentQty).toLocaleString('en-IN')+' '+(batch.unit||'units')+' · '+detail,createdAt:new Date().toISOString(),scheduledFor:iso(stage.due),status:'new',emailStatus:state.settings.brevoAutoSend?'queued':'not-sent'};
       state.alerts.unshift(alert);newlyCreated.push(alert);created++;
     }
