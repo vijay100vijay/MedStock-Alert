@@ -8,7 +8,8 @@ APP EXPERIENCE
 ANDROID NOTIFICATIONS
 - Added the official Capacitor Local Notifications plugin for native Android reminders.
 - Users can enable device notifications from Settings and grant Android notification permission.
-- The app schedules selected 90/45/30/7/1-day and custom batch expiry reminders for 9:00 AM local device time, plus an expired-stock reminder.
+- The app schedules selected 90/45/30/7/1-day and custom batch expiry reminders, an expiry-day reminder and an expired-stock reminder for 9:00 AM local device time.
+- Added a dedicated white MedStock status-bar notification glyph.
 - Reminders are local to the Android device and can appear while the app is closed after scheduling and permission are granted.
 - Reminders are rescheduled when local inventory is saved or cloud inventory is applied.
 - The app uses inexact scheduling and does not request Android exact-alarm permission. Battery saver / Android power management may delay notifications.
