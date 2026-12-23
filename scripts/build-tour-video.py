@@ -84,10 +84,11 @@ def main():
     clips = []
     page_errors = []
     try:
-        url = f"http://127.0.0.1:{port}/index.html"
-        wait_for_server(url, server)
+        server_health_url = f"http://127.0.0.1:{port}/index.html"
+        url = f"http://medstock-preview.invalid:{port}/index.html"
+        wait_for_server(server_health_url, server)
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+            browser = playwright.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage", "--host-resolver-rules=MAP medstock-preview.invalid 127.0.0.1"])
             context = browser.new_context(viewport={"width": 1365, "height": 768}, device_scale_factor=1, service_workers="block")
             page = context.new_page()
             page.on("pageerror", lambda error: page_errors.append(str(error)))
