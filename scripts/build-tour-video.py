@@ -170,7 +170,7 @@ def main():
     run(["ffmpeg", "-y", "-loglevel", "error", "-fflags", "+genpts", "-f", "concat", "-safe", "0", "-i", concat_file,
          "-vf", "fps=24,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "25",
          "-c:a", "aac", "-b:a", "64k", "-ac", "1", "-ar", "22050", "-movflags", "+faststart", destination])
-    for folder in ('www', 'public'):
+    for folder in ('.', 'www', 'public'):
         asset_dir = os.path.join(os.path.abspath(folder), 'media')
         os.makedirs(asset_dir, exist_ok=True)
         shutil.copy2(destination, os.path.join(asset_dir, 'medstock-app-tour.mp4'))
