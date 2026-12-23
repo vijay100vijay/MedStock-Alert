@@ -32,6 +32,10 @@ if (pkgText) {
   catch (error) { errors.push(`package.json is invalid JSON: ${error.message}`); }
 }
 
+read('scripts/build-native-bridge.js');
+read('scripts/native-bridge-entry.js');
+read('scripts/add-android-resources.js');
+
 const configText = read('capacitor.config.json');
 let config = null;
 if (configText) {
@@ -53,6 +57,9 @@ if (config) {
   }
   if (!config.appName || config.webDir !== 'www') {
     errors.push('Capacitor appName must be set and webDir must be www.');
+  }
+  if (config.plugins?.LocalNotifications?.smallIcon !== 'ic_stat_medstock') {
+    errors.push('Capacitor LocalNotifications must use the generated ic_stat_medstock drawable.');
   }
 }
 
