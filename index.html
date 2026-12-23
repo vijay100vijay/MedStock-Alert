@@ -458,18 +458,29 @@
     XLSX.writeFile(wb,`medstock-live-stock-${todayISO()}.xlsx`);
     toast(`Live stock Excel exported (${rows.length} batch record(s)).`);
   }
+  function parseCsvRows(text){
+    const source=String(text||'').replace(/^\uFEFF/,'');const matrix=[];let row=[],field='',quoted=false;
+    for(let i=0;i<source.length;i++){const ch=source[i];
+      if(quoted){if(ch==='"'&&source[i+1]==='"'){field+='"';i++}else if(ch==='"')quoted=false;else field+=ch;continue}
+      if(ch==='"'&&field===''){quoted=true;continue}
+      if(ch===','){row.push(field);field='';continue}
+      if(ch==='\n'){row.push(field);field='';if(row.some(x=>String(x).trim()!==''))matrix.push(row);row=[];continue}
+      if(ch==='\r')continue;field+=ch;
+    }
+    row.push(field);if(row.some(x=>String(x).trim()!==''))matrix.push(row);if(!matrix.length)throw new Error('CSV file is empty.');
+    const headers=matrix.shift().map((x,i)=>String(x||'').trim().replace(/^\uFEFF/,'' )||'Column '+(i+1));
+    if(headers.length<2)throw new Error('CSV must contain a header row.');
+    return matrix.map(values=>{const item={};headers.forEach((header,i)=>{item[header]=values[i]??''});return item});
+  }
   function importLiveStock(e){
     const file=e.target.files?.[0];
     if(!file)return;
-    if(!window.XLSX){ensureXlsx(()=>importLiveStock(e));return}
+    const isCsv=/\.csv$/i.test(file.name);if(!isCsv&&!window.XLSX){ensureXlsx(()=>importLiveStock(e));return}
     const reader=new FileReader();
     reader.onload=()=>{
       let added=0,updated=0,adjusted=0,skipped=0;
       try{
-        const wb=XLSX.read(reader.result,{type:'array',cellDates:true});
-        const sheet=wb.Sheets['Live Stock']||wb.Sheets[wb.SheetNames[0]];
-        if(!sheet)throw new Error('No worksheet found');
-        const rows=XLSX.utils.sheet_to_json(sheet,{defval:''});
+        let rows;if(isCsv){rows=parseCsvRows(reader.result)}else{const wb=XLSX.read(reader.result,{type:'array',cellDates:true});const sheet=wb.Sheets['Live Stock']||wb.Sheets[wb.SheetNames[0]];if(!sheet)throw new Error('No worksheet found');rows=XLSX.utils.sheet_to_json(sheet,{defval:''})}
         if(!rows.length)throw new Error('No stock rows found');
         if(!confirm(`Import ${rows.length} live-stock row(s) from ${file.name}? Matching batches will be updated, new batches added, and quantity changes recorded in stock history. Batches not included in the file will not be deleted.`))return;
         const seen=new Set();
@@ -538,7 +549,7 @@
       }catch(err){console.error(err);toast('Could not import live stock. Use a MedStock live-stock Excel export or check the required Expiry Date column.');}
       finally{e.target.value=''}
     };
-    reader.readAsArrayBuffer(file);
+    if(isCsv)reader.readAsText(file,'utf-8');else reader.readAsArrayBuffer(file);
   }
   function excelDate(v,role='expiry'){
     if(v===null||v===undefined||v==='')return '';
