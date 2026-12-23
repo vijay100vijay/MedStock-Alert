@@ -1,20 +1,18 @@
 MEDSTOCK ALERT V3.7 – ACCOUNT AND NOTIFICATION SETUP
 
-1) Sign up, log in and log out
-- Go to https://supabase.com/dashboard and create a project.
-- In Project Settings > API, copy the Project URL and publishable key (or anon public key).
-- In MedStock Alert > Settings & backup > Sign up & sign in connection, paste those two PUBLIC values and press Save & test connection.
-- Do not paste the service_role key or database password into the app.
-- The header provides Sign up, Log in and Log out controls. Log out appears after a user has authenticated.
-- Sign-up method: email + password, with name and organisation metadata. Supabase may ask the user to confirm the email.
-- Login method 1: email + password.
-- Login method 2: Continue with Google. To enable it, open Supabase > Authentication > Providers > Google, turn it on, and add the Google OAuth Client ID and Client Secret created in Google Cloud Console. Follow Supabase's Google provider instructions for the authorised redirect/callback URI shown there.
-- In Supabase > Authentication > URL Configuration, add http://localhost:4173 to the allowed Redirect URLs (and add the exact production URL later if the app is hosted elsewhere).
-- Login method 3: email sign-in link. Enter the account email in the Log in form and click “Email me a sign-in link”. This uses Supabase email delivery; configure custom SMTP for reliable use outside testing.
-- Password recovery: enter the account email and click “Forgot password?”. Open the recovery link and set a new password in MedStock.
-- Log out clears the Supabase session from this browser. It does not delete local inventory records.
-- Supabase Auth may require email confirmation. Its default email sender is restricted; configure a custom SMTP provider before using sign-up, magic links or password recovery for real employees.
-- IMPORTANT: this version only authenticates accounts. It does not cloud-sync inventory data or enforce multi-organisation data access. All current inventory remains in this browser on this computer.
+1) Google-only sign-in and sign-out
+
+- MedStock offers Google OAuth as its only application sign-in method.
+- Email/password registration, email/password login, email OTP, magic links and password-reset login have been removed from the app.
+- The MedStock Supabase project URL and publishable key are preconfigured in the application. The browser must use only the publishable/anon public key; never enter a service_role key.
+- In Supabase > Authentication > Providers, enable Google and configure the OAuth Client ID and Client Secret from Google Cloud Console. Add the callback URL shown by Supabase to the authorised redirect URI list in Google Cloud.
+- In Supabase > Authentication > URL Configuration, add the exact hosted HTTPS URL and http://localhost:4173 to the allowed Redirect URLs for web testing.
+- The Android OAuth callback/deep-link flow must be checked on a physical Android device before distribution. The browser website and Android app can have different callback origins.
+- After Google authentication, create an organisation or join with an invitation code in Cloud inventory. Invitees must sign in with Google using the same email address as the invitation.
+- Database checks verify Google provider metadata and organisation membership/roles before cloud inventory is read or changed.
+- The app keeps local-first inventory available on the device; cloud inventory requires Google sign-in and an organisation workspace.
+- If you want email authentication globally disabled at Supabase level, manually turn off the Email provider in Supabase Authentication > Sign In / Providers. App and database checks already reject non-Google use of organisation data.
+- Log out clears the authenticated session and the app's local cloud cache after a sync/backup prompt. Keep a JSON backup before changing accounts.
 
 2) Free manual email / WhatsApp sharing
 - In Settings & backup > Email & WhatsApp notifications, enable each channel and enter the recipients.
@@ -69,22 +67,3 @@ WHATSAPP RULES / LIMITS
 CUSTOM EXPIRY REMINDER DAY
 - In Add product & batch, an optional field “Additional custom reminder days” accepts comma-separated values, e.g. 9, 20. The alert is generated/sent on the selected day offset only. Values must be whole numbers from 1 to 365. The standard 1/7/30/45/90 switches remain available.
 
-
-EMAIL OTP SIGN-IN (V3.8.2)
-
-MedStock Alert now provides a numeric email OTP sign-in option on the Log in screen. This uses Supabase Auth email OTP; it does not use SMS and does not require an SMS provider.
-
-SETUP IN SUPABASE
-1. Open Supabase Dashboard > Authentication > Email Templates.
-2. Open the Magic Link template (or Magic Link / OTP template, depending on dashboard labels).
-3. Ensure the email body contains the numeric token variable: {{ .Token }}. A simple body is: “Your MedStock Alert sign-in code is {{ .Token }}. It expires according to your Supabase OTP settings. Do not share this code.”
-4. If you also want OTP confirmation during sign-up, update the Confirm sign up template to include {{ .Token }} too.
-5. Configure custom SMTP before using OTP for real employees. Supabase's built-in test email service restricts delivery to pre-authorised team addresses and is not intended for production.
-6. In MedStock, connect the Supabase Project URL and publishable/anon public key in Settings & backup.
-7. Open Log in > enter the registered email address > Sign in with email OTP. Enter the six-digit code from the email.
-
-NOTES
-- Supabase email OTP uses signInWithOtp({ email, options: { shouldCreateUser: false } }) and verifyOtp({ email, token, type: 'email' }). A non-existing account is not created by the sign-in OTP flow.
-- Supabase's standard email OTP is six digits. The project enforces resend cooldown and expiry settings; default documentation describes a 60-second resend interval and one-hour expiry.
-- Phone/SMS OTP is not included. Phone OTP requires an SMS provider and can incur charges.
-- Authentication only verifies the user's identity. In this current local prototype, inventory is still stored in browser localStorage; login does not upload, synchronise or isolate stock records across different users or devices. Do not treat this as production multi-company access until cloud inventory sync and Row Level Security are implemented and tested.
