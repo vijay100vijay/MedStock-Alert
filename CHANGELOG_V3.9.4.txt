@@ -1,0 +1,29 @@
+MEDSTOCK ALERT V3.9.4 – IMPROVEMENTS
+
+APP EXPERIENCE
+- Added a playable, chapter-by-chapter app walkthrough with captions, progress, automatic playback controls and optional device voice narration.
+- Added direct access to the learning centre from the header and Settings.
+- Corrected the tour guidance so it explains that cloud sync is available after sign-in and organisation setup.
+
+ANDROID NOTIFICATIONS
+- Added the official Capacitor Local Notifications plugin for native Android reminders.
+- Users can enable device notifications from Settings and grant Android notification permission.
+- The app schedules selected 90/45/30/7/1-day and custom batch expiry reminders for 9:00 AM local device time, plus an expired-stock reminder.
+- Reminders are local to the Android device and can appear while the app is closed after scheduling and permission are granted.
+- Reminders are rescheduled when local inventory is saved or cloud inventory is applied.
+- The app uses inexact scheduling and does not request Android exact-alarm permission. Battery saver / Android power management may delay notifications.
+- Local notifications do not replace server push notifications. They do not receive new cloud changes while the app is closed; open the app to sync updates and refresh scheduled reminders.
+
+BUILD AND QUALITY
+- Added a project preflight script for app mirrors, Capacitor configuration, dependency pins and client-side secret checks.
+- Added an automatic native bridge bundle step for local and CI Android builds.
+- Added an npm audit report to the Android build.
+- Pinned the transitive plist parser to patched version 5.1.2.
+- Upgraded GitHub Actions setup steps to maintained major versions.
+- Versioned and improved the service-worker cache so app navigation refreshes from the network while static assets can remain available offline.
+
+LIMITATIONS / MANUAL VERIFICATION
+- The walkthrough is an in-app animated/chapter player with optional text-to-speech, not a prerecorded MP4 file.
+- Android notifications must be tested on a physical device. Permission, lock-screen display, app-closed delivery and device reboot behavior can vary by Android version and manufacturer.
+- Cloud inventory synchronization and actual email/WhatsApp delivery still need a signed-in organisation, test inventory and provider credentials.
+- Debug APK is for testing, not a signed Google Play release.
