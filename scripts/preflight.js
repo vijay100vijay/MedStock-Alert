@@ -35,6 +35,7 @@ if (pkgText) {
 read('scripts/build-native-bridge.js');
 read('scripts/native-bridge-entry.js');
 read('scripts/add-android-resources.js');
+read('scripts/build-tour-video.py');
 
 const configText = read('capacitor.config.json');
 let config = null;
@@ -45,11 +46,17 @@ if (configText) {
 
 for (const [source, mirror] of [
   ['index.html', 'www/index.html'],
+  ['index.html', 'public/index.html'],
   ['manifest.webmanifest', 'www/manifest.webmanifest'],
+  ['manifest.webmanifest', 'public/manifest.webmanifest'],
   ['service-worker.js', 'www/service-worker.js'],
+  ['service-worker.js', 'public/service-worker.js'],
   ['icon.svg', 'www/icon.svg'],
+  ['icon.svg', 'public/icon.svg'],
   ['native-bridge.js', 'www/native-bridge.js'],
 ]) checkMirror(source, mirror);
+
+read('public/_headers');
 
 if (config) {
   if (!config.appId || !/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(config.appId)) {
@@ -76,6 +83,17 @@ if (pkg) {
 
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
+
+const googleOnlyTokens = ['signInWithPassword','signInWithOtp','auth-signup','auth-magic-link','auth-email-otp','auth-forgot-password','OR CONTINUE WITH EMAIL'];
+for (const token of googleOnlyTokens) {
+  if (appHtml.includes(token)) errors.push(`Legacy email authentication reference remains in the client app: ${token}`);
+}
+if (!/auth\\.signInWithOAuth\\(\\{provider:'google'/.test(appHtml)) {
+  errors.push('Google OAuth sign-in must remain available.');
+}
+if (!/medstock-app-tour\\.mp4/.test(appHtml)) {
+  errors.push('The actual MP4 app tour must be embedded in the application.');
+}
 
 const webFiles = ['www/index.html', 'www/service-worker.js', 'www/manifest.webmanifest'];
 for (const relative of webFiles) {
