@@ -7,6 +7,14 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+if not exist media mkdir media
+if not exist "media\medstock-app-tour.mp4" (
+  echo Downloading the MedStock narrated app tour for offline playback...
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Invoke-WebRequest -Uri 'https://github.com/vijay100vijay/MedStock-Alert/releases/download/medstock-tour-v3.9.5/medstock-app-tour.mp4' -OutFile 'media\medstock-app-tour.mp4' -UseBasicParsing } catch { Write-Host 'Tour download skipped. The app will still run.' }"
+)
+if not exist "media\medstock-app-tour-poster.png" (
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Invoke-WebRequest -Uri 'https://github.com/vijay100vijay/MedStock-Alert/releases/download/medstock-tour-v3.9.5/medstock-app-tour-poster.png' -OutFile 'media\medstock-app-tour-poster.png' -UseBasicParsing } catch { }"
+)
 if not exist node_modules (
   echo Installing MedStock dependencies for the first run...
   call npm install
