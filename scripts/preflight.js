@@ -95,7 +95,7 @@ if (!/medstock-app-tour\\.mp4/.test(appHtml)) {
   errors.push('The actual MP4 app tour must be embedded in the application.');
 }
 
-const webFiles = ['www/index.html', 'www/service-worker.js', 'www/manifest.webmanifest'];
+const webFiles = ['www/index.html', 'www/service-worker.js', 'www/manifest.webmanifest', 'public/index.html', 'public/service-worker.js', 'public/manifest.webmanifest'];
 for (const relative of webFiles) {
   const content = fs.existsSync(path.join(root, relative)) ? fs.readFileSync(path.join(root, relative), 'utf8') : '';
   if (/\bservice_role\b|sb_secret_[A-Za-z0-9_-]+|SUPABASE_SERVICE_ROLE_KEY/i.test(content)) {
