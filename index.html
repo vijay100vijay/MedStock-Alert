@@ -645,9 +645,9 @@
       const custom=[...new Set((Array.isArray(batch.customReminderDays)?batch.customReminderDays:String(batch.customReminderDays||'').split(',')).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=365&&!days.includes(n)))];days.push(...custom);
       const missed=[];
       if(remaining>0){
-        for(const offset of days){const at=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate()-offset,9,0,0,0);if(at>now&&at.getTime()-now.getTime()<=450*86400000)add(at,{name:product.name,batch:batch.batchNumber||'—',stage:dayLabel(offset)+' before expiry',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});else if(at<=now)missed.push(dayLabel(offset))}
+        for(const offset of days){const at=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate()-offset,9,0,0,0);if(at>now&&at.getTime()-now.getTime()<=449*86400000)add(at,{name:product.name,batch:batch.batchNumber||'—',stage:dayLabel(offset)+' before expiry',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});else if(at<=now)missed.push(dayLabel(offset))}
         if(missed.length){missedCount++;}
-        const expiryAt=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate(),9,0,0,0);if(expiryAt>now&&expiryAt.getTime()-now.getTime()<=450*86400000)add(expiryAt,{name:product.name,batch:batch.batchNumber||'—',stage:'expires today',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});
+        const expiryAt=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate(),9,0,0,0);if(expiryAt>now&&expiryAt.getTime()-now.getTime()<=449*86400000)add(expiryAt,{name:product.name,batch:batch.batchNumber||'—',stage:'expires today',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});
       }else{
         // Expired batches get one near-immediate device warning when the app next refreshes reminders.
         const expiredKey='medstock-expired-notified-'+batch.id+'-'+batch.expiryDate;if(localStorage.getItem(expiredKey)!=='done'){const at=new Date(now.getTime()+60000);add(at,{name:product.name,batch:batch.batchNumber||'—',stage:'EXPIRED – stop issue/dispatch',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});expiredKeysToMark.push(expiredKey)}
@@ -660,7 +660,7 @@
     if(previous.length){try{await plugin.cancel({notifications:previous.map(id=>({id:Number(id)}))})}catch(error){console.warn('Could not clear old MedStock reminders:',error.message)}}
     const notifications=selected.map(([date,group])=>{const rows=group.items.slice(0,5).map(x=>x.name+' · '+x.batch+' · '+x.stage).join(' | ');const extra=group.items.length>5?' | +'+(group.items.length-5)+' more batch(es)':'';return {id:nativeNotificationId('medstock-digest-'+date,used),title:'MedStock · '+group.items.length+' batch reminder(s)',body:rows+extra,schedule:{at:group.at,isExactNotification:false},extra:{source:'medstock-alert',date,batchCount:group.items.length}}});
     // One recurring stock-review prompt keeps longer-dated batches from being silently forgotten beyond the rolling schedule window.
-    const dailyId=2147483000;notifications.push({id:dailyId,title:'MedStock · Daily expiry review',body:'Open MedStock Alert to refresh expiry reminders and review the expiry watchlist before issuing stock.',schedule:{on:{hour:9,minute:15}},extra:{source:'medstock-alert',stage:'daily-review'}});
+    const dailyId=2147483000;used.add(dailyId);notifications.push({id:dailyId,title:'MedStock · Daily expiry review',body:'Open MedStock Alert to refresh expiry reminders and review the expiry watchlist before issuing stock.',schedule:{on:{hour:9,minute:15}},extra:{source:'medstock-alert',stage:'daily-review'}});
     await plugin.schedule({notifications});if(catchupKeyToMark)localStorage.setItem(catchupKeyToMark,'done');expiredKeysToMark.forEach(key=>localStorage.setItem(key,'done'));localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,JSON.stringify(notifications.map(n=>n.id)));
     return notifications.length-1;
   }
