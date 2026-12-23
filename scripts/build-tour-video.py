@@ -161,7 +161,7 @@ def main():
     concat_file = os.path.join(TMP, "concat.txt")
     with open(concat_file, "w", encoding="utf-8") as handle:
         for clip in clips:
-            handle.write("file '" + clip.replace("'", "'\\\\''") + "'\\n")
+            handle.write("file '" + clip + "'\n")
     destination = os.path.join(OUT, "medstock-app-tour.mp4")
     run(["ffmpeg", "-y", "-loglevel", "error", "-fflags", "+genpts", "-f", "concat", "-safe", "0", "-i", concat_file,
          "-vf", "fps=8,format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "38",
