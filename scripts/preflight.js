@@ -47,7 +47,7 @@ for (const [source, mirror] of [
 ]) checkMirror(source, mirror);
 
 if (config) {
-  if (!config.appId || !/^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(config.appId)) {
+  if (!config.appId || !/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(config.appId)) {
     errors.push('capacitor.config.json must contain a valid reverse-domain appId.');
   }
   if (!config.appName || config.webDir !== 'www') {
