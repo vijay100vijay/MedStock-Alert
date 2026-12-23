@@ -145,7 +145,7 @@
       const q=discardedSearch.toLowerCase();
       const matches=!q||[p.name,p.manufacturer,d.batchNumber||b?.batchNumber,d.reason,d.warehouse,d.performedBy].join(' ').toLowerCase().includes(q);
       const r=discardedReasonFilter==='all'||d.reason===discardedReasonFilter;
-      const day=String(d.date||'').slice(0,10);
+      const day=localBusinessISO(d.date);
       const from=!discardedFrom||day>=discardedFrom;
       const to=!discardedTo||day<=discardedTo;
       return matches&&r&&from&&to;
