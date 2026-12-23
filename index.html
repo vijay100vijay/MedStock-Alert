@@ -331,8 +331,34 @@
   }
   function ensureXlsx(onReady){if(window.XLSX){onReady();return}if(window._medstockXlsxLoading){const wait=setInterval(()=>{if(window.XLSX){clearInterval(wait);onReady()}},250);setTimeout(()=>clearInterval(wait),20000);return}window._medstockXlsxLoading=true;const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';script.onload=()=>{window._medstockXlsxLoading=false;onReady()};script.onerror=()=>{window._medstockXlsxLoading=false;toast('Excel tools could not load. Connect to the internet and try again.')};document.head.appendChild(script)}
   function backup(){const payload={app:'MedStock Alert',version:1,exportedAt:new Date().toISOString(),data:state};download(`medstock-backup-${todayISO()}.json`,JSON.stringify(payload,null,2),'application/json');toast('Backup downloaded.')}
-  function restoreBackup(e){const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const obj=JSON.parse(reader.result);const data=obj.data||obj;if(!data.products||!data.batches)throw new Error('Invalid backup');if(!confirm('Restore this backup? Current local data will be replaced.'))return;state={...defaultState(),...data};save();render();toast('Backup restored successfully.')}catch(err){toast('Could not restore: invalid backup file.')}finally{e.target.value=''}};reader.readAsText(file)}
-  function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
+  function validateBackupPayload(root){
+    if(!root||typeof root!=='object'||Array.isArray(root))throw new Error('Backup must be a JSON object.');
+    const data=root.data||root;if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('Backup data is missing.');
+    const allowed=['products','batches','movements','discarded','alerts','equipment','settings'];
+    for(const key of Object.keys(data))if(!allowed.includes(key))throw new Error('Unsupported backup section: '+key);
+    for(const key of ['products','batches','movements','discarded','alerts','equipment'])if(data[key]!==undefined&&(!Array.isArray(data[key])||data[key].length>100000))throw new Error('Invalid or oversized '+key+' section.');
+    if(!Array.isArray(data.products)||!Array.isArray(data.batches))throw new Error('Product and batch lists are required.');
+    const badKeys=new Set(['__proto__','prototype','constructor']);
+    const scan=(value,depth=0)=>{if(depth>20)throw new Error('Backup nesting is too deep.');if(!value||typeof value!=='object')return;if(Array.isArray(value)){value.forEach(x=>scan(x,depth+1));return}for(const [key,item] of Object.entries(value)){if(badKeys.has(key))throw new Error('Unsafe backup property.');if(typeof item==='string'&&item.length>20000)throw new Error('An imported text field is too long.');scan(item,depth+1)}};
+    scan(data);
+    const validId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(value);
+    const productIds=new Set();
+    for(const product of data.products){if(!product||typeof product!=='object'||!validId(product.id))throw new Error('Invalid product identifier.');if(typeof product.name!=='string'||!product.name.trim()||product.name.length>160)throw new Error('Every product needs a valid medicine name.');productIds.add(product.id)}
+    const batchIds=new Set();
+    for(const batch of data.batches){if(!batch||typeof batch!=='object'||!validId(batch.id)||!validId(batch.productId)||!productIds.has(batch.productId))throw new Error('A batch contains an invalid product link.');if(!String(batch.batchNumber||'').trim()||String(batch.batchNumber).length>80)throw new Error('Every batch needs a valid batch number.');if(!/^\d{4}-\d{2}-\d{2}$/.test(String(batch.expiryDate||'')))throw new Error('A batch has an invalid expiry date.');batchIds.add(batch.id)}
+    for(const key of ['movements','discarded','alerts'])for(const row of data[key]||[]){if(row.id&&!validId(row.id))throw new Error('Invalid transaction identifier.');if(row.batchId&&!validId(row.batchId))throw new Error('Invalid batch reference in history.');if(row.productId&&!validId(row.productId))throw new Error('Invalid product reference in history.');}
+    if(data.settings!==undefined&&(!data.settings||typeof data.settings!=='object'||Array.isArray(data.settings)))throw new Error('Settings section must be an object.');
+    return data;
+  }
+  function restoreBackup(e){
+    const file=e.target.files?.[0];if(!file)return;
+    if(file.size>25*1024*1024){toast('Backup exceeds the 25 MB safety limit.');e.target.value='';return}
+    const reader=new FileReader();
+    reader.onload=()=>{try{const data=validateBackupPayload(JSON.parse(reader.result));if(!confirm('Restore this validated backup? Current local data will be replaced. Download a separate backup first.'))return;const base=defaultState();state={...base,...data,settings:{...base.settings,...(data.settings||{})},products:data.products,batches:data.batches,movements:Array.isArray(data.movements)?data.movements:[],discarded:Array.isArray(data.discarded)?data.discarded:[],alerts:Array.isArray(data.alerts)?data.alerts:[],equipment:Array.isArray(data.equipment)?data.equipment:[]};save();render();toast('Backup validated and restored.')}
+      catch(error){console.error('Backup rejected:',error);toast('Backup rejected for safety: '+(error.message||'invalid file'))}
+      finally{e.target.value=''}
+    };reader.readAsText(file);
+  }function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
   function exportCSV(){const rows=[['Product','Category','Manufacturer','Batch','MFG Date','Expiry Date','Current Quantity','Unit','Purchase Price','Supplier','Warehouse','Status']];for(const b of state.batches){const p=productOf(b);rows.push([p.name,p.category,p.manufacturer,b.batchNumber,b.mfgDate,b.expiryDate,b.currentQty,b.unit,b.purchasePrice,b.supplier,b.warehouse,expiryStatus(b).label])}download(`medstock-inventory-${todayISO()}.csv`,rows.map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');toast('Inventory CSV exported.')}
   function exportMovements(){const rows=[['Date','Product','Batch','Type','Quantity','Before','After','Reason','Employee','Warehouse','Reference']];for(const m of state.movements){const b=state.batches.find(x=>x.id===m.batchId),p=b?productOf(b):state.products.find(x=>x.id===m.productId)||{};rows.push([m.date,p.name,b?.batchNumber,m.type,m.quantity,m.before,m.after,m.reason,m.performedBy,m.warehouse,m.reference])}download(`medstock-movements-${todayISO()}.csv`,rows.map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');toast('Movement history exported.')}
   function exportExcel(){if(!window.XLSX){toast('Excel tools are unavailable offline. Saving the inventory as CSV instead.');exportCSV();return}const wb=XLSX.utils.book_new();const add=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Note:'No records'}]),name);add('Products',state.products);add('Batches',state.batches.map(b=>({...b,productName:productOf(b).name,manufacturer:productOf(b).manufacturer||''})));add('Stock Movements',state.movements);add('Discarded History',state.discarded);add('Alerts',state.alerts);add('Equipment Care',state.equipment);add('Settings',[state.settings]);XLSX.writeFile(wb,`medstock-data-${todayISO()}.xlsx`);toast('Excel workbook exported.')}
