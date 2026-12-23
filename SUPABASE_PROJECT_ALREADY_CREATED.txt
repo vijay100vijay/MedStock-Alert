@@ -29,7 +29,7 @@ B. Supabase Dashboard > Database > Vault: add the same value under the name meds
 C. Run SCHEDULE_CLOUD_NOTIFICATIONS.sql once in SQL Editor.
 C. Add BREVO_API_KEY and BREVO_SENDER_EMAIL when your Brevo sender is verified.
 D. Add WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID after Meta setup and template approvals. WHATSAPP_GRAPH_VERSION may remain v26.0.
-E. In MedStock, sign up, create your organisation, then configure recipients and reminder settings.
-F. Configure Supabase Auth > SMTP and OTP email template before external staff rely on OTP.
+E. In MedStock, continue with Google, create your organisation, then configure recipients and reminder settings.
+F. Verify Google OAuth Client ID/Secret and Supabase redirect URLs. MedStock account login is Google-only. Email notification delivery is a separate provider feature.
 
 Do not enable email or WhatsApp delivery until provider secrets, sender approvals, recipient addresses and WhatsApp opt-in have been checked with one test recipient.
