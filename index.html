@@ -519,7 +519,7 @@
           const batchNumber=String(val(raw,'Batch Number','batchNumber','batch')||'').trim();
           const mfgDate=excelDate(val(raw,'MFG Date','mfgDate'),'start');
           if(!productName||productName==='Unnamed item'||!manufacturer||!form||!batchNumber||!isSaneInventoryDate(expiry,mfgDate)){skipped++;continue}
-          const sourceProductId=String(val(raw,'Product ID','productId')||'');
+          const rawProductId=String(val(raw,'Product ID','productId')||'');const sourceProductId=/^[A-Za-z0-9_-]{1,80}$/.test(rawProductId)?rawProductId:'';
           let product=sourceProductId?state.products.find(p=>p.id===sourceProductId):null;
           if(!product&&productName!=='Unnamed item')product=state.products.find(p=>String(p.name||'').toLowerCase()===productName.toLowerCase()&&String(p.manufacturer||'').toLowerCase()===manufacturer.toLowerCase());
           if(!product){
@@ -534,7 +534,7 @@
             if(val(raw,'Generic Name','generic'))product.generic=String(val(raw,'Generic Name','generic'));
             if(val(raw,'Form / Model','form'))product.form=String(val(raw,'Form / Model','form'));
           }
-          const sourceBatchId=String(val(raw,'Batch ID','id')||'');
+          const rawBatchId=String(val(raw,'Batch ID','id')||''),sourceBatchId=/^[A-Za-z0-9_-]{1,80}$/.test(rawBatchId)?rawBatchId:'';
           const rowKey=sourceBatchId?`id:${sourceBatchId}`:`${product.id}|${batchNumber}|${expiry}`;
           if(seen.has(rowKey)){skipped++;continue}
           seen.add(rowKey);
