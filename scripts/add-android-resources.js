@@ -25,7 +25,35 @@ function main() {
   }
   fs.mkdirSync(drawableDir, { recursive: true });
   fs.writeFileSync(iconFile, vector, 'utf8');
-  console.log('MedStock Android notification icon created.');
+
+  const appMain = path.join(projectRoot, 'android', 'app', 'src', 'main');
+  const manifestPath = path.join(appMain, 'AndroidManifest.xml');
+  let manifest = fs.readFileSync(manifestPath, 'utf8');
+  const deepLinkFilter = `
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="@string/custom_url_scheme" />
+        </intent-filter>`;
+  if (!manifest.includes('android:scheme="@string/custom_url_scheme"')) {
+    const activityEnd = manifest.indexOf('</activity>');
+    if (activityEnd < 0) throw new Error('Could not find Android MainActivity for OAuth deep-link registration.');
+    manifest = manifest.slice(0, activityEnd) + deepLinkFilter + '\\n' + manifest.slice(activityEnd);
+    fs.writeFileSync(manifestPath, manifest, 'utf8');
+  }
+
+  const valuesDir = path.join(appMain, 'res', 'values');
+  const stringsPath = path.join(valuesDir, 'strings.xml');
+  fs.mkdirSync(valuesDir, { recursive: true });
+  let strings = fs.existsSync(stringsPath) ? fs.readFileSync(stringsPath, 'utf8') : '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n';
+  if (/<string name="custom_url_scheme">[^<]*<\\/string>/.test(strings)) {
+    strings = strings.replace(/<string name="custom_url_scheme">[^<]*<\\/string>/, '<string name="custom_url_scheme">com.medstock.alert</string>');
+  } else {
+    strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert</string>\\n</resources>');
+  }
+  fs.writeFileSync(stringsPath, strings, 'utf8');
+  console.log('MedStock Android notification icon and Google OAuth deep link configured.');
 }
 
 try {
