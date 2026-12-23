@@ -52,6 +52,9 @@ jobs:
       - name: Sync web app to Android
         run: npx cap sync android
 
+      - name: Add MedStock notification icon
+        run: node scripts/add-android-resources.js
+
       - name: Build debug APK
         run: |
           cd android
