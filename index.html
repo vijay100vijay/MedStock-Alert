@@ -433,12 +433,16 @@
           if(!expiry){skipped++;continue}
           const productName=String(val(raw,'Product Name','productName','Product','name')||'Unnamed item').trim();
           const manufacturer=String(val(raw,'Manufacturer','manufacturer')||'').trim();
+          const form=String(val(raw,'Form / Model','form')||'').trim();
+          const batchNumber=String(val(raw,'Batch Number','batchNumber','batch')||'').trim();
+          const mfgDate=excelDate(val(raw,'MFG Date','mfgDate'),'start');
+          if(!productName||productName==='Unnamed item'||!manufacturer||!form||!batchNumber||!isSaneInventoryDate(expiry,mfgDate)){skipped++;continue}
           const sourceProductId=String(val(raw,'Product ID','productId')||'');
           let product=sourceProductId?state.products.find(p=>p.id===sourceProductId):null;
           if(!product&&productName!=='Unnamed item')product=state.products.find(p=>String(p.name||'').toLowerCase()===productName.toLowerCase()&&String(p.manufacturer||'').toLowerCase()===manufacturer.toLowerCase());
           if(!product){
             const requestedId=sourceProductId&&!state.products.some(p=>p.id===sourceProductId)?sourceProductId:uid();
-            product={id:requestedId,name:productName,category:String(val(raw,'Category','category')||'Other'),manufacturer,brand:String(val(raw,'Brand','brand')||''),generic:String(val(raw,'Generic Name','generic')||''),form:String(val(raw,'Form / Model','form')||''),createdAt:new Date().toISOString()};
+            product={id:requestedId,name:productName,category:String(val(raw,'Category','category')||'Other'),manufacturer,brand:String(val(raw,'Brand','brand')||''),generic:String(val(raw,'Generic Name','generic')||''),form,createdAt:new Date().toISOString()};
             state.products.push(product);
           }else{
             product.name=productName||product.name;
@@ -448,13 +452,12 @@
             if(val(raw,'Generic Name','generic'))product.generic=String(val(raw,'Generic Name','generic'));
             if(val(raw,'Form / Model','form'))product.form=String(val(raw,'Form / Model','form'));
           }
-          const batchNumber=String(val(raw,'Batch Number','batchNumber','batch')||'').trim();
           const sourceBatchId=String(val(raw,'Batch ID','id')||'');
           const rowKey=sourceBatchId?`id:${sourceBatchId}`:`${product.id}|${batchNumber}|${expiry}`;
           if(seen.has(rowKey)){skipped++;continue}
           seen.add(rowKey);
           let batch=sourceBatchId?state.batches.find(b=>b.id===sourceBatchId):null;
-          if(!batch&&batchNumber)batch=state.batches.find(b=>b.productId===product.id&&String(b.batchNumber||'').toLowerCase()===batchNumber.toLowerCase()&&String(b.expiryDate||'')===expiry);
+          if(!batch&&batchNumber){const sameLot=state.batches.filter(b=>b.productId===product.id&&String(b.batchNumber||'').trim().toLowerCase()===batchNumber.toLowerCase());batch=sameLot.find(b=>String(b.expiryDate||'')===expiry)||null;if(!batch&&sameLot.length){skipped++;continue}}
           const desiredQty=num(val(raw,'Current Quantity','currentQty','Available Quantity','quantity'));
           if(desiredQty<0){skipped++;continue}
           const prefs={
@@ -464,7 +467,7 @@
             '45d':bool(val(raw,'Reminder 45 Days','reminder45d'),true),
             '90d':bool(val(raw,'Reminder 90 Days','reminder90d'),true)
           };
-          const fields={batchNumber,serialNumber:String(val(raw,'Serial Number','serialNumber')||''),mfgDate:excelDate(val(raw,'MFG Date','mfgDate'),'start'),expiryDate:expiry,unit:String(val(raw,'Unit','unit')||'units'),purchasePrice:num(val(raw,'Purchase Price','purchasePrice')),minStock:num(val(raw,'Minimum Stock','minStock')),supplier:String(val(raw,'Supplier','supplier')||''),warehouse:String(val(raw,'Warehouse','warehouse')||'Main store'),status:String(val(raw,'Batch Status','status')||'active'),warrantyExpiry:excelDate(val(raw,'Warranty Expiry','warrantyExpiry')),calibrationDue:excelDate(val(raw,'Calibration Due','calibrationDue')),maintenanceDue:excelDate(val(raw,'Maintenance Due','maintenanceDue')),notes:String(val(raw,'Notes','notes')||''),reminderSettings:prefs};
+          const fields={batchNumber,serialNumber:String(val(raw,'Serial Number','serialNumber')||''),mfgDate,expiryDate:expiry,unit:String(val(raw,'Unit','unit')||'units'),purchasePrice:num(val(raw,'Purchase Price','purchasePrice')),minStock:num(val(raw,'Minimum Stock','minStock')),supplier:String(val(raw,'Supplier','supplier')||''),warehouse:String(val(raw,'Warehouse','warehouse')||'Main store'),status:String(val(raw,'Batch Status','status')||'active'),warrantyExpiry:excelDate(val(raw,'Warranty Expiry','warrantyExpiry')),calibrationDue:excelDate(val(raw,'Calibration Due','calibrationDue')),maintenanceDue:excelDate(val(raw,'Maintenance Due','maintenanceDue')),notes:String(val(raw,'Notes','notes')||''),reminderSettings:prefs};
           if(batch){
             const before=num(batch.currentQty);
             batch.productId=product.id;
