@@ -1,6 +1,6 @@
 {
   "name": "medstock-alert",
-  "version": "3.9.3",
+  "version": "3.9.4",
   "private": true,
   "description": "MedStock Alert business inventory and batch expiry tracker",
   "scripts": {
@@ -16,5 +16,8 @@
   },
   "devDependencies": {
     "@capacitor/cli": "9.2.1"
+  },
+  "overrides": {
+    "plist": "^5.1.2"
   }
 }
