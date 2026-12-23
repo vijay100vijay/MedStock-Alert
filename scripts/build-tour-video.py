@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate the MedStock Alert narrated app-tour MP4 for the release asset."""
 import os
+import shutil
 import subprocess
 import tempfile
 from PIL import Image, ImageDraw, ImageFont
@@ -143,19 +144,22 @@ def main():
         kicker, title, subtitle, rows, narration = scene
         image = draw_scene(index, kicker, title, subtitle, rows)
         image_path = os.path.join(TMP, f"scene_{index:02d}.png")
+        if index == 1:
+            poster_path = os.path.join(OUT, 'medstock-app-tour-poster.png')
+            image.resize((1280, 720), Image.Resampling.LANCZOS).save(poster_path, optimize=True)
         audio_path = os.path.join(TMP, f"audio_{index:02d}.wav")
         clip_path = os.path.join(TMP, f"clip_{index:02d}.mp4")
-        image.save(image_path, optimize=True)
+        image.resize((1280, 720), Image.Resampling.LANCZOS).save(image_path, optimize=True)
         run(["espeak", "-v", "en-us+f3", "-s", "148", "-p", "48", "-a", "170", "-w", audio_path, narration])
         duration = float(subprocess.check_output([
             "ffprobe", "-v", "error", "-show_entries", "format=duration",
             "-of", "default=noprint_wrappers=1:nokey=1", audio_path
         ]).decode().strip())
         run([
-            "ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", "8", "-i", image_path,
-            "-i", audio_path, "-t", str(duration), "-vf", "scale=640:360:flags=fast_bilinear,fps=8,format=yuv420p",
-            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "38", "-threads", "2",
-            "-c:a", "aac", "-b:a", "24k", "-ac", "1", "-shortest", "-movflags", "+faststart", clip_path
+            "ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", "24", "-i", image_path,
+            "-i", audio_path, "-t", str(duration), "-vf", "scale=1280:720:flags=lanczos,fps=24,format=yuv420p",
+            "-c:v", "libx264", "-preset", "medium", "-crf", "25", "-threads", "2",
+            "-c:a", "aac", "-b:a", "64k", "-ac", "1", "-shortest", "-movflags", "+faststart", clip_path
         ])
         clips.append(clip_path)
     concat_file = os.path.join(TMP, "concat.txt")
@@ -164,8 +168,14 @@ def main():
             handle.write("file '" + clip + "'\n")
     destination = os.path.join(OUT, "medstock-app-tour.mp4")
     run(["ffmpeg", "-y", "-loglevel", "error", "-fflags", "+genpts", "-f", "concat", "-safe", "0", "-i", concat_file,
-         "-vf", "fps=8,format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "38",
-         "-c:a", "aac", "-b:a", "24k", "-ac", "1", "-ar", "22050", "-movflags", "+faststart", destination])
+         "-vf", "fps=24,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "25",
+         "-c:a", "aac", "-b:a", "64k", "-ac", "1", "-ar", "22050", "-movflags", "+faststart", destination])
+    for folder in ('www', 'public'):
+        asset_dir = os.path.join(os.path.abspath(folder), 'media')
+        os.makedirs(asset_dir, exist_ok=True)
+        shutil.copy2(destination, os.path.join(asset_dir, 'medstock-app-tour.mp4'))
+        shutil.copy2(poster_path, os.path.join(asset_dir, 'medstock-app-tour-poster.png'))
+        print(f"Bundled the narrated app tour into {asset_dir}.")
     print(f"Created {destination} ({os.path.getsize(destination)} bytes).")
 
 if __name__ == "__main__":
