@@ -91,9 +91,11 @@ def main():
             context = browser.new_context(viewport={"width": 1365, "height": 768}, device_scale_factor=1, service_workers="block")
             page = context.new_page()
             page.on("pageerror", lambda error: page_errors.append(str(error)))
+            page.add_init_script("localStorage.setItem('medstock-auth-public-config-v1', JSON.stringify({url:'https://xvsagsfuejuzfkkysdgv.supabase.co',anonKey:'sb_publishable_tour_preview'}));")
             page.goto(url, wait_until="domcontentloaded", timeout=60000)
             page.locator(".main").wait_for(state="visible", timeout=30000)
-            page.wait_for_timeout(900)
+            page.locator(".main h1").wait_for(state="visible", timeout=30000)
+            page.wait_for_timeout(1200)
 
             # The tour uses only clearly labelled sample records in a fresh browser context.
             seed = page.locator('[data-action="seed"]').first
