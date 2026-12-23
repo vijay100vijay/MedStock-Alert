@@ -47,8 +47,8 @@ function main() {
   const stringsPath = path.join(valuesDir, 'strings.xml');
   fs.mkdirSync(valuesDir, { recursive: true });
   let strings = fs.existsSync(stringsPath) ? fs.readFileSync(stringsPath, 'utf8') : '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n';
-  if (/<string name="custom_url_scheme">[^<]*<\\/string>/.test(strings)) {
-    strings = strings.replace(/<string name="custom_url_scheme">[^<]*<\\/string>/, '<string name="custom_url_scheme">com.medstock.alert</string>');
+  if (/<string name="custom_url_scheme">[^<]*<\/string>/.test(strings)) {
+    strings = strings.replace(/<string name="custom_url_scheme">[^<]*<\/string>/, '<string name="custom_url_scheme">com.medstock.alert</string>');
   } else {
     strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert</string>\\n</resources>');
   }
