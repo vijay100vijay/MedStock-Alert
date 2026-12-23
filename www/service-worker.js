@@ -1,5 +1,5 @@
-const CACHE='medstock-alert-v2';
-const FILES=['./','./index.html','./manifest.webmanifest','./icon.svg'];
+const CACHE='medstock-alert-v3';
+const FILES=['./','./index.html','./manifest.webmanifest','./icon.svg','./native-bridge.js'];
 
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)));
