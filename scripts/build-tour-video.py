@@ -131,7 +131,10 @@ def draw_scene(index, kicker, title, subtitle, rows):
     return image
 
 def run(command):
-    subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    completed = subprocess.run(command, text=True, capture_output=True)
+    if completed.returncode:
+        detail = (completed.stderr or completed.stdout or "Unknown command failure").strip()
+        raise RuntimeError("Command failed: " + " ".join(command) + "\n" + detail[-5000:])
 
 def main():
     os.makedirs(OUT, exist_ok=True)
@@ -160,8 +163,9 @@ def main():
         for clip in clips:
             handle.write("file '" + clip.replace("'", "'\\\\''") + "'\\n")
     destination = os.path.join(OUT, "medstock-app-tour.mp4")
-    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", concat_file,
-         "-c", "copy", "-movflags", "+faststart", destination])
+    run(["ffmpeg", "-y", "-loglevel", "error", "-fflags", "+genpts", "-f", "concat", "-safe", "0", "-i", concat_file,
+         "-vf", "fps=8,format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "38",
+         "-c:a", "aac", "-b:a", "24k", "-ac", "1", "-ar", "22050", "-movflags", "+faststart", destination])
     print(f"Created {destination} ({os.path.getsize(destination)} bytes).")
 
 if __name__ == "__main__":
