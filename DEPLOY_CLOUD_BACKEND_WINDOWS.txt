@@ -6,7 +6,7 @@ PART A – CREATE / CONNECT SUPABASE
 1. Existing project: MedStock-Alert (ref xvsagsfuejuzfkkysdgv).
 2. Project URL and publishable key are preconfigured in V3.9.2. The publishable key is safe for the browser only with RLS enabled.
 3. Region reported by Supabase: eu-west-1 (Ireland), not Mumbai. Region cannot be changed in place.
-4. Start MedStock and open Settings & backup > Sign up & sign in connection. The values are prefilled; click Save & test connection.
+4. Start MedStock. The MedStock Supabase project is preconfigured; use Continue with Google. Email login is no longer supported.
 
 PART B – CREATE THE CLOUD DATABASE / SECURITY
 1. In Supabase Dashboard, open SQL Editor > New query.
@@ -19,8 +19,7 @@ PART B – CREATE THE CLOUD DATABASE / SECURITY
    inventory_manager can update stock; owner/admin can manage invites and notification settings.
 
 PART C – CREATE THE ORGANISATION AND SYNC
-1. In MedStock, click Sign up or Log in. For new external users configure Supabase custom SMTP
-   so confirmation email and email OTP can be delivered beyond project team addresses.
+1. In MedStock, click Continue with Google. Enable the Google provider and confirm the exact Supabase redirect URL in Google Cloud. The app and database reject email-only logins.
 2. Open Settings & backup > Cloud inventory & organisation workspace.
 3. Enter your company/pharmacy name and click Create organisation.
 4. The current browser inventory is uploaded as the first cloud snapshot. If cloud data already
@@ -65,13 +64,13 @@ PART E – CONFIGURE APP NOTIFICATION RULES
    attachment containing all batch stock, pending/reviewed alerts, movements, discard detail and
    equipment dates. Exact-day expiry alerts send only at enabled reminder thresholds.
 
-PART F – AUTH EMAIL OTP
-1. Supabase Authentication > Email Templates > Magic Link / OTP.
-2. Make sure the template displays {{ .Token }} (six-digit code), not just a magic link.
-3. Configure custom SMTP in Authentication > SMTP Settings for normal external staff users.
-4. Add each app URL to Authentication > URL Configuration > Redirect URLs.
-5. For Google login, enable Google provider and complete OAuth credentials and redirect URI setup.
-
+PART F – GOOGLE OAUTH ONLY
+1. Supabase Authentication > Sign In / Providers > Google.
+2. Enable Google and enter the OAuth Client ID and Client Secret from Google Cloud Console.
+3. Add the Supabase callback URL shown by the Google provider settings to Google Cloud's authorised redirect URI list.
+4. Supabase Authentication > URL Configuration: add the hosted HTTPS URL and http://localhost:4173 for web testing.
+5. Test the Google sign-in flow on the hosted web app. Test Android separately on a physical device because its OAuth callback/deep-link flow differs from the website.
+6. If you want Email provider globally disabled, turn it off manually in Supabase Authentication > Sign In / Providers > Email. MedStock app and database checks already reject non-Google organisation access.
 PART G – ANDROID PACKAGE
 The existing app is an HTML/JavaScript PWA with a local Node server. The cloud version can be
 hosted as a web app and wrapped with Capacitor, but the desktop-only local server API routes must
