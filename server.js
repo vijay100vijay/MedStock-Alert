@@ -13,9 +13,11 @@ const whatsappSchedulerFile = path.join(appDataDir, 'whatsapp-scheduler-state.js
 const recentSends = [];
 let schedulerBusy = false;
 
+const SECURITY_HEADERS = {'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Cross-Origin-Opener-Policy':'same-origin-allow-popups'};
+
 function json(res, status, data) {
   const body = JSON.stringify(data);
-  res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+  res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...SECURITY_HEADERS});
   res.end(body);
 }
 function localRequestAllowed(req) {
@@ -529,7 +531,7 @@ http.createServer(async(req,res)=>{
   const file=path.resolve(root,'.'+pathname);
   if(!file.startsWith(root+path.sep)&&file!==path.join(root,'index.html')){res.writeHead(403);return res.end('Forbidden');}
   if(path.basename(file).startsWith('.')||file===whatsappConfigFile||file===brevoConfigFile||file===whatsappSnapshotFile||file===whatsappSchedulerFile){res.writeHead(403);return res.end('Forbidden');}
-  fs.readFile(file,(err,data)=>{if(err){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('File not found');}res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});res.end(data);});
+  fs.readFile(file,(err,data)=>{if(err){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('File not found');}res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache',...SECURITY_HEADERS});res.end(data);});
 }).listen(port,'127.0.0.1',()=>{
   console.log(`MedStock Alert is running at http://localhost:${port}`);
   console.log('Brevo and WhatsApp credentials are stored in your Windows user app-data folder outside this project.');
