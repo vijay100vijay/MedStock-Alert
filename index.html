@@ -506,7 +506,7 @@
     const isCsv=/\.csv$/i.test(file.name);if(!isCsv&&!window.XLSX){ensureXlsx(()=>importLiveStock(e));return}
     const reader=new FileReader();
     reader.onload=()=>{
-      let added=0,updated=0,adjusted=0,skipped=0;
+      let added=0,updated=0,adjusted=0,skipped=0;const previousState=JSON.parse(JSON.stringify(state));
       try{
         let rows;if(isCsv){rows=parseCsvRows(reader.result)}else{const wb=XLSX.read(reader.result,{type:'array',cellDates:true});const sheet=wb.Sheets['Live Stock']||wb.Sheets[wb.SheetNames[0]];if(!sheet)throw new Error('No worksheet found');rows=XLSX.utils.sheet_to_json(sheet,{defval:''})}
         if(!rows.length)throw new Error('No stock rows found');
@@ -527,6 +527,7 @@
           if(!productName||productName==='Unnamed item'||!manufacturer||!form||!batchNumber||!isSaneInventoryDate(expiry,mfgDate)){skipped++;continue}
           const rawProductId=String(val(raw,'Product ID','productId')||'');const sourceProductId=/^[A-Za-z0-9_-]{1,80}$/.test(rawProductId)?rawProductId:'';
           let product=sourceProductId?state.products.find(p=>p.id===sourceProductId):null;
+          if(product&&(String(product.name||'').toLowerCase()!==productName.toLowerCase()||String(product.manufacturer||'').toLowerCase()!==manufacturer.toLowerCase()||String(product.form||'').toLowerCase()!==form.toLowerCase())){skipped++;continue}
           if(!product&&productName!=='Unnamed item')product=state.products.find(p=>String(p.name||'').toLowerCase()===productName.toLowerCase()&&String(p.manufacturer||'').toLowerCase()===manufacturer.toLowerCase()&&String(p.form||'').toLowerCase()===form.toLowerCase());
           if(!product){
             const requestedId=sourceProductId&&!state.products.some(p=>p.id===sourceProductId)?sourceProductId:uid();
@@ -545,6 +546,7 @@
           if(seen.has(rowKey)){skipped++;continue}
           seen.add(rowKey);
           let batch=sourceBatchId?state.batches.find(b=>b.id===sourceBatchId):null;
+          if(batch&&(batch.productId!==product.id||String(batch.batchNumber||'').trim().toLowerCase()!==batchNumber.toLowerCase()||String(batch.expiryDate||'')!==expiry)){skipped++;continue}
           if(!batch&&batchNumber){const sameLot=state.batches.filter(b=>b.productId===product.id&&String(b.batchNumber||'').trim().toLowerCase()===batchNumber.toLowerCase());batch=sameLot.find(b=>String(b.expiryDate||'')===expiry)||null;if(!batch&&sameLot.length){skipped++;continue}}
           const desiredQty=num(val(raw,'Current Quantity','currentQty','Available Quantity','quantity'));
           if(desiredQty<0){skipped++;continue}
@@ -574,7 +576,7 @@
         }
         save();render();
         toast(`Live stock import complete: ${added} added, ${updated} updated, ${adjusted} quantity adjustment(s), ${skipped} skipped.`);
-      }catch(err){console.error(err);toast('Could not import live stock. Use a MedStock live-stock Excel export or check the required Expiry Date column.');}
+      }catch(err){state=previousState;console.error(err);toast('Live-stock import stopped and previous inventory was restored: '+(err.message||'invalid file'));}
       finally{e.target.value=''}
     };
     if(isCsv)reader.readAsText(file,'utf-8');else reader.readAsArrayBuffer(file);
