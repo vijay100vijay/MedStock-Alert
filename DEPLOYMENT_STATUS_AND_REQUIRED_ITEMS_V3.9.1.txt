@@ -1,0 +1,38 @@
+MEDSTOCK ALERT V3.9.1 – WHAT WAS COMPLETED LOCALLY AND WHAT STILL NEEDS ACCOUNT ACCESS
+
+WORK COMPLETED IN THIS PACKAGE BY THE DEVELOPER
+- Reviewed the cloud SQL migration and confirmed all seven application tables have RLS enabled in the migration file.
+- Reviewed the organisation membership, role and inventory snapshot RPC policies statically.
+- Reviewed the Edge Function authentication, secret handling, Brevo email sender name, WhatsApp template calls and delivery ledger.
+- Corrected timezone-based reporting for local stock movements, disposals and read/review dates.
+- Added pending and reviewed cloud notification records to the daily full report.
+- Added same-day recovery for a missed daily report run and compare-and-set retry claiming to reduce duplicate concurrent retries.
+- Pinned the Edge Function Supabase JS dependency to 2.121.0.
+- Added `npm run preflight` static validation script.
+- Ran the application JavaScript syntax check, Node server syntax check, server HTTP root smoke test, scheduler TypeScript check with Deno/Supabase declarations, and package/static integrity checks.
+
+NOT LIVE-DEPLOYED
+The ChatGPT Supabase connection currently lists the user's organisation but zero Supabase projects. This is separate from entering a Supabase URL/publishable key into the MedStock app. The app may connect from the user's browser while the Supabase management connection still has no project access.
+
+REQUIRED FROM THE USER (DO NOT SEND SECRETS IN CHAT)
+1. Make the actual MedStock Supabase project visible to the connected Supabase management account, or provide the non-secret Project Reference and authorise the Supabase project connection. Then the database and function can be inspected/deployed.
+2. Confirm that the SQL migration has been applied to the correct project, or allow it to be applied after project identity is confirmed. Back up production data first.
+3. In Supabase Edge Function Secrets, add:
+   - CRON_SECRET (a newly generated long random secret)
+   - BREVO_API_KEY
+   - BREVO_SENDER_EMAIL (must be verified in Brevo)
+   - WHATSAPP_ACCESS_TOKEN
+   - WHATSAPP_PHONE_NUMBER_ID
+   - WHATSAPP_GRAPH_VERSION=v26.0
+4. Complete Meta WhatsApp Business setup: approved MedStock Alert display name, opted-in recipients, approved Utility expiry template and approved document-header daily report template. Meta controls final display-name approval.
+5. Configure Supabase SMTP and Auth email template with {{ .Token }} for email OTP and permitted redirect URLs.
+6. Supply a verified HTTPS hosting domain / GitHub project permission if the user wants app hosting and the Android workflow launched.
+7. Test with one consenting email recipient and one consenting WhatsApp recipient before enabling organisation-wide notifications.
+
+CRON/Vault
+SCHEDULE_CLOUD_NOTIFICATIONS.sql contains placeholders and must only be edited/run after the correct project is selected. The Secret API key and CRON_SECRET must be stored in Supabase Vault/Edge Function Secrets and never committed to Git or entered into browser local storage.
+
+LIMITATIONS
+- The inventory is currently a versioned JSONB snapshot (8 MB maximum) per organisation, not high-scale row-level collaborative editing.
+- Real provider delivery and live RLS cannot be verified without the user's project and credentials.
+- A debug APK workflow is included, but no APK is generated in this source package. A signed release APK/AAB requires Android signing and release configuration.

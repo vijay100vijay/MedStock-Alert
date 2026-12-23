@@ -1,0 +1,101 @@
+MEDSTOCK ALERT – CLOUD BACKEND SETUP (WINDOWS 10 BEGINNER GUIDE)
+
+This package is connected to the already-created MedStock-Alert Supabase project. The initial database schema and scheduler Edge Function are deployed. This guide covers the remaining scheduler secret, Brevo/Meta provider credentials and end-to-end tests.
+
+PART A – CREATE / CONNECT SUPABASE
+1. Existing project: MedStock-Alert (ref xvsagsfuejuzfkkysdgv).
+2. Project URL and publishable key are preconfigured in V3.9.2. The publishable key is safe for the browser only with RLS enabled.
+3. Region reported by Supabase: eu-west-1 (Ireland), not Mumbai. Region cannot be changed in place.
+4. Start MedStock and open Settings & backup > Sign up & sign in connection. The values are prefilled; click Save & test connection.
+
+PART B – CREATE THE CLOUD DATABASE / SECURITY
+1. In Supabase Dashboard, open SQL Editor > New query.
+2. The initial schema migration has already been applied. Do not run it again unless deliberately resetting/reconciling the database.
+3. Check that the tables exist: organizations, organization_members, inventory_snapshots,
+   organization_invites, organization_notification_settings, organization_notifications,
+   notification_deliveries.
+5. The SQL enables Row Level Security (RLS). Members can read only their organisation's rows.
+   Inventory updates run through a version-checked RPC. Staff is read-only; pharmacist and
+   inventory_manager can update stock; owner/admin can manage invites and notification settings.
+
+PART C – CREATE THE ORGANISATION AND SYNC
+1. In MedStock, click Sign up or Log in. For new external users configure Supabase custom SMTP
+   so confirmation email and email OTP can be delivered beyond project team addresses.
+2. Open Settings & backup > Cloud inventory & organisation workspace.
+3. Enter your company/pharmacy name and click Create organisation.
+4. The current browser inventory is uploaded as the first cloud snapshot. If cloud data already
+   exists on another device, the app asks you to type CLOUD or LOCAL before replacing either copy.
+5. For another employee, enter their account email and role, then Create employee invitation.
+   Copy the one-time invitation code and send it to them securely. The employee must create/sign
+   in to their account using that same email, paste the code and click Join organisation.
+6. Inventory manager/pharmacist/admin/owner roles can write stock. Staff can read but cannot
+   write the cloud inventory. Owners/admins can create invitations and configure cloud alerts.
+7. Open Settings > Cloud inventory & organisation workspace and click Sync now to compare copies.
+   Automatic saves upload changes after a short debounce. The app checks for changes made on other
+   devices periodically; on a conflict it stops rather than silently replacing one copy.
+
+IMPORTANT DATA MODEL NOTE
+This version syncs one versioned JSONB inventory snapshot per organisation. It preserves the
+existing products, batches, movements, discards, alerts and equipment structure without forcing
+an invasive rewrite. The snapshot has an 8 MB limit. Take regular JSON/Excel backups. Very large
+companies with many thousands of movements should move to relational per-record sync before
+commercial scale. Concurrent edits are detected by the snapshot version; resolve conflicts with
+Sync now. This is safer than silent last-write-wins, but it is not real-time collaborative editing.
+
+PART D – DEPLOY THE CLOUD SCHEDULER
+The Edge Function lives in supabase/functions/medstock-scheduler/index.ts. Current Supabase injects SUPABASE_SECRET_KEYS as a JSON map; this function uses the key named `default` and does not guess a key from the map.
+1. The `medstock-scheduler` Edge Function is already deployed (ACTIVE, version 1).
+2. Supabase Dashboard > Edge Functions > Secrets: add CRON_SECRET using a long random value.
+3. Open SCHEDULE_CLOUD_NOTIFICATIONS.sql. Replace PASTE_THE_SAME_CRON_SECRET_HERE with the exact same value. Run this SQL once in SQL Editor. It stores the secret in Vault and registers the every-minute Cron job. The project URL and public publishable key are already filled in.
+4. In Database > Cron, verify medstock-alert-cloud-scheduler runs every minute. Review cron.job_run_details after a test run.
+5. Add BREVO_API_KEY and BREVO_SENDER_EMAIL after verifying your Brevo sender.
+6. Add WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID after Meta setup and template approval.
+7. Test with one opted-in WhatsApp number and one email address first. Do not enable bulk delivery until the one-recipient test succeeds.
+
+PART E – CONFIGURE APP NOTIFICATION RULES
+1. In MedStock, sign in as Owner/Admin and select the organisation.
+2. Open Settings > Cloud expiry notifications & daily WhatsApp report.
+3. Add email recipients and WhatsApp recipients including country code.
+4. Select email expiry alerts, WhatsApp expiry alerts and one daily WhatsApp report at a time.
+5. Confirm the WhatsApp recipients opted in.
+6. Enter approved Meta template names/languages. Do not enable WhatsApp delivery until the templates
+   are approved in WhatsApp Manager.
+7. Brevo uses sender display name MedStock Alert and a verified BREVO_SENDER_EMAIL.
+8. Daily WhatsApp report is one document-template message per recipient per day, with a TXT
+   attachment containing all batch stock, pending/reviewed alerts, movements, discard detail and
+   equipment dates. Exact-day expiry alerts send only at enabled reminder thresholds.
+
+PART F – AUTH EMAIL OTP
+1. Supabase Authentication > Email Templates > Magic Link / OTP.
+2. Make sure the template displays {{ .Token }} (six-digit code), not just a magic link.
+3. Configure custom SMTP in Authentication > SMTP Settings for normal external staff users.
+4. Add each app URL to Authentication > URL Configuration > Redirect URLs.
+5. For Google login, enable Google provider and complete OAuth credentials and redirect URI setup.
+
+PART G – ANDROID PACKAGE
+The existing app is an HTML/JavaScript PWA with a local Node server. The cloud version can be
+hosted as a web app and wrapped with Capacitor, but the desktop-only local server API routes must
+not be used inside a mobile package. Cloud Edge Functions replace the local automated scheduler.
+This package includes the cloud backend but does not contain a signed APK or configured Android
+keystore. Before APK build, host the web assets over HTTPS, confirm all cloud features work from
+that hosted URL, then configure the Capacitor Android project and generate a signed APK/AAB.
+For an Android build, Android Studio/SDK or a trusted cloud build environment and signing choices
+are required. Never share your keystore or passwords.
+
+WHAT IS STILL ACCOUNT-SPECIFIC / CANNOT BE COMPLETED WITHOUT YOUR ACCESS
+- Adding CRON_SECRET and running the prepared Cron/Vault SQL once.
+- Adding Brevo/Meta credentials and approved templates.
+- Adding real Brevo/Meta API credentials and approved templates.
+- Verifying your sender email and WhatsApp display name.
+- Testing actual message delivery to consenting recipients.
+- Hosting the app on your chosen HTTPS domain and producing a signed release APK.
+
+The source code and deployment files are included, but these steps must be executed in your
+accounts. Do not treat source files as proof of a live cloud deployment.
+
+
+IMPORTANT CURRENT SUPABASE KEY NOTE
+Supabase Edge Functions inject SUPABASE_SECRET_KEYS as a JSON object. The scheduler reads the key named "default" (or the legacy SUPABASE_SERVICE_ROLE_KEY variable if present). Supabase Cron calls the function using the Secret API key in the `apikey` header plus the independent `x-cron-secret` checked by the function. Do not add a SUPABASE_SECRET_KEYS value manually; Supabase injects it. Keep any secret key on the server only. See the current Supabase environment-variable and key docs: https://supabase.com/docs/guides/functions/secrets and https://supabase.com/docs/guides/getting-started/api-keys.
+
+ANDROID CLOUD BUILD
+The package includes Capacitor configuration and a GitHub Actions workflow. Push the project to GitHub, then open Actions > Build MedStock Alert Android APK > Run workflow. The workflow creates the Android project in the GitHub runner and uploads a debug APK artifact. This is a test APK, not a Play Store signed release. Capacitor Android requires API 26+ (Android 8+) and an Android WebView.

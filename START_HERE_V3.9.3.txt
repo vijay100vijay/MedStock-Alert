@@ -1,0 +1,68 @@
+MEDSTOCK ALERT V3.9.3 – START HERE (BEGINNER HANDOFF)
+
+WHAT IS INCLUDED
+- V3.9.3 scheduler hardening, cloud notification inbox refresh and static preflight validation.
+- Read DEPLOYMENT_STATUS_AND_REQUIRED_ITEMS_V3.9.3.txt for the exact boundary between live services and items still requiring account setup.
+- Existing MedStock local app and features.
+- Supabase multi-organisation cloud workspace frontend.
+- SQL migration with RLS policies, roles, invitation flow and versioned cloud inventory snapshot.
+- Supabase Edge Function for exact-day expiry emails, WhatsApp alerts, in-app notification records and one daily full report.
+- Supabase Cron/Vault setup SQL.
+- Email OTP/sign-in flow in the app (Supabase SMTP/template configuration required).
+- PWA/website static output in public/.
+- Capacitor Android wrapper configuration and www/ web payload.
+- GitHub Actions workflow to create a debug APK in GitHub cloud build after the project is pushed to GitHub.
+
+LIVE BACKEND STATUS: the MedStock Supabase project, database schema, Edge Function and Cron scheduler have already been configured. The scheduler has passed a live HTTP 200 test. Cloud inventory and notification delivery still need a signed-in user, an organisation and real test records. Brevo and Meta still need your own provider credentials and approvals. Never share API keys, passwords, secret keys, OTPs or keystore files in chat.
+
+FIRST RUN ON WINDOWS 10
+1. Extract the ZIP to a normal folder such as Desktop\MedStock-Alert.
+2. Install Node.js 18+ for the local Windows server. The GitHub Android workflow uses Node.js 24 for current Capacitor 9 tooling.
+3. Double-click START-MEDSTOCK.bat.
+4. Open http://localhost:4173.
+5. Run `npm run preflight` in Command Prompt to check the package files.
+6. Make a JSON backup before trying cloud sync.
+
+CLOUD BACKEND SETUP
+1. The Supabase project URL and publishable key are preconfigured in this app. Open Settings > Sign up & sign in connection and click Save & test connection if needed.
+2. The seven-table database schema and RLS policies are already installed in the connected MedStock project. Do not rerun the initial schema migration.
+5. Sign in, create an organisation, and choose whether to upload current local records or start empty.
+6. Invite staff by email/role; they sign in with that same email and accept the one-time invitation code.
+7. Cloud sync is one versioned JSONB snapshot per organisation (8 MB maximum); simultaneous edits can conflict. Keep backups. It is a first-stage architecture, not high-scale record-level collaborative inventory.
+
+CLOUD SCHEDULER – ALREADY ACTIVE
+- pg_cron and pg_net are installed.
+- A random scheduler secret is stored encrypted in Supabase Vault; it is not present in this package.
+- Edge Function medstock-scheduler is deployed and verifies the Vault secret.
+- Cron job medstock-alert-scheduler runs every minute. A direct invocation returned HTTP 200 and Cron history recorded a successful run.
+- For a new Supabase project, review supabase/migrations/20261223060000_medstock_scheduler_setup.sql before applying it; this migration is specific to this configured project URL.
+
+HOST THE WEB APP (OPTIONAL)
+- Upload ONLY the contents of public/ to Cloudflare Pages (Direct Upload). Do not upload the whole project root. The project root includes backend source and setup files.
+- Cloudflare Pages project output is static; choose no build command and use public as the assets directory if connecting the repository.
+- After hosting, add the HTTPS site URL to Supabase Authentication > URL Configuration > Redirect URLs.
+- Brevo/WhatsApp local settings are intended for localhost only; use cloud notification settings on the hosted app.
+
+ANDROID APK VIA GITHUB CLOUD BUILDER
+The Capacitor 9 cloud build uses Node.js 24 and current Android SDK tooling; your 4 GB Windows laptop does not need to run Android Studio or the Android emulator. Follow ANDROID_APK_BUILD_GUIDE_WINDOWS.txt for beginner click-by-click instructions.
+1. Create a private GitHub repository and upload/push this project folder.
+2. Ensure package.json, capacitor.config.json, www/, supabase/, public/ and .github/workflows/android-debug-apk.yml are committed.
+3. On GitHub, open Actions > Build MedStock Alert Android APK > Run workflow.
+4. When complete, open the workflow run's Artifacts section and download MedStock-Alert-debug-APK.
+5. Transfer the APK to Android and install it, allowing installation from that source.
+6. A debug APK is for testing only. A Play Store release requires a signed release build, app signing/keystore, privacy disclosures, testing and Play Console setup. Do not upload a debug APK to Play Store.
+
+ANDROID AUTH REDIRECT
+- After hosting, add your HTTPS website URL to Supabase Auth redirect URLs. Capacitor uses capacitor://localhost; configure the Capacitor redirect/deep-link flow before relying on OAuth/email links inside the packaged APK. Email/password/OTP should be tested first.
+
+WHAT STILL NEEDS YOUR ACCOUNT / APP TEST
+- Sign in, create an organisation and add a non-sensitive test inventory record to validate cloud sync end to end.
+- Create a test expiry event to verify the in-app cloud notification inbox.
+- Add Brevo and Meta credentials, verify the sender/phone, obtain template approval and test with opted-in recipients.
+- Configure SMTP for six-digit OTP and confirmation email; configure Google OAuth if you want Google sign-in.
+- APK build is the final step after these app-level tests. No APK or Play Store release is included yet.
+
+SECURITY
+- Do not commit .env, API keys, Meta tokens, Supabase secret keys, Brevo keys or keystores.
+- The browser gets only the Supabase publishable/anon key. Server-side secrets belong in Supabase Edge Function Secrets.
+- Do not use production medicine records until access, backup, recovery and notification delivery are tested.

@@ -1,0 +1,24 @@
+HOST MEDSTOCK ALERT WEB APP ON CLOUDFLARE PAGES
+
+This folder intentionally contains ONLY the static public assets. Do not upload the project root.
+
+Option A – Direct Upload
+1. Open https://dash.cloudflare.com/ and sign in.
+2. Go to Workers & Pages > Create > Pages > Upload assets (wording may vary).
+3. Create a project named medstock-alert.
+4. Upload the contents of the public/ folder (index.html, service-worker.js, manifest.webmanifest, icon.svg).
+5. Deploy and open the assigned HTTPS URL.
+
+Option B – Git integration
+1. Push this repository to GitHub.
+2. Create a Cloudflare Pages project from the repository.
+3. Set build command to empty / no build command.
+4. Set build output directory to public.
+5. Deploy.
+
+After deployment
+- Add the HTTPS URL in Supabase Authentication > URL Configuration > Redirect URLs.
+- Set the app's site URL in Supabase Auth URL Configuration.
+- Open the hosted MedStock app, enter Supabase URL and publishable key in Settings, sign in, and select the organisation.
+- Do NOT upload index.html from the project root if it is newer than public/index.html; public/ is refreshed as part of this release package.
+- Local Brevo/WhatsApp server API setup cards are hidden on hosted domains. Configure the cloud notifications card and deploy the Supabase scheduler instead.

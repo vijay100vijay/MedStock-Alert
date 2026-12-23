@@ -1,0 +1,15 @@
+MEDSTOCK ALERT V3.9.1 – CLOUD PRE-DEPLOY RELIABILITY UPDATE
+
+1. Daily report date filtering now uses the organisation timezone (Asia/Kolkata by default) for timestamps in stock movements, disposals and read/review dates.
+2. Full daily WhatsApp report now includes unread cloud in-app notifications and cloud notifications reviewed on the report date, excluding the daily-report system receipt itself.
+3. Daily WhatsApp delivery can recover after a short scheduler interruption at the configured send time, within the same local calendar day, while the delivery ledger prevents repeat sends to recipients already marked sent.
+4. Delivery retry uses compare-and-set fields to reduce concurrent duplicate retry claims.
+5. Supabase JS SDK in the Edge Function is pinned to 2.121.0 (current stable version on 23 Dec 2026).
+6. Added `npm run preflight` for local static checks of app scripts, web assets, server, cloud schema markers, RLS enablement, scheduler configuration and secret-file hygiene.
+
+VALIDATION SCOPE
+- Local app inline JavaScript syntax: checked.
+- Local Node server syntax and HTTP root response: checked.
+- Cloud Edge Function TypeScript checked with TypeScript compiler and Deno/Supabase ambient stubs; not executed in Supabase runtime.
+- SQL migration and Cron SQL: reviewed statically, not run against a live project.
+- No real Brevo email, Meta WhatsApp message, OTP delivery or cloud scheduler execution was performed.

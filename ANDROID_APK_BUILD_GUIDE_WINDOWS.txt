@@ -1,0 +1,46 @@
+MEDSTOCK ALERT – BUILD A TEST APK WITHOUT BUILDING ON YOUR 4 GB LAPTOP
+
+This project includes a GitHub Actions workflow. GitHub's hosted runner builds the Android APK remotely, so your Windows 10 laptop does not need Android Studio, an emulator, or the Android SDK installed. You still need a GitHub account and you must run the workflow yourself.
+
+BEFORE YOU START
+- Keep this folder private. Do not put API keys, passwords, OTPs, Meta tokens, Brevo keys, Supabase secret keys or signing keys in the code.
+- The workflow creates a DEBUG APK for testing only. It is not a signed Play Store release.
+- The Android application bundle includes web assets from www/. Cloud features require the Supabase project to be configured and the SQL migration to be applied.
+
+PART 1 – CREATE A PRIVATE GITHUB REPOSITORY
+1. Open https://github.com/ and sign in.
+2. Click the + menu > New repository.
+3. Name it medstock-alert. Select Private. Do not initialise with a README (the project already has one). Create repository.
+4. Download GitHub Desktop from https://desktop.github.com/ and install it.
+5. In GitHub Desktop choose File > Add Local Repository. Select the extracted MedStock_Alert_Cloud_Version folder.
+6. If GitHub Desktop says this folder is not a repository, choose Create a repository, select that folder as the Local path and create it.
+7. Review the file list. Confirm .env and real credential files are NOT present. The included .gitignore excludes common local secrets.
+8. Enter a summary such as Initial MedStock Cloud Package, click Commit to main, then click Publish repository. Confirm Keep this code private.
+
+PART 2 – RUN THE CLOUD APK WORKFLOW
+1. Open the private medstock-alert repository on github.com.
+2. Click the Actions tab.
+3. In the left workflow list choose Build MedStock Alert Android APK.
+4. Click Run workflow > Run workflow.
+5. Open the new run and watch the job steps. It installs Node.js 24 and Android SDK tools in GitHub's hosted runner, creates the Capacitor Android project, syncs www/ and builds app-debug.apk.
+6. When the workflow is green, scroll to Artifacts and download MedStock-Alert-debug-APK.
+7. Extract the downloaded artifact ZIP. It contains app-debug.apk.
+8. Transfer the APK to your Android phone. Open it and allow installation from that source if Android asks.
+9. Open the app and test it with sample inventory first.
+
+IF THE BUILD FAILS
+- Open the failed workflow run and expand the first red step.
+- Read the last 20–30 lines of the error.
+- Do not share access tokens, passwords or signing files. A screenshot of the error text is safe after checking it contains no secrets.
+- If it reports an Android SDK package version issue, the workflow may need its SDK package versions refreshed.
+
+IMPORTANT APK LIMITATIONS
+- Debug APK is for internal testing and direct installation only. Do not submit it to Google Play.
+- A Play Store release needs a signed release build, a private Android keystore, secure key storage, app privacy disclosures, Play Console registration and any applicable testing requirements.
+- OAuth/email link redirect handling inside the native APK requires additional Capacitor deep-link configuration and testing. Start by testing email/password and six-digit OTP login.
+- Push notifications must be configured with native Firebase/Expo/Capacitor credentials if you want Android system notifications. The cloud package currently creates in-app notification records and sends server-side email/WhatsApp messages; do not assume these are native Android push alerts.
+
+OFFICIAL REFERENCES
+- GitHub Actions: https://docs.github.com/actions
+- Capacitor Android: https://capacitorjs.com/docs/android
+- Android Studio/SDK: https://developer.android.com/studio

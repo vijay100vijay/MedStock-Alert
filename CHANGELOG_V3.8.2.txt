@@ -1,0 +1,15 @@
+MEDSTOCK ALERT – VERSION 3.8.2
+
+NEW
+- Added a “Sign in with email OTP” option on the Log in modal.
+- Added OTP verification view with six-digit input, resend-code action and return-to-login action.
+- Uses Supabase Auth signInWithOtp with shouldCreateUser:false, then verifyOtp with type=email.
+- Existing email/password, Google OAuth, magic-link and forgot-password flows remain available.
+- Added setup notes for the Supabase Magic Link / OTP email template using {{ .Token }}.
+- Updated Settings helper text and account setup documentation.
+- Bumped service-worker cache to v13 so browsers fetch the updated UI.
+
+LIMITATIONS
+- OTP sending requires working Supabase email configuration. For normal external users, configure custom SMTP.
+- This release adds EMAIL OTP only. Phone/SMS OTP is not configured.
+- Inventory data remains local in the browser; sign-in does not provide cloud stock sync or multi-tenant access isolation.

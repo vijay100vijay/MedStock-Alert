@@ -1,0 +1,18 @@
+MEDSTOCK ALERT – VERSION 3.8.1
+=============================
+
+WhatsApp daily report improvements
+- Added Full details (default) and Summary-only daily report modes.
+- Full details mode builds one UTF-8 TXT report attachment and sends it in one approved WhatsApp document-template message per configured recipient.
+- Added full report preview under Settings & backup > WhatsApp Business API automation.
+- Full report includes complete live stock rows by batch, pending alerts, alerts reviewed/completed today, low stock, expired and near-expiry batches, all stock movements today, all discard/damage records today (with date/time, reason and before/after balance), and equipment dates due within 30 days.
+- The daily message includes MedStock Alert branding. The official WhatsApp sender display name remains subject to Meta approval.
+- Added Node.js 18+ check in the Windows launcher for FormData/Blob media upload support.
+- Preserved the existing local storage key and existing WhatsApp configuration compatibility. Existing text-only daily report configs continue in Summary-only mode until changed in Settings.
+
+Important operating limits
+- This is still a local Windows scheduler. The PC, internet connection and START-MEDSTOCK.bat server must remain running at the configured send time. The latest inventory snapshot must have synced from the browser.
+- Full-detail daily report uses an approved WhatsApp template with a DOCUMENT header. Create the template described in WHATSAPP_API_SETUP.txt before enabling this mode.
+- Business-initiated messages require the relevant approved templates and compliance with Meta's current policies, including appropriate recipient consent and opt-out handling.
+- WhatsApp messaging is not unlimited-free. Meta charges may apply.
+- The app's API send request acceptance is not a delivery/read receipt; delivery-status webhooks are not included in this local release.

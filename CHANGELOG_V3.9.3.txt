@@ -1,0 +1,6 @@
+MEDSTOCK ALERT V3.9.3
+
+- Synced the scheduler source authentication with the live Vault-backed secret verification.
+- Added a reproducible Supabase migration for pg_cron, pg_net, encrypted Vault secret, server-only secret verification, service-role table permissions and the every-minute cron job.
+- Cloud notification inbox refreshes while open and includes cloud unread messages in the notification badge.
+- Updated root, public and www application copies together.

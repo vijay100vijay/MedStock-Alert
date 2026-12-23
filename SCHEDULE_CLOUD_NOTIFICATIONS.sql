@@ -1,0 +1,6 @@
+-- Live MedStock-Alert project scheduler is already configured.
+-- Reproducible setup: supabase/migrations/20261223060000_medstock_scheduler_setup.sql
+-- Live status (2026-12-23): pg_cron + pg_net installed; Vault secret
+-- medstock_cron_secret generated; medstock-scheduler Edge Function deployed
+-- with Vault-backed secret verification; medstock-alert-scheduler active every minute.
+-- No secret values belong in this file.

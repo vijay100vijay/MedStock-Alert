@@ -1,0 +1,19 @@
+MEDSTOCK ALERT V3.9.0 – CLOUD PREPARATION RELEASE
+
+- Added organisation cloud workspace controls to the app: create/join organisation, invite employees, choose active organisation, sync now and cloud notification preferences.
+- Added secure Supabase SQL schema with RLS, role-aware RPCs, one-time email-bound invitation codes and version-checked inventory snapshot writes.
+- Added cloud snapshot sync and periodic remote update checks. A conflict is surfaced instead of silently overwriting cloud/local changes.
+- Added a Supabase Edge Function for exact-day batch alerts using the batch-level 1/7/30/45/90 and custom reminders, Brevo email, Meta WhatsApp templates, in-app notification history and one daily full TXT document report.
+- Added Supabase Cron/Vault SQL for the always-on minute scheduler.
+- Updated scheduler to use the current SUPABASE_SECRET_KEYS['default'] runtime key first, with legacy service_role fallback.
+- Kept local Brevo and local WhatsApp settings only on localhost; hosted PWA/APK uses cloud notification settings.
+- Added public/ static website output for Cloudflare Pages.
+- Added Capacitor Android wrapper configuration and www/ packaged web assets.
+- Added GitHub Actions workflow for a cloud-built debug APK artifact.
+- Added Windows beginner setup and deployment guides.
+
+LIMITS / HONEST STATUS
+- This is cloud-ready source code, not a deployed account. You must apply SQL, deploy the Edge Function, configure Vault/Secrets/Cron and provider accounts.
+- Cloud sync is one versioned JSONB snapshot per organisation, with 8 MB limit and conflict prompts. It is not a high-scale relational real-time stock ledger.
+- No production APK is included. GitHub Actions can create a debug APK once you push the project. A signed release needs app signing and Play Console.
+- No provider sends have been live-tested because the package has no user-owned Supabase/Brevo/Meta credentials.

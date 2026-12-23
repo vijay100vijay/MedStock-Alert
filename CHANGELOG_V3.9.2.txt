@@ -1,0 +1,7 @@
+MEDSTOCK ALERT V3.9.2
+
+- Preconfigured the newly created Supabase project URL and publishable key in the app.
+- Updated cloud setup instructions to reflect that the initial schema is already deployed.
+- Added project deployment status and region note.
+- Updated scheduler SQL to use a publishable key in the apikey header and a Vault-held CRON_SECRET.
+- The scheduled Edge Function is deployed; scheduler activation waits for CRON_SECRET setup and SQL execution.

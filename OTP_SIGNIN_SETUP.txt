@@ -1,0 +1,33 @@
+MEDSTOCK ALERT V3.8.2 – EMAIL OTP SIGN-IN
+
+WHAT IS NEW
+- Log in screen includes Sign in with email OTP.
+- User enters registered email and requests a one-time code.
+- User enters the six-digit code and verifies it to sign in.
+- Resend code action is available. Supabase controls its rate limit and token expiry.
+- OTP sign-in uses shouldCreateUser:false, so it does not silently create a new account.
+- Existing password login, Google sign-in, magic link and password reset options remain available.
+
+REQUIRED SUPABASE SETUP
+1. Open Supabase Dashboard > Authentication > Email Templates.
+2. Open the Magic Link / OTP template.
+3. Change the template so it includes the numeric token variable {{ .Token }}. Example:
+
+   <h2>MedStock Alert sign-in code</h2>
+   <p>Your one-time sign-in code is: <strong>{{ .Token }}</strong></p>
+   <p>Enter this code in MedStock Alert. Do not share it with anyone.</p>
+
+4. Save the template. If you also want OTP code for signup confirmation, update Confirm signup template to use {{ .Token }} too.
+5. Set the application Site URL and add the app URL to Authentication > URL Configuration > Redirect URLs where required.
+6. In MedStock Settings & backup > Sign up & sign in connection, save your Supabase Project URL and publishable/anon key.
+7. Open Log in, enter an existing registered email address and click Sign in with email OTP.
+8. Enter the six-digit code received by email.
+
+EMAIL DELIVERY
+Supabase's built-in email service is for testing and sends only to pre-authorised project team addresses. For ordinary external staff accounts, configure custom SMTP in Supabase Authentication settings. A custom SMTP provider may have its own sending limits and charges.
+
+IMPORTANT DISTINCTIONS
+- This release implements EMAIL OTP, not SMS/phone OTP.
+- Phone OTP requires enabling phone authentication and configuring a supported SMS provider; provider charges may apply.
+- Authentication verifies the account identity only. Existing stock, batches, history and settings remain stored in this browser on this computer. Signing in on another device does not synchronise inventory.
+- Do not expose the Supabase service-role key. The app uses only the public/publishable client key.

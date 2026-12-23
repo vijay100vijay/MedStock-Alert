@@ -1,0 +1,35 @@
+MEDSTOCK ALERT – CONNECTED SUPABASE PROJECT
+
+Project name: MedStock-Alert
+Project reference: xvsagsfuejuzfkkysdgv
+Project URL: https://xvsagsfuejuzfkkysdgv.supabase.co
+Region reported by Supabase: eu-west-1 (Ireland)
+Status: ACTIVE_HEALTHY
+Database: PostgreSQL 17
+
+WHAT HAS ALREADY BEEN DONE
+1. Applied migration medstock_cloud_initial.
+2. Created seven organisation, membership, snapshot, invitation and notification tables.
+3. Enabled Row Level Security on all seven tables.
+4. Created organisation, invite, snapshot-save and membership permission functions.
+5. Tightened notification update grants so authenticated users can update read_at only.
+6. Deployed Edge Function medstock-scheduler (ACTIVE, version 1, verify_jwt=false).
+7. Preconfigured the project URL and publishable key in this application package.
+
+IMPORTANT
+- The publishable key is client-safe only when RLS policies remain enabled. Never expose a Secret API key or service_role key.
+- Supabase project region is eu-west-1, not Mumbai. Supabase does not let you change an existing project's region in place. If India-region hosting is required, create a separate project in ap-south-1 and migrate before production use.
+- No company organisation, user account, inventory snapshot or recipients have been created in this database yet.
+- The Edge Function requires the CRON_SECRET Edge Function secret before it will accept scheduled calls.
+- Brevo and WhatsApp sending secrets are not configured yet.
+
+NEXT REQUIRED ACTIONS
+A. Supabase Dashboard > Edge Functions > Secrets: add CRON_SECRET (generate a long random value and keep it private).
+B. Supabase Dashboard > Database > Vault: add the same value under the name medstock_cron_secret.
+C. Run SCHEDULE_CLOUD_NOTIFICATIONS.sql once in SQL Editor.
+C. Add BREVO_API_KEY and BREVO_SENDER_EMAIL when your Brevo sender is verified.
+D. Add WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID after Meta setup and template approvals. WHATSAPP_GRAPH_VERSION may remain v26.0.
+E. In MedStock, sign up, create your organisation, then configure recipients and reminder settings.
+F. Configure Supabase Auth > SMTP and OTP email template before external staff rely on OTP.
+
+Do not enable email or WhatsApp delivery until provider secrets, sender approvals, recipient addresses and WhatsApp opt-in have been checked with one test recipient.

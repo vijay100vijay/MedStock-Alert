@@ -1,0 +1,20 @@
+{
+  "name": "medstock-alert",
+  "version": "3.9.3",
+  "private": true,
+  "description": "MedStock Alert business inventory and batch expiry tracker",
+  "scripts": {
+    "preflight": "node scripts/preflight.js",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android",
+    "android:open": "cap open android",
+    "android:build:debug": "cd android && gradlew.bat assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}
