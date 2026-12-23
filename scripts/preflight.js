@@ -78,8 +78,8 @@ for (const relative of webFiles) {
   }
 }
 
-if (process.versions.node.split('.')[0] < 20) {
-  warnings.push('Use Node.js 20 or newer for the Android/Capacitor build.');
+if (process.versions.node.split('.')[0] < 24) {
+  warnings.push('Capacitor 9 Android builds require Node.js 24 or newer.');
 }
 
 if (warnings.length) {
