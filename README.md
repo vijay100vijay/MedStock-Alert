@@ -6,7 +6,7 @@ MedStock Alert is a local-first, batch-wise pharmacy inventory and expiry manage
 
 ## Run on Windows
 
-1. Install Node.js 24 or newer.
+1. Install Node.js 18 or newer to run the local Windows app. Use Node.js 24 or newer when building the Android APK.
 2. Download or clone this repository.
 3. Run `START-MEDSTOCK.bat`.
 4. Open `http://localhost:4173` if it does not open automatically.
