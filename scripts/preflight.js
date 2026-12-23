@@ -95,6 +95,30 @@ if (!appHtml.includes('medstock-app-tour.mp4')) {
   errors.push('The actual MP4 app tour must be embedded in the application.');
 }
 
+for (const relative of [
+  'media/medstock-app-tour.mp4','media/medstock-app-tour-poster.png',
+  'www/media/medstock-app-tour.mp4','www/media/medstock-app-tour-poster.png',
+  'public/media/medstock-app-tour.mp4','public/media/medstock-app-tour-poster.png',
+]) {
+  const file = path.join(root, relative);
+  if (!fs.existsSync(file) || fs.statSync(file).size < 10000) errors.push('Missing or incomplete bundled tour asset: ' + relative);
+}
+
+if (appHtml.includes('github.com/vijay100vijay/MedStock-Alert/releases/download')) {
+  errors.push('The app tour must load from the bundled local media directory, not a GitHub URL.');
+}
+if (!appHtml.includes('src="media/medstock-app-tour.mp4"') || !appHtml.includes('poster="media/medstock-app-tour-poster.png"')) {
+  errors.push('The offline MP4 player and its poster must use bundled local media.');
+}
+if (!appHtml.includes('com.medstock.alert://login-callback')) {
+  errors.push('Native Google OAuth callback must be configured in the app.');
+}
+if (pkg) {
+  for (const required of ['@capacitor/app','@capacitor/browser','@capacitor/filesystem','@capacitor/share','@capacitor/local-notifications']) {
+    if (!pkg.dependencies?.[required]) errors.push('Missing native Capacitor plugin: ' + required);
+  }
+}
+
 const webFiles = ['www/index.html', 'www/service-worker.js', 'www/manifest.webmanifest', 'public/index.html', 'public/service-worker.js', 'public/manifest.webmanifest'];
 for (const relative of webFiles) {
   const content = fs.existsSync(path.join(root, relative)) ? fs.readFileSync(path.join(root, relative), 'utf8') : '';
