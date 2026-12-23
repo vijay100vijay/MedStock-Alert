@@ -1,4 +1,4 @@
-MEDSTOCK ALERT V3.9.3 – START HERE (BEGINNER HANDOFF)
+MEDSTOCK ALERT V3.9.5 – START HERE (BEGINNER HANDOFF)
 
 WHAT IS INCLUDED
 - V3.9.3 scheduler hardening, cloud notification inbox refresh and static preflight validation.
