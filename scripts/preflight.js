@@ -58,6 +58,7 @@ for (const [source, mirror] of [
   ['icon.svg', 'www/icon.svg'],
   ['icon.svg', 'public/icon.svg'],
   ['native-bridge.js', 'www/native-bridge.js'],
+  ['native-bridge.js', 'public/native-bridge.js'],
   ['privacy.html', 'www/privacy.html'],
   ['privacy.html', 'public/privacy.html'],
   ['delete-account.html', 'www/delete-account.html'],
