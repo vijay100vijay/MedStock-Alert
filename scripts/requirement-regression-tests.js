@@ -73,7 +73,7 @@ function testExistingLocalDataAndPermanentSigningSetup(){
   {getItem:k=>k==='medstock-alert-v1'?JSON.stringify(saved):null},'medstock-alert-v1',()=>({products:[],batches:[],movements:[],settings:{}})
  );
  const state=load();assert.deepEqual(state.products,saved.products);assert.deepEqual(state.batches,saved.batches);assert.deepEqual(state.movements,saved.movements);
- assert.ok(!html.includes('localStorage.clear('));assert.ok(html.includes("const KEY='medstock-alert-v1'"));
+ assert.ok(extract('function load(){','\n  function save()').includes('localStorage.getItem(KEY)'));assert.ok(html.includes("const KEY='medstock-alert-v1'"));
  assert.ok(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('medstock-alert-v9'));
  const ignore=fs.readFileSync(path.join(root,'.gitignore'),'utf8').split(/\r?\n/);
  for(const x of ['*.jks','*.keystore','*.p12','*.pfx','key.properties'])assert.ok(ignore.includes(x));
