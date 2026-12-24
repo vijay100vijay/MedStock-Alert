@@ -3,34 +3,39 @@ MEDSTOCK ALERT – CONNECTED SUPABASE PROJECT
 Project name: MedStock-Alert
 Project reference: xvsagsfuejuzfkkysdgv
 Project URL: https://xvsagsfuejuzfkkysdgv.supabase.co
-Region reported by Supabase: eu-west-1 (Ireland)
+Region: eu-west-1 (Ireland)
 Status: ACTIVE_HEALTHY
 Database: PostgreSQL 17
 
-WHAT HAS ALREADY BEEN DONE
-1. Applied migration medstock_cloud_initial.
-2. Created seven organisation, membership, snapshot, invitation and notification tables.
-3. Enabled Row Level Security on all seven tables.
-4. Created organisation, invite, snapshot-save and membership permission functions.
-5. Tightened notification update grants so authenticated users can update read_at only.
-6. Deployed Edge Function medstock-scheduler (ACTIVE, version 3, verify_jwt=false).
-7. Preconfigured the project URL and publishable key in this application package.
+WHAT IS INSTALLED
+1. Cloud inventory tables, organisation membership and RLS access policies.
+2. Google-only authentication checks and organisation helper RPCs.
+3. Scheduled expiry worker and active medstock-scheduler Edge Function (version 3).
+4. Account-deletion cleanup migration and service-role-only cleanup RPC.
+5. Active delete-account Edge Function (version 2, verify_jwt=false); the handler validates the bearer token and enforces Google-only identity before deleting only the authenticated user.
+6. The app includes in-app account deletion and public privacy/account-deletion pages in the root, www, and public bundles.
+
+ACCOUNT DELETION BEHAVIOUR
+- If the account owns an organisation with other members, ownership is transferred to an existing member and the organisation remains.
+- If it owns an organisation with no other members, the organisation and shared cloud inventory are deleted.
+- Membership, account-specific notifications, and invitation records created/used by the account are removed before Auth deletion.
+- Only the server-side Edge Function can execute the cleanup RPC. Do not grant this RPC to anon or authenticated users.
+- Test this flow only with a separate test Google account and non-production test organisation. Do not delete the only real user account to test it.
 
 IMPORTANT
-- The publishable key is client-safe only when RLS policies remain enabled. Never expose a Secret API key or service_role key.
-- Supabase project region is eu-west-1, not Mumbai. Supabase does not let you change an existing project's region in place. If India-region hosting is required, create a separate project in ap-south-1 and migrate before production use.
-- No company organisation, user account, inventory snapshot or recipients have been created in this database yet.
-- The pg_cron scheduler is active and invokes the Edge Function every minute. Recent invocations returned HTTP 200, confirming that the cron secret was accepted.
-- The database Vault contains the medstock_cron_secret entry.
-- No organisation, inventory snapshot or notification-settings rows currently exist, so there are no recipients for the scheduler to process yet.
-- Mailjet and WhatsApp sending secrets are not configured yet.
+- The publishable key is client-safe only while database RLS policies remain enabled. Never expose a Supabase Secret API key or service_role key.
+- The Supabase region is Ireland, not Mumbai/India. If data residency in India is mandatory, use an ap-south-1 project and migrate before production.
+- The project currently has one Auth user and no organisation, membership, inventory snapshot, organisation notification, or notification delivery records.
+- The scheduler and database are deployed, but Mailjet/WhatsApp delivery secrets and live recipient verification are separate production setup items.
+- The Supabase security advisor reports the invitation table has RLS enabled and no client policies; this is intentional because invite reads/writes are handled through controlled RPCs. The leaked-password warning does not apply to Google-only sign-in, but revisit if password auth is ever enabled.
 
 NEXT REQUIRED ACTIONS
-A. Confirm the existing CRON_SECRET Edge Function secret and medstock_cron_secret Vault entry are not replaced; the active scheduler is already accepting calls.
-B. Create your organisation in MedStock using Google sign-in. This creates the first organisation notification settings when you save them.
-C. Add MAILJET_API_KEY, MAILJET_SECRET_KEY and MAILJET_SENDER_EMAIL after verifying your Mailjet sender.
-D. Add WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID after Meta setup and template approvals. WHATSAPP_GRAPH_VERSION may remain v26.0.
-E. In MedStock, save at least one email or WhatsApp recipient and enable the matching delivery channel.
-F. Verify Google OAuth Client ID/Secret and Supabase redirect URLs, then send a test alert to one opted-in recipient. MedStock account login is Google-only. Email notification delivery is a separate provider feature.
+1. Confirm Google OAuth client credentials and redirect allow-list.
+2. Publish public/privacy.html and public/delete-account.html on the final HTTPS domain.
+3. Add the exact delete-account.html URL to Supabase Authentication → URL Configuration → Redirect URLs.
+4. Put the public privacy and deletion URLs in Play Console.
+5. Configure and test notification provider secrets only with approved templates and opted-in test recipients.
+6. Complete the signed Play App Bundle workflow after the four Android signing secrets have been safely created and added to GitHub Actions:
+   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
 
-Do not enable email or WhatsApp delivery until provider secrets, sender approvals, recipient addresses and WhatsApp opt-in have been checked with one test recipient.
+The current Android debug APK is for testing only, not the Google Play production upload.
