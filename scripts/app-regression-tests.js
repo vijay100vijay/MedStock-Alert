@@ -28,7 +28,7 @@ async function testPhaseOneSafetyRequirements() {
   assert.ok(html.includes("const catchupKey='catchup_'+iso(latest.due)")&&html.includes("result.push({key:'expired'")),'Missed reminder cycles and expired event types must be generated');
   assert.ok(html.includes('function generateAlerts(options={})')&&html.includes('function render(){generateAlerts();')&&html.includes('generateAlerts({suppressExternal:true})'),'Alert events must be generated on startup, after cloud downloads and whenever a page renders');
   assert.ok(html.includes("const dailySummaryBody='Daily stock summary: '+dailyBatches.length"),'Daily reminder must summarize every active batch');
-  assert.ok(html.includes('group.items.length>5?' )&&html.includes("+' more batch(es)'"),'Grouped reminders must disclose any additional batches beyond the visible preview');
+  assert.ok(html.includes('group.items.slice(0,8)')&&html.includes("more+' more batch(es). Open MedStock to review all.'"),'Large grouped reminders must summarise excess batches and direct users to the complete in-app list.');
   assert.ok(html.includes("const expiryDays=remainingDays(b),expired=expiryDays!==null&&expiryDays<=0;")&&html.includes("if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type))"),'Expired batches and stock expiring today must block ordinary receive/return/dispatch/issue transactions');
   assert.ok(html.includes("function excelDate(v,role='expiry')")&&html.includes('const day=+m[1],mo=+m[2],y=+m[3]')&&html.includes('v.getUTCFullYear()'),'Indian CSV day/month text and Excel date cells must retain the correct calendar day');
 }
@@ -183,6 +183,25 @@ async function testExpiredDispatchAndBatchArchive() {
     assert.ok(messages.some(message=>message.includes('EXPIRED STOCK')),'Expired '+blockedType+' must show a visible safety warning');
   }
 
+  const movementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){", "\n  const nav=");
+  const movementState={movements:[]},movementMessages=[];
+  const directMovement=new Function('remainingDays','toast','state','uid','currentOperator','authSession',
+    movementSource+'; return movement;')(
+      ()=>-1,message=>movementMessages.push(message),movementState,()=> 'mv-1',()=> 'tester',null
+    );
+  for(const blockedType of ['received','returned','adjustment-in','dispatched','issued']){
+    const batch={id:'direct-'+blockedType,productId:'p1',currentQty:10,expiryDate:'2026-01-01'};
+    assert.equal(directMovement(batch,blockedType,2,'direct attempt'),false,'Core movement function must block expired '+blockedType+' without the form handler.');
+    assert.equal(batch.currentQty,10);
+  }
+  assert.equal(movementState.movements.length,0,'Blocked direct movements must not write stock history.');
+  const removalBatch={id:'remove',productId:'p1',currentQty:10,expiryDate:'2026-01-01'};
+  assert.equal(directMovement(removalBatch,'adjustment-out',2,'Documented expiry disposal'),true,'Documented expired-stock removal remains permitted.');
+  assert.equal(removalBatch.currentQty,8);
+  const transferBatch={id:'hold',productId:'p1',currentQty:10,expiryDate:'2026-01-01'};
+  assert.equal(directMovement(transferBatch,'transfer',10,'Quarantine',{warehouse:'Expiry quarantine'}),true,'Expired stock can only be transferred into quarantine/hold.');
+  assert.equal(transferBatch.currentQty,10);
+
   const archiveSource=extractFunction("function deleteBatch(id){","\n  function saveSettings(e)");
   const archiveState={batches:[{id:'archive-1',productId:'p1',batchNumber:'EMPTY-LOT',currentQty:0,status:'active'}]},archiveMessages=[];
   const archive=new Function('state','productOf','toast','confirm','save','closeModal','render',
@@ -196,7 +215,7 @@ async function testExpiredDispatchAndBatchArchive() {
 }
 
 async function testSafetyGuards() {
-  assert.ok(html.includes('EXPIRED STOCK: receiving, returning, dispatching or issuing this batch is blocked.'));
+  assert.ok(html.includes('EXPIRED STOCK / EXPIRES TODAY:')&&html.includes('this stock movement is blocked'));
   assert.ok(html.includes('FEFO warning:'));
   assert.ok(html.includes("b.status='inactive'"));
   assert.ok(html.includes('This batch still has '));
@@ -249,7 +268,10 @@ async function testBackupAndOperationalGuards() {
   assert.throws(()=>validate(unsafeNested),/Unsafe backup property/);
   assert.throws(()=>validate(JSON.parse('{"products":[],"batches":[],"__proto__":{"admin":true}}')),/Unsupported backup section/);
   assert.throws(()=>validate({products:[{id:'p1',name:'  '}],batches:[]}),/valid medicine name/);
-  assert.ok(html.includes('EXPIRED STOCK: receiving, returning, dispatching or issuing this batch is blocked.'));
+  assert.throws(()=>validate({products:[{id:'p1',name:'<custom-widget onload=alert(1)>'}],batches:[]}),/HTML or executable content/);
+  assert.throws(()=>validate({products:[{id:'p1',name:'<math href=javascript:alert(1)>'}],batches:[]}),/HTML or executable content/);
+  assert.throws(()=>validate({products:[{id:'p1',name:'Paracetamol',notes:'data:text/html;base64,PHNjcmlwdD4='}],batches:[]}),/HTML or executable content/);
+  assert.ok(html.includes('EXPIRED STOCK / EXPIRES TODAY:')&&html.includes('this stock movement is blocked'));
   assert.ok(html.includes('const barcodeOwner=barcode&&state.products.find'));
   assert.ok(html.includes("if(!name||!manufacturer||!form||!batchNo)"));
   assert.ok(html.includes("b.status='inactive'"));
@@ -270,6 +292,9 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes('directory:fs.Directory.Documents'),'Android exports must use persistent Documents storage, not temporary cache.');
   assert.ok(!html.includes('Excel tools are unavailable offline. Saving the inventory as CSV instead.'),'Offline Excel exports must create real XLSX workbooks, not fall back to CSV.');
   assert.ok(html.includes('function buildOfflineXlsx(')&&html.includes('buildOfflineXlsx(sheets)'),'Full inventory export must use the built-in offline XLSX writer.');
+  assert.ok(html.includes("directory:fs.Directory.Documents")&&html.includes("share.share({title:name")&&html.includes("reader.readAsText(file)"),'Android backup must save through persistent Documents storage, share the file, and support restore from the Android file picker.');
+  assert.ok(html.includes("signInWithOAuth({provider:'google'")&&html.includes("redirectTo:'com.medstock.alert://login-callback'")&&html.includes("await window.MedStockBrowser.open({url:data.url})"),'Android Google sign-in must use the secure browser and a registered app callback.');
+  assert.ok(html.includes('function refreshExpiryStateOnResume()'),'Expiry sweep must be available independently of page navigation.');
   assert.ok(html.includes('localBusinessISO(d.date)'),'Discard-date filtering must use India local date, not UTC date');
   assert.ok(html.includes('1 day')&&html.includes("'day':'days'"));
 }
@@ -442,13 +467,28 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(migration.includes('ownership_transferred')&&migration.includes('empty_organisations_deleted')&&migration.includes('to service_role'),'Cleanup must preserve shared organisations and be service-role-only.');
 }
 
+async function testAndroidBuildResources() {
+  const resources=fs.readFileSync(path.join(root,'scripts/add-android-resources.js'),'utf8');
+  const bridgeBuild=fs.readFileSync(path.join(root,'scripts/build-native-bridge.js'),'utf8');
+  const bridgeEntry=fs.readFileSync(path.join(root,'scripts/native-bridge-entry.js'),'utf8');
+  const escapedNewline=String.fromCharCode(92,92)+'n';
+  assert.ok(!resources.includes(escapedNewline),'Android XML generator must not write literal backslash-n text into the manifest or strings.xml.');
+  assert.ok(resources.includes("android.permission.POST_NOTIFICATIONS")&&resources.includes("android.permission.RECEIVE_BOOT_COMPLETED")&&resources.includes("android.permission.SCHEDULE_EXACT_ALARM"),'Android manifest must declare notifications, reboot restore and exact-alarm access.');
+  assert.ok(resources.includes('android:scheme="@string/custom_url_scheme"')&&resources.includes('com.medstock.alert</string>'),'Android manifest must register the exact Google OAuth callback scheme.');
+  assert.ok(resources.includes("fs.writeFileSync(manifestPath, manifest, 'utf8')"),'Android manifest edits must be written even when the deep-link filter already exists.');
+  assert.ok(bridgeEntry.includes('window.MedStockBrowser = Browser')&&bridgeEntry.includes('window.MedStockApp = App')&&bridgeEntry.includes('window.MedStockFilesystem = { plugin: Filesystem, Directory }')&&bridgeEntry.includes('window.MedStockShare = Share'),'Native bridge must expose Browser, App, Filesystem and Share for phone sign-in and backup.');
+  assert.ok(bridgeBuild.includes("path.join(root, 'public', 'native-bridge.js')"),'Hosted public bundle must receive its native bridge placeholder/bundle.');
+  assert.ok(fs.existsSync(path.join(root,'public/native-bridge.js')),'Public bundle must contain native-bridge.js.');
+}
+
 async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
   assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'Android permission must have a persistent banner and first-launch onboarding.');
   assert.ok(html.includes('data-action="allow-notifications-onboarding"')&&html.includes('data-action="dismiss-notification-onboarding"'),'The first-launch permission screen must have Allow and Not now actions.');
   assert.ok(html.includes('scheduleNotificationSetupConfirmation')&&html.includes('NOTIFICATION_TEST_ID'),'Successful permission setup must schedule a visible test notification.');
   assert.ok(!html.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications"),'Android reminders must not be scheduled by a second startup timer.');
-  assert.ok(html.includes("addListener?.('appStateChange'")||html.includes("addListener('appStateChange'"),'Android resume must use the native appStateChange event to refresh reminders.');
+  assert.ok(html.includes("addListener?.('appStateChange'")&&html.includes('refreshExpiryStateOnResume();'),'Android resume must regenerate missed in-app alerts and refresh scheduled reminders.');
+  assert.ok(html.includes("addEventListener('visibilitychange'")&&html.includes('setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume()}'),'Foreground browser/PWA use must run an expiry sweep after visibility changes and periodically.');
   assert.ok(!html.includes('Notification visibility check:'),'Document visibility must not launch a second competing native reschedule.');
   assert.ok(html.includes('importance:5')&&html.includes('visibility:0')&&html.includes('createChannel'),'Android notifications must use a high-importance channel with private lock-screen content by default.');
   assert.ok(html.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'"),'A new private notification channel ID must replace previously public lock-screen channel settings.');
@@ -486,6 +526,7 @@ async function testSettingsAndMobileLayout() {
     ['Android notification channel visibility',testNotificationChannelConfig],
     ['First-launch Android notification permission onboarding',testNotificationOnboarding],
     ['Play Store account deletion and privacy policy',testPlayStoreAccountDeletionAndPrivacy],
+    ['Android manifest, OAuth deep-link and phone backup resources',testAndroidBuildResources],
     ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
     ['Medicine safety and security guards',testSafetyGuards]
   ];
