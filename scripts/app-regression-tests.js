@@ -394,7 +394,8 @@ async function testOfflineXlsxWriter() {
 async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(html.includes('data-action="delete-account"') && html.includes('function deleteMedStockAccount()'),'Settings must expose a real in-app account deletion action.');
   assert.ok(html.includes("client.functions.invoke('delete-account'") && html.includes("phrase!=='DELETE ACCOUNT'"),'In-app deletion must call the authenticated server function and require typed confirmation.');
-  assert.ok(html.includes('./privacy.html') && html.includes('./delete-account.html'),'In-app settings must link to both the privacy policy and external deletion page.');
+  assert.ok(html.includes('href="./privacy.html"') && html.includes('href="./delete-account.html"'),'In-app settings must link to both privacy and deletion pages.');
+  assert.ok(!html.includes('href="./privacy.html" target="_blank"')&&!html.includes('href="./delete-account.html" target="_blank"'),'Internal privacy and deletion pages must open in the app WebView rather than an unsupported blank window.');
   assert.ok(html.includes('supabase-js@2.121.0')&&!html.includes('supabase-js@2\'')&&!html.includes('supabase-js@2\"'),'The main app must load an exact pinned Supabase SDK version.');
   assert.ok(html.includes('async function verifyCloudAccountSession()')&&html.includes('supabaseClient.auth.getUser(authSession.access_token)'),'App startup must verify cloud account status before retaining account-bound offline data.');
   assert.ok(html.includes('async function clearRevokedCloudCache()')&&html.includes('localStorage.removeItem(KEY)'),'A server-confirmed revoked account must have its local cloud inventory cache removed.');
@@ -405,7 +406,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
     assert.ok(fs.existsSync(file),'Missing public privacy policy: '+relative);
     const content=fs.readFileSync(file,'utf8');
     assert.ok(content.includes('Privacy Policy')&&content.includes('local browser/device storage'),'Privacy policy must disclose the local data store.');
-    assert.ok(content.includes('Supabase')&&content.includes('Google')&&content.includes('Mailjet')&&content.includes('WhatsApp'),'Privacy policy must identify the configured service providers.');
+    assert.ok(content.includes('Supabase')&&content.includes('Google')&&content.includes('Brevo')&&content.includes('Mailjet')&&content.includes('WhatsApp'),'Privacy policy must identify the configured service providers.');
     assert.ok(content.includes('delete-account.html'),'Privacy policy must link to account deletion.');
   }
   for(const relative of ['delete-account.html','www/delete-account.html','public/delete-account.html']){
