@@ -94,6 +94,7 @@ if (!appHtml.includes("client.auth.signInWithOAuth({provider:'google'")) {
   errors.push('Google OAuth sign-in must remain available.');
 }
 if (!appHtml.includes('function lockApplication') || !appHtml.includes('appLockOverlay')) errors.push('The local app PIN lock is missing.');
+if (!appHtml.includes('through Mailjet') || !appHtml.includes('MAILJET_SECRET_KEY')) errors.push('Cloud email instructions must match the deployed Mailjet scheduler.');
 if (!appHtml.includes('function scanBarcodeForAddStock') || !appHtml.includes('name="barcode"')) errors.push('The product barcode scanner is missing.');
 if (!appHtml.includes("addListener?.('appRestoredResult'")) errors.push('The barcode scanner must recover scan results after Android process restoration.');
 if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot reminders must request Doze-aware delivery.');
