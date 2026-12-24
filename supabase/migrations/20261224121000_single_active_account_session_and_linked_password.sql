@@ -64,7 +64,7 @@ as $function$
     select 1
     from public.trusted_device_sessions d
     join public.medstock_active_sessions s
-      on s.user_id=d.user_id and s.session_id=d.session_id and s.lease_expires_at>clock_timestamp()
+      on s.user_id=d.user_id and s.session_id=d.session_id and s.lease_expires_at>now()
     where d.user_id=(select auth.uid())
       and d.session_id=case
         when coalesce(auth.jwt()->>'session_id','') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
