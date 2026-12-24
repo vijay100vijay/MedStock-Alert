@@ -41,6 +41,19 @@ jobs:
       - name: Install project dependencies
         run: npm install
 
+      - name: Generate and validate reproducible npm lockfile
+        run: |
+          test -s package-lock.json
+          node -e "const l=require('./package-lock.json'); if(!l.lockfileVersion || !l.packages) process.exit(1); console.log('Lockfile version:',l.lockfileVersion,'packages:',Object.keys(l.packages).length)"
+
+      - name: Upload npm lockfile for source-control adoption
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-dependency-lockfile
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Install tour video generation tools
         run: |
           sudo apt-get update -qq
