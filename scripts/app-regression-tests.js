@@ -531,6 +531,21 @@ async function testAndroidBuildResources() {
   assert.ok(fs.existsSync(path.join(root,'public/native-bridge.js')),'Public bundle must contain native-bridge.js.');
 }
 
+function testDashboardActionCoverage() {
+  const actions=new Set([...html.matchAll(/data-action=["']([^"']+)["']/g)].map(match=>match[1]));
+  const handlers=new Set([...html.matchAll(/(?:a|action)\\s*===?\\s*['"]([^'"]+)['"]/g)].map(match=>match[1]));
+  assert.ok(actions.size>0,'The app must expose actionable controls.');
+  for(const action of actions)assert.ok(handlers.has(action),'Every visible data-action button must have a matching delegated click handler: '+action);
+  const pages=new Set([...html.matchAll(/data-page=["']([^"']+)["']/g)].map(match=>match[1]));
+  const pageMap=html.slice(html.indexOf('const html={dashboard:'),html.indexOf('};main.innerHTML=html',html.indexOf('const html={dashboard:')));
+  for(const page of pages)assert.ok(pageMap.includes(page+':'),'Every navigation page must have a rendered page template: '+page);
+  for(const form of ['addStockForm','stockActionForm','firstOrganisationForm','googleMfaForm','firstAppPinForm','appUnlockForm']){
+    assert.ok(html.includes('id="'+form+'"'),'Required form must be present: '+form);
+    assert.ok(html.includes("e.target.id==='"+form+"'"),'Required form must have a delegated submit handler: '+form);
+  }
+  assert.ok(html.includes('function submitAddStock(e)')&&html.includes('function submitStockAction(e)'),'Add-stock and stock-action submissions must route to their validated operations.');
+}
+ 
 async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
   assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'Android permission must have a persistent banner and first-launch onboarding.');
@@ -593,6 +608,7 @@ async function testSettingsAndMobileLayout() {
     ['Play Store account deletion and privacy policy',testPlayStoreAccountDeletionAndPrivacy],
     ['Android manifest, OAuth deep-link and phone backup resources',testAndroidBuildResources],
     ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
+    ['Dashboard button and stock-operation handler coverage',testDashboardActionCoverage],
     ['Medicine safety and security guards',testSafetyGuards]
   ];
   for(const [name,test] of tests){await test();process.stdout.write('PASS  '+name+'\\n')}
