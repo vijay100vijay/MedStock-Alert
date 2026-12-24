@@ -289,7 +289,7 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes("form,barcode,createdAt:new Date().toISOString()"),'New stock-imported products must retain their barcode.');
   assert.ok(html.includes('Medicine name, manufacturer, strength / dosage form, batch / lot number and quantity are required.'));
   assert.ok(!html.includes('Expiry date is the only required field'));
-  assert.ok(html.includes('directory:fs.Directory.Documents'),'Android exports must use persistent Documents storage, not temporary cache.');
+  assert.ok(html.includes("directory:fs.Directory.Data")&&html.includes("path:'MedStockExports/'+name"),'Android exports must use persistent app-private storage, not a public or temporary directory.');
   assert.ok(!html.includes('Excel tools are unavailable offline. Saving the inventory as CSV instead.'),'Offline Excel exports must create real XLSX workbooks, not fall back to CSV.');
   assert.ok(html.includes('function buildOfflineXlsx(')&&html.includes('buildOfflineXlsx(sheets)'),'Full inventory export must use the built-in offline XLSX writer.');
   assert.ok(html.includes("directory:fs.Directory.Documents")&&html.includes("share.share({title:name")&&html.includes("reader.readAsText(file)"),'Android backup must save through persistent Documents storage, share the file, and support restore from the Android file picker.');
@@ -475,6 +475,7 @@ async function testAndroidBuildResources() {
   assert.ok(!resources.includes(escapedNewline),'Android XML generator must not write literal backslash-n text into the manifest or strings.xml.');
   assert.ok(resources.includes("android.permission.POST_NOTIFICATIONS")&&resources.includes("android.permission.RECEIVE_BOOT_COMPLETED")&&resources.includes("android.permission.SCHEDULE_EXACT_ALARM"),'Android manifest must declare notifications, reboot restore and exact-alarm access.');
   assert.ok(resources.includes('android:scheme="@string/custom_url_scheme"')&&resources.includes('com.medstock.alert</string>'),'Android manifest must register the exact Google OAuth callback scheme.');
+  assert.ok(resources.includes('name="medstock_exports"')&&resources.includes('path="MedStockExports/"')&&resources.includes('file_paths.xml'),'Android FileProvider must share only the private MedStockExports folder.');
   assert.ok(resources.includes("fs.writeFileSync(manifestPath, manifest, 'utf8')"),'Android manifest edits must be written even when the deep-link filter already exists.');
   assert.ok(bridgeEntry.includes('window.MedStockBrowser = Browser')&&bridgeEntry.includes('window.MedStockApp = App')&&bridgeEntry.includes('window.MedStockFilesystem = { plugin: Filesystem, Directory }')&&bridgeEntry.includes('window.MedStockShare = Share'),'Native bridge must expose Browser, App, Filesystem and Share for phone sign-in and backup.');
   assert.ok(bridgeBuild.includes("path.join(root, 'public', 'native-bridge.js')"),'Hosted public bundle must receive its native bridge placeholder/bundle.');
