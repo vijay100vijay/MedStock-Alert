@@ -48,8 +48,8 @@ Deno.serve(async (req: Request) => {
 
     const appMetadata = user.app_metadata || {};
     const providers = Array.isArray(appMetadata.providers) ? appMetadata.providers : [];
-    if (appMetadata.provider !== 'google' || providers.length !== 1 || providers[0] !== 'google') {
-      return respond({ error: 'MedStock account deletion requires the authenticated Google account.' }, 403);
+    if (!['google', 'email'].includes(appMetadata.provider) || providers.length !== 1 || providers[0] !== appMetadata.provider) {
+      return respond({ error: 'MedStock account deletion requires the authenticated Google or verified email account.' }, 403);
     }
 
     const { error: cleanupError } = await admin.rpc('prepare_medstock_account_deletion', { p_user_id: user.id });
