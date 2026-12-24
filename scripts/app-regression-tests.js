@@ -292,7 +292,7 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes("directory:fs.Directory.Data")&&html.includes("path:'MedStockExports/'+name"),'Android exports must use persistent app-private storage, not a public or temporary directory.');
   assert.ok(!html.includes('Excel tools are unavailable offline. Saving the inventory as CSV instead.'),'Offline Excel exports must create real XLSX workbooks, not fall back to CSV.');
   assert.ok(html.includes('function buildOfflineXlsx(')&&html.includes('buildOfflineXlsx(sheets)'),'Full inventory export must use the built-in offline XLSX writer.');
-  assert.ok(html.includes("directory:fs.Directory.Documents")&&html.includes("share.share({title:name")&&html.includes("reader.readAsText(file)"),'Android backup must save through persistent Documents storage, share the file, and support restore from the Android file picker.');
+  assert.ok(html.includes("directory:fs.Directory.Data")&&html.includes("path:'MedStockExports/'+name")&&html.includes("share.share({title:name")&&html.includes("reader.readAsText(file)"),'Android backup must save in persistent app-private storage, share the export, and support restore from the Android file picker.');
   assert.ok(html.includes("signInWithOAuth({provider:'google'")&&html.includes("redirectTo:'com.medstock.alert://login-callback'")&&html.includes("await window.MedStockBrowser.open({url:data.url})"),'Android Google sign-in must use the secure browser and a registered app callback.');
   assert.ok(html.includes('function refreshExpiryStateOnResume()'),'Expiry sweep must be available independently of page navigation.');
   assert.ok(html.includes('localBusinessISO(d.date)'),'Discard-date filtering must use India local date, not UTC date');
