@@ -18,6 +18,9 @@ assert.ok(html.includes("deviceApprovalStatus==='another_device_active'")&&html.
 assert.ok(html.includes('accountSessionHeartbeatTimer=setInterval'),'The session lease must be refreshed while the app is active.');
 assert.ok(html.includes("callDeviceApproval('release')"),'Explicit sign-out must release the active session.');
 assert.ok(html.includes('pattern="[0-9]{9}"'),'New app PIN creation must require exactly nine digits.');
+assert.ok(html.includes("crypto.getRandomValues(new Uint8Array(16))")&&html.includes("async function deriveAppPinHash(pin,saltText,iterations=180000)")&&html.includes("name:'PBKDF2',salt:base64ToBytes(saltText),iterations,hash:'SHA-256'"),'The nine-digit PIN must be stored as a salted PBKDF2 hash, not as plain text.');
+assert.ok(html.includes("function canEditOrganisationInventory(){if(!authSession?.user")&&html.includes("if(deviceApprovalStatus!=='approved')")&&html.includes('if(!cloudOrgId)'),'Stock entry and changes must be blocked until account sign-in, device approval and organisation setup are complete.');
+assert.ok(html.includes('for(let i=0;i<expected.length;i++)diff|=expected[i]^actual[i]'),'App PIN verification must use a constant-time byte comparison.');
 assert.ok(migration.includes('user_id uuid primary key references auth.users(id)')&&migration.includes('lease_expires_at'),'An account must have only one active session lease.');
 assert.ok(migration.includes('on conflict(user_id) do update')&&migration.includes('lease_expires_at<=v_now'),'Session claims must be atomic and expire safely.');
 assert.ok(activation.includes('create or replace function private.is_device_session_approved()')&&activation.includes('d.revoked_at is null'),'An existing approved device must remain valid until another device is actually approved.');
