@@ -21,6 +21,8 @@ async function main() {
 
   fs.mkdirSync(path.join(root, 'www'), { recursive: true });
   fs.copyFileSync(output, path.join(root, 'www', 'native-bridge.js'));
+  fs.mkdirSync(path.join(root, 'public'), { recursive: true });
+  fs.copyFileSync(output, path.join(root, 'public', 'native-bridge.js'));
   console.log('Native local-notification bridge built for browser and Android web bundles.');
 }
 
