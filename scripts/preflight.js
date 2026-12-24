@@ -98,16 +98,16 @@ const privacyPage = read('public/privacy.html');
 const deletionPage = read('public/delete-account.html');
 const deletionFunction = read('supabase/functions/delete-account/index.ts');
 const deletionMigration = read('supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql');
-if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local browser/device storage') || !privacyPage.includes('Supabase') || !privacyPage.includes('manual sharing') || !privacyPage.includes('does not store'))) errors.push('Public privacy policy must accurately disclose local storage and manual notification sharing.');
+if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local browser/device storage') || !privacyPage.includes('Supabase') || !privacyPage.includes('manual sharing') || !privacyPage.includes('does not sell') || !privacyPage.includes('local browser/device storage'))) errors.push('Public privacy policy must accurately disclose local storage and manual notification sharing.');
 if (privacyPage && !privacyPage.includes('delete-account.html')) errors.push('Privacy policy must link to the external account deletion page.');
 if (appHtml && (!appHtml.includes('supabase-js@2.121.0') || appHtml.includes('supabase-js@2\\\'') || appHtml.includes('supabase-js@2\\\"'))) errors.push('Main app Supabase SDK URL must be exactly pinned.');
 if (deletionPage && !deletionPage.includes('supabase-js@2.121.0')) errors.push('External deletion page Supabase SDK URL must be exactly pinned.');
-if (deletionPage && (!deletionPage.includes('DELETE ACCOUNT') || !deletionPage.includes("functions.invoke('delete-account'") || !deletionPage.includes('signInWithOAuth'))) errors.push('External account deletion page must require Google sign-in, typed confirmation and invoke the deletion service.');
-if (deletionFunction && (!deletionFunction.includes('admin.auth.getUser(token)') || !deletionFunction.includes('admin.auth.admin.deleteUser(user.id)') || !deletionFunction.includes('providers.length !== 1'))) errors.push('Account deletion service must authenticate and delete only a Google-only caller account.');
+if (deletionPage && (!deletionPage.includes('DELETE ACCOUNT') || !deletionPage.includes("functions.invoke('delete-account'") || !deletionPage.includes('signInWithOAuth') || !deletionPage.includes('signInWithPassword'))) errors.push('External account deletion page must support Google and email/password sign-in, typed confirmation and invoke the deletion service.');
+if (deletionFunction && (!deletionFunction.includes('admin.auth.getUser(token)') || !deletionFunction.includes('admin.auth.admin.deleteUser(user.id)') || !deletionFunction.includes('providers.length !== 1'))) errors.push('Account deletion service must authenticate and delete only a supported Google or verified-email caller account.');
 if (deletionMigration && (!deletionMigration.includes('ownership_transferred') || !deletionMigration.includes('empty_organisations_deleted') || !deletionMigration.includes('to service_role'))) errors.push('Account deletion cleanup must preserve shared organisations and restrict execution to service_role.');
 
-const googleOnlyTokens = ['signInWithPassword','signInWithOtp','auth-signup','auth-magic-link','auth-email-otp','auth-forgot-password','OR CONTINUE WITH EMAIL'];
-for (const token of googleOnlyTokens) {
+const unsupportedAuthTokens = ['signInWithOtp','auth-signup','auth-magic-link','auth-email-otp','auth-forgot-password','OR CONTINUE WITH EMAIL'];
+for (const token of unsupportedAuthTokens) {
   if (appHtml.includes(token)) errors.push(`Legacy email authentication reference remains in the client app: ${token}`);
 }
 if (!appHtml.includes("client.auth.signInWithOAuth({provider:'google'")) {
@@ -116,7 +116,7 @@ if (!appHtml.includes("client.auth.signInWithOAuth({provider:'google'")) {
 if (!appHtml.includes('function lockApplication') || !appHtml.includes('appLockOverlay')) errors.push('The local app PIN lock is missing.');
 if (!appHtml.includes('function showNotificationOnboarding') || !appHtml.includes('notificationPermissionBanner') || !appHtml.includes('allow-notifications-onboarding')) errors.push('First-launch notification permission onboarding and its persistent allow banner are required.');
 
-if (!appHtml.includes('scheduleNotificationSetupConfirmation') || !appHtml.includes('NOTIFICATION_TEST_ID')) errors.push('A visible notification setup confirmation must be scheduled after permission is granted.');
+if (!appHtml.includes('async function scheduleNotificationSetupConfirmation(){return false;}') || !appHtml.includes('cancelLegacySetupNotification') || appHtml.includes('new Date(Date.now()+6000)')) errors.push('Notification permission must not schedule a surprise test notification, and legacy test notifications must be cancelled.');
 if (appHtml.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications")) errors.push('A duplicate startup timer must not race the app-resume reminder scheduler.');
 if (!appHtml.includes("addListener?.('appStateChange'")) errors.push('Android notification refresh must be wired to the native app-resume event.');
 if (!appHtml.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'") || !appHtml.includes('importance:5') || !appHtml.includes('visibility:0') || !appHtml.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID')) errors.push('Android reminders must use a high-importance channel with private lock-screen content.');
