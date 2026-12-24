@@ -1,4 +1,4 @@
-name: Build MedStock Alert Android APK # v3.9.8 resource-script fix
+name: Build MedStock Alert Android APK # v3.9.9 Step 1 safety verification
 
 on:
   workflow_dispatch:
@@ -85,10 +85,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="medstock-tour-v3.9.8"
+          TAG="medstock-tour-v3.9.9"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" dist/medstock-app-tour.mp4 dist/medstock-app-tour-poster.png \
-              --title "MedStock Alert App Tour v3.9.8" \
+              --title "MedStock Alert App Tour v3.9.9" \
               --notes "Narrated eight-chapter MedStock Alert product walkthrough."
           else
             gh release upload "$TAG" dist/medstock-app-tour.mp4 dist/medstock-app-tour-poster.png --clobber
