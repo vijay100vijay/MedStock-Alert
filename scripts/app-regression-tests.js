@@ -129,6 +129,35 @@ async function testCsvParser() {
   assert.equal(rows[0].Reason,'Damaged "carton", seal');
 }
 
+
+async function testExpiredDispatchAndBatchArchive() {
+  const dispatchSource=extractFunction("function submitStockAction(e){","\\n  function deleteBatch(id)");
+  class FakeFormData { constructor(form){this.values=form.values} get(key){return this.values[key]??''} }
+  const batch={id:'expired-1',productId:'p1',batchNumber:'EXP-LOT',currentQty:10,unit:'strips',expiryDate:'2026-01-01',status:'active'};
+  const state={batches:[batch],movements:[],discarded:[]},messages=[],counts={movement:0,saved:0};
+  const dispatch=new Function('FormData','state','remainingDays','toast','movement','save','closeModal','render','productOf','confirm','uid','currentOperator','authSession',
+    dispatchSource+'; return submitStockAction;')(
+      FakeFormData,state,()=>-1,message=>messages.push(message),()=>{counts.movement++},()=>{counts.saved++;return true},
+      ()=>{},()=>{},()=>({name:'Paracetamol'}),()=>true,()=> 'new-id',()=> 'Tester',null
+    );
+  dispatch({preventDefault(){},dataset:{id:batch.id},values:{type:'dispatched',quantity:'2',reason:'',reasonOther:'',warehouse:'',reference:''}});
+  assert.equal(batch.currentQty,10,'Expired batch quantity must not decrease from dispatch');
+  assert.equal(counts.movement,0,'Expired dispatch must not create a stock movement');
+  assert.equal(counts.saved,0,'Expired dispatch must not be saved');
+  assert.ok(messages.some(message=>message.includes('EXPIRED STOCK')),'Expired dispatch must show a visible safety warning');
+
+  const archiveSource=extractFunction("function deleteBatch(id){","\\n  function saveSettings(e)");
+  const archiveState={batches:[{id:'archive-1',productId:'p1',batchNumber:'EMPTY-LOT',currentQty:0,status:'active'}]},archiveMessages=[];
+  const archive=new Function('state','productOf','toast','confirm','save','closeModal','render',
+    archiveSource+'; return deleteBatch;')(
+      archiveState,()=>({name:'Paracetamol'}),message=>archiveMessages.push(message),()=>true,()=>true,()=>{},()=>{}
+    );
+  archive('archive-1');
+  assert.equal(archiveState.batches.length,1,'Archiving must preserve the batch record for stock history');
+  assert.equal(archiveState.batches[0].status,'inactive','Archived batches must be excluded from live inventory');
+  assert.ok(archiveMessages.some(message=>message.includes('historical links have been preserved')));
+}
+
 async function testSafetyGuards() {
   assert.ok(html.includes('EXPIRED STOCK: receiving, returning, dispatching or issuing this batch is blocked.'));
   assert.ok(html.includes('FEFO warning:'));
@@ -216,6 +245,7 @@ async function testSettingsAndMobileLayout() {
     ['Add-stock validation, duplicate-batch and barcode guards',testAddStockGuards],
     ['Offline CSV parsing',testCsvParser],
     ['Backup validation and operational safety guards',testBackupAndOperationalGuards],
+    ['Expired-stock dispatch block and history-preserving archive',testExpiredDispatchAndBatchArchive],
     ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
     ['Medicine safety and security guards',testSafetyGuards]
   ];
