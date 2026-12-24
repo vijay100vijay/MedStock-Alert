@@ -400,6 +400,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(html.includes('async function verifyCloudAccountSession()')&&html.includes('supabaseClient.auth.getUser(authSession.access_token)'),'App startup must verify cloud account status before retaining account-bound offline data.');
   assert.ok(html.includes('if(cloudOrgId||localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)){await clearRevokedCloudCache()}'),'A signed-out or expired session must clear the previous cloud workspace instead of leaving another account’s inventory visible.');
   assert.ok(html.includes('async function clearRevokedCloudCache()')&&html.includes('localStorage.removeItem(KEY)'),'A server-confirmed revoked account must have its local cloud inventory cache removed.');
+  assert.ok(html.includes("return !!ok}")&&html.includes('if(!backupCreated){toast('),'Account deletion must stop if the user requested an inventory backup but it could not be created.');
   assert.ok(html.includes('plugin.cancel({notifications:ids.map(id=>({id}))})')&&html.includes('localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY)'),'Revoked cloud accounts must not leave old-user expiry notifications scheduled on the device.');
   assert.ok(html.includes('localStorage.removeItem(APP_LOCK_STORAGE_KEY)')&&html.includes('localStorage.removeItem(NOTIFICATION_PROMPT_KEY)'),'Account revocation must also reset the previous user device lock and notification onboarding state.');
   for(const relative of ['privacy.html','www/privacy.html','public/privacy.html']){
