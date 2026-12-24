@@ -338,6 +338,35 @@ async function testNotificationOnboarding() {
   assert.deepEqual(optedOut.calls.banner,[false]);
 }
 
+
+async function testOfflineXlsxWriter() {
+  const start=html.indexOf("function xlsxXmlEscape(");
+  const end=html.indexOf("\n  async function backup()",start);
+  assert.ok(start>=0&&end>start,"Offline XLSX writer must be bundled before backup actions");
+  const writerSource=html.slice(start,end);
+  const build=new Function("TextEncoder","Uint8Array","DataView",writerSource+"; return buildOfflineXlsx;")(TextEncoder,Uint8Array,DataView);
+  const bytes=build([{name:"Inventory & Data",rows:[{Medicine:"Paracetamol",Quantity:25,Active:true},{Medicine:"Amoxicillin",Quantity:2,Active:false}]},{name:"Import Instructions",rows:[{Instruction:"Keep headers unchanged."}]}]);
+  assert.ok(bytes instanceof Uint8Array&&bytes[0]===0x50&&bytes[1]===0x4b,"Writer must return a ZIP/XLSX file");
+  const decoder=new TextDecoder(),entries=new Map();let offset=0;
+  while(offset+4<=bytes.length){
+    const view=new DataView(bytes.buffer,bytes.byteOffset+offset,bytes.byteLength-offset);
+    if(view.getUint32(0,true)!==0x04034b50)break;
+    const nameLength=view.getUint16(26,true),extraLength=view.getUint16(28,true),size=view.getUint32(18,true);
+    const name=decoder.decode(bytes.subarray(offset+30,offset+30+nameLength));
+    const dataStart=offset+30+nameLength+extraLength;
+    entries.set(name,decoder.decode(bytes.subarray(dataStart,dataStart+size)));
+    offset=dataStart+size;
+  }
+  assert.ok(entries.has("[Content_Types].xml")&&entries.has("xl/workbook.xml")&&entries.has("xl/worksheets/sheet1.xml"),"Workbook package must contain required Open XML parts");
+  assert.ok(entries.get("xl/workbook.xml").includes("Inventory &amp; Data")&&entries.get("xl/workbook.xml").includes("Import Instructions"),"Workbook must preserve sheet names and escape XML");
+  const sheet=entries.get("xl/worksheets/sheet1.xml");
+  assert.ok(sheet.includes("Paracetamol")&&sheet.includes("<v>25</v>")&&sheet.includes('t="b"><v>1</v>'),"Workbook must preserve text, numeric and boolean cell values");
+  assert.ok(entries.get("xl/worksheets/sheet2.xml").includes("Keep headers unchanged."),"Second workbook sheet must contain the import guide");
+  assert.ok(html.includes("function exportExcel()")&&html.includes("buildOfflineXlsx(sheets)"),"Full backup export must use offline XLSX writer");
+  assert.ok(html.includes("buildOfflineXlsx([{name:'Discarded History',rows:data}])"),"Discarded history export must use offline XLSX writer");
+  assert.ok(html.includes("buildOfflineXlsx([{name:'Live Stock'"),"Live stock export must use offline XLSX writer");
+}
+
 async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
   assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'Android permission must have a persistent banner and first-launch onboarding.');
@@ -373,6 +402,7 @@ async function testSettingsAndMobileLayout() {
     ['200-batch reminder coverage and Doze delivery',test200BatchNotificationCoverage],
     ['Add-stock validation, duplicate-batch and barcode guards',testAddStockGuards],
     ['Offline CSV parsing',testCsvParser],
+    ['Offline XLSX workbook generation',testOfflineXlsxWriter],
     ['Backup validation and operational safety guards',testBackupAndOperationalGuards],
     ['Expired-stock dispatch block and history-preserving archive',testExpiredDispatchAndBatchArchive],
     ['Android Google PKCE callback exchange',testNativeGoogleAuthCallback],
