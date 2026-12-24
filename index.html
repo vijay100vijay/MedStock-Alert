@@ -574,7 +574,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   }
   function stopAccountSessionHeartbeat(){if(accountSessionHeartbeatTimer)clearInterval(accountSessionHeartbeatTimer);accountSessionHeartbeatTimer=null;}
   function showSingleSessionDialog(email){
-    openModal('<div class="modal-head"><div><div class="eyebrow">ACCOUNT SESSION SECURITY</div><h2>Account already in use</h2><p>Only one active device is allowed per email account.</p></div></div><div class="modal-body"><div class="note warning-note">The account '+esc(email||'you are using')+' is active on another device. Sign out from that device before trying again. If the device is unavailable, wait up to five minutes for its session to expire.</div><button class="btn btn-primary" type="button" data-action="auth-signin">Try sign in again</button></div>',true);
+    openModal('<div class="modal-head"><div><div class="eyebrow">ACCOUNT SESSION SECURITY</div><h2>Account already in use</h2><p>Only one active device is allowed per email account.</p></div></div><div class="modal-body"><div class="note warning-note">Another device has been approved for '+esc(email||'this account')+', so this session has been signed out. To use MedStock here, sign in again and approve the security email. Only the approved device can open cloud inventory.</div><button class="btn btn-primary" type="button" data-action="auth-signin">Try sign in again</button></div>',true);
   }
   async function rejectSingleSession(){
     const email=authSession?.user?.email||'this email account';
