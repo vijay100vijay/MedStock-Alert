@@ -343,6 +343,9 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'Android permission must have a persistent banner and first-launch onboarding.');
   assert.ok(html.includes('data-action="allow-notifications-onboarding"')&&html.includes('data-action="dismiss-notification-onboarding"'),'The first-launch permission screen must have Allow and Not now actions.');
   assert.ok(html.includes('scheduleNotificationSetupConfirmation')&&html.includes('NOTIFICATION_TEST_ID'),'Successful permission setup must schedule a visible test notification.');
+  assert.ok(!html.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications"),'Android reminders must not be scheduled by a second startup timer.');
+  assert.ok(html.includes("addListener?.('appStateChange'")||html.includes("addListener('appStateChange'"),'Android resume must use the native appStateChange event to refresh reminders.');
+  assert.ok(!html.includes('Notification visibility check:'),'Document visibility must not launch a second competing native reschedule.');
   assert.ok(html.includes('importance:5')&&html.includes('visibility:1')&&html.includes('createChannel'),'Android notifications must use a high-importance, lock-screen-visible channel.');
   assert.ok(html.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'Every Android scheduled alert must be attached to the visible MedStock channel.');
   assert.ok(html.includes('position:fixed;top:60px;left:max(0px,calc(50vw - 800px))'),'Desktop navigation must stay fixed while the dashboard scrolls.');
