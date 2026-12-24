@@ -223,7 +223,7 @@ async function testSafetyGuards() {
   assert.ok(html.includes('Cloud conflict detected. Automatic upload stopped'));
   assert.ok(html.includes('Demo data is disabled once real inventory exists'));
   assert.ok(!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('));
-  assert.ok(html.includes('releases/download/medstock-tour-v3.9.9/medstock-app-tour.mp4'));
+  assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"'));
 }
 
 
