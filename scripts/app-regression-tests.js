@@ -283,9 +283,25 @@ async function testNotificationOnboarding() {
 
   const granted=makeHarness('granted');
   await granted.fn({scheduleIfGranted:false});
-  assert.equal(granted.state.settings.deviceNotificationsEnabled,true,'Already-granted notification permission should enable reminders unless explicitly opted out');
-  assert.equal(granted.calls.saves,1);
-  assert.deepEqual(granted.calls.banner,[false]);
+  assert.equal(granted.state.settings.deviceNotificationsEnabled,false,'Existing OS permission must not silently turn reminders back on after a user disabled them');
+  assert.equal(granted.calls.saves,0);
+  assert.deepEqual(granted.calls.banner,[true],'An already-granted OS permission still needs an explicit in-app enable action');
+
+  const scheduledNotifications=[],values=new Map();
+  const localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
+  const scheduleSource=extractFunction("async function scheduleNotificationSetupConfirmation(plugin){","\\n  async function disableDeviceNotifications()");
+  const scheduleTest=new Function('localStorage','NOTIFICATION_TEST_KEY','NOTIFICATION_TEST_ID','NATIVE_NOTIFICATION_IDS_KEY','console',
+    scheduleSource+'; return scheduleNotificationSetupConfirmation;')(
+      localStorage,'medstock-alert-notification-test-v1',2147482999,'medstock-alert-native-notification-ids-v1',{warn(){}}
+    );
+  const mockPlugin={schedule:async value=>{scheduledNotifications.push(...value.notifications);return {}}};
+  await scheduleTest(mockPlugin);
+  assert.equal(scheduledNotifications.length,1,'A successful permission setup must schedule one visible confirmation notification');
+  assert.equal(scheduledNotifications[0].title,'MedStock notifications are on');
+  assert.ok(new Date(scheduledNotifications[0].schedule.at).getTime()>Date.now());
+  assert.ok(JSON.parse(localStorage.getItem('medstock-alert-native-notification-ids-v1')).includes(2147482999));
+  await scheduleTest(mockPlugin);
+  assert.equal(scheduledNotifications.length,1,'The confirmation notification must be a one-time setup check');
 
   const optedOut=makeHarness('granted',{optOut:true});
   await optedOut.fn();
