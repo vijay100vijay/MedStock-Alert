@@ -431,6 +431,13 @@ async function handleApi(req, res, pathname) {
   try { body=await readBody(req, pathname==='/api/whatsapp/snapshot'?5*1024*1024:1024*1024); }
   catch(e) { return json(res,400,{error:e.message}); }
 
+  if (pathname==='/api/whatsapp/snapshot/delete') {
+    const origin=String(req.headers.origin||'');
+    if(!['http://localhost:4173','http://127.0.0.1:4173'].includes(origin))return json(res,403,{error:'A same-origin local request is required.'});
+    removeFile(whatsappSnapshotFile);
+    removeFile(whatsappSchedulerFile);
+    return json(res,200,{ok:true,message:'Local inventory snapshot and notification scheduler history removed.'});
+  }
   if (pathname==='/api/brevo/config') {
     const existing=readConfig(); const apiKey=String(body.apiKey||'').trim()||existing?.apiKey||''; const senderEmail=String(body.senderEmail||'').trim();
     if(!apiKey)return json(res,400,{error:'Enter your Brevo API key.'}); if(!validEmail(senderEmail))return json(res,400,{error:'Enter a valid verified sender email address.'});
