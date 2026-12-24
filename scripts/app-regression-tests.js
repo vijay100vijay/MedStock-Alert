@@ -237,7 +237,8 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes('Medicine name, manufacturer, strength / dosage form, batch / lot number and quantity are required.'));
   assert.ok(!html.includes('Expiry date is the only required field'));
   assert.ok(html.includes('directory:fs.Directory.Documents'),'Android exports must use persistent Documents storage, not temporary cache.');
-  assert.ok(html.includes('if(!window.XLSX){toast(\'Excel tools are unavailable offline. Saving the inventory as CSV instead.\')'));
+  assert.ok(!html.includes('Excel tools are unavailable offline. Saving the inventory as CSV instead.'),'Offline Excel exports must create real XLSX workbooks, not fall back to CSV.');
+  assert.ok(html.includes('function buildOfflineXlsx(')&&html.includes('buildOfflineXlsx(sheets)'),'Full inventory export must use the built-in offline XLSX writer.');
   assert.ok(html.includes('localBusinessISO(d.date)'),'Discard-date filtering must use India local date, not UTC date');
   assert.ok(html.includes('1 day')&&html.includes("'day':'days'"));
 }
