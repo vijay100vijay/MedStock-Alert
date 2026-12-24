@@ -81,6 +81,7 @@ function testExistingLocalDataAndPermanentSigningSetup(){
  assert.ok(html.includes('data-action="team-alert-seen"')&&html.includes('data-action="team-alert-action"')&&html.includes('teamNotificationActionForm'),'Team alerts must have seen and action-taken confirmations with an action note.');
  const scheduler=fs.readFileSync(path.join(root,'supabase/functions/medstock-scheduler/index.ts'),'utf8');
  assert.ok(scheduler.includes('verify_medstock_scheduler_secret')&&scheduler.includes('organization_notifications')&&scheduler.includes('backup_escalation'),'The scheduled team alert worker must authenticate, create shared expiry alerts and escalate unacknowledged alerts.');
+ assert.ok(scheduler.includes('stage: "catchup_" + latest.due')&&scheduler.includes('stage: "urgent7"')&&scheduler.includes('stage: "expired"'),'Cloud team reminders must mirror the app catch-up, urgent-seven-day and expired reminder stages.');
  const ignore=fs.readFileSync(path.join(root,'.gitignore'),'utf8').split(/\r?\n/);
  for(const x of ['*.jks','*.keystore','*.p12','*.pfx','key.properties'])assert.ok(ignore.includes(x));
  const wf=fs.readFileSync(path.join(root,'.github/workflows/android-release-aab.yml'),'utf8');
