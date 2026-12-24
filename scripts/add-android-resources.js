@@ -33,7 +33,8 @@ function main() {
   // Google Play Services scanner model declaration on Android.
   if (!manifest.includes('android.permission.CAMERA')) {
     manifest = manifest.replace('<manifest ', '<manifest ');
-    const manifestOpen = manifest.indexOf('>');
+    const manifestTag = manifest.indexOf('<manifest');
+    const manifestOpen = manifestTag < 0 ? -1 : manifest.indexOf('>', manifestTag);
     if (manifestOpen < 0) throw new Error('Could not find Android manifest root element.');
     manifest = manifest.slice(0, manifestOpen + 1) + '\\n    <uses-permission android:name="android.permission.CAMERA" />' + manifest.slice(manifestOpen + 1);
   }
