@@ -80,7 +80,7 @@ async function testNativeReminderGrouping() {
 
 
 async function testAddStockGuards() {
-  const source=extractFunction("function submitAddStock(e){","\\n  function stockActionModal(id)");
+  const source=extractFunction("function submitAddStock(e){","\n  function stockActionModal(id)");
   class FakeFormData {
     constructor(target){this.values=target.fields}
     get(name){return this.values[name]??''}
