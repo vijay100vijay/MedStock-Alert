@@ -306,7 +306,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('changeExactNotificationSetting')&&html.includes('checkExactNotificationSetting'),'The enable-reminders action must check and request exact-alarm access.');
   assert.ok(html.includes('Unrestricted')&&html.includes('battery saver'),'The app must explain Android battery optimization limits for reminder delivery.');
   assert.ok(html.includes('.topbar{min-height:60px;height:60px'));
-  assert.ok(html.includes('position:sticky;top:60px;height:calc(100vh - 60px)'));
+  assert.ok(html.includes('position:fixed;top:60px;left:max(calc((100vw - 1600px)/2),0px)'));
   assert.ok(html.includes('.alert-row{display:flex'));
   assert.ok(html.includes('.notification-card{display:block'));
   assert.ok(html.includes('src="media/medstock-app-tour.mp4"'));
