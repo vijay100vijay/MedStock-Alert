@@ -128,6 +128,13 @@ if (!appHtml.includes("addListener?.('appRestoredResult'")) errors.push('The bar
 if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot reminders must request Doze-aware delivery.');
 if (!appHtml.includes('isExactNotification:true')) errors.push('Android one-shot reminders must request exact alarm delivery.');
 if (!appHtml.includes('changeExactNotificationSetting') || !appHtml.includes('scheduleResult?.warning')) errors.push('Android must request exact-alarm access and warn when exact delivery is unavailable.');
+const desktopSidebar = appHtml.match(/\.sidebar\{[^}]*\}/);
+if (!desktopSidebar || !/position:fixed/.test(desktopSidebar[0]) || !/top:60px/.test(desktopSidebar[0]) || !/bottom:0/.test(desktopSidebar[0]) || !/overflow-y:auto/.test(desktopSidebar[0])) errors.push('Desktop sidebar must remain fixed below the header and independently scrollable.');
+if (!appHtml.includes('position:fixed;left:0;right:0;top:56px;bottom:auto;width:100%;z-index:35') || !appHtml.includes('overflow-x:auto') || !appHtml.includes('aria-label="Main navigation"')) errors.push('Mobile sidebar must remain fixed and horizontally scrollable below the header.');
+if (!appHtml.includes('function sendEmailDraft') || !appHtml.includes('function sendWhatsAppDraft')) errors.push('Manual email and WhatsApp draft sharing must remain available.');
+if (/async function brevoApi|function saveBrevoConfig|function saveWhatsAppApiConfig|function loadBrevoStatus|function loadWhatsAppStatus|api\.brevo\.com|graph\.facebook\.com|id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"/i.test(appHtml)) errors.push('Automated email/WhatsApp provider APIs and credential fields must be removed from the app.');
+const desktopServerSource = read('server.js') || '';
+if (/api\.brevo\.com|graph\.facebook\.com/i.test(desktopServerSource) || !desktopServerSource.includes('removeLegacyProviderFiles')) errors.push('Desktop server must not send provider messages and must remove legacy credential files.');
 if (!appHtml.includes('medstock-app-tour.mp4')) {
   errors.push('The actual MP4 app tour must be embedded in the application.');
 }

@@ -544,6 +544,14 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'"),'A new private notification channel ID must replace previously public lock-screen channel settings.');
   assert.ok(html.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'Every Android scheduled alert must be attached to the visible MedStock channel.');
   assert.ok(html.includes('position:fixed;top:60px;left:max(0px,calc(50vw - 800px))'),'Desktop navigation must stay fixed while the dashboard scrolls.');
+  const desktopSidebar = html.match(/\.sidebar\{[^}]*\}/);
+  assert.ok(desktopSidebar && /position:fixed/.test(desktopSidebar[0]) && /top:60px/.test(desktopSidebar[0]) && /bottom:0/.test(desktopSidebar[0]) && /overflow-y:auto/.test(desktopSidebar[0]),'Desktop sidebar must stay pinned below the header and remain independently scrollable.');
+  assert.ok(html.includes('position:fixed;left:0;right:0;top:56px;bottom:auto;width:100%;z-index:35') && html.includes('overflow-x:auto') && html.includes('overflow-y:hidden'),'Mobile navigation must remain fixed below the header and swipe horizontally without scrolling away.');
+  assert.ok(html.includes('id="appSidebar" aria-label="Main navigation"'),'Sidebar must expose a labelled navigation landmark.');
+  assert.ok(!/async function brevoApi|function saveBrevoConfig|function saveWhatsAppApiConfig|function loadBrevoStatus|function loadWhatsAppStatus|api\.brevo\.com|graph\.facebook\.com|id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"/i.test(html),'Automated provider APIs and credential inputs must be absent from the app.');
+  const desktopServer = fs.readFileSync(path.join(root,'server.js'),'utf8');
+  assert.ok(!/api\.brevo\.com|graph\.facebook\.com/i.test(desktopServer) && desktopServer.includes('removeLegacyProviderFiles'),'Desktop server must not send provider messages and must clear legacy provider credential files.');
+
   assert.ok(html.includes('position:fixed;left:0;right:0;top:56px'),'Mobile navigation must stay fixed below the app header.');
   assert.ok(html.includes('.notification-permission-banner{display:none;position:fixed')&&html.includes('z-index:45')&&html.includes('.modal-backdrop{position:fixed;inset:0;background:rgba(8,27,41,.52);z-index:50'),'The permission banner must remain below the first-launch permission dialog.');
   assert.ok(!html.includes('Exact-alarm permission is not requested by this app'));
