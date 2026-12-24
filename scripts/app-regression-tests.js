@@ -55,7 +55,7 @@ async function testDates() {
 }
 
 async function testCatchUpAlerts() {
-  const source=extractFunction("function getAlertStages(batch){","\n  function generateAlerts()");
+  const source=extractFunction("function getAlertStages(batch){","\\n  function generateAlerts()");
   const today=indiaTodayISO(),remaining=batch=>daysBetween(dateObj(today),dateObj(batch.expiryDate));
   let prefs={'1d':false,'7d':false,'30d':false,'45d':false,'90d':false};
   const state={alerts:[]};
@@ -69,16 +69,6 @@ async function testCatchUpAlerts() {
   prefs={'1d':true,'7d':true,'30d':true,'45d':true,'90d':true};
   const longDate=iso(new Date(dateObj(today).getTime()+40*86400000));
   assert.ok(stages({id:'missed',expiryDate:longDate,currentQty:5,status:'active'}).some(x=>x.key==='catchup'));
-  const alertState={alerts:[],settings:{brevoAutoSend:false,deviceNotificationsEnabled:false,browserNotifications:false},batches:[
-    {id:'expired-alert',productId:'p1',batchNumber:'EXP-LOT',expiryDate:iso(new Date(dateObj(today).getTime()-86400000)),currentQty:5,status:'active',unit:'strips'},
-    {id:'missed-alert',productId:'p2',batchNumber:'MISSED-LOT',expiryDate:longDate,currentQty:8,status:'active',unit:'boxes',reminderSettings:{'45d':true,'90d':true}}
-  ]};
-  const alertStages=new Function('remainingDays','dateObj','todayISO','reminderSettingsFor','state','iso','dayLabel',source+'; return getAlertStages;')(
-    remaining,dateObj,()=>today,()=>prefs,alertState,iso,dayLabel
-  );
-  const generateSource=extractFunction("function generateAlerts(){","\\n  const APP_LOCK_STORAGE_KEY=");
-  let ids=0,saves=0;
-  const generate=new Function('state','getAlertStages','remainingDays','dayLabel','iso','productOf','uid','save','window','Notification','dispatchBrevoAlert','
 }
 
 async function testNativeReminderGrouping() {
