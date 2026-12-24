@@ -9,7 +9,7 @@ const legacyCleanup=fs.readFileSync(path.join(root,'supabase/migrations/20261224
 const edge=fs.readFileSync(path.join(root,'supabase/functions/device-approval/index.ts'),'utf8');
 assert.ok(html.includes("signInWithPassword({email,password})"),'Email/password sign-in must be available.');
 assert.ok(html.includes("resetPasswordForEmail(email"),'Forgot-password flow must send a reset email.');
-assert.ok(html.includes("event==='PASSWORD_RECOVERY'")&&html.includes('id="passwordRecoveryForm"')&&html.includes("auth.updateUser({password})"),'Forgot-password email links must open a form that saves the replacement password.');
+assert.ok(html.includes("event==='PASSWORD_RECOVERY'")&&html.includes("get('type')==='recovery'")&&html.includes('id="passwordRecoveryForm"')&&html.includes("auth.updateUser({password})"),'Forgot-password email links must open a form that saves the replacement password.');
 assert.ok(html.includes("auth.updateUser({password})"),'Signed-in Google users must be able to set a password.');
 assert.ok(html.includes('id="googlePasswordForm"'),'Password setup must be available in Settings.');
 assert.ok(html.includes("providers.every(provider=>['google','email'].includes(provider))"),'Linked Google/email provider sessions must be accepted.');
