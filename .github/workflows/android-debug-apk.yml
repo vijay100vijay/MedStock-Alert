@@ -85,6 +85,7 @@ jobs:
       - name: Syntax-check regression tests
         run: node --check scripts/app-regression-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js
 
+# Includes inventory/expiry safety, Google+email auth, TOTP MFA, first-run device PIN and returning-device unlock checks.
       - name: Run medicine expiry and data-safety regression tests
         run: npm run test:logic
 
