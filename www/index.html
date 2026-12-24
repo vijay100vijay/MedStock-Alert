@@ -236,8 +236,8 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   function currentOperator(){return authSession?.user?.email||authSession?.user?.id||state.settings.userName||'Local operator'}
   function isExpiryQuarantineWarehouse(value){
     const label=String(value||'').trim().toLowerCase();
-    if(/\b(?:quarantine|quarantined)\b/.test(label)||/\bhold\b/.test(label))return true;
-    return /\bexpired\b/.test(label)&&!/\b(?:non|un|not)[\s_-]*expired\b/.test(label);
+    if(/\b(?:non|un|not)[\s_-]*expired\b/.test(label))return false;
+    return /\b(?:quarantine|quarantined|hold|expired)\b/.test(label);
   }
   function movement(batch,type,qty,reason,extra={}){
     const expiryDays=remainingDays(batch),expired=expiryDays!==null&&expiryDays<=0;

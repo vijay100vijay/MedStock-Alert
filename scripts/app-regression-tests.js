@@ -200,7 +200,7 @@ async function testImportRejectsMissingOrInvalidQuantities() {
   const malformed=makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,ten');
   assert.equal(malformed.state.batches[0].currentQty,10);assert.equal(malformed.calls.movement,0);
   const zero=makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,0');
-  assert.equal(zero.state.batches[0].currentQty,0);assert.equal(zero.calls.movement,1);
+  assert.equal(zero.state.batches[0].currentQty,0,'Import failed: '+JSON.stringify(zero.calls.messages));assert.equal(zero.calls.movement,1);
 }
 
 
@@ -243,7 +243,7 @@ async function testExpiredDispatchAndBatchArchive() {
   const transferBatch={id:'hold',productId:'p1',currentQty:10,expiryDate:'2026-01-01'};
   assert.equal(directMovement(transferBatch,'transfer',10,'Quarantine',{warehouse:'Expiry quarantine'}),true,'Expired stock can only be transferred into quarantine/hold.');
   assert.equal(transferBatch.currentQty,10);
-  for(const label of ['Non-expired stock','Unexpired stock','Not expired shelf']){
+  for(const label of ['Non-expired stock','Unexpired stock','Not expired shelf','Not expired quarantine','Unexpired hold']){
     const blockedTransfer={id:'unsafe-'+label,productId:'p1',currentQty:10,expiryDate:'2026-01-01'};
     assert.equal(directMovement(blockedTransfer,'transfer',10,'Transfer',{warehouse:label}),false);
     assert.equal(blockedTransfer.currentQty,10);
