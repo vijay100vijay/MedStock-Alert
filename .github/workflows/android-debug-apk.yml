@@ -14,7 +14,7 @@ on:
       - ".github/workflows/android-debug-apk.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: medstock-android-apk-${{ github.ref }}
@@ -45,13 +45,6 @@ jobs:
         run: |
           test -s package-lock.json
           node -e "const l=require('./package-lock.json'); if(!l.lockfileVersion || !l.packages) process.exit(1); console.log('Lockfile version:',l.lockfileVersion,'packages:',Object.keys(l.packages).length)"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Add reproducible npm dependency lockfile"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
 
       - name: Archive validated npm lockfile
         uses: actions/upload-artifact@v4
