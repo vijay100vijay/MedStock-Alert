@@ -35,7 +35,8 @@ if (pkgText) {
 read('scripts/build-native-bridge.js');
 const bridgeEntry = read('scripts/native-bridge-entry.js');
 if (bridgeEntry && !bridgeEntry.includes('window.MedStockBarcodeScanner')) errors.push('The native bridge must expose the ML Kit barcode scanner.');
-read('scripts/add-android-resources.js');
+const androidResources = read('scripts/add-android-resources.js');
+if (androidResources && (!androidResources.includes('android.permission.CAMERA') || !androidResources.includes('com.google.mlkit.vision.DEPENDENCIES'))) errors.push('Android resource generation must declare camera permission and the ML Kit barcode scanner model.');
 read('scripts/build-tour-video.py');
 
 const configText = read('capacitor.config.json');
@@ -94,6 +95,7 @@ if (!appHtml.includes("client.auth.signInWithOAuth({provider:'google'")) {
 }
 if (!appHtml.includes('function lockApplication') || !appHtml.includes('appLockOverlay')) errors.push('The local app PIN lock is missing.');
 if (!appHtml.includes('function scanBarcodeForAddStock') || !appHtml.includes('name="barcode"')) errors.push('The product barcode scanner is missing.');
+if (!appHtml.includes("addListener?.('appRestoredResult'")) errors.push('The barcode scanner must recover scan results after Android process restoration.');
 if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot reminders must request Doze-aware delivery.');
 if (!appHtml.includes('medstock-app-tour.mp4')) {
   errors.push('The actual MP4 app tour must be embedded in the application.');
