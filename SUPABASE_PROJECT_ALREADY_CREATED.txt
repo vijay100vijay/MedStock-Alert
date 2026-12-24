@@ -13,23 +13,24 @@ WHAT HAS ALREADY BEEN DONE
 3. Enabled Row Level Security on all seven tables.
 4. Created organisation, invite, snapshot-save and membership permission functions.
 5. Tightened notification update grants so authenticated users can update read_at only.
-6. Deployed Edge Function medstock-scheduler (ACTIVE, version 1, verify_jwt=false).
+6. Deployed Edge Function medstock-scheduler (ACTIVE, version 3, verify_jwt=false).
 7. Preconfigured the project URL and publishable key in this application package.
 
 IMPORTANT
 - The publishable key is client-safe only when RLS policies remain enabled. Never expose a Secret API key or service_role key.
 - Supabase project region is eu-west-1, not Mumbai. Supabase does not let you change an existing project's region in place. If India-region hosting is required, create a separate project in ap-south-1 and migrate before production use.
 - No company organisation, user account, inventory snapshot or recipients have been created in this database yet.
-- The Edge Function requires the CRON_SECRET Edge Function secret before it will accept scheduled calls.
+- The pg_cron scheduler is active and invokes the Edge Function every minute. Recent invocations returned HTTP 200, confirming that the cron secret was accepted.
+- The database Vault contains the medstock_cron_secret entry.
+- No organisation, inventory snapshot or notification-settings rows currently exist, so there are no recipients for the scheduler to process yet.
 - Mailjet and WhatsApp sending secrets are not configured yet.
 
 NEXT REQUIRED ACTIONS
-A. Supabase Dashboard > Edge Functions > Secrets: add CRON_SECRET (generate a long random value and keep it private).
-B. Supabase Dashboard > Database > Vault: add the same value under the name medstock_cron_secret.
-C. Run SCHEDULE_CLOUD_NOTIFICATIONS.sql once in SQL Editor.
-C. Add MAILJET_API_KEY, MAILJET_SECRET_KEY and MAILJET_SENDER_EMAIL when your Mailjet sender is verified.
+A. Confirm the existing CRON_SECRET Edge Function secret and medstock_cron_secret Vault entry are not replaced; the active scheduler is already accepting calls.
+B. Create your organisation in MedStock using Google sign-in. This creates the first organisation notification settings when you save them.
+C. Add MAILJET_API_KEY, MAILJET_SECRET_KEY and MAILJET_SENDER_EMAIL after verifying your Mailjet sender.
 D. Add WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID after Meta setup and template approvals. WHATSAPP_GRAPH_VERSION may remain v26.0.
-E. In MedStock, continue with Google, create your organisation, then configure recipients and reminder settings.
-F. Verify Google OAuth Client ID/Secret and Supabase redirect URLs. MedStock account login is Google-only. Email notification delivery is a separate provider feature.
+E. In MedStock, save at least one email or WhatsApp recipient and enable the matching delivery channel.
+F. Verify Google OAuth Client ID/Secret and Supabase redirect URLs, then send a test alert to one opted-in recipient. MedStock account login is Google-only. Email notification delivery is a separate provider feature.
 
 Do not enable email or WhatsApp delivery until provider secrets, sender approvals, recipient addresses and WhatsApp opt-in have been checked with one test recipient.
