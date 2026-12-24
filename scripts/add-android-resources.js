@@ -29,6 +29,20 @@ function main() {
   const appMain = path.join(projectRoot, 'android', 'app', 'src', 'main');
   const manifestPath = path.join(appMain, 'AndroidManifest.xml');
   let manifest = fs.readFileSync(manifestPath, 'utf8');
+  // ML Kit barcode scanning needs camera permission and the optional bundled
+  // Google Play Services scanner model declaration on Android.
+  if (!manifest.includes('android.permission.CAMERA')) {
+    manifest = manifest.replace('<manifest ', '<manifest ');
+    const manifestOpen = manifest.indexOf('>');
+    if (manifestOpen < 0) throw new Error('Could not find Android manifest root element.');
+    manifest = manifest.slice(0, manifestOpen + 1) + '\\n    <uses-permission android:name="android.permission.CAMERA" />' + manifest.slice(manifestOpen + 1);
+  }
+  if (!manifest.includes('com.google.mlkit.vision.DEPENDENCIES')) {
+    const applicationStart = manifest.indexOf('<application');
+    const applicationEnd = applicationStart < 0 ? -1 : manifest.indexOf('>', applicationStart);
+    if (applicationEnd < 0) throw new Error('Could not find Android application declaration for ML Kit scanner metadata.');
+    manifest = manifest.slice(0, applicationEnd + 1) + '\\n        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />' + manifest.slice(applicationEnd + 1);
+  }
   const deepLinkFilter = `
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />
@@ -53,7 +67,7 @@ function main() {
     strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert</string>\\n</resources>');
   }
   fs.writeFileSync(stringsPath, strings, 'utf8');
-  console.log('MedStock Android notification icon and Google OAuth deep link configured.');
+  console.log('MedStock Android notification icon, camera permission, ML Kit scanner metadata and Google OAuth deep link configured.');
 }
 
 try {
