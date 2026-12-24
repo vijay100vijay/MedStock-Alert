@@ -458,7 +458,7 @@ async function testNotificationChannelConfig() {
 }
 
 async function testNotificationOnboarding() {
-  assert.ok(html.includes("initAuth().finally(()=>{render();if(!appLockLocked&&!googleMfaPromptActive)setTimeout(()=>showNotificationOnboarding({showPrompt:true})"),'The first app launch must run notification onboarding after account authentication has initialized, without interrupting the required authenticator or PIN setup.');
+  assert.ok(html.includes("initAuth().finally(()=>{render();if(authSession?.user&&cloudOrgId&&window.__MEDSTOCK_TOUR_PREVIEW__!==true)refreshTeamNotifications(true);if(!appLockLocked&&!googleMfaPromptActive)setTimeout(()=>showNotificationOnboarding({showPrompt:true})"),'The first app launch must run notification onboarding after account authentication has initialized, without interrupting the required authenticator or PIN setup.');
   assert.ok(html.includes('data-action="allow-notifications-onboarding"'),'First-launch permission explainer must provide an Allow button');
   assert.ok(html.includes("if(a==='allow-notifications-onboarding'){localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested');closeModal();requestNotifications()}"),'The Allow button must call the Android permission request');
   assert.ok(html.includes("permission=await plugin.requestPermissions()"),'Android OS permission must be requested, not silently assumed granted');
