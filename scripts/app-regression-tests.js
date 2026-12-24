@@ -84,6 +84,24 @@ async function testCatchUpAlerts() {
   assert.ok(expiredStages.some(x=>x.key.startsWith('catchup_'))&&expiredStages.some(x=>x.key==='expired'),'Reopening after expiry must preserve both missed-reminder history and the expired-stock alert.');
 }
 
+async function testNativeOneShotReminderSurvivesRefresh() {
+  const source=extractFunction("async function scheduleNativeExpiryNotifications(){","\n  async function disableDeviceNotifications()");
+  const RealDate=Date;let nowMs=RealDate.now();class FakeDate extends RealDate{constructor(...args){if(args.length)super(...args);else super(nowMs)}static now(){return nowMs}}
+  const storage=new Map(),localStorage={getItem:key=>storage.has(key)?storage.get(key):null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)};
+  let active=[];const plugin={checkPermissions:async()=>({display:'granted'}),cancel:async({notifications})=>{const ids=new Set(notifications.map(item=>Number(item.id)));active=active.filter(item=>!ids.has(Number(item.id)));return{}},schedule:async({notifications})=>{active.push(...notifications);return{}}};
+  const today=dateObj(indiaTodayISO()),expiredDate=iso(new Date(today.getTime()-86400000)),state={settings:{deviceNotificationsEnabled:true},batches:[{id:'expired-one',productId:'p1',batchNumber:'LOT-EXP',expiryDate:expiredDate,currentQty:4,unit:'strips',status:'active'}]};
+  const preferences=()=>({'1d':false,'7d':false,'30d':false,'45d':false,'90d':false}),productOf=()=>({name:'Test medicine'});
+  const nativeNotificationId=(key,used)=>{let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(!id)id=1;while(used.has(id)){id=id>=2147483646?1:id+1}used.add(id);return id};
+  const scheduler=new Function('Date','getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId','toast','ensureMedStockNotificationChannel','MEDSTOCK_NOTIFICATION_CHANNEL_ID','remainingDays',source+'; return scheduleNativeExpiryNotifications;')(
+    FakeDate,()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'one-shot-ids',nativeNotificationId,()=>{},async()=>true,'medstock-expiry-alerts-private-v2',batch=>daysBetween(dateObj(indiaTodayISO()),dateObj(batch.expiryDate))
+  );
+  await scheduler();const first=active.find(item=>item.extra?.date&&item.body.includes('EXPIRED – stop issue/dispatch'));assert.ok(first);
+  const firstAt=new Date(first.schedule.at).getTime(),markerKey='medstock-expired-notified-v2-expired-one-'+expiredDate;assert.equal(Number(localStorage.getItem(markerKey)),firstAt);
+  nowMs+=15000;await scheduler();const second=active.find(item=>item.extra?.date&&item.body.includes('EXPIRED – stop issue/dispatch'));assert.ok(second);assert.equal(new Date(second.schedule.at).getTime(),firstAt);
+  nowMs+=50000;await scheduler();assert.equal(active.some(item=>item.extra?.date&&item.body.includes('EXPIRED – stop issue/dispatch')),false);assert.equal(localStorage.getItem(markerKey),'done');
+}
+
+
 async function testNativeReminderGrouping() {
   const source=extractFunction("async function scheduleNativeExpiryNotifications(){","\n  async function disableDeviceNotifications()");
   const storage=new Map(),localStorage={getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
@@ -151,30 +169,54 @@ async function testAddStockGuards() {
 }
 
 async function testCsvParser() {
-  const source=extractFunction("function parseCsvRows(text){","\n  function importLiveStock");
-  const parse=new Function(source+'; return parseCsvRows;')();
+  const source=extractFunction("function parseCsvRows(text){","\n  function parseImportNumber"),parse=new Function(source+'; return parseCsvRows;')();
   const rows=parse('Product Name,Batch Number,Reason\r\nParacetamol,PCM-01,"Damaged ""carton"", seal"');
-  assert.equal(rows[0]['Product Name'],'Paracetamol');
-  assert.equal(rows[0]['Batch Number'],'PCM-01');
-  assert.equal(rows[0].Reason,'Damaged "carton", seal');
+  assert.equal(rows[0]['Product Name'],'Paracetamol');assert.equal(rows[0]['Batch Number'],'PCM-01');assert.equal(rows[0].Reason,'Damaged "carton", seal');
   const dates=parse('\uFEFFProduct Name,Batch Number,Expiry Date\r\nMedicine A,LOT-A,05/03/2027\r\nMedicine B,LOT-B,31-12-2027');
-  const excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function ");
-  const excelDate=new Function('iso','window',excelSource+'; return excelDate;')(iso,{XLSX:null});
-  assert.equal(excelDate(dates[0]['Expiry Date']),'2027-03-05','CSV dates must read Indian DD/MM/YYYY without swapping day and month');
-  assert.equal(excelDate(dates[1]['Expiry Date']),'2027-12-31','CSV dates must read Indian DD-MM-YYYY correctly');
+  const excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function "),excelDate=new Function('iso','window',excelSource+'; return excelDate;')(iso,{XLSX:null});
+  assert.equal(excelDate(dates[0]['Expiry Date']),'2027-03-05');assert.equal(excelDate(dates[1]['Expiry Date']),'2027-12-31');
+  assert.throws(()=>parse('Name,Quantity\r\n"Broken,2'),/unterminated quoted field/);
+  assert.throws(()=>parse('Name,Quantity\r\nA,2,extra'),/more values than the header/);
+  assert.throws(()=>parse('Name,Quantity\r\nA,"2"x'),/after a quoted field/);
+  const numberSource=extractFunction("function parseImportNumber(value){","\n  function importLiveStock(e)"),parseNumber=new Function(numberSource+'; return parseImportNumber;')();
+  assert.equal(parseNumber('1,250.5'),1250.5);assert.equal(parseNumber('0'),0);assert.equal(parseNumber(''),null);assert.equal(parseNumber('twelve'),null);assert.equal(parseNumber('-1'),null);
+}
+async function testImportRejectsMissingOrInvalidQuantities() {
+  const importSource=extractFunction("function importLiveStock(e){","\n  function excelDate"),parserSource=extractFunction("function parseCsvRows(text){","\n  function parseImportNumber");
+  const parseCsvRows=new Function(parserSource+'; return parseCsvRows;')(),excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function "),excelDate=new Function('iso','window',excelSource+'; return excelDate;')(iso,{XLSX:null});
+  const makeRun=csv=>{
+    const product={id:'p1',name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet',barcode:''},batch={id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:'',currentQty:10,openingQty:10,status:'active'};
+    const state={settings:{userName:'Tester'},products:[product],batches:[batch],movements:[]},calls={movement:0,saved:0,messages:[]};
+    class Reader{readAsText(){this.result=csv;this.onload()}}
+    const movement=(target,type,quantity)=>{calls.movement++;target.currentQty+=type==='adjustment-in'?quantity:-quantity;return true};
+    const run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj',importSource+'; return importLiveStock;')(
+      Reader,state,false,{XLSX:null},()=>true,parseCsvRows,excelDate,()=>true,()=> 'test-id',movement,()=>{calls.saved++;return true},()=>{},message=>calls.messages.push(message),{error(){}},indiaTodayISO,daysBetween,dateObj
+    );
+    run({target:{files:[{name:'inventory.csv'}],value:''}});return {state,calls};
+  };
+  const header='Product ID,Product Name,Manufacturer,Form / Model,Batch Number,Expiry Date,Current Quantity\r\n';
+  const blank=makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,');
+  assert.equal(blank.state.batches[0].currentQty,10);assert.equal(blank.calls.movement,0);assert.ok(blank.calls.messages.some(message=>message.includes('1 skipped')));
+  const malformed=makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,ten');
+  assert.equal(malformed.state.batches[0].currentQty,10);assert.equal(malformed.calls.movement,0);
+  const zero=makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,0');
+  assert.equal(zero.state.batches[0].currentQty,0);assert.equal(zero.calls.movement,1);
 }
 
 
+
 async function testExpiredDispatchAndBatchArchive() {
+  const quarantineSource=extractFunction("function isExpiryQuarantineWarehouse(value){","\n  function movement");
+  const isExpiryQuarantineWarehouse=new Function(quarantineSource+'; return isExpiryQuarantineWarehouse;')();
   const dispatchSource=extractFunction("function submitStockAction(e){","\n  function deleteBatch(id)");
   class FakeFormData { constructor(form){this.values=form.values} get(key){return this.values[key]??''} }
   for(const blockedType of ['received','returned','dispatched','issued']){
     const batch={id:'expired-'+blockedType,productId:'p1',batchNumber:'EXP-LOT',currentQty:10,unit:'strips',expiryDate:'2026-01-01',status:'active'};
     const state={batches:[batch],movements:[],discarded:[]},messages=[],counts={movement:0,saved:0};
-    const dispatch=new Function('FormData','state','remainingDays','toast','movement','save','closeModal','render','productOf','confirm','uid','currentOperator','authSession',
+    const dispatch=new Function('FormData','state','remainingDays','toast','movement','save','closeModal','render','productOf','confirm','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',
       dispatchSource+'; return submitStockAction;')(
         FakeFormData,state,()=>-1,message=>messages.push(message),()=>{counts.movement++},()=>{counts.saved++;return true},
-        ()=>{},()=>{},()=>({name:'Paracetamol'}),()=>true,()=> 'new-id',()=> 'Tester',null
+        ()=>{},()=>{},()=>({name:'Paracetamol'}),()=>true,()=> 'new-id',()=> 'Tester',null,isExpiryQuarantineWarehouse
       );
     dispatch({preventDefault(){},target:{dataset:{id:batch.id},values:{type:blockedType,quantity:'2',reason:'',reasonOther:'',warehouse:'',reference:''}}});
     assert.equal(batch.currentQty,10,'Expired stock quantity must not change after blocked '+blockedType);
@@ -185,9 +227,9 @@ async function testExpiredDispatchAndBatchArchive() {
 
   const movementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){", "\n  const nav=");
   const movementState={movements:[]},movementMessages=[];
-  const directMovement=new Function('remainingDays','toast','state','uid','currentOperator','authSession',
+  const directMovement=new Function('remainingDays','toast','state','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',
     movementSource+'; return movement;')(
-      ()=>-1,message=>movementMessages.push(message),movementState,()=> 'mv-1',()=> 'tester',null
+      ()=>-1,message=>movementMessages.push(message),movementState,()=> 'mv-1',()=> 'tester',null,isExpiryQuarantineWarehouse
     );
   for(const blockedType of ['received','returned','adjustment-in','dispatched','issued']){
     const batch={id:'direct-'+blockedType,productId:'p1',currentQty:10,expiryDate:'2026-01-01'};
@@ -201,6 +243,14 @@ async function testExpiredDispatchAndBatchArchive() {
   const transferBatch={id:'hold',productId:'p1',currentQty:10,expiryDate:'2026-01-01'};
   assert.equal(directMovement(transferBatch,'transfer',10,'Quarantine',{warehouse:'Expiry quarantine'}),true,'Expired stock can only be transferred into quarantine/hold.');
   assert.equal(transferBatch.currentQty,10);
+  for(const label of ['Non-expired stock','Unexpired stock','Not expired shelf']){
+    const blockedTransfer={id:'unsafe-'+label,productId:'p1',currentQty:10,expiryDate:'2026-01-01'};
+    assert.equal(directMovement(blockedTransfer,'transfer',10,'Transfer',{warehouse:label}),false);
+    assert.equal(blockedTransfer.currentQty,10);
+  }
+  assert.equal(isExpiryQuarantineWarehouse('Expiry quarantine'),true);
+  assert.equal(isExpiryQuarantineWarehouse('Expired goods hold'),true);
+  assert.equal(isExpiryQuarantineWarehouse('Non-expired stock'),false);
 
   const archiveSource=extractFunction("function deleteBatch(id){","\n  function saveSettings(e)");
   const archiveState={batches:[{id:'archive-1',productId:'p1',batchNumber:'EMPTY-LOT',currentQty:0,status:'active'}]},archiveMessages=[];
@@ -519,7 +569,9 @@ async function testSettingsAndMobileLayout() {
     ['500-batch Android reminder grouping',testNativeReminderGrouping],
     ['200-batch reminder coverage and Doze delivery',test200BatchNotificationCoverage],
     ['Add-stock validation, duplicate-batch and barcode guards',testAddStockGuards],
-    ['Offline CSV parsing',testCsvParser],
+    ['Offline CSV parsing and strict stock-number validation',testCsvParser],
+    ['Live-stock import protects balances from blank or malformed quantities',testImportRejectsMissingOrInvalidQuantities],
+    ['One-time expired reminder survives scheduler refresh',testNativeOneShotReminderSurvivesRefresh],
     ['Offline XLSX workbook generation',testOfflineXlsxWriter],
     ['Backup validation and operational safety guards',testBackupAndOperationalGuards],
     ['Expired-stock dispatch block and history-preserving archive',testExpiredDispatchAndBatchArchive],

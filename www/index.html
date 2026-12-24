@@ -234,6 +234,11 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     }catch(error){await stopBarcodeScan();toast('Barcode scan failed: '+(error.message||'Check camera permission and try again.'))}
   }
   function currentOperator(){return authSession?.user?.email||authSession?.user?.id||state.settings.userName||'Local operator'}
+  function isExpiryQuarantineWarehouse(value){
+    const label=String(value||'').trim().toLowerCase();
+    if(/\b(?:quarantine|quarantined)\b/.test(label)||/\bhold\b/.test(label))return true;
+    return /\bexpired\b/.test(label)&&!/\b(?:non|un|not)[\s_-]*expired\b/.test(label);
+  }
   function movement(batch,type,qty,reason,extra={}){
     const expiryDays=remainingDays(batch),expired=expiryDays!==null&&expiryDays<=0;
     if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type)){
@@ -244,7 +249,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       toast('A documented reason is required when removing expired stock.');
       return false;
     }
-    if(expired&&type==='transfer'&&!/(quarantine|hold|expired)/i.test(String(extra.warehouse||''))){
+    if(expired&&type==='transfer'&&!isExpiryQuarantineWarehouse(extra.warehouse)){
       toast('Expired stock may only be transferred to a clearly labelled quarantine/hold location.');
       return false;
     }
@@ -551,7 +556,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     if(selectedReason==='Other'&&!otherReason){toast('Please enter the other reason.');return}
     if(['dispatched','discarded','damaged','adjustment-out'].includes(type)&&qty>Number(b.currentQty)){toast('Quantity is greater than available stock.');return}
     if(type==='transfer'){
-      if(expired&&!/(quarantine|hold|expired)/i.test(warehouse)){toast('Expired stock may only be transferred to a clearly labelled quarantine/hold location.');return}
+      if(expired&&!isExpiryQuarantineWarehouse(warehouse)){toast('Expired stock may only be transferred to a clearly labelled quarantine/hold location.');return}
       if(!warehouse){toast('Enter a destination warehouse.');return}
       if(qty!==Number(b.currentQty)){toast('This workflow transfers a whole batch at a time. Enter the full available quantity.');return}
       const old=b.warehouse;b.warehouse=warehouse;state.movements.unshift({id:uid(),batchId:b.id,productId:b.productId,type:'transfer',quantity:qty,before:b.currentQty,after:b.currentQty,reason:'Transferred from '+old+' to '+warehouse+(reason?'. '+reason:''),date:new Date().toISOString(),performedBy:currentOperator(),performedByUserId:authSession?.user?.id||'',performedByEmail:authSession?.user?.email||'',warehouse,reference:String(f.get('reference')||'')});if(!save())return;closeModal();render();toast('Warehouse transfer recorded.');return;
@@ -739,18 +744,33 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     if(ok)toast(`Live stock Excel download started (${rows.length} batch record(s)).`);
   }
   function parseCsvRows(text){
-    const source=String(text||'').replace(/^\uFEFF/,'');const matrix=[];let row=[],field='',quoted=false;
-    for(let i=0;i<source.length;i++){const ch=source[i];
-      if(quoted){if(ch==='"'&&source[i+1]==='"'){field+='"';i++}else if(ch==='"')quoted=false;else field+=ch;continue}
-      if(ch==='"'&&field===''){quoted=true;continue}
+    const source=String(text||'').replace(/^\uFEFF/,'');
+    const matrix=[];let row=[],field='',quoted=false,afterQuote=false;
+    const pushRow=()=>{row.push(field);if(row.some(value=>String(value).trim()!==''))matrix.push(row);row=[];field='';afterQuote=false};
+    for(let i=0;i<source.length;i++){
+      const ch=source[i];
+      if(quoted){if(ch==='"'&&source[i+1]==='"'){field+='"';i++}else if(ch==='"'){quoted=false;afterQuote=true}else field+=ch;continue}
+      if(afterQuote){if(ch===','){row.push(field);field='';afterQuote=false;continue}if(ch==='\n'){pushRow();continue}if(ch==='\r'){if(source[i+1]==='\n')continue;pushRow();continue}if(ch===' '||ch==='\t')continue;throw new Error('CSV contains unexpected text after a quoted field.')}
+      if(ch==='"'){if(field!=='')throw new Error('CSV contains a quote inside an unquoted field.');quoted=true;continue}
       if(ch===','){row.push(field);field='';continue}
-      if(ch==='\n'){row.push(field);field='';if(row.some(x=>String(x).trim()!==''))matrix.push(row);row=[];continue}
-      if(ch==='\r')continue;field+=ch;
+      if(ch==='\n'){pushRow();continue}
+      if(ch==='\r'){if(source[i+1]==='\n')continue;pushRow();continue}
+      field+=ch;
     }
-    row.push(field);if(row.some(x=>String(x).trim()!==''))matrix.push(row);if(!matrix.length)throw new Error('CSV file is empty.');
-    const headers=matrix.shift().map((x,i)=>String(x||'').trim().replace(/^\uFEFF/,'' )||'Column '+(i+1));
+    if(quoted)throw new Error('CSV contains an unterminated quoted field.');
+    row.push(field);if(row.some(value=>String(value).trim()!==''))matrix.push(row);
+    if(!matrix.length)throw new Error('CSV file is empty.');
+    const headers=matrix.shift().map((value,index)=>String(value||'').trim().replace(/^\uFEFF/,'')||'Column '+(index+1));
     if(headers.length<2)throw new Error('CSV must contain a header row.');
-    return matrix.map(values=>{const item={};headers.forEach((header,i)=>{item[header]=values[i]??''});return item});
+    if(new Set(headers.map(value=>value.toLowerCase())).size!==headers.length)throw new Error('CSV contains duplicate column headings.');
+    return matrix.map(values=>{if(values.length>headers.length)throw new Error('CSV row contains more values than the header row.');const item={};headers.forEach((header,index)=>{item[header]=values[index]??''});return item});
+  }
+  function parseImportNumber(value){
+    if(typeof value==='number')return Number.isFinite(value)&&value>=0?value:null;
+    if(value===null||value===undefined)return null;
+    const text=String(value).trim();
+    if(!text||!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(text))return null;
+    const number=Number(text.replace(/,/g,''));return Number.isFinite(number)&&number>=0?number:null;
   }
   function importLiveStock(e){
     const file=e.target.files?.[0];
@@ -803,8 +823,11 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
           let batch=sourceBatchId?state.batches.find(b=>b.id===sourceBatchId):null;
           if(batch&&(batch.productId!==product.id||String(batch.batchNumber||'').trim().toLowerCase()!==batchNumber.toLowerCase()||String(batch.expiryDate||'')!==expiry)){skipped++;continue}
           if(!batch&&batchNumber){const sameLot=state.batches.filter(b=>b.productId===product.id&&String(b.batchNumber||'').trim().toLowerCase()===batchNumber.toLowerCase());batch=sameLot.find(b=>String(b.expiryDate||'')===expiry)||null;if(!batch&&sameLot.length){skipped++;continue}}
-          const desiredQty=num(val(raw,'Current Quantity','currentQty','Available Quantity','quantity'));
-          if(desiredQty<0){skipped++;continue}
+          const desiredQty=parseImportNumber(val(raw,'Current Quantity','currentQty','Available Quantity','quantity'));
+          const openingRaw=val(raw,'Opening Quantity','openingQty'),purchaseRaw=val(raw,'Purchase Price','purchasePrice'),minimumStockRaw=val(raw,'Minimum Stock','minStock');
+          const openingQty=openingRaw===''?null:parseImportNumber(openingRaw),purchasePrice=purchaseRaw===''?0:parseImportNumber(purchaseRaw),minStock=minimumStockRaw===''?0:parseImportNumber(minimumStockRaw);
+          const batchStatus=String(val(raw,'Batch Status','status')||'active').trim().toLowerCase();
+          if(desiredQty===null||(openingRaw!==''&&openingQty===null)||purchasePrice===null||minStock===null||!['active','inactive'].includes(batchStatus)){skipped++;continue}
           if(batch&&desiredQty>num(batch.currentQty)&&daysBetween(dateObj(todayISO()),dateObj(expiry))<=0){skipped++;continue}
           const prefs={
             '1d':bool(val(raw,'Reminder 1 Day','reminder1d'),true),
@@ -813,18 +836,18 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
             '45d':bool(val(raw,'Reminder 45 Days','reminder45d'),true),
             '90d':bool(val(raw,'Reminder 90 Days','reminder90d'),true)
           };
-          const fields={batchNumber,serialNumber:String(val(raw,'Serial Number','serialNumber')||''),mfgDate,expiryDate:expiry,unit:String(val(raw,'Unit','unit')||'units'),purchasePrice:num(val(raw,'Purchase Price','purchasePrice')),minStock:num(val(raw,'Minimum Stock','minStock')),supplier:String(val(raw,'Supplier','supplier')||''),warehouse:String(val(raw,'Warehouse','warehouse')||'Main store'),status:String(val(raw,'Batch Status','status')||'active'),warrantyExpiry:excelDate(val(raw,'Warranty Expiry','warrantyExpiry')),calibrationDue:excelDate(val(raw,'Calibration Due','calibrationDue')),maintenanceDue:excelDate(val(raw,'Maintenance Due','maintenanceDue')),notes:String(val(raw,'Notes','notes')||''),reminderSettings:prefs};
+          const fields={batchNumber,serialNumber:String(val(raw,'Serial Number','serialNumber')||''),mfgDate,expiryDate:expiry,unit:String(val(raw,'Unit','unit')||'units'),purchasePrice,minStock,supplier:String(val(raw,'Supplier','supplier')||''),warehouse:String(val(raw,'Warehouse','warehouse')||'Main store'),status:batchStatus,warrantyExpiry:excelDate(val(raw,'Warranty Expiry','warrantyExpiry')),calibrationDue:excelDate(val(raw,'Calibration Due','calibrationDue')),maintenanceDue:excelDate(val(raw,'Maintenance Due','maintenanceDue')),notes:String(val(raw,'Notes','notes')||''),reminderSettings:prefs};
           if(batch){
             const before=num(batch.currentQty);
             batch.productId=product.id;
             Object.assign(batch,fields);
-            if(val(raw,'Opening Quantity','openingQty')!=='')batch.openingQty=num(val(raw,'Opening Quantity','openingQty'));
+            if(openingQty!==null)batch.openingQty=openingQty;
             const delta=desiredQty-before;
             if(delta!==0){movement(batch,delta>0?'adjustment-in':'adjustment-out',Math.abs(delta),'Live stock quantity updated from Excel import',{warehouse:batch.warehouse,reference:file.name});adjusted++}
             updated++;
           }else{
             const desiredId=sourceBatchId&&!state.batches.some(b=>b.id===sourceBatchId)?sourceBatchId:uid();
-            batch={id:desiredId,productId:product.id,openingQty:num(val(raw,'Opening Quantity','openingQty')||desiredQty),currentQty:desiredQty,...fields,createdAt:new Date().toISOString()};
+            batch={id:desiredId,productId:product.id,openingQty:openingQty===null?desiredQty:openingQty,currentQty:desiredQty,...fields,createdAt:new Date().toISOString()};
             state.batches.push(batch);
             if(desiredQty>0)state.movements.unshift({id:uid(),batchId:batch.id,productId:product.id,type:'received',quantity:desiredQty,before:0,after:desiredQty,reason:'Opening stock imported from Excel',date:new Date().toISOString(),performedBy:state.settings.userName||'Administrator',warehouse:batch.warehouse,reference:file.name});
             added++;
@@ -912,46 +935,60 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       return false;
     }
   }
+  let nativeNotificationSchedulePromise=null,nativeNotificationScheduleRequested=false;
   async function scheduleNativeExpiryNotifications(){
+    if(nativeNotificationSchedulePromise){nativeNotificationScheduleRequested=true;return nativeNotificationSchedulePromise}
+    let result=0;
+    do{nativeNotificationScheduleRequested=false;nativeNotificationSchedulePromise=scheduleNativeExpiryNotificationsRun();try{result=await nativeNotificationSchedulePromise}finally{nativeNotificationSchedulePromise=null}}while(nativeNotificationScheduleRequested);
+    return result;
+  }
+  async function scheduleNativeExpiryNotificationsRun(){
     const plugin=getNativeLocalNotifications();if(!plugin||!state.settings.deviceNotificationsEnabled)return 0;
     const permission=await plugin.checkPermissions();if(permission?.display!=='granted')return 0;
     await ensureMedStockNotificationChannel(plugin);
-    const now=new Date(),today=dateObj(todayISO()),groups=new Map(),used=new Set();
+    const now=new Date(),today=dateObj(todayISO()),groups=new Map(),used=new Set(),pendingMarkersToPersist=[];
     const add=(when,item)=>{const key=iso(when);if(!groups.has(key))groups.set(key,{at:when,items:[]});groups.get(key).items.push(item)};
-    let missedCount=0,catchupKeyToMark='';const expiredKeysToMark=[];
+    const addOneTimeReminder=(key,delayMs,item)=>{
+      const stored=localStorage.getItem(key);if(stored==='done')return;
+      const savedAt=stored&&/^\d{10,16}$/.test(String(stored))?Number(stored):NaN;
+      if(Number.isFinite(savedAt)){if(savedAt<=now.getTime()){localStorage.setItem(key,'done');return}add(new Date(savedAt),item);return}
+      const at=now.getTime()+delayMs;add(new Date(at),item);pendingMarkersToPersist.push({key,at});
+    };
+    let missedCount=0;
     for(const batch of state.batches){
       if(batch.status==='inactive'||Number(batch.currentQty||0)<=0||!batch.expiryDate)continue;
       const expiry=dateObj(batch.expiryDate);if(!expiry||Number.isNaN(expiry.getTime()))continue;
       const remaining=daysBetween(today,expiry),prefs=reminderSettingsFor(batch),product=productOf(batch);
       const days=[90,45,30,7,1].filter(n=>prefs[n+'d']);
       const custom=[...new Set((Array.isArray(batch.customReminderDays)?batch.customReminderDays:String(batch.customReminderDays||'').split(',')).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=365&&!days.includes(n)))];days.push(...custom);
-      const missed=[];
       if(remaining>0){
+        const missed=[];
         for(const offset of days){const at=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate()-offset,9,0,0,0);if(at>now&&at.getTime()-now.getTime()<=449*86400000)add(at,{name:product.name,batch:batch.batchNumber||'—',stage:dayLabel(offset)+' before expiry',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});else if(at<=now)missed.push(dayLabel(offset))}
-        if(missed.length){missedCount++;}
+        if(missed.length)missedCount++;
         const expiryAt=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate(),9,0,0,0);if(expiryAt>now&&expiryAt.getTime()-now.getTime()<=449*86400000)add(expiryAt,{name:product.name,batch:batch.batchNumber||'—',stage:'expires today',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});
       }else{
-        // Expired batches get one near-immediate device warning when the app next refreshes reminders.
-        const expiredKey='medstock-expired-notified-'+batch.id+'-'+batch.expiryDate;if(localStorage.getItem(expiredKey)!=='done'){const at=new Date(now.getTime()+60000);add(at,{name:product.name,batch:batch.batchNumber||'—',stage:'EXPIRED – stop issue/dispatch',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});expiredKeysToMark.push(expiredKey)}
+        if(days.length)missedCount++;
+        const expiredKey='medstock-expired-notified-v2-'+batch.id+'-'+batch.expiryDate;
+        addOneTimeReminder(expiredKey,60000,{name:product.name,batch:batch.batchNumber||'—',stage:remaining===0?'EXPIRES TODAY – stop issue/dispatch':'EXPIRED – stop issue/dispatch',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});
       }
     }
-    // Recover missed pre-expiry dates into one catch-up digest after reopening the app.
-    if(missedCount){const catchupKey='medstock-native-catchup-'+todayISO();if(localStorage.getItem(catchupKey)!=='done'){const at=new Date(now.getTime()+90000);add(at,{name:missedCount+' batch(es)',batch:'Multiple batches',stage:'Missed reminder dates – review now',expiry:'Check MedStock watchlist',quantity:0,unit:''});catchupKeyToMark=catchupKey}}
+    if(missedCount){const catchupKey='medstock-native-catchup-v2-'+todayISO();addOneTimeReminder(catchupKey,90000,{name:missedCount+' batch(es)',batch:'Multiple batches',stage:'Missed reminder dates – review now',expiry:'Check MedStock watchlist',quantity:0,unit:''})}
     const selected=Array.from(groups.entries()).sort((a,b)=>a[1].at-b[1].at);
     let previous=[];try{previous=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]')}catch{}
     if(previous.length){try{await plugin.cancel({notifications:previous.map(id=>({id:Number(id)}))})}catch(error){console.warn('Could not clear old MedStock reminders:',error.message)}}
-    const notifications=selected.map(([date,group])=>{const visible=group.items.slice(0,8),rows=visible.map((x,index)=>(index+1)+'. '+x.name+' · '+x.batch+' · '+x.stage).join('\n'),more=group.items.length-visible.length,body=rows+(more?'\n+'+more+' more batch(es). Open MedStock to review all.':'\nOpen MedStock to review stock.');return {id:nativeNotificationId('medstock-digest-'+date,used),title:'MedStock · '+group.items.length+' batch reminder(s)',body,channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,schedule:{at:group.at,isExactNotification:true,isExactMandatory:false,allowWhileIdle:true},extra:{source:'medstock-alert',date,batchCount:group.items.length}}});
-    // One recurring stock-review prompt keeps longer-dated batches from being silently forgotten beyond the rolling schedule window.
+    const notifications=selected.map(([date,group])=>{const visible=group.items.slice(0,8),rows=visible.map((x,index)=>(index+1)+'. '+x.name+' · '+x.batch+' · '+x.stage).join('\n'),more=group.items.length-visible.length;const body=rows+(more?'\n+'+more+' more batch(es). Open MedStock to review all.':'\nOpen MedStock to review stock.');return {id:nativeNotificationId('medstock-digest-'+date,used),title:'MedStock · '+group.items.length+' batch reminder(s)',body,channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,schedule:{at:group.at,isExactNotification:true,isExactMandatory:false,allowWhileIdle:true},extra:{source:'medstock-alert',date,batchCount:group.items.length}}});
     const dailyBatches=state.batches.filter(batch=>batch.status!=='inactive'&&Number(batch.currentQty||0)>0&&batch.expiryDate);
-    const dailyExpiredCount=dailyBatches.filter(batch=>remainingDays(batch)<0).length;
-    const dailyUrgentCount=dailyBatches.filter(batch=>remainingDays(batch)>=0&&remainingDays(batch)<=7).length;
-    const dailyDueWithin30Count=dailyBatches.filter(batch=>remainingDays(batch)>=0&&remainingDays(batch)<=30).length;
+    const dailyExpiredCount=dailyBatches.filter(batch=>remainingDays(batch)<0).length,dailyUrgentCount=dailyBatches.filter(batch=>remainingDays(batch)>=0&&remainingDays(batch)<=7).length,dailyDueWithin30Count=dailyBatches.filter(batch=>remainingDays(batch)>=0&&remainingDays(batch)<=30).length;
     const dailyId=2147483000;used.add(dailyId);
     const dailySummaryBody='Daily stock summary: '+dailyBatches.length+' active batches · '+dailyExpiredCount+' expired · '+dailyUrgentCount+' due within 7 days · '+dailyDueWithin30Count+' due within 30 days. Open MedStock to review every batch before issuing stock.';
     notifications.push({id:dailyId,title:'MedStock · Daily stock summary',body:dailySummaryBody,channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,schedule:{on:{hour:9,minute:15}},extra:{source:'medstock-alert',stage:'daily-review',batchCount:dailyBatches.length,expiredCount:dailyExpiredCount,urgentCount:dailyUrgentCount,dueWithin30Count:dailyDueWithin30Count}});
-    const scheduleResult=await plugin.schedule({notifications});if(scheduleResult?.warning){const detail=typeof scheduleResult.warning==='string'?scheduleResult.warning:scheduleResult.warning.message||'Exact alarm access was not granted.';toast('Android scheduled reminders in inexact mode. Allow “Alarms & reminders” for MedStock in Android Settings for better on-time delivery. '+detail)}if(catchupKeyToMark)localStorage.setItem(catchupKeyToMark,'done');expiredKeysToMark.forEach(key=>localStorage.setItem(key,'done'));localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,JSON.stringify(notifications.map(n=>n.id)));
+    const scheduleResult=await plugin.schedule({notifications});
+    if(scheduleResult?.warning){const detail=typeof scheduleResult.warning==='string'?scheduleResult.warning:scheduleResult.warning.message||'Exact alarm access was not granted.';toast('Android scheduled reminders in inexact mode. Allow “Alarms & reminders” for MedStock in Android Settings for better on-time delivery. '+detail)}
+    pendingMarkersToPersist.forEach(marker=>localStorage.setItem(marker.key,String(marker.at)));
+    localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,JSON.stringify(notifications.map(n=>n.id)));
     return notifications.length-1;
   }
+
   async function disableDeviceNotifications(){
     const plugin=getNativeLocalNotifications();let previous=[];
     try{previous=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]')}catch{}

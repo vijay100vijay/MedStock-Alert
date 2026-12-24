@@ -1,6 +1,6 @@
 {
   "name": "medstock-alert",
-  "version": "3.10.1",
+  "version": "3.10.2",
   "private": true,
   "description": "MedStock Alert business inventory and batch expiry tracker",
   "scripts": {
