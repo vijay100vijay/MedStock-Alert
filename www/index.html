@@ -41,13 +41,25 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   .notification-setup-note{font-size:10px;line-height:1.55;color:#758795;margin-top:12px}
   body.notification-permission-needed .toast{bottom:112px}
   @media(max-width:720px){.notification-permission-banner{left:10px;right:10px;bottom:max(9px,env(safe-area-inset-bottom));transform:none;width:auto;gap:10px;padding:11px}.notification-permission-icon{height:36px;width:36px}.notification-permission-actions{width:100%}.notification-permission-actions .btn{flex:1}.notification-permission-banner{flex-wrap:wrap}.notification-permission-copy{flex:1 1 calc(100% - 50px)}.notification-permission-actions{flex:1 1 100%}body.notification-permission-needed .toast{bottom:150px}}
+
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1922;--paper:#152633;--ink:#e7f0f5;--muted:#a4b6c2;--line:#304653;--teal-light:#153e3a;--blue-bg:#1b344c;--green-bg:#17392c;--amber-bg:#41341e;--red-bg:#472829}
+:root[data-theme="dark"] body{background:#0d1922;color:#e7f0f5}
+:root[data-theme="dark"] .sidebar,:root[data-theme="dark"] .panel,:root[data-theme="dark"] .metric,:root[data-theme="dark"] .settings-card,:root[data-theme="dark"] .modal,:root[data-theme="dark"] .sidebar-bottom,:root[data-theme="dark"] .notification-card{background:#152633;color:#e7f0f5;border-color:#304653}
+:root[data-theme="dark"] .main h1,:root[data-theme="dark"] .panel-title,:root[data-theme="dark"] .metric-value,:root[data-theme="dark"] .settings-card h3,:root[data-theme="dark"] .modal-head h2,:root[data-theme="dark"] .product-cell strong{color:#e7f0f5}
+:root[data-theme="dark"] .field,:root[data-theme="dark"] select,:root[data-theme="dark"] textarea,:root[data-theme="dark"] .search input{background:#0d1d28;color:#e7f0f5;border-color:#405663}
+:root[data-theme="dark"] th,:root[data-theme="dark"] .mini-stat,:root[data-theme="dark"] .alert-row,:root[data-theme="dark"] .tour-tip{background:#1b303d;color:#d8e5eb;border-color:#354b58}
+:root[data-theme="dark"] td{color:#c2d0d8;border-color:#304653}
+:root[data-theme="dark"] .btn:not(.btn-primary):not(.btn-dark):not(.btn-danger){background:#203744;color:#e1edf2;border-color:#405663}
+:root[data-theme="dark"] .notification-permission-banner{background:#152633;border-color:#405663;color:#e7f0f5}
+@media(min-width:721px){.sidebar{position:fixed!important;top:60px!important;bottom:0!important;left:max(0px,calc(50vw - 800px))!important;width:232px!important;height:auto!important;max-height:calc(100dvh - 60px)!important;overflow-y:auto!important;z-index:60!important}.main{grid-column:2;min-width:0}.layout{grid-template-columns:232px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="topbar">
     <div class="brand"><div class="brand-mark">M</div><div><div class="brand-name">MedStock Alert</div><div class="brand-sub">Business inventory control</div></div></div>
-    <div class="top-right"><button class="btn btn-small" data-action="watch-tour-video" title="Play the narrated MedStock walkthrough">▶ Watch tour</button><button class="btn btn-small" data-action="start-tour" title="Take a step-by-step tour of the full app">? Quick tour</button><button class="btn btn-small" data-action="open-notifications" title="Open notification centre">🔔 <span id="notificationBellCount">0</span></button><span class="mode-pill">GOOGLE SIGN-IN ONLY</span><button class="btn btn-small btn-primary" id="authSignInBtn" data-action="auth-signin">Continue with Google</button><button class="btn btn-small hide" id="authSignOutBtn" data-action="auth-signout">Log out</button><div class="user-chip"><div class="avatar" id="avatar">A</div><div class="user-meta"><strong id="topUser">Administrator</strong><small id="topOrg">My Organisation</small><small id="authAccountLabel">No account connected</small></div></div></div>
+    <div class="top-right"><button class="btn btn-small" data-action="watch-tour-video" title="Play the narrated MedStock walkthrough">▶ Watch tour</button><button class="btn btn-small" data-action="start-tour" title="A short guided introduction">? Quick tour</button><button class="btn btn-small" data-action="start-full-tour" title="Explain every main button and app section">Full tour</button><button class="btn btn-small" data-action="open-notifications" title="Open notification centre">🔔 <span id="notificationBellCount">0</span></button><span class="mode-pill">SECURE ACCOUNT ACCESS</span><button class="btn btn-small btn-primary" id="authSignInBtn" data-action="auth-signin">Sign in</button><button class="btn btn-small hide" id="authSignOutBtn" data-action="auth-signout">Log out</button><div class="user-chip"><div class="avatar" id="avatar">A</div><div class="user-meta"><strong id="topUser">Administrator</strong><small id="topOrg">My Organisation</small><small id="authAccountLabel">No account connected</small></div></div></div>
   </header>
   <div class="layout">
     <aside class="sidebar" id="appSidebar" aria-label="Main navigation">
@@ -68,7 +80,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   </div>
 </div>
 <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true"><div class="modal" id="modal"></div></div>
-<div id="appLockOverlay" class="app-lock-overlay" aria-modal="true" role="dialog" aria-labelledby="appLockTitle"><div class="app-lock-panel"><div class="brand-mark" style="margin:0 auto 14px">M</div><h2 id="appLockTitle">MedStock is locked</h2><p>Enter your device PIN to open your inventory.</p><form id="appUnlockForm"><input id="appUnlockPin" class="field" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" aria-label="Six-digit app PIN" required><button class="btn btn-primary" type="submit">Unlock MedStock</button></form><div id="appLockMessage" class="app-lock-message" role="status"></div></div></div><div id="barcodeScanHud" class="barcode-scan-hud"><span>Point the camera at a product barcode.</span><button type="button" data-action="cancel-barcode-scan">Cancel scan</button></div><div id="notificationPermissionBanner" class="notification-permission-banner" role="status" aria-live="polite"><div class="notification-permission-icon" aria-hidden="true">🔔</div><div class="notification-permission-copy"><strong>Medicine expiry notifications are off</strong><span>Allow notifications so MedStock can alert you even when the app is closed.</span></div><div class="notification-permission-actions"><button class="btn btn-primary btn-small" type="button" data-action="request-notifications">Allow notifications</button></div></div><div class="toast" id="toast" role="status"></div>
+<div id="appLockOverlay" class="app-lock-overlay" aria-modal="true" role="dialog" aria-labelledby="appLockTitle"><div class="app-lock-panel"><div class="brand-mark" style="margin:0 auto 14px">M</div><h2 id="appLockTitle">MedStock is locked</h2><p>Enter your device PIN to open your inventory.</p><form id="appUnlockForm"><input id="appUnlockPin" class="field" type="password" inputmode="numeric" pattern="[0-9]{6,9}" maxlength="9" autocomplete="current-password" aria-label="Nine-digit app PIN" required><button class="btn btn-primary" type="submit">Unlock MedStock</button></form><div id="appLockMessage" class="app-lock-message" role="status"></div></div></div><div id="barcodeScanHud" class="barcode-scan-hud"><span>Point the camera at a product barcode.</span><button type="button" data-action="cancel-barcode-scan">Cancel scan</button></div><div id="notificationPermissionBanner" class="notification-permission-banner" role="status" aria-live="polite"><div class="notification-permission-icon" aria-hidden="true">🔔</div><div class="notification-permission-copy"><strong>Medicine expiry notifications are off</strong><span>Allow notifications so MedStock can alert you even when the app is closed.</span></div><div class="notification-permission-actions"><button class="btn btn-primary btn-small" type="button" data-action="request-notifications">Allow notifications</button></div></div><div class="toast" id="toast" role="status"></div>
 <script src="native-bridge.js"></script>
 <script>
 (() => {
@@ -137,7 +149,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   const APP_LOCK_STORAGE_KEY='medstock-alert-device-lock-v1';
   let appLockConfig=null,appLockLocked=false,appLockNeedsReauth=false,appLockFailures=0,appLockBlockedUntil=0,barcodeScanListener=null;
   let pendingRestoredBarcode='';
-  function readAppLockConfig(){try{const value=JSON.parse(localStorage.getItem(APP_LOCK_STORAGE_KEY)||'null');return value&&value.salt&&value.hash&&Number(value.iterations)>=100000?value:null}catch{return null}}
+  function readAppLockConfig(){try{const value=JSON.parse(localStorage.getItem(APP_LOCK_STORAGE_KEY)||'null');return value&&value.salt&&value.hash&&Number(value.iterations)>=100000?{...value,length:Number(value.length)||6}:null}catch{return null}}
   function bytesToBase64(bytes){let raw='';for(const byte of bytes)raw+=String.fromCharCode(byte);return btoa(raw)}
   function base64ToBytes(value){return Uint8Array.from(atob(value),char=>char.charCodeAt(0))}
   async function deriveAppPinHash(pin,saltText,iterations=180000){
@@ -168,11 +180,11 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   }
   async function saveAppLock(){
     const pin=String($('#appLockNewPin')?.value||''),confirmPin=String($('#appLockConfirmPin')?.value||'');
-    if(!/^\d{6}$/.test(pin)){toast('Choose a six-digit numeric PIN.');return}
+    if(!/^\d{9}$/.test(pin)){toast('Choose a nine-digit numeric PIN.');return}
     if(pin!==confirmPin){toast('The two PIN entries do not match.');return}
     try{
       const salt=crypto.getRandomValues(new Uint8Array(16)),saltText=bytesToBase64(salt),iterations=180000,hash=await deriveAppPinHash(pin,saltText,iterations);
-      appLockConfig={salt:saltText,hash,iterations,createdAt:new Date().toISOString()};localStorage.setItem(APP_LOCK_STORAGE_KEY,JSON.stringify(appLockConfig));
+      appLockConfig={salt:saltText,hash,iterations,length:9,createdAt:new Date().toISOString()};localStorage.setItem(APP_LOCK_STORAGE_KEY,JSON.stringify(appLockConfig));
       $('#appLockNewPin').value='';$('#appLockConfirmPin').value='';
       const status=$('#appLockSettingsStatus');if(status)status.textContent='App lock is enabled on this device. It will lock when the app is reopened or sent to the background.';
       toast('App PIN saved as a salted, slow-to-verify hash.');lockApplication();
@@ -180,7 +192,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   }
   async function disableAppLock(){
     if(!appLockConfig){toast('App lock is already disabled.');return}
-    const pin=prompt('Enter the current six-digit app PIN to remove the lock:');if(pin===null)return;
+    const pin=prompt('Enter the current '+(appLockConfig.length||6)+'-digit app PIN to remove the lock:');if(pin===null)return;
     try{if(!await verifyAppPin(pin)){toast('Incorrect app PIN. The lock remains enabled.');return}
       localStorage.removeItem(APP_LOCK_STORAGE_KEY);appLockConfig=null;appLockLocked=false;$('#appLockOverlay')?.classList.remove('show');
       const status=$('#appLockSettingsStatus');if(status)status.textContent='App lock is not enabled.';
@@ -1035,23 +1047,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       updateNotificationPermissionBanner(true);
     }
   }
-  async function scheduleNotificationSetupConfirmation(plugin){
-    if(localStorage.getItem(NOTIFICATION_TEST_KEY)==='done')return;
-    try{
-      await plugin.schedule({notifications:[{
-        id:NOTIFICATION_TEST_ID,
-        title:'MedStock notifications are on',
-        body:'This phone can now show medicine expiry alerts and the daily stock-review reminder.',
-        channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,
-        schedule:{at:new Date(Date.now()+6000),isExactNotification:false,allowWhileIdle:true},
-        extra:{source:'medstock-alert',stage:'notification-setup-confirmation'}
-      }]});
-      let ids=[];try{ids=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]')}catch{}
-      if(!ids.includes(NOTIFICATION_TEST_ID))ids.push(NOTIFICATION_TEST_ID);
-      localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,JSON.stringify(ids));
-      localStorage.setItem(NOTIFICATION_TEST_KEY,'done');
-    }catch(error){console.warn('Could not schedule notification setup confirmation:',error.message)}
-  }
+  async function scheduleNotificationSetupConfirmation(){return false;}
   function notificationPermissionLabel(){if(getNativeLocalNotifications())return state.settings.deviceNotificationsEnabled?'Enabled on this Android device':'Not enabled on this device';return ('Notification'in window)?Notification.permission:'Not supported'}
   async function refreshNotificationPermissionStatus(){
     const label=$('#permissionStatus');if(!label)return;
@@ -1086,16 +1082,15 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
         localStorage.removeItem(NOTIFICATION_OPTOUT_KEY);localStorage.setItem(NOTIFICATION_PROMPT_KEY,'enabled');
         state.settings.deviceNotificationsEnabled=true;state.settings.browserNotifications=true;save();clearTimeout(nativeNotificationTimer);
         const count=await scheduleNativeExpiryNotifications();
-        await scheduleNotificationSetupConfirmation(plugin);
         updateNotificationPermissionBanner(false);
-        toast(exactAlarmGranted===false?'Notifications are enabled, but allow “Alarms & reminders” for better on-time expiry alerts.':(count?'Notifications enabled · '+count+' reminders plus a 6-second test notification are scheduled.':'Notifications enabled · a 6-second test notification is scheduled.'));
+        toast(exactAlarmGranted===false?'Notifications are enabled, but allow “Alarms & reminders” for better on-time expiry alerts.':(count?'Notifications enabled · '+count+' expiry reminders scheduled.':'Notifications enabled · expiry reminders will appear when batches reach their reminder dates.'));
         if(page==='settings')render();
       }catch(e){toast('Could not enable Android notifications: '+(e.message||'Please check app notification settings.'))}
       return;
     }
     if(!('Notification'in window)){toast('This browser does not support notifications.');return}
     const p=await Notification.requestPermission();state.settings.browserNotifications=p==='granted';save();
-    if(p==='granted'){localStorage.setItem(NOTIFICATION_PROMPT_KEY,'enabled');updateNotificationPermissionBanner(false);new Notification('MedStock Alert',{body:'Browser notifications are enabled while the app is running.'});toast('Browser notifications enabled.')}
+    if(p==='granted'){localStorage.setItem(NOTIFICATION_PROMPT_KEY,'enabled');updateNotificationPermissionBanner(false);toast('Browser notifications enabled. Expiry alerts will appear when they are due.')}
     else{localStorage.setItem(NOTIFICATION_PROMPT_KEY,'denied');updateNotificationPermissionBanner(true);toast('Notification permission was not granted.');}
     if(page==='settings')render();
   }
