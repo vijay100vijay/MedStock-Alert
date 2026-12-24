@@ -23,7 +23,7 @@ label{display:block;font-weight:650;margin:14px 0 6px}
 <section class="card">
 <div class="muted">MEDSTOCK ALERT · ACCOUNT CONTROL</div>
 <h1>Delete your MedStock Alert account</h1>
-<p>This webpage lets you request account deletion without opening the MedStock app. Sign in with the same Google account used in MedStock, review the effects, and confirm deletion.</p>
+<p>This webpage lets you request account deletion without opening the MedStock app. Sign in with the same Google account or verified email/password account used in MedStock, review the effects, and confirm deletion.</p>
 <p><a href="./privacy.html">Read the MedStock Alert Privacy Policy</a></p>
 <div class="notice"><strong>What deletion does:</strong>
 <ul>
@@ -31,11 +31,11 @@ label{display:block;font-weight:650;margin:14px 0 6px}
 <li>Your organisation memberships and account-specific notification and invitation records are removed.</li>
 <li>If you own an organisation with other members, ownership is transferred to another member and the shared inventory stays with that organisation.</li>
 <li>If you are the only member of an organisation you own, that organisation and its shared inventory are deleted.</li>
-<li>When a local desktop installation next reconnects and verifies that the account session has been revoked, MedStock clears its local inventory cache, app PIN, scheduled reminders, and (when its local server is running) the local WhatsApp inventory snapshot and scheduler history. An offline device cannot be reached remotely, so its local copy may remain until it reconnects and completes that check. Local Brevo/WhatsApp provider credentials are stored separately for the local operator and must be removed from their settings when no longer needed. Exported backup files and messages already delivered to recipients cannot be remotely recalled.</li>
+<li>When a device next reconnects and verifies that the account session has been revoked, MedStock clears its local inventory cache, app PIN, scheduled reminders and sync metadata. An offline device cannot be reached remotely, so its local copy may remain until it reconnects and completes that check. Exported backup files and messages already delivered to recipients cannot be remotely recalled.</li>
 </ul>
 </div>
 <div id="status" class="status" role="status" aria-live="polite">Checking sign-in status…</div>
-<div id="signedOut"><button id="googleSignIn">Continue with Google</button><p class="muted">Use the Google account connected to your MedStock organisation. If sign-in returns an invalid redirect error, the developer must add this exact page URL to the Supabase Authentication redirect allow-list.</p></div>
+<div id="signedOut"><button id="googleSignIn">Continue with Google</button><p class="muted">Or sign in using your verified email address and password.</p><form id="emailSignInForm"><label for="accountEmailInput">Email address</label><input id="accountEmailInput" type="email" autocomplete="email" required placeholder="you@example.com"><label for="accountPasswordInput">Password</label><input id="accountPasswordInput" type="password" autocomplete="current-password" minlength="10" required placeholder="Your MedStock password"><p><button type="submit" id="emailSignInButton">Sign in with email</button></p></form><p class="muted">Use the account already connected to MedStock. If Google sign-in returns an invalid redirect error, the developer must add this exact page URL to the Supabase Authentication redirect allow-list.</p></div>
 <div id="signedIn" class="hidden">
 <p>Signed in as <strong id="accountEmail"></strong></p>
 <label for="confirmText">Type DELETE ACCOUNT to confirm permanent deletion</label>
@@ -56,6 +56,8 @@ label{display:block;font-weight:650;margin:14px 0 6px}
   const signedIn = document.getElementById('signedIn');
   const finished = document.getElementById('finished');
   const googleSignIn = document.getElementById('googleSignIn');
+  const emailSignInForm = document.getElementById('emailSignInForm');
+  const emailSignInButton = document.getElementById('emailSignInButton');
   const deleteButton = document.getElementById('deleteButton');
   let client = null;
 
@@ -67,8 +69,8 @@ label{display:block;font-weight:650;margin:14px 0 6px}
   function showUser(user) {
     signedOut.classList.toggle('hidden', !!user);
     signedIn.classList.toggle('hidden', !user);
-    document.getElementById('accountEmail').textContent = user?.email || 'Google account';
-    showStatus(user ? 'Your Google account is authenticated. Review the effects above before deleting.' : 'Sign in with Google to request deletion.');
+    document.getElementById('accountEmail').textContent = user?.email || 'MedStock account';
+    showStatus(user ? 'Your MedStock account is authenticated. Review the effects above before deleting.' : 'Sign in with Google or verified email/password to request deletion.');
   }
   async function boot() {
     if (!window.supabase?.createClient) {
@@ -80,7 +82,7 @@ label{display:block;font-weight:650;margin:14px 0 6px}
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
     });
     const { data, error } = await client.auth.getSession();
-    if (error) showStatus('Could not check your Google session: ' + error.message, true);
+    if (error) showStatus('Could not check your MedStock session: ' + error.message, true);
     showUser(data?.session?.user || null);
     client.auth.onAuthStateChange((_event, session) => showUser(session?.user || null));
   }
@@ -97,6 +99,19 @@ label{display:block;font-weight:650;margin:14px 0 6px}
       showStatus('Google sign-in could not start: ' + error.message, true);
     }
   });
+  emailSignInForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!client) return;
+    emailSignInButton.disabled = true;
+    showStatus('Checking your email and password…');
+    const { data, error } = await client.auth.signInWithPassword({
+      email: document.getElementById('accountEmailInput').value.trim(),
+      password: document.getElementById('accountPasswordInput').value
+    });
+    emailSignInButton.disabled = false;
+    if (error) { showStatus('Email sign-in failed: ' + error.message, true); return; }
+    showUser(data?.user || null);
+  });
   deleteButton.addEventListener('click', async () => {
     if (!client) return;
     if (document.getElementById('confirmText').value.trim() !== 'DELETE ACCOUNT') {
@@ -110,19 +125,7 @@ label{display:block;font-weight:650;margin:14px 0 6px}
       const { data, error } = await client.functions.invoke('delete-account', { body: {} });
       if (error) throw new Error(error.message || 'Account deletion service error.');
       if (!data?.ok) throw new Error(data?.error || 'The service did not confirm deletion.');
-      let localCleanupWarning = '';
-      if (['localhost','127.0.0.1'].includes(window.location.hostname)) {
-        try {
-          const cleanup = await fetch('/api/whatsapp/snapshot/delete', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: '{}'
-          });
-          if (!cleanup.ok) localCleanupWarning = ' The local desktop snapshot could not be cleared; remove it from the desktop server before reusing this computer.';
-        } catch (_) {
-          localCleanupWarning = ' The local desktop snapshot could not be reached; remove it from the desktop server before reusing this computer.';
-        }
-      }
+      const localCleanupWarning = '';
       try { await client.auth.signOut(); } catch (_) {}
       try { localStorage.clear(); sessionStorage.clear(); } catch (_) {}
       signedIn.classList.add('hidden');
