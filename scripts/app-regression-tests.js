@@ -232,7 +232,7 @@ async function testBackupAndOperationalGuards() {
 
 
 async function testNativeGoogleAuthCallback() {
-  const source=extractFunction("async function handleNativeAuthCallback(url){","\\n  async function setupNativeDeepLinks()");
+  const source=extractFunction("async function handleNativeAuthCallback(url){","\n  async function setupNativeDeepLinks()");
   const exchanged=[],shown=[],closed={value:0};
   const client={auth:{
     exchangeCodeForSession:async code=>{exchanged.push(code);return {error:null}},
