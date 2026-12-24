@@ -60,8 +60,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p media www/media public/media
-          gh release download medstock-tour-v3.9.9 --repo vijay100vijay/MedStock-Alert --dir media \\
-            --pattern medstock-app-tour.mp4 --pattern medstock-app-tour-poster.png
+          gh release download medstock-tour-v3.9.9 --repo vijay100vijay/MedStock-Alert --dir media --pattern medstock-app-tour.mp4 --pattern medstock-app-tour-poster.png
           test "$(stat -c%s media/medstock-app-tour.mp4)" -gt 10000
           test "$(stat -c%s media/medstock-app-tour-poster.png)" -gt 10000
           cp media/medstock-app-tour.mp4 media/medstock-app-tour-poster.png www/media/
