@@ -390,6 +390,33 @@ async function testOfflineXlsxWriter() {
   assert.ok(html.includes("buildOfflineXlsx([{name:'Live Stock'"),"Live stock export must use offline XLSX writer");
 }
 
+
+async function testPlayStoreAccountDeletionAndPrivacy() {
+  assert.ok(html.includes('data-action="delete-account"') && html.includes('function deleteMedStockAccount()'),'Settings must expose a real in-app account deletion action.');
+  assert.ok(html.includes("client.functions.invoke('delete-account'") && html.includes("phrase!=='DELETE ACCOUNT'"),'In-app deletion must call the authenticated server function and require typed confirmation.');
+  assert.ok(html.includes('./privacy.html') && html.includes('./delete-account.html'),'In-app settings must link to both the privacy policy and external deletion page.');
+  for(const relative of ['privacy.html','www/privacy.html','public/privacy.html']){
+    const file=path.join(root,relative);
+    assert.ok(fs.existsSync(file),'Missing public privacy policy: '+relative);
+    const content=fs.readFileSync(file,'utf8');
+    assert.ok(content.includes('Privacy Policy')&&content.includes('local browser/device storage'),'Privacy policy must disclose the local data store.');
+    assert.ok(content.includes('Supabase')&&content.includes('Google')&&content.includes('Mailjet')&&content.includes('WhatsApp'),'Privacy policy must identify the configured service providers.');
+    assert.ok(content.includes('delete-account.html'),'Privacy policy must link to account deletion.');
+  }
+  for(const relative of ['delete-account.html','www/delete-account.html','public/delete-account.html']){
+    const file=path.join(root,relative);
+    assert.ok(fs.existsSync(file),'Missing external account deletion page: '+relative);
+    const content=fs.readFileSync(file,'utf8');
+    assert.ok(content.includes('DELETE ACCOUNT')&&content.includes("functions.invoke('delete-account'"),'External deletion page must require confirmation and call the deletion service.');
+    assert.ok(content.includes('signInWithOAuth')&&content.includes("provider: 'google'"),'External deletion must authenticate the same Google account.');
+  }
+  const edge=fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
+  assert.ok(edge.includes('admin.auth.getUser(token)')&&edge.includes('admin.auth.admin.deleteUser(user.id)'),'Deletion service must authenticate the bearer token and delete only that user.');
+  assert.ok(edge.includes('providers.length !== 1')&&edge.includes("providers[0] !== 'google'"),'Deletion service must reject non-Google-only accounts.');
+  const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql'),'utf8');
+  assert.ok(migration.includes('ownership_transferred')&&migration.includes('empty_organisations_deleted')&&migration.includes('to service_role'),'Cleanup must preserve shared organisations and be service-role-only.');
+}
+
 async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
   assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'Android permission must have a persistent banner and first-launch onboarding.');
@@ -432,6 +459,7 @@ async function testSettingsAndMobileLayout() {
     ['Android Google PKCE callback exchange',testNativeGoogleAuthCallback],
     ['Android notification channel visibility',testNotificationChannelConfig],
     ['First-launch Android notification permission onboarding',testNotificationOnboarding],
+    ['Play Store account deletion and privacy policy',testPlayStoreAccountDeletionAndPrivacy],
     ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
     ['Medicine safety and security guards',testSafetyGuards]
   ];
