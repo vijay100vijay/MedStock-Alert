@@ -403,6 +403,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(html.includes("return !!ok}")&&html.includes('if(!backupCreated){toast('),'Account deletion must stop if the user requested an inventory backup but it could not be created.');
   assert.ok(html.includes('plugin.cancel({notifications:ids.map(id=>({id}))})')&&html.includes('localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY)'),'Revoked cloud accounts must not leave old-user expiry notifications scheduled on the device.');
   assert.ok(html.includes('localStorage.removeItem(APP_LOCK_STORAGE_KEY)')&&html.includes('localStorage.removeItem(NOTIFICATION_PROMPT_KEY)'),'Account revocation must also reset the previous user device lock and notification onboarding state.');
+  assert.ok(html.includes("fetch('/api/whatsapp/snapshot/delete'")&&fs.readFileSync(path.join(root,'server.js'),'utf8').includes("pathname==='/api/whatsapp/snapshot/delete'"),'Revoked accounts on the local desktop must also clear the local WhatsApp inventory snapshot and scheduler history.');
   for(const relative of ['privacy.html','www/privacy.html','public/privacy.html']){
     const file=path.join(root,relative);
     assert.ok(fs.existsSync(file),'Missing public privacy policy: '+relative);
