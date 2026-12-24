@@ -54,3 +54,6 @@ The app must be registered in Play Console under the same package/application ID
 - Test OAuth, barcode scanning, Android notifications, app deletion, restore, and offline behavior on physical devices.
 
 The production workflow is intentionally manual and protected. A successful debug build is not a Play Store release.
+## Android scheduled alarm permission
+
+MedStock requests the user-granted `SCHEDULE_EXACT_ALARM` permission for more accurate local expiry reminders. Android may deny it by default or revoke it. The app must detect permission status and continue with inexact reminders when denied. In Play Console, complete the Alarms & reminders permission declaration accurately; do not switch to `USE_EXACT_ALARM` because MedStock is not an alarm-clock or calendar app. Test the experience with exact-alarm access granted and denied on Android 13/14+.
