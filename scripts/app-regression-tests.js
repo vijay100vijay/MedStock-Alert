@@ -136,14 +136,19 @@ async function testAddStockGuards() {
     get(name){return this.values[name]??''}
     has(name){return Object.prototype.hasOwnProperty.call(this.values,name)&&this.values[name]!==false}
   }
-  const makeSubmit=(state,toastMessages,saved)=>{
+  const makeSubmit=(state,toastMessages,saved,canEdit=true)=>{
     let counter=0;
-    return new Function('FormData','state','excelDate','isSaneInventoryDate','toast','uid','save','closeModal','nav','currentOperator','authSession',
+    return new Function('FormData','state','excelDate','isSaneInventoryDate','toast','uid','save','closeModal','nav','currentOperator','authSession','canEditOrganisationInventory',
       source+'; return submitAddStock;')(
       FakeFormData,state,(value,role)=>role==='expiry'?'2027-03-31':'',()=>true,
-      message=>toastMessages.push(message),()=>('test-'+(++counter)),()=>{saved.count++;return true},()=>{},()=>{},()=> 'Test operator',null
+      message=>toastMessages.push(message),()=>('test-'+(++counter)),()=>{saved.count++;return true},()=>{},()=>{},()=> 'Test operator',null,()=>canEdit
     );
   };
+  const lockedState={settings:{customCategories:[]},products:[],batches:[],movements:[]},lockedMessages=[],lockedSaved={count:0},lockedSubmit=makeSubmit(lockedState,lockedMessages,lockedSaved,false);
+  lockedSubmit({preventDefault(){},target:{fields:{name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet',batchNumber:'LOT-LOCKED',expiryDate:'2027-12-31',quantity:'10',barcode:'',category:'',customReminderDays:'',reminder_1d:true,reminder_7d:true,reminder_30d:true,reminder_45d:true,reminder_90d:true},querySelector(){return {focus(){}}}}});
+  assert.equal(lockedState.products.length,0,'Stock addition must be blocked until the organisation account is authorised.');
+  assert.equal(lockedState.batches.length,0,'A blocked unauthorised submit must not create a batch.');
+  assert.equal(lockedSaved.count,0,'A blocked unauthorised submit must not save local stock.');
   const fields={name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet',batchNumber:'LOT-01',expiryDate:'2027-12-31',quantity:'10',barcode:'',category:'',customReminderDays:'',reminder_1d:true,reminder_7d:true,reminder_30d:true,reminder_45d:true,reminder_90d:true};
   const baseState={settings:{customCategories:[]},products:[{id:'p1',name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet'}],batches:[{id:'b1',productId:'p1',batchNumber:'lot-01',currentQty:10}],movements:[]};
   const message=[],saved={count:0},submit=makeSubmit(baseState,message,saved);
