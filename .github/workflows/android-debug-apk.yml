@@ -52,6 +52,9 @@ jobs:
       - name: Generate narrated MedStock tour video
         run: .venv-tour/bin/python scripts/build-tour-video.py
 
+      - name: Syntax-check release and SDK scripts
+        run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js
+
       - name: Build native plugin bridge
         run: npm run build:native-bridge
 
