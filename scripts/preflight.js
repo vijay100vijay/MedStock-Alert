@@ -94,6 +94,9 @@ if (!appHtml.includes("client.auth.signInWithOAuth({provider:'google'")) {
   errors.push('Google OAuth sign-in must remain available.');
 }
 if (!appHtml.includes('function lockApplication') || !appHtml.includes('appLockOverlay')) errors.push('The local app PIN lock is missing.');
+if (!appHtml.includes('function showNotificationOnboarding') || !appHtml.includes('notificationPermissionBanner') || !appHtml.includes('allow-notifications-onboarding')) errors.push('First-launch notification permission onboarding and its persistent allow banner are required.');
+if (!appHtml.includes('position:fixed;top:60px;left:max(calc((100vw - 1600px)/2),0px)') || !appHtml.includes('position:fixed;left:0;right:0;top:56px')) errors.push('Desktop and mobile navigation must remain fixed while the user scrolls.');
+if (!appHtml.includes('scheduleNotificationSetupConfirmation') || !appHtml.includes('NOTIFICATION_TEST_ID')) errors.push('A visible notification setup confirmation must be scheduled after permission is granted.');
 if (!appHtml.includes('through Mailjet') || !appHtml.includes('MAILJET_SECRET_KEY')) errors.push('Cloud email instructions must match the deployed Mailjet scheduler.');
 if (!appHtml.includes('function scanBarcodeForAddStock') || !appHtml.includes('name="barcode"')) errors.push('The product barcode scanner is missing.');
 if (!appHtml.includes("addListener?.('appRestoredResult'")) errors.push('The barcode scanner must recover scan results after Android process restoration.');
