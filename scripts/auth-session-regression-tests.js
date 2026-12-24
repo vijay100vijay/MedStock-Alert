@@ -14,7 +14,7 @@ assert.ok(html.includes("auth.updateUser({password})"),'Signed-in Google users m
 assert.ok(html.includes('id="googlePasswordForm"'),'Password setup must be available in Settings.');
 assert.ok(html.includes("if(!authSession?.user||!isGoogleAuthSession(authSession))")&&html.includes("Sign in to your verified MedStock account first, then set or change its password here.")&&!html.includes("This option is for accounts that have signed in with Google."),'Either an authorised Google or email/password session must be able to set or change the same account password from Settings.');
 assert.ok(html.includes("providers.every(provider=>['google','email'].includes(provider))"),'Linked Google/email provider sessions must be accepted.');
-assert.ok(html.includes("result.status==='another_device_active'"),'A second active device must be rejected.');
+assert.ok(html.includes("deviceApprovalStatus==='another_device_active'")&&html.includes("await requestDeviceApproval();return false;"),'A second active device must be denied inventory access and sent through email approval.');
 assert.ok(html.includes('accountSessionHeartbeatTimer=setInterval'),'The session lease must be refreshed while the app is active.');
 assert.ok(html.includes("callDeviceApproval('release')"),'Explicit sign-out must release the active session.');
 assert.ok(html.includes('pattern="[0-9]{9}"'),'New app PIN creation must require exactly nine digits.');
