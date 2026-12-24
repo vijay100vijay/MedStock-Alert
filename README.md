@@ -11,7 +11,7 @@ MedStock Alert is a batch-wise pharmacy inventory and expiry-management app. It 
 3. Double-click `START-MEDSTOCK.bat`.
 4. Open `http://localhost:4173` if it does not open automatically.
 
-The local server is for development workflows and local provider integrations. Do not expose its port to the public internet.
+The local server serves the desktop app only. Automated email and WhatsApp provider APIs and background message automation have been removed; manual sharing opens the user's installed apps.
 
 ## Google-only account access
 
