@@ -431,7 +431,8 @@ async function testSettingsAndMobileLayout() {
   assert.ok(!html.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications"),'Android reminders must not be scheduled by a second startup timer.');
   assert.ok(html.includes("addListener?.('appStateChange'")||html.includes("addListener('appStateChange'"),'Android resume must use the native appStateChange event to refresh reminders.');
   assert.ok(!html.includes('Notification visibility check:'),'Document visibility must not launch a second competing native reschedule.');
-  assert.ok(html.includes('importance:5')&&html.includes('visibility:1')&&html.includes('createChannel'),'Android notifications must use a high-importance, lock-screen-visible channel.');
+  assert.ok(html.includes('importance:5')&&html.includes('visibility:0')&&html.includes('createChannel'),'Android notifications must use a high-importance channel with private lock-screen content by default.');
+  assert.ok(html.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'"),'A new private notification channel ID must replace previously public lock-screen channel settings.');
   assert.ok(html.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'Every Android scheduled alert must be attached to the visible MedStock channel.');
   assert.ok(html.includes('position:fixed;top:60px;left:max(0px,calc(50vw - 800px))'),'Desktop navigation must stay fixed while the dashboard scrolls.');
   assert.ok(html.includes('position:fixed;left:0;right:0;top:56px'),'Mobile navigation must stay fixed below the app header.');
