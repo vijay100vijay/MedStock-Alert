@@ -9,6 +9,8 @@ const legacyCleanupMigration=fs.readFileSync(path.join(root,'supabase/migrations
 const releaseMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224165000_invalidate_pending_device_approval_on_release.sql'),'utf8');
 const totpMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224180000_require_totp_for_google_linked_accounts.sql'),'utf8');
 const profileMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224103000_verified_email_auth_and_organisation_profiles.sql'),'utf8');
+const privacy=fs.readFileSync(path.join(root,'privacy.html'),'utf8');
+const tourScript=fs.readFileSync(path.join(root,'scripts/build-tour-video.py'),'utf8');
 const edge=fs.readFileSync(path.join(root,'supabase/functions/device-approval/index.ts'),'utf8');
 
 // Google is the primary option. The same account can use its linked email/password credential as fallback.
@@ -53,6 +55,21 @@ assert.ok(html.includes("client.rpc('create_organisation_profile'")&&html.includ
 assert.ok(profileMigration.includes("create table if not exists public.user_profiles")&&profileMigration.includes("check (length(trim(full_name)) between 2 and 120)"),'The user profile table must enforce an owner-linked valid full name.');
 assert.ok(profileMigration.includes("v_type not in ('Retail pharmacy','Hospital pharmacy','Wholesale distributor','Clinic','Medical store','Other')")&&profileMigration.includes("values(v_name,auth.uid(),nullif(trim(coalesce(p_phone,'')),''),v_type)"),'The database must validate organisation types and save the organisation contact details.');
 assert.ok(profileMigration.includes("values(v_org_id,auth.uid(),'owner')"),'The first registered user must become the owner of the new organisation.');
+// Settings no longer repeats the organisation-registration data or duplicates cloud workspace setup.
+const settingsStart=html.indexOf('function settingsPage()');
+const settingsEnd=html.indexOf('\\n\\n  const AUTH_CONFIG_KEY',settingsStart);
+const settingsMarkup=html.slice(settingsStart,settingsEnd);
+assert.ok(settingsMarkup.includes('App preferences')&&!settingsMarkup.includes('Organisation / company name')&&!settingsMarkup.includes('Operator name'),'Settings must not repeat organisation and operator details collected during first-time registration.');
+assert.ok(!settingsMarkup.includes('Cloud inventory & organisation workspace')&&!settingsMarkup.includes('cloudOrgName')&&!settingsMarkup.includes('cloud-create-org'),'The redundant cloud/organisation information card and duplicate create-organisation controls must be removed.');
+assert.ok(settingsMarkup.includes('id="cloudOrgSelect"')&&settingsMarkup.includes('data-action="cloud-sync-now"')&&settingsMarkup.includes('data-action="cloud-join-org"')&&settingsMarkup.includes('data-action="cloud-invite-member"'),'The compact Team access section must retain organisation switching, sync, joining and authorised team invitations.');
+assert.ok(html.includes("if(savedOrgName!==null)")&&html.includes("if(savedUserName!==null)"),'Saving app preferences must preserve first-time organisation and operator names when those fields are no longer repeated in Settings.');
+assert.ok(settingsMarkup.includes('id="appFontSize"')&&settingsMarkup.includes('value="small"')&&settingsMarkup.includes('value="medium"')&&settingsMarkup.includes('value="large"')&&settingsMarkup.includes('value="extra-large"'),'Settings must retain four font-size choices.');
+assert.ok(settingsMarkup.includes('id="appTheme"')&&settingsMarkup.includes('value="light"')&&settingsMarkup.includes('value="dark"')&&html.includes('function applyTheme()'),'Settings must retain working light and dark themes.');
+// Tutorials and narration remain available.
+assert.ok(html.includes('data-action="start-tour"')&&html.includes('data-action="start-full-tour"')&&html.includes('tourSequence=full?tourSteps.map((_,i)=>i):[0,1,5,9]'),'Quick Tour and Full Tour must both remain available with distinct scopes.');
+assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"')&&tourScript.includes('edge-tts')&&tourScript.includes('--rate=-15%')&&tourScript.includes('medstock-app-tour.mp4'),'The slow-English narrated video must be generated and bundled for root, web and Android app copies.');
+// The privacy policy must describe the deployed TOTP security design, not the retired approval-email service.
+assert.ok(privacy.includes('TOTP authenticator')&&privacy.includes('linked email and password')&&privacy.includes('does not use Resend')&&!privacy.includes('recipient approves that session'),'The privacy policy must accurately explain authenticator MFA and no email-based device approval.');
 // The account has one active device; a completed TOTP login can replace the old session.
 assert.ok(sessionMigration.includes('user_id uuid primary key references auth.users(id)')&&sessionMigration.includes('lease_expires_at'),'Each auth user must have one active session lease.');
 assert.ok(sessionMigration.includes('on conflict(user_id) do update')&&sessionMigration.includes('lease_expires_at<=v_now'),'The session claim must be atomic and reclaim only an expired lease.');
