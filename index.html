@@ -640,9 +640,10 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
           let product=sourceProductId?state.products.find(p=>p.id===sourceProductId):null;
           if(product&&(String(product.name||'').toLowerCase()!==productName.toLowerCase()||String(product.manufacturer||'').toLowerCase()!==manufacturer.toLowerCase()||String(product.form||'').toLowerCase()!==form.toLowerCase())){skipped++;continue}
           if(!product&&productName!=='Unnamed item')product=state.products.find(p=>String(p.name||'').toLowerCase()===productName.toLowerCase()&&String(p.manufacturer||'').toLowerCase()===manufacturer.toLowerCase()&&String(p.form||'').toLowerCase()===form.toLowerCase());
+          if(barcode&&state.products.some(p=>String(p.barcode||'').trim()===barcode&&p.id!==product?.id)){skipped++;continue}
           if(!product){
             const requestedId=sourceProductId&&!state.products.some(p=>p.id===sourceProductId)?sourceProductId:uid();
-            product={id:requestedId,name:productName,category:String(val(raw,'Category','category')||'Other'),manufacturer,brand:String(val(raw,'Brand','brand')||''),generic:String(val(raw,'Generic Name','generic')||''),form,createdAt:new Date().toISOString()};
+            product={id:requestedId,name:productName,category:String(val(raw,'Category','category')||'Other'),manufacturer,brand:String(val(raw,'Brand','brand')||''),generic:String(val(raw,'Generic Name','generic')||''),form,barcode,createdAt:new Date().toISOString()};
             state.products.push(product);
           }else{
             product.name=productName||product.name;
