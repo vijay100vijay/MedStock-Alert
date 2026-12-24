@@ -98,6 +98,7 @@ if (!appHtml.includes('through Mailjet') || !appHtml.includes('MAILJET_SECRET_KE
 if (!appHtml.includes('function scanBarcodeForAddStock') || !appHtml.includes('name="barcode"')) errors.push('The product barcode scanner is missing.');
 if (!appHtml.includes("addListener?.('appRestoredResult'")) errors.push('The barcode scanner must recover scan results after Android process restoration.');
 if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot reminders must request Doze-aware delivery.');
+if (!appHtml.includes('isExactNotification:true')) errors.push('Android one-shot reminders must request exact alarm delivery.');
 if (!appHtml.includes('medstock-app-tour.mp4')) {
   errors.push('The actual MP4 app tour must be embedded in the application.');
 }
