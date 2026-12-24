@@ -567,7 +567,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('com.medstock.alert://login-callback'));
   assert.ok(html.includes('pattern="[0-9]{9}"')&&html.includes('Choose a nine-digit numeric PIN'),'The app lock must require a nine-digit PIN.');
   assert.ok(html.includes('create_organisation_profile')&&html.includes('firstOrganisationForm'),'First-time use must collect organisation and operator details before the cloud dashboard.');
-  assert.ok(html.includes("functions.invoke('device-approval'")&&html.includes('Approve this device'),'Untrusted sign-in sessions must pass the email device-approval gate.');
+  assert.ok(html.includes("functions.invoke('device-approval'")&&html.includes('client.auth.mfa.challenge')&&html.includes('client.auth.mfa.verify'),'Google-linked new-device sessions must complete authenticator two-factor verification before cloud inventory opens; no approval email is used.');
   assert.ok(html.includes('data-action="start-full-tour"')&&html.includes('Full app tour'),'The complete Full Tour must remain available alongside Quick Tour.');
   assert.ok(html.includes('applyTheme')&&html.includes('name="theme"'),'Theme selection must be stored and applied.');
   assert.ok(html.includes('signInWithOAuth')&&html.includes('signInWithPassword(')&&html.includes('signUp('),'The app must support Google and email/password sign-in and email registration.');
