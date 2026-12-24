@@ -458,7 +458,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       if(error){
         if([401,403].includes(Number(error.status))||['session_not_found','user_not_found'].includes(error.code)){
           await clearRevokedCloudCache();
-          toast('This Google account is no longer active. Its local cloud inventory cache was removed.');
+          toast('This MedStock account is no longer active. Its local cloud inventory cache was removed.');
         }else console.warn('MedStock account validation was unavailable; keeping the local cache while offline:',error.message);
         return;
       }
@@ -472,6 +472,10 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   }
   async function getSupabaseClient(){const cfg=readAuthConfig();if(!cfg.url||!cfg.anonKey)throw new Error('First connect your Supabase project in Settings & backup.');if(supabaseClient)return supabaseClient;await loadSupabaseSdk();supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});supabaseClient.auth.onAuthStateChange((event,session)=>{if(session?.user&&!isGoogleAuthSession(session)){authSession=null;updateAuthButtons();supabaseClient.auth.signOut().catch(()=>{});setTimeout(()=>toast('Access denied. Sign in with Google or email/password to use MedStock cloud services.'),0);setTimeout(()=>handleCloudAuthChange(null),0);return}authSession=session;updateAuthButtons();if(event==='PASSWORD_RECOVERY'){passwordRecoveryPending=true;setTimeout(showPasswordRecoveryModal,0);return}setTimeout(()=>{if(!passwordRecoveryPending)handleCloudAuthChange(session)},0)});const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;authSession=data.session;if(authSession?.user&&!isGoogleAuthSession(authSession)){authSession=null;await supabaseClient.auth.signOut().catch(()=>{});toast('This account is not authorised. Continue with Google or email/password to access MedStock cloud services.')}if(authSession?.user&&!passwordRecoveryPending)await verifyCloudAccountSession();else if(!authSession?.user&&localStorage.getItem(CLOUD_ACTIVE_ORG_KEY))await clearRevokedCloudCache();updateAuthButtons();if(authSession?.user&&!passwordRecoveryPending)setTimeout(()=>handleCloudAuthChange(authSession),0);if(passwordRecoveryPending)setTimeout(showPasswordRecoveryModal,0);return supabaseClient;}
   async function initAuth(){try{if(readAuthConfig().url&&readAuthConfig().anonKey){await getSupabaseClient();await setupNativeDeepLinks()}else updateAuthButtons()}catch(e){updateAuthButtons();console.warn('Supabase auth is not ready:',e.message)}}
+  function authEmailRedirectUrl(){
+    const cap=window.Capacitor;
+    return cap&&typeof cap.getPlatform==='function'&&cap.getPlatform()==='android'?'com.medstock.alert://login-callback':location.origin;
+  }
   function authModal(){
     const connected=!!(readAuthConfig().url&&readAuthConfig().anonKey);
     if(!connected){openModal('<div class="modal-head"><div><h2>Account sign-in unavailable</h2><p>MedStock cloud connection is missing.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><div class="note warning-note">The MedStock Supabase connection is not configured in this browser.</div></div>',true);return;}
@@ -498,7 +502,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     try{
       const client=await getSupabaseClient();
       if(form.dataset.mode==='signup'){
-        const {data,error}=await client.auth.signUp({email,password,options:{data:{full_name:fullName},emailRedirectTo:location.origin}});
+        const {data,error}=await client.auth.signUp({email,password,options:{data:{full_name:fullName},emailRedirectTo:authEmailRedirectUrl()}});
         if(error)throw error;
         if(data.session){authSession=data.session;closeModal();updateAuthButtons();await handleCloudAuthChange(authSession)}
         else if(status)status.textContent='Account created. Check your email and verify the address before signing in.';
@@ -513,7 +517,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   async function resetEmailPassword(){
     const email=String($('#authEmailForm [name="email"]')?.value||'').trim().toLowerCase(),status=$('#authEmailStatus');
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){if(status)status.textContent='Enter your email address first, then choose Forgot password.';return}
-    try{const client=await getSupabaseClient();const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)throw error;if(status)status.textContent='Password-reset instructions have been sent, if this email is registered.'}
+    try{const client=await getSupabaseClient();const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:authEmailRedirectUrl()});if(error)throw error;if(status)status.textContent='Password-reset instructions have been sent, if this email is registered.'}
     catch(error){if(status)status.textContent=error.message||'Password reset could not be started.'}
   }
   async function submitGooglePassword(e){
@@ -532,7 +536,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       if(data?.user&&authSession)authSession={...authSession,user:data.user};
       updateAuthButtons();form.reset();
       if(status)status.textContent='Password saved. You can now sign in using this email and password, or continue using Google.';
-      toast('Email/password sign-in is now available for this Google account.');
+      toast('Email/password sign-in is now available for this MedStock account.');
     }catch(error){if(status)status.textContent=error.message||'The account password could not be updated.'}
     finally{if(button){button.disabled=false;button.textContent='Set / change email password'}}
   }
@@ -544,6 +548,8 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     const providerError=query.get('error_description')||fragment.get('error_description')||query.get('error')||fragment.get('error');
     if(providerError)throw new Error(providerError);
     const code=query.get('code')||fragment.get('code');
+    const isRecovery=query.get('type')==='recovery'||fragment.get('type')==='recovery';
+    if(isRecovery)passwordRecoveryPending=true;
     const client=await getSupabaseClient();
     let error=null;
     if(code){({error}=await client.auth.exchangeCodeForSession(code))}
@@ -552,14 +558,16 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       if(!access_token||!refresh_token)throw new Error('Google returned to MedStock without an authorisation code. Check the Supabase redirect URL and Google OAuth configuration.');
       ({error}=await client.auth.setSession({access_token,refresh_token}));
     }
-    if(error)throw error;
+    if(error){if(isRecovery)passwordRecoveryPending=false;throw error;}
     try{await window.MedStockBrowser?.close?.()}catch{}
-    toast('Google sign-in completed. Loading your organisation workspace.');return true;
+    if(isRecovery){passwordRecoveryPending=true;setTimeout(showPasswordRecoveryModal,0);toast('Password reset verified. Choose your new account password.');}
+    else toast('Account verification or sign-in completed. Loading your organisation workspace.');
+    return true;
   }
   async function setupNativeDeepLinks(){
     const cap=window.Capacitor,app=window.MedStockApp;if(!cap||typeof cap.getPlatform!=='function'||cap.getPlatform()!=='android'||!app||nativeDeepLinkInitialized)return;
     nativeDeepLinkInitialized=true;
-    await app.addListener('appUrlOpen',async event=>{try{await handleNativeAuthCallback(event?.url||'')}catch(error){toast('Google sign-in could not return to MedStock: '+(error.message||'callback failed'))}});
+    await app.addListener('appUrlOpen',async event=>{try{await handleNativeAuthCallback(event?.url||'')}catch(error){toast('The sign-in or recovery link could not return to MedStock: '+(error.message||'callback failed'))}});
     try{const launch=await app.getLaunchUrl();if(launch?.url)await handleNativeAuthCallback(launch.url)}catch(error){console.warn('Native launch URL was not an OAuth callback:',error.message)}
   }
   let deviceApprovalStatus='unknown',deviceApprovalPollTimer=null,orgSetupUiOpen=false,deviceApprovalCheckPromise=null,accountSessionHeartbeatTimer=null,accountSessionHeartbeatBusy=false;
@@ -659,7 +667,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     if(hasLocal&&confirm('Download a JSON backup of the inventory currently saved on this device before deleting your account?')){
       try{const backupCreated=await backup();if(!backupCreated){toast('Backup could not be created. Account deletion was stopped so your inventory is not lost.');return}}catch(error){toast('Backup could not be created: '+(error.message||'unknown error'));return}
     }
-    const phrase=prompt('PERMANENT ACCOUNT DELETION\\nThis removes your MedStock Google account and its cloud membership. If you are the only organisation owner, that organisation and its shared inventory will also be deleted.\\n\\nType DELETE ACCOUNT to continue:');
+    const phrase=prompt('PERMANENT ACCOUNT DELETION\\nThis removes your MedStock account and its cloud membership. If you are the only organisation owner, that organisation and its shared inventory will also be deleted.\\n\\nType DELETE ACCOUNT to continue:');
     if(phrase!=='DELETE ACCOUNT'){toast('Account deletion cancelled.');return}
     const button=document.querySelector('[data-action="delete-account"]');
     if(button){button.disabled=true;button.textContent='Deleting account…'}
