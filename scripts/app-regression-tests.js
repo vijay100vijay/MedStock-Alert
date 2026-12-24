@@ -101,7 +101,7 @@ async function testSafetyGuards() {
 
 
 async function test200BatchNotificationCoverage() {
-  const source=extractFunction("async function scheduleNativeExpiryNotifications(){","\\n  async function disableDeviceNotifications()");
+  const source=extractFunction("async function scheduleNativeExpiryNotifications(){","\n  async function disableDeviceNotifications()");
   const storage=new Map(),localStorage={getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
   let scheduled=[];
   const plugin={checkPermissions:async()=>({display:'granted'}),cancel:async()=>({}),schedule:async options=>{scheduled=options.notifications;return {}}};
@@ -122,9 +122,9 @@ async function test200BatchNotificationCoverage() {
 }
 
 async function testBackupAndOperationalGuards() {
-  const saneSource=extractFunction("function isSaneInventoryDate(expiry,mfg='')","\\n  const money=");
+  const saneSource=extractFunction("function isSaneInventoryDate(expiry,mfg='')","\n  const money=");
   const sane=new Function('todayISO',saneSource+'; return isSaneInventoryDate;')(()=>indiaTodayISO());
-  const validatorSource=extractFunction("function validateBackupPayload(root){","\\n  function restoreBackup(e)");
+  const validatorSource=extractFunction("function validateBackupPayload(root){","\n  function restoreBackup(e)");
   const validate=new Function('isSaneInventoryDate',validatorSource+'; return validateBackupPayload;')(sane);
   const good={products:[{id:'p1',name:'Paracetamol'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:''}]};
   assert.equal(validate(good).batches.length,1);
