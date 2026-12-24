@@ -63,6 +63,22 @@ def wait_for_server(url, process):
             time.sleep(0.25)
     raise RuntimeError("Local MedStock preview server did not start.")
 
+
+def verify_fixed_navigation(page, expected_top, label):
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_timeout(120)
+    initial = page.locator(".sidebar").bounding_box()
+    if not initial:
+        raise RuntimeError(f"{label}: navigation sidebar is missing.")
+    page.evaluate("window.scrollTo(0, Math.min(900, Math.max(0, document.documentElement.scrollHeight - window.innerHeight)))")
+    page.wait_for_timeout(220)
+    after = page.locator(".sidebar").bounding_box()
+    position = page.locator(".sidebar").evaluate("(node) => getComputedStyle(node).position")
+    if not after or abs(after["y"] - expected_top) > 2 or position != "fixed":
+        raise RuntimeError(f"{label}: sidebar did not stay pinned while scrolling (top={after['y'] if after else 'missing'}, expected={expected_top}, position={position}).")
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_timeout(100)
+
 def overlay_chapter(image_path, chapter_number, title, subtitle):
     image = Image.open(image_path).convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
     draw = ImageDraw.Draw(image, "RGBA")
@@ -112,6 +128,14 @@ def main():
             page.goto(url, wait_until="domcontentloaded", timeout=60000)
             page.locator(".main h1").wait_for(state="visible", timeout=30000)
             page.wait_for_timeout(450)
+
+            # Verify the desktop sidebar and mobile horizontal navigation remain visible during long dashboard scrolls.
+            verify_fixed_navigation(page, 60, 'Desktop dashboard')
+            page.set_viewport_size({"width": 390, "height": 844})
+            verify_fixed_navigation(page, 56, 'Mobile dashboard')
+            page.set_viewport_size({"width": 1365, "height": 768})
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(120)
 
             selectors = [
                 ("dashboard", None),
