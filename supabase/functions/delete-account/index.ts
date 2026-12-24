@@ -48,7 +48,7 @@ Deno.serve(async (req: Request) => {
 
     const appMetadata = user.app_metadata || {};
     const providers = Array.isArray(appMetadata.providers) ? appMetadata.providers : [];
-    if (appMetadata.provider !== 'google' || (providers.length && (providers.length !== 1 || providers[0] !== 'google'))) {
+    if (appMetadata.provider !== 'google' || providers.length !== 1 || providers[0] !== 'google') {
       return respond({ error: 'MedStock account deletion requires the authenticated Google account.' }, 403);
     }
 
