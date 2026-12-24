@@ -38,6 +38,8 @@ if (bridgeEntry && !bridgeEntry.includes('window.MedStockBarcodeScanner')) error
 const androidResources = read('scripts/add-android-resources.js');
 if (androidResources && (!androidResources.includes('android.permission.CAMERA') || !androidResources.includes('android.permission.SCHEDULE_EXACT_ALARM') || !androidResources.includes('com.google.mlkit.vision.DEPENDENCIES'))) errors.push('Android resource generation must declare camera, exact-alarm permission and the ML Kit barcode scanner model.');
 read('scripts/build-tour-video.py');
+read('scripts/check-android-sdk.js');
+read('scripts/configure-android-release-signing.js');
 
 const configText = read('capacitor.config.json');
 let config = null;
