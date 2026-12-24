@@ -35,6 +35,8 @@ async function testDates() {
   const saneSource=extractFunction("function isSaneInventoryDate(expiry,mfg='')","\n  const money=");
   const sane=new Function('todayISO',saneSource+'; return isSaneInventoryDate;')(()=>indiaTodayISO());
   assert.equal(sane('2207-12-31'),false);
+  assert.equal(sane('2027-02-31'),false);
+  assert.equal(sane('2027-02-28','2027-02-31'),false);
   assert.equal(sane('2027-01-01',indiaTodayISO()),true);
   assert.equal(sane('2027-01-01','2027-02-01'),false);
   const futureMfg=iso(new Date(Date.now()+10*86400000));
