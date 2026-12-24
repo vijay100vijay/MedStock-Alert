@@ -1,32 +1,39 @@
-MEDSTOCK ALERT 3.9.5 – CLOUDFLARE PAGES DEPLOYMENT
+MEDSTOCK ALERT 3.9.9 – CLOUDFLARE PAGES DEPLOYMENT
 
 The static website output is the public/ folder. Do not upload the repository root.
 
 OPTION A – DIRECT UPLOAD
 1. Open https://dash.cloudflare.com/ and sign in.
 2. Go to Workers & Pages > Create > Pages > Upload assets.
-3. Create a project named medstock-alert.
-4. Upload the contents of the public/ folder, including index.html, service-worker.js, manifest.webmanifest, icon.svg, and _headers.
-5. Deploy and open the assigned HTTPS URL.
+3. Create or select the project named medstock-alert.
+4. Upload the complete contents of public/, including index.html, privacy.html, delete-account.html, service-worker.js, manifest.webmanifest, icon.svg, and _headers.
+5. Deploy and record the assigned HTTPS URL. Do not guess or substitute a GitHub repository URL for this hosting URL.
 
 OPTION B – GIT INTEGRATION
 1. Connect the GitHub repository vijay100vijay/MedStock-Alert.
 2. Set the framework preset to None.
 3. Leave the build command empty.
 4. Set the build output directory to public.
-5. Deploy.
+5. Deploy and record the assigned HTTPS URL.
 
-AFTER DEPLOYMENT
-1. Add the exact HTTPS site URL to Supabase Authentication > URL Configuration > Redirect URLs.
-2. Set that HTTPS URL as the Supabase Site URL.
-3. Open the hosted app and press Continue with Google. Google OAuth must be enabled and have the correct authorised redirect/callback URL in Google Cloud and Supabase.
-4. Sign in with Google, create or join an organisation, and sync a non-production test inventory first.
-5. The tour player loads the narrated MP4 from the GitHub release:
-   https://github.com/vijay100vijay/MedStock-Alert/releases/download/medstock-tour-v3.9.5/medstock-app-tour.mp4
+AFTER DEPLOYMENT – REQUIRED BEFORE PLAY SUBMISSION
+1. Open the deployed HTTPS URL and verify the app loads.
+2. Open /privacy.html in a signed-out browser. It must load without login.
+3. Open /delete-account.html in a signed-out browser. It must load without login.
+4. In Supabase Authentication > URL Configuration, set Site URL to the hosted app URL and add the exact /delete-account.html URL to Redirect URLs. Also add any required OAuth return URL used by the app.
+5. Verify Google OAuth is enabled and the Supabase callback URL is authorised in Google Cloud.
+6. In Play Console, enter the public privacy-policy URL and external account-deletion URL exactly as deployed.
+7. Complete the app's Data safety, app access, content rating, permissions and listing sections. Use PLAY_STORE_DATA_SAFETY_DRAFT.md as a working draft only.
+8. Test Google sign-in, cloud organisation creation, inventory sync, in-app deletion, and external deletion using a separate test Google account and non-production test organisation.
 
 SECURITY / OPERATIONS
-- The public/ folder contains only static client assets and security headers. Never upload the project root, server.js, setup SQL, provider credentials, or private keys.
-- Google is the only supported app sign-in method. The database rejects non-Google providers for organisation data. The Supabase dashboard Email provider should also be disabled manually if you want the provider globally switched off.
-- Local Brevo and WhatsApp server cards are hidden on hosted domains. Configure cloud provider secrets only in Supabase Edge Function Secrets.
-- A successful cloud login is not proof of a successful inventory sync or notification delivery. Test with a separate non-sensitive organisation and opted-in test recipients.
+- The public/ folder contains only static client assets, privacy/deletion pages, and public security headers. Never upload the project root, server.js, SQL migrations, provider credentials, service-role/secret API keys, or private signing keys.
+- Google is the only supported app sign-in method. The database restricts cloud organisation access to Google. Check the Supabase dashboard provider settings before release.
+- Cloud Mailjet and Meta WhatsApp credentials belong only in Supabase Edge Function Secrets. Local Brevo and WhatsApp credentials are for the local desktop server and are not to be put in client HTML.
+- Local Brevo and WhatsApp server cards are hidden on hosted domains. Configure cloud delivery only after verifying sender approvals, approved WhatsApp templates, recipient opt-in, and end-to-end delivery.
 - Do not expose the local Node server port 4173 to the public internet.
+- The connected Supabase project is in EU West (Ireland). Confirm the data-location decision and disclose it in the privacy policy.
+- A successful cloud login is not proof of successful inventory sync or notification delivery. Test with separate non-sensitive data and opted-in recipients.
+
+TOUR VIDEO
+The tour player is built by the current GitHub Actions workflow. Do not rely on the old v3.9.5 release URL or manually upload a stale tour asset.
