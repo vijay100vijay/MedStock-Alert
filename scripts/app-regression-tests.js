@@ -144,8 +144,8 @@ async function testCsvParser() {
   assert.equal(rows[0]['Product Name'],'Paracetamol');
   assert.equal(rows[0]['Batch Number'],'PCM-01');
   assert.equal(rows[0].Reason,'Damaged "carton", seal');
-  const dates=parse('\uFEFFProduct Name,Batch Number,Expiry Date\\r\\nMedicine A,LOT-A,05/03/2027\\r\\nMedicine B,LOT-B,31-12-2027');
-  const excelSource=extractFunction("function excelDate(v,role='expiry')","\\n  function ");
+  const dates=parse('\uFEFFProduct Name,Batch Number,Expiry Date\r\nMedicine A,LOT-A,05/03/2027\r\nMedicine B,LOT-B,31-12-2027');
+  const excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function ");
   const excelDate=new Function('iso','window',excelSource+'; return excelDate;')(iso,{XLSX:null});
   assert.equal(excelDate(dates[0]['Expiry Date']),'2027-03-05','CSV dates must read Indian DD/MM/YYYY without swapping day and month');
   assert.equal(excelDate(dates[1]['Expiry Date']),'2027-12-31','CSV dates must read Indian DD-MM-YYYY correctly');
