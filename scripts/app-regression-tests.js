@@ -511,7 +511,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   }
   const edge=fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
   assert.ok(edge.includes('admin.auth.getUser(token)')&&edge.includes('admin.auth.admin.deleteUser(user.id)'),'Deletion service must authenticate the bearer token and delete only that user.');
-  assert.ok(edge.includes('providers.length !== 1')&&edge.includes("providers[0] !== appMetadata.provider")&&edge.includes("['google', 'email']"),'Deletion service must accept only the supported Google or email provider.');
+  assert.ok(edge.includes("providers.some((item: unknown) => !['google', 'email'].includes(String(item)))")&&edge.includes("['google', 'email']"),'Deletion service must accept Google/email linked credentials and reject every other provider.');
   const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql'),'utf8');
   assert.ok(migration.includes('ownership_transferred')&&migration.includes('empty_organisations_deleted')&&migration.includes('to service_role'),'Cleanup must preserve shared organisations and be service-role-only.');
 }
