@@ -33,7 +33,7 @@ assert.ok(!edge.includes('RESEND_API_KEY')&&!edge.includes('DEVICE_APPROVAL_FROM
 assert.ok(!html.includes('requestDeviceApproval')&&!html.includes('pollDeviceApproval')&&!html.includes('device-resend-approval')&&!html.includes('device-check-approval'),'The UI must not ask users to approve devices through email.');
 
 // First login creates a local nine-digit PIN; subsequent launches use the saved PIN instead of repeating account login.
-assert.ok(html.includes('function showFirstAppPinSetup()')&&html.includes('id="firstAppPinForm"')&&html.includes('async function submitFirstAppPin(e)'),'First-time account setup must require the device PIN.');
+assert.ok(html.includes('function showFirstAppPinSetup(upgradeLegacy=false)')&&html.includes('id="firstAppPinForm"')&&html.includes('async function submitFirstAppPin(e)'),'First-time account setup must require the device PIN.');
 assert.ok(html.includes("if(!appLockConfig){showFirstAppPinSetup();return}")&&html.includes('await storeAppPin(pin)'),'The first successful verified account session must create the persistent device PIN before inventory opens.');
 assert.ok(html.includes("function readAppLockConfig()")&&html.includes("localStorage.getItem(APP_LOCK_STORAGE_KEY)")&&html.includes("if(appLockConfig)lockApplication()"),'The saved PIN must be reused to unlock the existing device session on later app openings.');
 assert.ok(html.includes('pattern="[0-9]{9}"')&&html.includes("if(!/^\\d{9}$/.test(pin))"),'New device PINs must be exactly nine digits.');
