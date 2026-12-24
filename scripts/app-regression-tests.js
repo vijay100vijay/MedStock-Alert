@@ -337,6 +337,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'Every Android scheduled alert must be attached to the visible MedStock channel.');
   assert.ok(html.includes('position:fixed;top:60px;left:max(calc((100vw - 1600px)/2),0px)'),'Desktop navigation must stay fixed while the dashboard scrolls.');
   assert.ok(html.includes('position:fixed;left:0;right:0;top:56px'),'Mobile navigation must stay fixed below the app header.');
+  assert.ok(html.includes('.notification-permission-banner{display:none;position:fixed')&&html.includes('z-index:45')&&html.includes('.modal-backdrop{position:fixed;inset:0;background:rgba(8,27,41,.52);z-index:50'),'The permission banner must remain below the first-launch permission dialog.');
   assert.ok(!html.includes('Exact-alarm permission is not requested by this app'));
   assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications require an explicit user permission action');
   assert.ok(html.includes('isExactNotification:true')&&html.includes('allowWhileIdle:true'),'Android reminders must request exact and Doze-aware scheduling.');
