@@ -185,6 +185,22 @@ if (process.versions.node.split('.')[0] < 24) {
   warnings.push('Capacitor 9 Android builds require Node.js 24 or newer.');
 }
 
+
+function scanForPrivateSigningMaterial(directory, relative = '') {
+  const ignoredDirectories = new Set(['.git','node_modules']);
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (ignoredDirectories.has(entry.name)) continue;
+      scanForPrivateSigningMaterial(path.join(directory,entry.name),path.join(relative,entry.name));
+      continue;
+    }
+    if (entry.isFile() && (/\.(?:jks|keystore|p12|pfx)$/i.test(entry.name) || /^key\.properties$/i.test(entry.name))) {
+      errors.push('Private Android signing material must not be committed: ' + path.join(relative,entry.name));
+    }
+  }
+}
+scanForPrivateSigningMaterial(root);
+
 if (warnings.length) {
   console.log('Preflight warnings:');
   for (const warning of warnings) console.log(` - ${warning}`);
