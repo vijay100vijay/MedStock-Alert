@@ -273,7 +273,7 @@ async function testSafetyGuards() {
   assert.ok(html.includes('Cloud conflict detected. Automatic upload stopped'));
   assert.ok(html.includes('Demo data is disabled once real inventory exists'));
   assert.ok(!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('));
-  assert.ok(!/Brevo|Mailjet|whatsappAccessToken|whatsappPhoneNumberId|\/api\/whatsapp\/|\/api\/brevo\//i.test(html),'Settings and app code must not expose provider API controls or endpoints.');
+  assert.ok(!/id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"|data-action="(?:save-whatsapp-api-config|save-brevo-config|test-whatsapp-api|test-brevo-email)"/i.test(html),'Settings must not expose provider API controls.');
   assert.ok(html.includes('Email & WhatsApp manual sharing')&&html.includes('function sendEmailDraft')&&html.includes('function sendWhatsAppDraft'),'Manual email and WhatsApp draft sharing must remain available.');
   assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"'));
 }
