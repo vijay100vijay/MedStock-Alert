@@ -73,6 +73,20 @@ function randomToken(): string {
 function validUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
+async function claimActiveSession(admin: any, userId: string, sessionId: string, deviceLabel: string): Promise<boolean> {
+  const { data, error } = await admin.rpc("claim_medstock_active_session", {
+    p_user_id: userId, p_session_id: sessionId, p_device_label: deviceLabel, p_lease_seconds: 300,
+  });
+  if (error) throw error;
+  return data === true;
+}
+async function releaseActiveSession(admin: any, userId: string, sessionId: string): Promise<boolean> {
+  const { data, error } = await admin.rpc("release_medstock_active_session", {
+    p_user_id: userId, p_session_id: sessionId,
+  });
+  if (error) throw error;
+  return data === true;
+}
 function cleanLabel(value: unknown): string {
   const label = String(value || "Unknown device").replace(/[<>\r\n]/g, " ").trim();
   return label.slice(0, 100) || "Unknown device";
@@ -173,11 +187,24 @@ Deno.serve(async (req: Request) => {
     }
     const provider = user.app_metadata?.provider;
     const providers = Array.isArray(user.app_metadata?.providers) ? user.app_metadata.providers : [];
-    if (!["google", "email"].includes(String(provider)) || providers.length !== 1 || providers[0] !== provider) {
+    if (!["google", "email"].includes(String(provider)) || !providers.length || providers.some((item: unknown) => !["google", "email"].includes(String(item)))) {
       return json({ error: "Use a verified Google or email/password MedStock account." }, 403);
     }
 
     const action = String(body?.action || "status");
+    if (action === "release") {
+      const released = await releaseActiveSession(admin, user.id, sessionId);
+      return json({ released });
+    }
+    if (!["status", "request"].includes(action)) return json({ error: "Unknown device approval action." }, 400);
+    const deviceLabel = cleanLabel(body?.device_label);
+    const ownsSession = await claimActiveSession(admin, user.id, sessionId, deviceLabel);
+    if (!ownsSession) {
+      return json({
+        status: "another_device_active",
+        error: "This account is already active on another device. Sign out there before trying again.",
+      });
+    }
     const { data: trusted, error: trustedError } = await admin.from("trusted_device_sessions")
       .select("session_id,approved_at,revoked_at").eq("session_id", sessionId).eq("user_id", user.id).maybeSingle();
     if (trustedError) throw trustedError;
@@ -206,7 +233,6 @@ Deno.serve(async (req: Request) => {
       }, 503);
     }
 
-    const deviceLabel = cleanLabel(body?.device_label);
     const token = randomToken();
     const tokenHash = await sha256(token);
     const expiry = new Date(Date.now() + 20 * 60 * 1000).toISOString();
