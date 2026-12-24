@@ -51,6 +51,6 @@ assert.ok(takeoverMigration.includes('on conflict (user_id) do update')&&takeove
 assert.ok(edge.includes('activate_medstock_device_session')&&edge.includes('release_medstock_active_session')&&edge.includes('status: "session_replaced"'),'The device endpoint must activate, release and detect replaced sessions.');
 assert.ok(edge.includes('status: "mfa_required"')&&edge.includes('return json({\n      status: "approved"'),'The endpoint must enforce MFA before it activates a device.');
 assert.ok(html.includes('accountSessionHeartbeatTimer=setInterval')&&html.includes("callDeviceApproval('release')"),'Active sessions must be refreshed and explicitly released on logout.');
-assert.ok(legacyCleanup.includes('update public.trusted_device_sessions')&&legacyCleanup.includes('active_session.session_id <> old_session.session_id'),'The rollout must clean up extra legacy trusted sessions.');
+assert.ok(legacyCleanupMigration.includes('update public.trusted_device_sessions')&&legacyCleanupMigration.includes('active_session.session_id <> old_session.session_id'),'The rollout must clean up extra legacy trusted sessions.');
 assert.ok(releaseMigration.includes("set status = 'expired'")&&releaseMigration.includes("and status = 'pending'")&&releaseMigration.includes('delete from public.medstock_active_sessions'),'Logout must invalidate pending approval records and release the active session.');
 process.stdout.write('PASS Google/email fallback, TOTP MFA, first-run 9-digit PIN, returning-device unlock, RLS enforcement and single-active-session regression checks.\\n');
