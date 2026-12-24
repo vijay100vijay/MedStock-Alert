@@ -127,10 +127,17 @@ def main():
             if settings_nav.count() == 0:
                 raise RuntimeError("Settings navigation is missing; cannot prepare safe demo data.")
             settings_nav.click()
-            page.wait_for_timeout(250)
+            page.wait_for_timeout(500)
             seed = page.locator('[data-action="seed"]').first
             if seed.count() == 0:
-                raise RuntimeError("The sample-data action is missing from Settings.")
+                # A protected signed-out dashboard exposes only an explicit,
+                # clearly labelled demo-data action and never real stock.
+                dashboard_nav = page.locator('.nav-btn[data-page="dashboard"]').first
+                if dashboard_nav.count() > 0:
+                    dashboard_nav.click()
+                seed = page.locator('[data-action="seed"]').first
+            if seed.count() == 0:
+                raise RuntimeError("The safe demo-data action is missing from Dashboard and Settings.")
             seed.click()
             page.wait_for_timeout(700)
             page.goto(url, wait_until="domcontentloaded", timeout=60000)
