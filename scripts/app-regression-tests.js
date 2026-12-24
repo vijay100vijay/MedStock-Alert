@@ -32,7 +32,7 @@ async function testDates() {
   assert.equal(excelDate('2027-03'),'2027-03-31');
   assert.equal(excelDate('03/2027','start'),'2027-03-01');
   assert.equal(excelDate('31/02/2027'),'');
-  const saneSource=extractFunction("function isSaneInventoryDate(expiry,mfg='')","\n  function ");
+  const saneSource=extractFunction("function isSaneInventoryDate(expiry,mfg='')","\n  const money=");
   const sane=new Function('todayISO',saneSource+'; return isSaneInventoryDate;')(()=>indiaTodayISO());
   assert.equal(sane('2207-12-31'),false);
   assert.equal(sane('2027-01-01',indiaTodayISO()),true);
