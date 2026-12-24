@@ -533,7 +533,7 @@ async function testAndroidBuildResources() {
 
 function testDashboardActionCoverage() {
   const actions=new Set([...html.matchAll(/data-action=["']([^"']+)["']/g)].map(match=>match[1]));
-  const handlers=new Set([...html.matchAll(/(?:a|action)\\s*===?\\s*['"]([^'"]+)['"]/g)].map(match=>match[1]));
+  const handlers=new Set([...html.matchAll(/(?:a|action)\s*===?\s*['"]([^'"]+)['"]/g)].map(match=>match[1]));
   assert.ok(actions.size>0,'The app must expose actionable controls.');
   for(const action of actions)assert.ok(handlers.has(action),'Every visible data-action button must have a matching delegated click handler: '+action);
   const pages=new Set([...html.matchAll(/data-page=["']([^"']+)["']/g)].map(match=>match[1]));
