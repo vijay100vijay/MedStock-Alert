@@ -99,12 +99,74 @@ async function testSafetyGuards() {
   assert.ok(html.includes('src="media/medstock-app-tour.mp4"'));
 }
 
+
+async function test200BatchNotificationCoverage() {
+  const source=extractFunction("async function scheduleNativeExpiryNotifications(){","\\n  async function disableDeviceNotifications()");
+  const storage=new Map(),localStorage={getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
+  let scheduled=[];
+  const plugin={checkPermissions:async()=>({display:'granted'}),cancel:async()=>({}),schedule:async options=>{scheduled=options.notifications;return {}}};
+  const today=dateObj(indiaTodayISO());
+  const batches=Array.from({length:200},(_,i)=>({id:'wide-'+i,productId:'p'+i,batchNumber:'LOT-'+i,expiryDate:iso(new Date(today.getTime()+(100+i)*86400000)),currentQty:20,unit:'strips',status:'active'}));
+  const state={settings:{deviceNotificationsEnabled:true},batches};
+  const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
+  const productOf=b=>({name:'Medicine '+b.id});
+  const nativeNotificationId=(key,used)=>{let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(!id)id=1;while(used.has(id)){id=id>=2147483646?1:id+1}used.add(id);return id};
+  const scheduler=new Function('getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId',
+    source+'; return scheduleNativeExpiryNotifications;')(()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'wide-ids',nativeNotificationId);
+  await scheduler();
+  const digests=scheduled.filter(item=>item.extra&&item.extra.date);
+  const batchEvents=digests.reduce((sum,item)=>sum+Number(item.extra.batchCount||0),0);
+  assert.equal(batchEvents,1200,'All six events for each of 200 batches must be represented in date digests');
+  assert.ok(digests.every(item=>item.schedule.allowWhileIdle===true),'One-shot reminders must request delivery during Doze');
+  assert.ok(digests.length<449,'The 200-batch schedule must stay within the app notification budget');
+}
+
+async function testBackupAndOperationalGuards() {
+  const saneSource=extractFunction("function isSaneInventoryDate(expiry,mfg='')","\\n  const money=");
+  const sane=new Function('todayISO',saneSource+'; return isSaneInventoryDate;')(()=>indiaTodayISO());
+  const validatorSource=extractFunction("function validateBackupPayload(root){","\\n  function restoreBackup(e)");
+  const validate=new Function('isSaneInventoryDate',validatorSource+'; return validateBackupPayload;')(sane);
+  const good={products:[{id:'p1',name:'Paracetamol'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:''}]};
+  assert.equal(validate(good).batches.length,1);
+  assert.throws(()=>validate(JSON.parse('{"products":[],"batches":[],"__proto__":{"admin":true}}')),/Unsafe backup property/);
+  assert.throws(()=>validate({products:[{id:'p1',name:'  '}],batches:[]}),/valid medicine name/);
+  assert.ok(html.includes('EXPIRED STOCK: receiving, returning, dispatching or issuing this batch is blocked.'));
+  assert.ok(html.includes('const barcodeOwner=barcode&&state.products.find'));
+  assert.ok(html.includes("if(!product||!manufacturer||!form||!batchNo)"));
+  assert.ok(html.includes("b.status='inactive'"));
+  assert.ok(html.includes('This batch still has '));
+  assert.ok(html.includes("const badKeys=new Set(['__proto__','prototype','constructor'])"));
+  assert.ok(html.includes('Cloud conflict detected. Automatic upload stopped'));
+  assert.ok(html.includes('Demo data is disabled once real inventory exists'));
+  assert.ok(html.includes('expiryMonthYear'));
+  assert.ok(html.includes('function lockApplication'));
+  assert.ok(html.includes('function scanBarcodeForAddStock'));
+  assert.ok(html.includes('if(!window.XLSX){toast(\'Excel tools are unavailable offline. Saving the inventory as CSV instead.\')'));
+  assert.ok(html.includes('localBusinessISO(d.date)'),'Discard-date filtering must use India local date, not UTC date');
+  assert.ok(html.includes('1 day')&&html.includes("'day':'days'"));
+}
+
+async function testSettingsAndMobileLayout() {
+  assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
+  assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications require an explicit user permission action');
+  assert.ok(html.includes('.topbar{min-height:60px;height:60px'));
+  assert.ok(html.includes('.sidebar{position:sticky;top:60px'));
+  assert.ok(html.includes('.alert-row{display:flex'));
+  assert.ok(html.includes('.notification-card{display:block'));
+  assert.ok(html.includes('src="media/medstock-app-tour.mp4"'));
+  assert.ok(html.includes('com.medstock.alert://login-callback'));
+  assert.ok(!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('));
+}
+
 (async()=>{
   const tests=[
     ['Indian date and month/year parsing',testDates],
     ['Urgent, expired and missed reminder alerts',testCatchUpAlerts],
     ['500-batch Android reminder grouping',testNativeReminderGrouping],
+    ['200-batch reminder coverage and Doze delivery',test200BatchNotificationCoverage],
     ['Offline CSV parsing',testCsvParser],
+    ['Backup validation and operational safety guards',testBackupAndOperationalGuards],
+    ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
     ['Medicine safety and security guards',testSafetyGuards]
   ];
   for(const [name,test] of tests){await test();process.stdout.write('PASS  '+name+'\\n')}
