@@ -256,8 +256,51 @@ async function testNativeGoogleAuthCallback() {
   assert.deepEqual(shown[shown.length-1],{access_token:'access',refresh_token:'refresh'});
 }
 
+
+async function testNotificationOnboarding() {
+  const source=extractFunction("async function showNotificationOnboarding(options={}){","\\n  async function scheduleNotificationSetupConfirmation");
+  const promptKey='medstock-alert-notification-onboarding-v1',optOutKey='medstock-alert-notification-optout-v1';
+  const makeHarness=(permission,opts={})=>{
+    const values=new Map();if(opts.dismissed)values.set(promptKey,'dismissed');if(opts.optOut)values.set(optOutKey,'1');
+    const localStorage={getItem:key=>values.has(key)?values.get(key):null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
+    const state={settings:{deviceNotificationsEnabled:!!opts.enabled,browserNotifications:!!opts.enabled}};
+    const calls={banner:[],prompts:0,saves:0};
+    const plugin={checkPermissions:async()=>({display:permission})};
+    const fn=new Function('getNativeLocalNotifications','appLockLocked','localStorage','state','save','updateNotificationPermissionBanner','openNotificationSetupPrompt','setTimeout','console','NOTIFICATION_PROMPT_KEY','NOTIFICATION_OPTOUT_KEY',
+      source+'; return showNotificationOnboarding;')(
+      ()=>plugin,false,localStorage,state,()=>{calls.saves++},value=>calls.banner.push(value),()=>{calls.prompts++},()=>0,{warn(){}},promptKey,optOutKey
+    );
+    return {fn,state,calls,localStorage};
+  };
+  const denied=makeHarness('denied');
+  await denied.fn();
+  assert.deepEqual(denied.calls.banner,[true],'A denied Android permission must leave a visible allow-notifications banner');
+  assert.equal(denied.calls.prompts,1,'The first Android launch must show the notification explanation prompt');
+  denied.localStorage.setItem(promptKey,'dismissed');
+  await denied.fn();
+  assert.equal(denied.calls.prompts,1,'Dismissing onboarding must not reopen the modal on every launch');
+  assert.deepEqual(denied.calls.banner,[true,true],'The persistent allow button must remain after dismissing onboarding');
+
+  const granted=makeHarness('granted');
+  await granted.fn({scheduleIfGranted:false});
+  assert.equal(granted.state.settings.deviceNotificationsEnabled,true,'Already-granted notification permission should enable reminders unless explicitly opted out');
+  assert.equal(granted.calls.saves,1);
+  assert.deepEqual(granted.calls.banner,[false]);
+
+  const optedOut=makeHarness('granted',{optOut:true});
+  await optedOut.fn();
+  assert.equal(optedOut.state.settings.deviceNotificationsEnabled,false,'A deliberate user opt-out must be respected');
+  assert.deepEqual(optedOut.calls.banner,[false]);
+}
+
 async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
+  assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'Android permission must have a persistent banner and first-launch onboarding.');
+  assert.ok(html.includes('data-action="allow-notifications-onboarding"')&&html.includes('data-action="dismiss-notification-onboarding"'),'The first-launch permission screen must have Allow and Not now actions.');
+  assert.ok(html.includes('scheduleNotificationSetupConfirmation')&&html.includes('NOTIFICATION_TEST_ID'),'Successful permission setup must schedule a visible test notification.');
+  assert.ok(html.includes('position:fixed;top:60px;left:max(calc((100vw - 1600px)/2),0px)'),'Desktop navigation must stay fixed while the dashboard scrolls.');
+  assert.ok(html.includes('position:fixed;left:0;right:0;top:56px'),'Mobile navigation must stay fixed below the app header.');
+  assert.ok(!html.includes('Exact-alarm permission is not requested by this app'));
   assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications require an explicit user permission action');
   assert.ok(html.includes('isExactNotification:true')&&html.includes('allowWhileIdle:true'),'Android reminders must request exact and Doze-aware scheduling.');
   assert.ok(html.includes('changeExactNotificationSetting')&&html.includes('checkExactNotificationSetting'),'The enable-reminders action must check and request exact-alarm access.');
@@ -282,6 +325,7 @@ async function testSettingsAndMobileLayout() {
     ['Backup validation and operational safety guards',testBackupAndOperationalGuards],
     ['Expired-stock dispatch block and history-preserving archive',testExpiredDispatchAndBatchArchive],
     ['Android Google PKCE callback exchange',testNativeGoogleAuthCallback],
+    ['First-launch Android notification permission onboarding',testNotificationOnboarding],
     ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
     ['Medicine safety and security guards',testSafetyGuards]
   ];
