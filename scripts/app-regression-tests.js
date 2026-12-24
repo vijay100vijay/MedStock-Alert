@@ -287,7 +287,7 @@ async function testNotificationChannelConfig() {
 }
 
 async function testNotificationOnboarding() {
-  const source=extractFunction("async function showNotificationOnboarding(options={}){","\\n  async function scheduleNotificationSetupConfirmation");
+  const source=extractFunction("async function showNotificationOnboarding(options={}){","\n  async function scheduleNotificationSetupConfirmation");
   const promptKey='medstock-alert-notification-onboarding-v1',optOutKey='medstock-alert-notification-optout-v1';
   const makeHarness=(permission,opts={})=>{
     const values=new Map();if(opts.dismissed)values.set(promptKey,'dismissed');if(opts.optOut)values.set(optOutKey,'1');
@@ -318,7 +318,7 @@ async function testNotificationOnboarding() {
 
   const scheduledNotifications=[],values=new Map();
   const localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
-  const scheduleSource=extractFunction("async function scheduleNotificationSetupConfirmation(plugin){","\\n  async function disableDeviceNotifications()");
+  const scheduleSource=extractFunction("async function scheduleNotificationSetupConfirmation(plugin){","\n  async function disableDeviceNotifications()");
   const scheduleTest=new Function('localStorage','NOTIFICATION_TEST_KEY','NOTIFICATION_TEST_ID','NATIVE_NOTIFICATION_IDS_KEY','console','MEDSTOCK_NOTIFICATION_CHANNEL_ID',
     scheduleSource+'; return scheduleNotificationSetupConfirmation;')(
       localStorage,'medstock-alert-notification-test-v1',2147482999,'medstock-alert-native-notification-ids-v1',{warn(){}},'medstock-expiry-alerts'
