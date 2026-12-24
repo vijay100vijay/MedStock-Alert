@@ -32,7 +32,6 @@ function main() {
   // ML Kit barcode scanning needs camera permission and the optional bundled
   // Google Play Services scanner model declaration on Android.
   if (!manifest.includes('android.permission.CAMERA')) {
-    manifest = manifest.replace('<manifest ', '<manifest ');
     const manifestTag = manifest.indexOf('<manifest');
     const manifestOpen = manifestTag < 0 ? -1 : manifest.indexOf('>', manifestTag);
     if (manifestOpen < 0) throw new Error('Could not find Android manifest root element.');
