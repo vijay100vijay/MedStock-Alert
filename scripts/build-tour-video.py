@@ -174,9 +174,9 @@ def main():
             # Keep the final tour honest: every chapter image is a real screen from this app build.
             for index, (chapter, screen_path) in enumerate(zip(CHAPTERS, screenshots), start=1):
                 overlay_chapter(screen_path, index, chapter[0], chapter[1])
-                audio_path = TMP / f"voice_{index:02d}.wav"
+                audio_path = TMP / f"voice_{index:02d}.mp3"
                 clip_path = TMP / f"clip_{index:02d}.mp4"
-                run(["espeak", "-v", "en-us+f3", "-s", "145", "-p", "46", "-a", "170", "-w", str(audio_path), chapter[2]])
+                run(["edge-tts", "--voice", "en-IN-NeerjaNeural", "--rate=-15%", "--text", chapter[2], "--write-media", str(audio_path)])
                 run([
                     "ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", str(FPS), "-i", str(screen_path),
                     "-i", str(audio_path), "-t", str(SCENE_SECONDS),
