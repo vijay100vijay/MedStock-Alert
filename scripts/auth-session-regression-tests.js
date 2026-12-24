@@ -15,7 +15,7 @@ assert.ok(html.includes("callDeviceApproval('release')"),'Explicit sign-out must
 assert.ok(html.includes('pattern="[0-9]{9}"'),'New app PIN creation must require exactly nine digits.');
 assert.ok(migration.includes('user_id uuid primary key references auth.users(id)')&&migration.includes('lease_expires_at'),'An account must have only one active session lease.');
 assert.ok(migration.includes('on conflict(user_id) do update')&&migration.includes('lease_expires_at<=v_now'),'Session claims must be atomic and expire safely.');
-assert.ok(migration.includes('s.lease_expires_at>clock_timestamp()'),'Database inventory access must require the current live session.');
+assert.ok(migration.includes('s.lease_expires_at>now()'),'Database inventory access must require the current live session.');
 assert.ok(edge.includes('claim_medstock_active_session')&&edge.includes('release_medstock_active_session'),'The server must claim and release sessions.');
 assert.ok(edge.includes('another_device_active'),'The server must report a second active session.');
 assert.ok(edge.includes('providers.some((item: unknown) => !["google", "email"].includes(String(item)))'),'Server auth must allow linked Google/email credentials only.');
