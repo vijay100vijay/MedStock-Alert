@@ -110,12 +110,25 @@ label{display:block;font-weight:650;margin:14px 0 6px}
       const { data, error } = await client.functions.invoke('delete-account', { body: {} });
       if (error) throw new Error(error.message || 'Account deletion service error.');
       if (!data?.ok) throw new Error(data?.error || 'The service did not confirm deletion.');
+      let localCleanupWarning = '';
+      if (['localhost','127.0.0.1'].includes(window.location.hostname)) {
+        try {
+          const cleanup = await fetch('/api/whatsapp/snapshot/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+          });
+          if (!cleanup.ok) localCleanupWarning = ' The local desktop snapshot could not be cleared; remove it from the desktop server before reusing this computer.';
+        } catch (_) {
+          localCleanupWarning = ' The local desktop snapshot could not be reached; remove it from the desktop server before reusing this computer.';
+        }
+      }
       try { await client.auth.signOut(); } catch (_) {}
       try { localStorage.clear(); sessionStorage.clear(); } catch (_) {}
       signedIn.classList.add('hidden');
       signedOut.classList.add('hidden');
       finished.classList.remove('hidden');
-      showStatus('Account deletion completed.');
+      showStatus('Account deletion completed.' + localCleanupWarning);
     } catch (error) {
       deleteButton.disabled = false;
       showStatus(error.message || 'Account deletion failed. Please retry.', true);
