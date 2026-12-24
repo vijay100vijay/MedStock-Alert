@@ -194,7 +194,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
   assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications require an explicit user permission action');
   assert.ok(html.includes('.topbar{min-height:60px;height:60px'));
-  assert.ok(html.includes('.sidebar{position:sticky;top:60px'));
+  assert.ok(html.includes('position:sticky;top:60px;height:calc(100vh - 60px)'));
   assert.ok(html.includes('.alert-row{display:flex'));
   assert.ok(html.includes('.notification-card{display:block'));
   assert.ok(html.includes('src="media/medstock-app-tour.mp4"'));
