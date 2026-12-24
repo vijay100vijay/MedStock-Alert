@@ -1,69 +1,17 @@
-MEDSTOCK ALERT V3.7 – ACCOUNT AND NOTIFICATION SETUP
+MEDSTOCK ALERT – NOTIFICATION SETUP
 
-1) Google-only sign-in and sign-out
+1) Android device reminders
+- Enable device notifications from the in-app prompt or Android Settings.
+- For reliable delivery, allow Alarms & reminders (where available) and set battery use to Unrestricted.
+- Android may still delay reminders because of manufacturer battery controls or Doze.
 
-- MedStock offers Google OAuth as its only application sign-in method.
-- Email/password registration, email/password login, email OTP, magic links and password-reset login have been removed from the app.
-- The MedStock Supabase project URL and publishable key are preconfigured in the application. The browser must use only the publishable/anon public key; never enter a service_role key.
-- In Supabase > Authentication > Providers, enable Google and configure the OAuth Client ID and Client Secret from Google Cloud Console. Add the callback URL shown by Supabase to the authorised redirect URI list in Google Cloud.
-- In Supabase > Authentication > URL Configuration, add the exact hosted HTTPS URL and http://localhost:4173 to the allowed Redirect URLs for web testing.
-- The Android OAuth callback/deep-link flow must be checked on a physical Android device before distribution. The browser website and Android app can have different callback origins.
-- After Google authentication, create an organisation or join with an invitation code in Cloud inventory. Invitees must sign in with Google using the same email address as the invitation.
-- Database checks verify Google provider metadata and organisation membership/roles before cloud inventory is read or changed.
-- The app keeps local-first inventory available on the device; cloud inventory requires Google sign-in and an organisation workspace.
-- If you want email authentication globally disabled at Supabase level, manually turn off the Email provider in Supabase Authentication > Sign In / Providers. App and database checks already reject non-Google use of organisation data.
-- Log out clears the authenticated session and the app's local cloud cache after a sync/backup prompt. Keep a JSON backup before changing accounts.
+2) Manual email and WhatsApp sharing
+- Open Settings & backup > Email & WhatsApp manual sharing.
+- Enter recipients and enable the manual draft options.
+- From Expiry alerts, select Email draft or WhatsApp for a batch.
+- MedStock opens the installed app with a pre-filled message. Review the recipient and content, then press Send yourself.
+- MedStock does not send automated email or WhatsApp messages and does not store provider API keys or access tokens.
 
-2) Free manual email / WhatsApp sharing
-- In Settings & backup > Email & WhatsApp notifications, enable each channel and enter the recipients.
-- Email opens the installed email app with a prefilled draft. Review and press Send.
-- WhatsApp opens a wa.me chat with a prefilled message. Review and press Send.
-- On the Expiry alerts page, use Email or WhatsApp on a reminder row to share that batch's details.
-- This is not automatic sending; the app does not send messages while closed.
-
-3) Automated delivery
-- Automatic email requires a server-side email provider and secured server credentials. Free plans have finite quotas.
-- Automatic WhatsApp requires Meta WhatsApp Business Platform setup, an approved message template for business-initiated alerts, recipient opt-in, a server-side access token and phone number ID. Official API delivery is not unlimited-free.
-- Never store SMTP passwords, Meta tokens or service-role keys in this app's browser code.
-
-4) Brevo sender display name
-- Outgoing automated emails use the sender display name: MedStock Alert.
-- Brevo is only the email delivery provider; the recipient should see MedStock Alert as the sender name, not Brevo.
-- The sender email address must be verified in your Brevo account. The visible email address will be the verified address you configure (for example, alerts@yourcompany.com).
-- A mailbox may separately display security or delivery details such as 'via' depending on the recipient's email provider; the sender display name submitted by MedStock is MedStock Alert.
-
-
-WHATSAPP CLOUD API + DAILY REPORT (V3.7)
-
-WHAT THIS ADDS
-- Official Meta WhatsApp Cloud API integration through the local Node server. Meta access token and Phone Number ID are stored under %APPDATA%\MedStockAlert\whatsapp-config.json, outside the web app folder. The token is not stored in browser localStorage or returned to the UI. The file is not encrypted; protect your Windows login and do not share the computer profile.
-- Per-batch expiry threshold WhatsApp alerts are sent once on the selected threshold date (1, 7, 30, 45, 90 days, plus optional custom day offsets such as 9). The app does not send a repeated daily message for the same threshold. Only active batches with positive current quantity are considered.
-- One consolidated end-of-day WhatsApp report is scheduled at the selected Asia/Kolkata time (default 18:00). It contains the organisation/date, current quantities grouped by unit, pending alerts, reviewed alerts, low stock, expired and near-expiry batch counts, a short expiry watchlist, today's stock movements and disposal totals. The summary is compact because approved WhatsApp template bodies have strict length limits; open the app for all rows and detailed transaction records.
-- The scheduler reads the latest app state snapshot saved by the browser to the local server. The computer, local MedStock server and internet connection must be running at the send time. If the PC is switched off, asleep, offline or the server is stopped for the whole day, no local scheduled message can be sent. For unattended production operation, deploy the scheduler on an always-on secured cloud backend.
-- The daily schedule retries failed recipient sends up to three times, at intervals of at least 30 minutes. Successful recipients are not sent the same daily report again that day. Expiry alerts also have per-batch/per-threshold/per-recipient deduplication.
-
-META SETUP REQUIRED BEFORE ANY AUTOMATIC WHATSAPP SEND
-1. Create a Meta developer app and add the WhatsApp product at https://developers.facebook.com/apps/.
-2. Set up a WhatsApp Business Account and register the sending business phone number. Obtain the numeric Phone Number ID.
-3. Create a System User access token with the required WhatsApp Business Messaging permission. Use a production token appropriate to your business, not a temporary test token.
-4. In WhatsApp Manager, submit a business display name that accurately represents your product and request approval for “MedStock Alert”. The display name shown to recipients is controlled by Meta and the WhatsApp Business phone number; the MedStock application cannot force it to appear if Meta has not approved it. The message body itself begins with “MedStock Alert”.
-5. Get explicit opt-in from every recipient before sending these business messages.
-6. Create and get approval for these Utility templates in WhatsApp Manager, in the language configured in MedStock:
-   a) Template name: medstock_expiry_alert
-      Body: MedStock Alert expiry notice for {{1}}: Product {{2}}, batch {{3}}, expires {{4}}, available stock {{5}}, {{6}} days remaining. Please review.
-      Variables in order: organisation, product name, batch number, expiry date, quantity with unit, remaining days.
-   b) Template name: medstock_daily_report
-      Body: Daily report: {{1}}
-      Variable {{1}}: the compact MedStock Alert daily report text.
-7. In MedStock Settings & backup > WhatsApp Business API automation, enter the Meta access token, Phone Number ID, API version, recipient numbers (country code + number), template names/languages, confirm opt-in, and choose the daily send time. Save settings. Use “Send test WhatsApp report” to test the approved daily template.
-8. Open the app/dashboard so its current records sync to the local server snapshot. Keep the PC, internet and START-MEDSTOCK server running through the configured end-of-day time.
-
-WHATSAPP RULES / LIMITS
-- WhatsApp Business Platform pricing applies; this is not an unlimited-free API. Meta requires approved message templates to initiate a business conversation or message outside the 24-hour customer-service window. Only reply freely inside the active 24-hour window. Follow WhatsApp Business policy and applicable recipient opt-in requirements.
-- A successful API response means Meta accepted the message request; it is not proof that the recipient received or read it. This local version does not yet include delivery-status webhooks.
-- Template names and language codes must exactly match approved templates in WhatsApp Manager. If a template is pending, rejected or named differently, the send will fail and the error will appear in Settings status/console; scheduled sends are retried up to three times.
-- For true 24/7 scheduled delivery, use a cloud-hosted scheduler and secured server-side secrets. Do not expose port 4173 to the public internet.
-
-CUSTOM EXPIRY REMINDER DAY
-- In Add product & batch, an optional field “Additional custom reminder days” accepts comma-separated values, e.g. 9, 20. The alert is generated/sent on the selected day offset only. Values must be whole numbers from 1 to 365. The standard 1/7/30/45/90 switches remain available.
-
+3) Cloud inventory
+- Google sign-in and organisation-level cloud inventory synchronisation are separate from manual message sharing.
+- The former automated cloud message scheduler has been disabled.
