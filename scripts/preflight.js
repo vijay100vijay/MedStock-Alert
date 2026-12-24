@@ -56,6 +56,10 @@ for (const [source, mirror] of [
   ['icon.svg', 'www/icon.svg'],
   ['icon.svg', 'public/icon.svg'],
   ['native-bridge.js', 'www/native-bridge.js'],
+  ['privacy.html', 'www/privacy.html'],
+  ['privacy.html', 'public/privacy.html'],
+  ['delete-account.html', 'www/delete-account.html'],
+  ['delete-account.html', 'public/delete-account.html'],
 ]) checkMirror(source, mirror);
 
 read('public/_headers');
@@ -85,6 +89,17 @@ if (pkg) {
 
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
+
+
+const privacyPage = read('public/privacy.html');
+const deletionPage = read('public/delete-account.html');
+const deletionFunction = read('supabase/functions/delete-account/index.ts');
+const deletionMigration = read('supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql');
+if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local browser/device storage') || !privacyPage.includes('Supabase') || !privacyPage.includes('Mailjet') || !privacyPage.includes('WhatsApp'))) errors.push('Public privacy policy must accurately disclose local storage and configured providers.');
+if (privacyPage && !privacyPage.includes('delete-account.html')) errors.push('Privacy policy must link to the external account deletion page.');
+if (deletionPage && (!deletionPage.includes('DELETE ACCOUNT') || !deletionPage.includes("functions.invoke('delete-account'") || !deletionPage.includes('signInWithOAuth'))) errors.push('External account deletion page must require Google sign-in, typed confirmation and invoke the deletion service.');
+if (deletionFunction && (!deletionFunction.includes('admin.auth.getUser(token)') || !deletionFunction.includes('admin.auth.admin.deleteUser(user.id)') || !deletionFunction.includes('providers.length !== 1'))) errors.push('Account deletion service must authenticate and delete only a Google-only caller account.');
+if (deletionMigration && (!deletionMigration.includes('ownership_transferred') || !deletionMigration.includes('empty_organisations_deleted') || !deletionMigration.includes('to service_role'))) errors.push('Account deletion cleanup must preserve shared organisations and restrict execution to service_role.');
 
 const googleOnlyTokens = ['signInWithPassword','signInWithOtp','auth-signup','auth-magic-link','auth-email-otp','auth-forgot-password','OR CONTINUE WITH EMAIL'];
 for (const token of googleOnlyTokens) {
