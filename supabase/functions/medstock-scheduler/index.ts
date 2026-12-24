@@ -47,30 +47,35 @@ function cleanText(value: unknown, max = 180): string {
   return String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
 }
 
-function enabledReminderSettings(batch: Record<string, unknown>): number[] {
+function enabledReminderSettings(batch: Record<string, unknown>) {
   const defaults: Record<string, boolean> = { "1d": true, "7d": true, "30d": true, "45d": true, "90d": true };
   const raw = batch.reminderSettings && typeof batch.reminderSettings === "object"
     ? batch.reminderSettings as Record<string, unknown> : {};
-  const days = [90, 45, 30, 7, 1].filter((day) =>
-    raw[day + "d"] === undefined ? defaults[day + "d"] : raw[day + "d"] === true
-  );
+  const configured = [
+    { key: "90d", label: "90-day reminder", days: 90 },
+    { key: "45d", label: "45-day reminder", days: 45 },
+    { key: "30d", label: "30-day reminder", days: 30 },
+    { key: "7d", label: "7-day reminder", days: 7 },
+    { key: "1d", label: "1-day reminder", days: 1 },
+  ].filter((item) => raw[item.key] === undefined ? defaults[item.key] : raw[item.key] === true);
   const customRaw = batch.customReminderDays;
   const custom = Array.isArray(customRaw) ? customRaw : String(customRaw ?? "").split(",");
-  for (const item of custom) {
-    const day = Number(item);
-    if (Number.isInteger(day) && day >= 1 && day <= 365 && !days.includes(day)) days.push(day);
+  const customDays = [...new Set(custom.map(Number).filter((day) =>
+    Number.isInteger(day) && day >= 1 && day <= 365 && ![1, 7, 30, 45, 90].includes(day)
+  ))];
+  for (const day of customDays) {
+    configured.push({ key: "custom_" + day + "d", label: day + "-day reminder", days: day });
   }
-  return days;
+  return configured;
 }
 
 function buildEvents(
-  orgName: string,
   batch: Record<string, unknown>,
   productName: string,
   today: string,
 ) {
   const expiry = String(batch.expiryDate ?? batch.expiry_date ?? "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry)) return [];
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiry)) return [];
   if (String(batch.status ?? "active").toLowerCase() === "inactive") return [];
   const quantity = Number(batch.currentQty ?? batch.current_qty ?? 0);
   if (!Number.isFinite(quantity) || quantity <= 0) return [];
@@ -81,26 +86,46 @@ function buildEvents(
   const unit = cleanText(batch.unit, 24) || "units";
   const detail = safeName + " · Batch " + batchNumber + " · " +
     quantity.toLocaleString("en-IN") + " " + unit + " · Expiry " + expiry;
+  const configured = enabledReminderSettings(batch);
+  const due = configured.map((item) => ({
+    ...item,
+    due: addDays(expiry, -item.days),
+  }));
   const events: Array<Record<string, unknown>> = [];
-  const reminders = enabledReminderSettings(batch);
 
-  for (const days of reminders) {
-    if (remaining === days) {
-      events.push({
-        stage: days + "d",
-        scheduled_for: addDays(expiry, -days),
-        title: days + "-day expiry reminder",
-        message: detail + " · " + days + " days remain. Review stock and apply FEFO.",
-      });
-    }
+  for (const reminder of due.filter((item) => item.due === today && remaining > 0)) {
+    events.push({
+      stage: reminder.key,
+      scheduled_for: reminder.due,
+      title: reminder.label,
+      message: detail + " · " + reminder.days + " days remain. Review stock and apply FEFO.",
+    });
   }
 
-  if (remaining < 0) {
+  const missed = due.filter((item) => item.due < today).sort((left, right) =>
+    right.due.localeCompare(left.due)
+  );
+  if (missed.length) {
+    const latest = missed[0];
     events.push({
-      stage: "expired",
-      scheduled_for: expiry,
-      title: "Expired stock alert",
-      message: detail + " · EXPIRED. Do not issue or dispatch. Quarantine and follow the approved disposal procedure.",
+      stage: "catchup_" + latest.due,
+      scheduled_for: latest.due,
+      title: "Missed expiry reminders",
+      message: detail + " · These reminders were missed: " +
+        missed.map((item) => item.label).join(", ") + ". " +
+        (remaining < 0 ? Math.abs(remaining) + " days overdue." :
+          remaining === 0 ? "Expires today." : remaining + " days remain.") +
+        " Review this batch now.",
+    });
+  }
+
+  if (remaining > 0 && remaining <= 7) {
+    events.push({
+      stage: "urgent7",
+      scheduled_for: addDays(expiry, -7),
+      title: "Urgent expiry warning",
+      message: detail + " · Only " + remaining +
+        " days remain. Review urgently and do not issue on or after expiry.",
     });
   } else if (remaining === 0) {
     events.push({
@@ -109,18 +134,12 @@ function buildEvents(
       title: "Expires today",
       message: detail + " · Do not issue or dispatch on or after the labelled expiry date.",
     });
-  }
-
-  const missed = reminders.filter((days) => remaining < days).sort((a, b) => a - b);
-  if (missed.length && remaining > 0) {
-    const latestMissed = missed[0];
+  } else if (remaining < 0) {
     events.push({
-      stage: "catchup",
-      scheduled_for: addDays(expiry, -latestMissed),
-      title: "Missed expiry reminders",
-      message: detail + " · The app was not connected when earlier reminders were due (" +
-        missed.map((day) => day + " days").join(", ") + "). " + remaining +
-        " days remain. Review this batch.",
+      stage: "expired",
+      scheduled_for: expiry,
+      title: "Expired stock alert",
+      message: detail + " · EXPIRED. Do not issue or dispatch. Quarantine and follow the approved disposal procedure.",
     });
   }
 
@@ -136,7 +155,6 @@ function buildEvents(
     delivery_status: "created",
   }));
 }
-
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Use POST." }, 405);
 
@@ -189,7 +207,7 @@ Deno.serve(async (req: Request) => {
           const productId = String(batch.productId ?? batch.product_id ?? "");
           const product = productById.get(productId);
           const productName = String(product?.name ?? batch.name ?? "Unnamed stock item");
-          const candidateEvents = buildEvents(String(org.name || "MedStock"), { ...batch, org_id: org.id }, productName, today);
+          const candidateEvents = buildEvents({ ...batch, org_id: org.id }, productName, today);
 
           for (const event of candidateEvents) {
             const { error: insertError } = await admin.from("organization_notifications").insert(event);
