@@ -32,8 +32,8 @@ function testCsvSkipReportAndTransactionalRowValidation(){
  const state={settings:{userName:'Tester'},products:[{id:'p',name:'Existing',manufacturer:'Maker',form:'500 mg tablet',brand:'Original'}],batches:[],movements:[]};
  const csv=['Product Name,Manufacturer,Form / Model,Batch Number,Expiry Date,Current Quantity,Brand','Bad date,Maker,500 mg tablet,D1,31/02/2027,4,X','New medicine,Maker,500 mg tablet,N1,31/12/2027,bad,Y','Existing,Maker,500 mg tablet,E1,31/12/2027,bad,Changed'].join('\r\n');
  class Reader{readAsText(){this.result=csv;this.onload()}}
- const report=[],run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows','isReusableEquipmentCategory','canEditOrganisationInventory',src+';return importLiveStock;')(
-  Reader,state,false,{},()=>true,parser,number,excel,sane,()=> 'id',()=>true,()=>true,()=>{},m=>report.push(m),{error(){}},today,days,date,show,category=>['medical equipment','medical instrument'].includes(String(category||'').trim().toLowerCase()),()=>true
+ const report=[],run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows','isReusableEquipmentCategory','isQuantityOnlyHealthcareSupplyCategory','canEditOrganisationInventory',src+';return importLiveStock;')(
+  Reader,state,false,{},()=>true,parser,number,excel,sane,()=> 'id',()=>true,()=>true,()=>{},m=>report.push(m),{error(){}},today,days,date,show,category=>['medical equipment','medical instrument'].includes(String(category||'').trim().toLowerCase()),category=>String(category||'').trim().toLowerCase()==='non-expiring healthcare supplies',()=>true
  );
  run({target:{files:[{name:'bad-rows.csv'}],value:'x'}});
  assert.equal(state.batches.length,0);assert.equal(state.products.length,1);assert.equal(state.products[0].brand,'Original');

@@ -138,10 +138,10 @@ async function testAddStockGuards() {
   }
   const makeSubmit=(state,toastMessages,saved,canEdit=true)=>{
     let counter=0;
-    return new Function('FormData','state','excelDate','isSaneInventoryDate','toast','uid','save','closeModal','nav','currentOperator','authSession','canEditOrganisationInventory','isReusableEquipmentCategory',
+    return new Function('FormData','state','excelDate','isSaneInventoryDate','toast','uid','save','closeModal','nav','currentOperator','authSession','canEditOrganisationInventory','isReusableEquipmentCategory','isQuantityOnlyHealthcareSupplyCategory',
       source+'; return submitAddStock;')(
       FakeFormData,state,(value,role)=>role==='expiry'?'2027-03-31':'',()=>true,
-      message=>toastMessages.push(message),()=>('test-'+(++counter)),()=>{saved.count++;return true},()=>{},()=>{},()=> 'Test operator',null,()=>canEdit,category=>['medical equipment','medical instrument'].includes(String(category||'').trim().toLowerCase())
+      message=>toastMessages.push(message),()=>('test-'+(++counter)),()=>{saved.count++;return true},()=>{},()=>{},()=> 'Test operator',null,()=>canEdit,category=>['medical equipment','medical instrument'].includes(String(category||'').trim().toLowerCase()),category=>String(category||'').trim().toLowerCase()==='non-expiring healthcare supplies'
     );
   };
   const lockedState={settings:{customCategories:[]},products:[],batches:[],movements:[]},lockedMessages=[],lockedSaved={count:0},lockedSubmit=makeSubmit(lockedState,lockedMessages,lockedSaved,false);
@@ -190,6 +190,14 @@ async function testAddStockGuards() {
   vaccineSubmit({preventDefault(){},target:{fields:{...fields,name:'Vaccine sample',category:'Vaccine & cold-chain',batchNumber:'VAX-01',expiryDate:'',expiryMonthYear:''},querySelector(){return {focus(){}}}}});
   assert.equal(vaccineState.batches.length,0,'Vaccine stock must still require its labelled expiry date.');
   assert.ok(vaccineMessages.some(message=>message.includes('labelled expiry')));
+  const supplyState={settings:{customCategories:[]},products:[],batches:[],movements:[]},supplyMessages=[],supplySaved={count:0},supplySubmit=makeSubmit(supplyState,supplyMessages,supplySaved);
+  supplySubmit({preventDefault(){},target:{fields:{...fields,name:'Non-sterile gauze rolls',form:'10 cm x 10 cm',category:'Non-expiring healthcare supplies',batchNumber:'',serialNumber:'',expiryDate:'',expiryMonthYear:'',quantity:'150',unit:'pieces'},querySelector(){return {focus(){}}}}});
+  assert.equal(supplyState.products.length,1,'A non-expiring healthcare supply can be added without a labelled batch or expiry.');
+  assert.equal(supplyState.batches.length,1);
+  assert.match(supplyState.batches[0].batchNumber,/^QTY-/,'A quantity-only supply without a batch number receives an internal stock receipt ID.');
+  assert.equal(supplyState.batches[0].expiryDate,'','No expiry date is invented for quantity-only stock.');
+  assert.equal(supplyState.batches[0].currentQty,150);
+  assert.equal(supplySaved.count,1);
 }
 
 async function testCsvParser() {
@@ -213,8 +221,8 @@ async function testImportRejectsMissingOrInvalidQuantities() {
     const state=initialState||{settings:{userName:'Tester'},products:[product],batches:[batch],movements:[]},calls={movement:0,saved:0,messages:[]};
     class Reader{readAsText(){this.result=csv;this.onload()}}
     const movement=(target,type,quantity)=>{calls.movement++;target.currentQty+=type==='adjustment-in'?quantity:-quantity;return true};
-    const run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','canEditOrganisationInventory','isReusableEquipmentCategory',importSource+'; return importLiveStock;')(
-      Reader,state,false,{XLSX:null},()=>true,parseCsvRows,parseImportNumber,excelDate,()=>true,()=> 'test-id',movement,()=>{calls.saved++;return true},()=>{},message=>calls.messages.push(message),{error(){}},indiaTodayISO,daysBetween,dateObj,()=>canEdit,category=>['medical equipment','medical instrument'].includes(String(category||'').trim().toLowerCase())
+    const run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','canEditOrganisationInventory','isReusableEquipmentCategory','isQuantityOnlyHealthcareSupplyCategory',importSource+'; return importLiveStock;')(
+      Reader,state,false,{XLSX:null},()=>true,parseCsvRows,parseImportNumber,excelDate,()=>true,()=> 'test-id',movement,()=>{calls.saved++;return true},()=>{},message=>calls.messages.push(message),{error(){}},indiaTodayISO,daysBetween,dateObj,()=>canEdit,category=>['medical equipment','medical instrument'].includes(String(category||'').trim().toLowerCase()),category=>String(category||'').trim().toLowerCase()==='non-expiring healthcare supplies'
     );
     const fileInput={files:[{name:'inventory.csv'}],value:'inventory.csv'};
     run({target:fileInput});return {state,calls,fileInput};
@@ -241,6 +249,13 @@ async function testImportRejectsMissingOrInvalidQuantities() {
   const existingEquipmentState={settings:{userName:'Tester'},products:[{id:'eq-existing',name:'Digital BP monitor',manufacturer:'Vital Instruments',form:'Automatic BP monitor',category:'Medical equipment',barcode:''}],batches:[{id:'eq-existing-batch',productId:'eq-existing',batchNumber:'BP-SN-009',serialNumber:'BP-SN-009',expiryDate:'',mfgDate:'',currentQty:1,openingQty:1,status:'active'}],movements:[]};
   const zeroEquipment=makeRun(equipmentHeader+'Digital BP monitor,Vital Instruments,Automatic BP monitor,,BP-SN-009,Medical equipment,,0',true,existingEquipmentState);
   assert.equal(zeroEquipment.state.batches[0].currentQty,0,'Import must support an existing equipment asset becoming unavailable/retired.');
+  const quantityOnlyHeader='Product Name,Manufacturer,Form / Model,Batch Number,Category,Expiry Date,Current Quantity\r\n';
+  const importedSupply=makeRun(quantityOnlyHeader+'Non-sterile gauze rolls,Health Supplies,10 cm x 10 cm,,Non-expiring healthcare supplies,,150');
+  assert.equal(importedSupply.state.products.length,2,'Quantity-only healthcare supplies should import as products.');
+  assert.equal(importedSupply.state.batches.length,2,'Quantity-only healthcare supplies should import with a stock record.');
+  assert.match(importedSupply.state.batches[1].batchNumber,/^QTY-/);
+  assert.equal(importedSupply.state.batches[1].expiryDate,'');
+  assert.equal(importedSupply.state.batches[1].currentQty,150);
 }
 
 
@@ -369,11 +384,13 @@ async function testBackupAndOperationalGuards() {
   const saneSource=extractFunction("function isSaneInventoryDate(expiry,mfg='')","\n  const money=");
   const sane=new Function('todayISO',saneSource+'; return isSaneInventoryDate;')(()=>indiaTodayISO());
   const validatorSource=extractFunction("function validateBackupPayload(root){","\n  function restoreBackup(e)");
-  const validate=new Function('isSaneInventoryDate','isReusableEquipmentCategory',validatorSource+'; return validateBackupPayload;')(sane,category=>['medical equipment','medical instrument'].includes(String(category||'').trim().toLowerCase()));
+  const validate=new Function('isSaneInventoryDate','isReusableEquipmentCategory','isQuantityOnlyHealthcareSupplyCategory',validatorSource+'; return validateBackupPayload;')(sane,category=>['medical equipment','medical instrument'].includes(String(category||'').trim().toLowerCase()),category=>String(category||'').trim().toLowerCase()==='non-expiring healthcare supplies');
   const good={products:[{id:'p1',name:'Paracetamol'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:''}]};
   assert.equal(validate(good).batches.length,1);
   const equipmentBackup={products:[{id:'eq1',name:'Digital BP monitor',category:'Medical equipment'}],batches:[{id:'eq-b1',productId:'eq1',batchNumber:'BP-SN-001',serialNumber:'BP-SN-001',expiryDate:'',mfgDate:'',currentQty:1,openingQty:1,warrantyExpiry:'2028-12-31',calibrationDue:'2027-02-01',maintenanceDue:'2027-03-01'}]};
   assert.equal(validate(equipmentBackup).batches[0].serialNumber,'BP-SN-001','Backups must restore non-expiring serialised equipment and its care dates.');
+  const quantityOnlyBackup={products:[{id:'sup1',name:'Non-sterile gauze rolls',category:'Non-expiring healthcare supplies'}],batches:[{id:'sup-b1',productId:'sup1',batchNumber:'QTY-RECEIPT-1',expiryDate:'',currentQty:150,openingQty:150}]};
+  assert.equal(validate(quantityOnlyBackup).batches[0].currentQty,150,'Backups must restore quantity-only healthcare supplies without adding an expiry date.');
   assert.throws(()=>validate({products:[{id:'eq2',name:'Pulse oximeter',category:'Medical equipment'}],batches:[{id:'eq-b2',productId:'eq2',batchNumber:'POX-01',expiryDate:'',currentQty:1}]}),/serial number and quantity of zero or one/,'Non-expiring equipment without a serial number must be rejected.');
   const retiredEquipmentBackup={products:[{id:'eq3',name:'Retired BP monitor',category:'Medical equipment'}],batches:[{id:'eq-b3',productId:'eq3',batchNumber:'BP-SN-003',serialNumber:'BP-SN-003',expiryDate:'',currentQty:0,openingQty:1,status:'inactive'}]};
   assert.equal(validate(retiredEquipmentBackup).batches[0].currentQty,0,'A retired or unavailable serialised asset with zero quantity must remain restorable.');
@@ -387,7 +404,7 @@ async function testBackupAndOperationalGuards() {
   assert.throws(()=>validate({products:[{id:'p1',name:'Paracetamol',notes:'data:text/html;base64,PHNjcmlwdD4='}],batches:[]}),/HTML or executable content/);
   assert.ok(html.includes('EXPIRED STOCK / EXPIRES TODAY:')&&html.includes('this stock movement is blocked'));
   assert.ok(html.includes('const barcodeOwner=barcode&&state.products.find'));
-  assert.ok(html.includes("if(!name||!manufacturer||!form||(!reusableEquipment&&!batchNo)||(reusableEquipment&&!serialNumber))"),"Reusable equipment is validated by serial number; expirable stock is validated by batch number.");
+  assert.ok(html.includes("if(!name||!manufacturer||!form||(!reusableEquipment&&!quantityOnlySupply&&!batchNo)||(reusableEquipment&&!serialNumber))"),"Reusable equipment is validated by serial number, quantity-only supplies may omit batch/expiry, and expirable stock needs a batch.");
   assert.ok(html.includes("b.status='inactive'"));
   assert.ok(html.includes('This batch still has '));
   assert.ok(html.includes("const badKeys=new Set(['__proto__','prototype','constructor'])"));
@@ -396,6 +413,8 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes('expiryMonthYear'));
   assert.ok(html.includes('function lockApplication'));
   assert.ok(html.includes('function scanBarcodeForAddStock'));
+  assert.ok(html.includes("isQuantityOnlyHealthcareSupplyCategory(category)"));
+  assert.ok(html.includes("'Non-expiring healthcare supplies'"));
   assert.ok(html.includes('if(!availability?.isAvailable)'),'Barcode availability must read the ML Kit isAvailable property.');
   assert.ok(html.includes("const barcode=String(raw.barcode||raw.Barcode||raw['Barcode / GTIN']||'').trim()"),'Excel product import must define the barcode field.');
   assert.ok(html.includes("if(barcode)product.barcode=barcode"),'Live-stock import must update the existing product barcode.');
