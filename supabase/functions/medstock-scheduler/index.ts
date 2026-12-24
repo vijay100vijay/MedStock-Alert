@@ -75,7 +75,7 @@ function buildEvents(
   today: string,
 ) {
   const expiry = String(batch.expiryDate ?? batch.expiry_date ?? "");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiry)) return [];
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(expiry)) return [];
   if (String(batch.status ?? "active").toLowerCase() === "inactive") return [];
   const quantity = Number(batch.currentQty ?? batch.current_qty ?? 0);
   if (!Number.isFinite(quantity) || quantity <= 0) return [];
