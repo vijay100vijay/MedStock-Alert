@@ -1,38 +1,43 @@
 # MedStock Alert
 
-**Version:** 3.10.7
+**Version:** 3.10.8
 
 MedStock Alert is a batch-wise pharmacy and medical-business inventory and expiry-management app. It tracks products, batches, stock movements, low-stock levels, expiry reminders, discarded stock, equipment care, reports and backups.
 
 ## Account access and first-time setup
 
-- Sign in using Google or a verified email address and password.
-- Email/password sign-up requires email verification when enabled in Supabase Auth.
-- A new sign-in session must be approved from the account email before organisation inventory can be accessed.
-- The approval email has separate Approve and Deny links. Each link is single-use and expires after 20 minutes.
-- After approval, first-time users create an organisation workspace by entering the organisation name, user name, registered email, phone number and organisation type.
-- An additional nine-digit app PIN can lock the app on the device. The PIN is a screen lock only; it does not encrypt local inventory or backups.
+- Sign in with Google, or use the email/password option for the same MedStock account when Google sign-in is unavailable.
+- Email/password registration and password recovery use Supabase Auth's configured account-email flow.
+- If an account has a Google identity linked, it must complete TOTP authenticator two-factor verification, including when the user signs in with that account's linked email and password.
+- Authenticator setup uses a QR code and a six-digit time-based code from Google Authenticator, Microsoft Authenticator or another compatible authenticator app.
+- MedStock does not send new-device approval emails or SMS and does not use Resend for device approval.
+- Only one trusted device session per account may access cloud inventory at a time. A newly verified device replaces and revokes the previous trusted session.
+- On the first successful sign-in on a device, the user must create a nine-digit app PIN. Returning app openings use that PIN while the saved account session remains valid. Signing out, reinstalling the app, clearing app data, or losing/revoking the saved session requires account sign-in and the applicable security checks again.
+- Existing six-digit PINs must be verified before the user upgrades to nine digits. The PIN cannot be removed from Settings; changing it requires the current PIN.
+- The PIN is a local screen lock only. It does not encrypt local inventory or exported backups.
 
-## Cloud organisation inventory
+## Organisation and cloud inventory
 
-- MedStock uses the existing Supabase project in EU West (Ireland).
+- First-time registration collects the organisation name, user's name, registered account email, phone number and organisation type.
+- The first registered user becomes the organisation owner.
+- The existing Supabase project is hosted in EU West (Ireland).
 - Organisation membership and role permissions control cloud inventory access.
-- Inventory changes are synchronised to the selected organisation workspace with optimistic version checks to avoid silently overwriting newer cloud data.
-- Users can invite authorised team members and assign roles.
+- Inventory changes synchronise to the organisation workspace with optimistic version checks to avoid silently overwriting newer cloud data.
+- Owners and administrators can invite authorised team members and assign roles.
 - The browser app uses only the Supabase publishable key. Service-role/secret keys must remain in the Supabase function environment.
 
 ## Tutorials and appearance
 
 - Quick Tour gives a short introduction.
 - Full Tour explains the main screens and buttons step by step.
-- Watch Tour Video plays a recorded walkthrough with slower English narration.
-- Light/dark colour themes and font-size controls are available in Settings.
+- Watch Tour Video plays a recorded walkthrough with slow English narration. The Android workflow records actual app screens, generates narration and bundles the MP4 and poster into the web and Android app assets.
+- Light/dark colour themes and four font sizes are available in Settings and can be changed later.
 
 ## Notifications
 
 - MedStock explains notification benefits before opening the operating-system permission request.
 - It does not schedule an automatic six-second test notification. Expiry reminders are scheduled only after the user enables notifications.
-- Email and WhatsApp sharing actions open a pre-filled draft in the user's installed app; the user reviews and sends it.
+- Email and WhatsApp sharing actions open a pre-filled draft in the user's installed app; the user reviews and sends it. These manual sharing actions are separate from account sign-in and authenticator security.
 
 ## Privacy policy and external account deletion
 
@@ -53,18 +58,9 @@ The local server serves the desktop app. Automated email/WhatsApp expiry messagi
 
 ## Android testing build
 
-The GitHub Actions workflow **Build MedStock Alert debug APK** runs preflight checks, regression tests, records the narrated tour, builds the Android debug APK and uploads the `MedStock-Alert-debug-APK` artifact.
+The GitHub Actions workflow **Build MedStock Alert debug APK** runs preflight checks, medicine and data-safety regression tests, auth/TOTP/PIN regression tests, records the narrated tour, builds the Android debug APK and uploads the `MedStock-Alert-debug-APK` artifact.
 
-A debug APK is for internal device testing only. It is not the file to upload to Google Play. Before production, test Google OAuth and email verification, trusted-device approval email delivery, Android deep-link return, reminders, barcode scanning, cloud synchronisation, data backup/restore and account deletion on physical Android devices.
-
-## Device-approval email setup required
-
-The server-side device-approval workflow is deployed, but email delivery requires the service operator to configure these Supabase Edge Function secrets:
-
-- `RESEND_API_KEY`
-- `DEVICE_APPROVAL_FROM` (a sender address on a verified Resend domain, for example `MedStock Alert <security@your-verified-domain>`)
-
-Until these secrets are configured, the app will explain that device-approval email delivery is not configured and will keep the new session blocked. Do not bypass that gate for production.
+A debug APK is for internal device testing only. It is not the file to upload to Google Play. Before production, test Google OAuth, the linked email/password fallback, authenticator enrollment and verification, Android deep-link return, the nine-digit app lock, reminders, barcode scanning, cloud synchronisation, data backup/restore and account deletion on physical Android devices.
 
 ## Google Play production release
 
@@ -76,6 +72,6 @@ The signed AAB workflow requires GitHub Actions secrets `ANDROID_KEYSTORE_BASE64
 
 ## Security notes
 
-- Local inventory uses browser/device storage. The nine-digit PIN is a screen lock, not encryption of the local database or exported backups.
-- Do not store service-role keys, signing keystores or provider credentials in client code or the repository.
+- Supabase Auth manages account credentials and TOTP factors. Do not store service-role keys, signing keystores or provider credentials in client code or the repository.
+- The nine-digit PIN is a screen lock, not encryption of the local database or exported backups.
 - Exported files and email/messages already delivered cannot be remotely recalled.
