@@ -70,13 +70,14 @@ async function testNativeReminderGrouping() {
   const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
   const productOf=b=>({name:'Medicine '+b.id});
   const nativeNotificationId=(key,used)=>{let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(!id)id=1;while(used.has(id))id=id>=2147483646?1:id+1;used.add(id);return id};
-  const scheduler=new Function('getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId',
-    source+'; return scheduleNativeExpiryNotifications;')(()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'test-ids',nativeNotificationId);
+  const scheduler=new Function('getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId','ensureMedStockNotificationChannel','MEDSTOCK_NOTIFICATION_CHANNEL_ID',
+    source+'; return scheduleNativeExpiryNotifications;')(()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'test-ids',nativeNotificationId,async()=>true,'medstock-expiry-alerts');
   await scheduler();
   const digests=scheduled.filter(item=>item.extra&&item.extra.date);
   assert.ok(digests.length<=5,'500 batches sharing an expiry must create a handful of date digests, not 500 notifications');
   assert.ok(digests.some(item=>item.extra.batchCount===500),'A digest must include all 500 batches');
   assert.ok(scheduled.some(item=>item.extra&&item.extra.stage==='daily-review'));
+  assert.ok(scheduled.every(item=>item.channelId==='medstock-expiry-alerts'),'Every Android reminder must use the dedicated high-importance channel.');
   assert.equal(new Set(scheduled.map(item=>item.id)).size,scheduled.length,'Notification IDs must be unique');
 }
 
@@ -183,14 +184,15 @@ async function test200BatchNotificationCoverage() {
   const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
   const productOf=b=>({name:'Medicine '+b.id});
   const nativeNotificationId=(key,used)=>{let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(!id)id=1;while(used.has(id)){id=id>=2147483646?1:id+1}used.add(id);return id};
-  const scheduler=new Function('getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId','toast',
-    source+'; return scheduleNativeExpiryNotifications;')(()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'wide-ids',nativeNotificationId,message=>warningMessages.push(message));
+  const scheduler=new Function('getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId','toast','ensureMedStockNotificationChannel','MEDSTOCK_NOTIFICATION_CHANNEL_ID',
+    source+'; return scheduleNativeExpiryNotifications;')(()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'wide-ids',nativeNotificationId,message=>warningMessages.push(message),async()=>true,'medstock-expiry-alerts');
   await scheduler();
   const digests=scheduled.filter(item=>item.extra&&item.extra.date);
   const batchEvents=digests.reduce((sum,item)=>sum+Number(item.extra.batchCount||0),0);
   assert.equal(batchEvents,1200,'All six events for each of 200 batches must be represented in date digests');
   assert.ok(digests.every(item=>item.schedule.allowWhileIdle===true),'One-shot reminders must request delivery during Doze');
   assert.ok(digests.every(item=>item.schedule.isExactNotification===true),'Expiry reminders must request exact alarm scheduling.');
+  assert.ok(scheduled.every(item=>item.channelId==='medstock-expiry-alerts'),'One-shot and daily notifications must use the dedicated channel.');
   assert.ok(digests.length<449,'The 200-batch schedule must stay within the app notification budget');
   assert.ok(warningMessages.some(message=>message.includes('inexact mode')&&message.includes('Alarms & reminders')),'Users must be warned when Android falls back to inexact alarms.');
 }
@@ -257,6 +259,23 @@ async function testNativeGoogleAuthCallback() {
 }
 
 
+async function testNotificationChannelConfig() {
+  const source=extractFunction("async function ensureMedStockNotificationChannel(plugin){","\\n  async function scheduleNativeExpiryNotifications");
+  const created=[];
+  const ensure=new Function('window','console','MEDSTOCK_NOTIFICATION_CHANNEL_ID',
+    source+'; return ensureMedStockNotificationChannel;')(
+      {Capacitor:{getPlatform:()=> 'android'}},{warn(){}},'medstock-expiry-alerts'
+    );
+  assert.equal(await ensure({createChannel:async value=>created.push(value)}),true);
+  assert.deepEqual(created[0],{
+    id:'medstock-expiry-alerts',
+    name:'Medicine expiry alerts',
+    description:'Urgent expiry alerts, missed reminders and the daily MedStock stock review.',
+    importance:5,visibility:1,vibration:true,lights:true,lightColor:'#0F8B83'
+  });
+  assert.equal(await ensure({}),false,'Unsupported channel APIs must safely retain the plugin default channel');
+}
+
 async function testNotificationOnboarding() {
   const source=extractFunction("async function showNotificationOnboarding(options={}){","\\n  async function scheduleNotificationSetupConfirmation");
   const promptKey='medstock-alert-notification-onboarding-v1',optOutKey='medstock-alert-notification-optout-v1';
@@ -290,9 +309,9 @@ async function testNotificationOnboarding() {
   const scheduledNotifications=[],values=new Map();
   const localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
   const scheduleSource=extractFunction("async function scheduleNotificationSetupConfirmation(plugin){","\\n  async function disableDeviceNotifications()");
-  const scheduleTest=new Function('localStorage','NOTIFICATION_TEST_KEY','NOTIFICATION_TEST_ID','NATIVE_NOTIFICATION_IDS_KEY','console',
+  const scheduleTest=new Function('localStorage','NOTIFICATION_TEST_KEY','NOTIFICATION_TEST_ID','NATIVE_NOTIFICATION_IDS_KEY','console','MEDSTOCK_NOTIFICATION_CHANNEL_ID',
     scheduleSource+'; return scheduleNotificationSetupConfirmation;')(
-      localStorage,'medstock-alert-notification-test-v1',2147482999,'medstock-alert-native-notification-ids-v1',{warn(){}}
+      localStorage,'medstock-alert-notification-test-v1',2147482999,'medstock-alert-native-notification-ids-v1',{warn(){}},'medstock-expiry-alerts'
     );
   const mockPlugin={schedule:async value=>{scheduledNotifications.push(...value.notifications);return {}}};
   await scheduleTest(mockPlugin);
@@ -314,6 +333,8 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'Android permission must have a persistent banner and first-launch onboarding.');
   assert.ok(html.includes('data-action="allow-notifications-onboarding"')&&html.includes('data-action="dismiss-notification-onboarding"'),'The first-launch permission screen must have Allow and Not now actions.');
   assert.ok(html.includes('scheduleNotificationSetupConfirmation')&&html.includes('NOTIFICATION_TEST_ID'),'Successful permission setup must schedule a visible test notification.');
+  assert.ok(html.includes('importance:5')&&html.includes('visibility:1')&&html.includes('createChannel'),'Android notifications must use a high-importance, lock-screen-visible channel.');
+  assert.ok(html.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'Every Android scheduled alert must be attached to the visible MedStock channel.');
   assert.ok(html.includes('position:fixed;top:60px;left:max(calc((100vw - 1600px)/2),0px)'),'Desktop navigation must stay fixed while the dashboard scrolls.');
   assert.ok(html.includes('position:fixed;left:0;right:0;top:56px'),'Mobile navigation must stay fixed below the app header.');
   assert.ok(!html.includes('Exact-alarm permission is not requested by this app'));
@@ -341,6 +362,7 @@ async function testSettingsAndMobileLayout() {
     ['Backup validation and operational safety guards',testBackupAndOperationalGuards],
     ['Expired-stock dispatch block and history-preserving archive',testExpiredDispatchAndBatchArchive],
     ['Android Google PKCE callback exchange',testNativeGoogleAuthCallback],
+    ['Android notification channel visibility',testNotificationChannelConfig],
     ['First-launch Android notification permission onboarding',testNotificationOnboarding],
     ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
     ['Medicine safety and security guards',testSafetyGuards]
