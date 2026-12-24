@@ -247,13 +247,13 @@ async function testNativeGoogleAuthCallback() {
   assert.equal(closed.value,1,'The browser tab must close after successful session exchange');
   await assert.rejects(()=>handler('com.medstock.alert://login-callback?error=access_denied&error_description=User%20cancelled'),/User cancelled/);
   assert.equal(await handler('https://example.com/?code=ignored'),false,'Unrelated deep links must not be accepted');
-  assert.equal(await handler('com.medstock.alert://login-callback'),false,'A callback without a code or session tokens must fail safely');
+  await assert.rejects(()=>handler('com.medstock.alert://login-callback'),/without an authorisation code/);
   const tokenHandler=new Function('getSupabaseClient','window','toast','URL','URLSearchParams',
     source+'; return handleNativeAuthCallback;')(
       async()=>client,{MedStockBrowser:{close:async()=>{}}},()=>{},URL,URLSearchParams
     );
   assert.equal(await tokenHandler('com.medstock.alert://login-callback#access_token=access&refresh_token=refresh'),true);
-  assert.deepEqual(shown[0],{access_token:'access',refresh_token:'refresh'});
+  assert.deepEqual(shown[shown.length-1],{access_token:'access',refresh_token:'refresh'});
 }
 
 async function testSettingsAndMobileLayout() {
