@@ -175,7 +175,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       if(await verifyAppPin(pin)){
         appLockFailures=0;
         $('#appUnlockPin').value='';if(message)message.textContent='';
-        if(Number(appLockConfig?.length||6)<9&&authSession?.user&&deviceApprovalStatus==='approved'){showFirstAppPinSetup(true);return;}
+        if(Number(appLockConfig?.length||6)<9){legacyPinVerifiedThisLaunch=true;if(authSession?.user&&deviceApprovalStatus==='approved'){showFirstAppPinSetup(true);return;}}
         appLockLocked=false;appLockNeedsReauth=false;$('#appLockOverlay')?.classList.remove('show');
         if(Number(appLockConfig?.length||9)<9)toast('Sign in to MedStock and upgrade this older PIN to nine digits in Settings.');
         showNotificationOnboarding({showPrompt:true}).catch(error=>console.warn('Notification onboarding:',error.message));
@@ -202,7 +202,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     if(!appLockConfig){toast('App lock is already disabled.');return}
     const pin=prompt('Enter the current '+(appLockConfig.length||6)+'-digit app PIN to remove the lock:');if(pin===null)return;
     try{if(!await verifyAppPin(pin)){toast('Incorrect app PIN. The lock remains enabled.');return}
-      localStorage.removeItem(APP_LOCK_STORAGE_KEY);appLockConfig=null;appLockLocked=false;$('#appLockOverlay')?.classList.remove('show');
+      localStorage.removeItem(APP_LOCK_STORAGE_KEY);appLockConfig=null;appLockLocked=false;legacyPinVerifiedThisLaunch=false;$('#appLockOverlay')?.classList.remove('show');
       const status=$('#appLockSettingsStatus');if(status)status.textContent='App lock is not enabled.';
       toast('App lock removed from this device.');
     }catch(error){toast('Could not remove app lock: '+(error.message||'verification failed.'))}
@@ -366,7 +366,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   function scheduleCloudSync(){if(!authSession?.user||!cloudOrgId||cloudApplying)return;clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>pushCloudSnapshot(),1400)}
   async function resolveCloudSnapshot(snapshot,forcePrompt=false){const hasLocal=cloudHasLocalRecords();const meta=readCloudMeta()[cloudOrgId];if(!snapshot){cloudVersion=0;if(hasLocal){const choice=(prompt('This organisation has no cloud snapshot yet. Type LOCAL to upload records on this device, EMPTY to start with an empty organisation, or CANCEL to stop. Download a JSON backup first.','CANCEL')||'CANCEL').trim().toUpperCase();if(choice==='LOCAL'){if(!confirm('Upload this device inventory to the selected organisation?'))return false;return await pushCloudSnapshot()}if(choice==='EMPTY'){applyCloudPayload({products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[],settings:{orgName:cloudOrgName||'My Organisation',lowStockDefault:10}});return await pushCloudSnapshot()}setCloudStatus('Sync paused. Local and cloud data were not changed.');return false}setCloudStatus('Cloud workspace is ready. No stock records exist yet.',true);writeCloudMeta(cloudOrgId,0,new Date().toISOString());return true}cloudVersion=Number(snapshot.version||0);const lastSync=meta?.updatedAt||'';const localEdit=localStorage.getItem(CLOUD_LOCAL_EDIT_KEY)||'';let choice='CLOUD';if(forcePrompt||(!meta&&hasLocal)||(meta&&snapshot.updated_at>lastSync&&localEdit>lastSync)){choice=prompt('Cloud inventory data is available. Type CLOUD to download cloud data to this device, LOCAL to upload this device data and replace the cloud copy, or CANCEL to leave both copies unchanged.','CLOUD')||'CANCEL';choice=choice.trim().toUpperCase()}if(choice==='CLOUD'){applyCloudPayload(snapshot.payload||{});writeCloudMeta(cloudOrgId,cloudVersion,snapshot.updated_at);setCloudStatus(`Downloaded organisation inventory · version ${cloudVersion}`,true);return true}if(choice==='LOCAL'){if(!confirm('This will replace the selected organisation cloud inventory with the records currently on this device. Continue only after checking your backup.'))return false;return await pushCloudSnapshot()}if(!meta&&!hasLocal){applyCloudPayload(snapshot.payload||{});writeCloudMeta(cloudOrgId,cloudVersion,snapshot.updated_at);return true}setCloudStatus('Sync paused. Neither local nor cloud data was changed.');return false}
   async function bootstrapCloudWorkspace(forcePrompt=false){if(cloudBootstrapPromise)return cloudBootstrapPromise;cloudBootstrapPromise=(async()=>{if(!authSession?.user){cloudOrgId='';cloudOrgName='';cloudOrgRole='';setCloudStatus('Sign in to use cloud inventory.');return}try{const memberships=await loadCloudMemberships();const saved=localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)||cloudOrgId;let selected=memberships.find(x=>x.id===saved)||memberships[0];if(!selected){cloudOrgId='';cloudOrgName='';cloudOrgRole='';cloudVersion=0;setCloudStatus('Complete your organisation profile before opening the dashboard.');await showFirstOrganisationSetup();renderCloudControls();return}cloudOrgId=selected.id;cloudOrgName=selected.name;cloudOrgRole=selected.role;localStorage.setItem(CLOUD_ACTIVE_ORG_KEY,cloudOrgId);const snapshot=await pullCloudSnapshot(cloudOrgId);await resolveCloudSnapshot(snapshot,forcePrompt);renderCloudControls();}catch(e){setCloudStatus(`Cloud workspace unavailable: ${e.message}`)}finally{renderCloudControls()}})();try{return await cloudBootstrapPromise}finally{cloudBootstrapPromise=null}}
-  async function handleCloudAuthChange(session){if(session?.user&&!isGoogleAuthSession(session)){authSession=null;stopAccountSessionHeartbeat();await clearRevokedCloudCache();setCloudStatus('Access denied. Use a verified Google or email/password account.');return}if(session?.user){if(accountRequiresGoogleMfa(session)){let secondFactorReady=false;try{secondFactorReady=await ensureGoogleSecondFactor()}catch(error){showGoogleMfaError(error.message||'Could not start authenticator verification.');return}if(!secondFactorReady)return}let approved=false;try{approved=await ensureDeviceApproved()}catch(error){showGoogleMfaError(error.message||'Could not activate this device.');return}if(!approved)return;if(!appLockConfig){showFirstAppPinSetup();return}if(Number(appLockConfig.length||6)<9){showFirstAppPinSetup(true);return}if(pinSetupModalActive)return;startAccountSessionHeartbeat();await bootstrapCloudWorkspace(false)}else{stopAccountSessionHeartbeat();if(cloudOrgId||localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)){await clearRevokedCloudCache()}else{cloudOrgId='';cloudOrgName='';cloudOrgRole='';cloudMemberships=[];}setCloudStatus('Sign in to use cloud inventory.')}}
+  async function handleCloudAuthChange(session){if(session?.user&&!isGoogleAuthSession(session)){authSession=null;stopAccountSessionHeartbeat();await clearRevokedCloudCache();setCloudStatus('Access denied. Use a verified Google or email/password account.');return}if(session?.user){if(accountRequiresGoogleMfa(session)){let secondFactorReady=false;try{secondFactorReady=await ensureGoogleSecondFactor()}catch(error){showGoogleMfaError(error.message||'Could not start authenticator verification.');return}if(!secondFactorReady)return}let approved=false;try{approved=await ensureDeviceApproved()}catch(error){showGoogleMfaError(error.message||'Could not activate this device.');return}if(!approved)return;if(!appLockConfig){showFirstAppPinSetup();return}if(Number(appLockConfig.length||6)<9&&legacyPinVerifiedThisLaunch){showFirstAppPinSetup(true);return}if(pinSetupModalActive)return;startAccountSessionHeartbeat();await bootstrapCloudWorkspace(false)}else{stopAccountSessionHeartbeat();if(cloudOrgId||localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)){await clearRevokedCloudCache()}else{cloudOrgId='';cloudOrgName='';cloudOrgRole='';cloudMemberships=[];}setCloudStatus('Sign in to use cloud inventory.')}}
   async function showFirstOrganisationSetup(){
     if(orgSetupUiOpen||!authSession?.user)return;
     orgSetupUiOpen=true;
@@ -450,7 +450,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     localStorage.removeItem(NOTIFICATION_PROMPT_KEY);
     localStorage.removeItem(NOTIFICATION_OPTOUT_KEY);
     localStorage.removeItem(NOTIFICATION_TEST_KEY);
-    appLockConfig=null;appLockLocked=false;$('#appLockOverlay')?.classList.remove('show');
+    appLockConfig=null;appLockLocked=false;legacyPinVerifiedThisLaunch=false;$('#appLockOverlay')?.classList.remove('show');
     cloudOrgId='';cloudOrgName='';cloudOrgRole='';cloudMemberships=[];
     state=defaultState();authSession=null;updateHeader();updateAuthButtons();
     if(page==='dashboard')render();else nav('dashboard');
@@ -577,7 +577,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   }
   let deviceApprovalStatus='unknown',orgSetupUiOpen=false,deviceApprovalCheckPromise=null,accountSessionHeartbeatTimer=null,accountSessionHeartbeatBusy=false;
   let googleMfaGatePromise=null,googleMfaPromptActive=false,googleMfaPendingFactorId='',googleMfaPendingSecret='';
-  let pinSetupModalActive=false;
+  let pinSetupModalActive=false,legacyPinVerifiedThisLaunch=false;
   const DEVICE_ID_KEY='medstock-device-id-v1';
   function medstockDeviceId(){let id=localStorage.getItem(DEVICE_ID_KEY);if(!id){id=crypto.randomUUID();localStorage.setItem(DEVICE_ID_KEY,id)}return id}
   function medstockDeviceLabel(){const ua=navigator.userAgent||'';const os=/Android/i.test(ua)?'Android':/iPhone|iPad/i.test(ua)?'iOS':/Windows/i.test(ua)?'Windows':/Macintosh/i.test(ua)?'Mac':'Browser';const browser=/Edg\\//i.test(ua)?'Edge':/Chrome\\//i.test(ua)?'Chrome':/Firefox\\//i.test(ua)?'Firefox':/Safari\\//i.test(ua)?'Safari':'Web';return os+' · '+browser}
@@ -602,6 +602,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   async function storeAppPin(pin){
     const salt=crypto.getRandomValues(new Uint8Array(16)),saltText=bytesToBase64(salt),iterations=180000,hash=await deriveAppPinHash(pin,saltText,iterations);
     appLockConfig={salt:saltText,hash,iterations,length:9,createdAt:new Date().toISOString()};
+    legacyPinVerifiedThisLaunch=false;
     localStorage.setItem(APP_LOCK_STORAGE_KEY,JSON.stringify(appLockConfig));
   }
   async function submitFirstAppPin(e){
