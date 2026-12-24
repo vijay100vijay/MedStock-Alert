@@ -3,6 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261224121000_single_active_account_session_and_linked_password.sql'),'utf8');
+const activation=fs.readFileSync(path.join(root,'supabase/migrations/20261224121500_backwards_compatible_device_activation.sql'),'utf8');
 const edge=fs.readFileSync(path.join(root,'supabase/functions/device-approval/index.ts'),'utf8');
 assert.ok(html.includes("signInWithPassword({email,password})"),'Email/password sign-in must be available.');
 assert.ok(html.includes("resetPasswordForEmail(email"),'Forgot-password flow must send a reset email.');
@@ -15,8 +16,11 @@ assert.ok(html.includes("callDeviceApproval('release')"),'Explicit sign-out must
 assert.ok(html.includes('pattern="[0-9]{9}"'),'New app PIN creation must require exactly nine digits.');
 assert.ok(migration.includes('user_id uuid primary key references auth.users(id)')&&migration.includes('lease_expires_at'),'An account must have only one active session lease.');
 assert.ok(migration.includes('on conflict(user_id) do update')&&migration.includes('lease_expires_at<=v_now'),'Session claims must be atomic and expire safely.');
-assert.ok(migration.includes('s.lease_expires_at>now()'),'Database inventory access must require the current live session.');
+assert.ok(activation.includes('create or replace function private.is_device_session_approved()')&&activation.includes('d.revoked_at is null'),'An existing approved device must remain valid until another device is actually approved.');
+assert.ok(activation.includes('activate_medstock_device_session')&&activation.includes('session_id <> p_session_id')&&activation.includes('revoked_at = v_now'),'Device replacement must atomically revoke the prior trusted session.');
+assert.ok(activation.includes('lease_expires_at = v_now + interval \'5 minutes\''),'A pending replacement approval must retain a bounded session claim.');
 assert.ok(edge.includes('claim_medstock_active_session')&&edge.includes('release_medstock_active_session'),'The server must claim and release sessions.');
+assert.ok(edge.includes('activate_medstock_device_session')&&edge.includes('releaseActiveSession(admin, request.user_id, request.session_id)'),'Approval must switch devices atomically and denial must release its claim.');
 assert.ok(edge.includes('another_device_active'),'The server must report a second active session.');
 assert.ok(edge.includes('providers.some((item: unknown) => !["google", "email"].includes(String(item)))'),'Server auth must allow linked Google/email credentials only.');
 process.stdout.write('PASS  Google password setup, password recovery and single-active-session regression checks.\\n');
