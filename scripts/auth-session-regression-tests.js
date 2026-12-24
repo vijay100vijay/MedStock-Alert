@@ -41,6 +41,7 @@ assert.ok(html.includes("legacyPinVerifiedThisLaunch=true")&&html.includes("if(N
 assert.ok(html.includes("async function deriveAppPinHash(pin,saltText,iterations=180000)")&&html.includes("name:'PBKDF2',salt:base64ToBytes(saltText),iterations,hash:'SHA-256'"),'The PIN must be stored as a salted PBKDF2 hash rather than plain text.');
 assert.ok(html.includes('crypto.getRandomValues(new Uint8Array(16))')&&html.includes('for(let i=0;i<expected.length;i++)diff|=expected[i]^actual[i]'),'PIN hashing must use a random salt and constant-time hash comparison.');
 assert.ok(html.includes('appLockFailures>=5')&&html.includes('appLockBlockedUntil=Date.now()+30000'),'PIN verification must slow repeated incorrect guesses.');
+assert.ok(!html.includes('data-action="disable-app-lock"')&&!html.includes("if(a==='disable-app-lock')")&&html.includes("Enter your current nine-digit device PIN to change it:")&&html.includes('A nine-digit PIN will be required after your first account sign-in.'),'The app lock must remain mandatory and changing it must require the current PIN.');
 assert.ok(html.includes("function canEditOrganisationInventory(){if(!authSession?.user")&&html.includes("if(deviceApprovalStatus!=='approved')")&&html.includes('if(!cloudOrgId)'),'Stock changes must require account sign-in, server-approved device session and organisation setup.');
 
 // The account has one active device; a completed TOTP login can replace the old session.
