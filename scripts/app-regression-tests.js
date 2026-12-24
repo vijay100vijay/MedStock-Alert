@@ -335,7 +335,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('scheduleNotificationSetupConfirmation')&&html.includes('NOTIFICATION_TEST_ID'),'Successful permission setup must schedule a visible test notification.');
   assert.ok(html.includes('importance:5')&&html.includes('visibility:1')&&html.includes('createChannel'),'Android notifications must use a high-importance, lock-screen-visible channel.');
   assert.ok(html.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'Every Android scheduled alert must be attached to the visible MedStock channel.');
-  assert.ok(html.includes('position:fixed;top:60px;left:max(calc((100vw - 1600px)/2),0px)'),'Desktop navigation must stay fixed while the dashboard scrolls.');
+  assert.ok(html.includes('position:fixed;top:60px;left:max(0px,calc(50vw - 800px))'),'Desktop navigation must stay fixed while the dashboard scrolls.');
   assert.ok(html.includes('position:fixed;left:0;right:0;top:56px'),'Mobile navigation must stay fixed below the app header.');
   assert.ok(html.includes('.notification-permission-banner{display:none;position:fixed')&&html.includes('z-index:45')&&html.includes('.modal-backdrop{position:fixed;inset:0;background:rgba(8,27,41,.52);z-index:50'),'The permission banner must remain below the first-launch permission dialog.');
   assert.ok(!html.includes('Exact-alarm permission is not requested by this app'));
@@ -344,7 +344,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('changeExactNotificationSetting')&&html.includes('checkExactNotificationSetting'),'The enable-reminders action must check and request exact-alarm access.');
   assert.ok(html.includes('Unrestricted')&&html.includes('battery saver'),'The app must explain Android battery optimization limits for reminder delivery.');
   assert.ok(html.includes('.topbar{min-height:60px;height:60px'));
-  assert.ok(html.includes('position:fixed;top:60px;left:max(calc((100vw - 1600px)/2),0px)'));
+  assert.ok(html.includes('position:fixed;top:60px;left:max(0px,calc(50vw - 800px))'));
   assert.ok(html.includes('.alert-row{display:flex'));
   assert.ok(html.includes('.notification-card{display:block'));
   assert.ok(html.includes('src="media/medstock-app-tour.mp4"'));
