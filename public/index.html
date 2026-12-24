@@ -815,9 +815,15 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     save();updateNotificationPermissionBanner(false);toast('MedStock device reminders disabled.');if(page==='settings')render();
   }
 
-  function updateNotificationPermissionBanner(show){
+  function updateNotificationPermissionBanner(show,permissionGranted=false){
     const banner=$('#notificationPermissionBanner');
     if(!banner)return;
+    const heading=$('.notification-permission-copy strong',banner);
+    const detail=$('.notification-permission-copy span',banner);
+    const action=$('button[data-action="request-notifications"]',banner);
+    if(heading)heading.textContent=permissionGranted?'Notifications are allowed — turn on reminders':'Medicine expiry notifications are off';
+    if(detail)detail.textContent=permissionGranted?'Android permission is already allowed. Turn on the scheduled expiry and daily stock-review reminders for this phone.':'Allow notifications so MedStock can alert you even when the app is closed.';
+    if(action)action.textContent=permissionGranted?'Turn on reminders':'Allow notifications';
     banner.classList.toggle('show',!!show);
     document.body.classList.toggle('notification-permission-needed',!!show);
   }
@@ -835,12 +841,11 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
           updateNotificationPermissionBanner(false);
           return;
         }
-        localStorage.setItem(NOTIFICATION_PROMPT_KEY,'enabled');
         if(!state.settings.deviceNotificationsEnabled){
-          state.settings.deviceNotificationsEnabled=true;
-          state.settings.browserNotifications=true;
-          save();
+          updateNotificationPermissionBanner(true,true);
+          return;
         }
+        localStorage.setItem(NOTIFICATION_PROMPT_KEY,'enabled');
         updateNotificationPermissionBanner(false);
         if(options.scheduleIfGranted!==false)setTimeout(()=>scheduleNativeExpiryNotifications().catch(error=>console.warn('Android reminder refresh:',error.message)),500);
         return;
