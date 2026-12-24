@@ -272,7 +272,7 @@ async function testSafetyGuards() {
   assert.ok(html.includes("const badKeys=new Set(['__proto__','prototype','constructor'])"));
   assert.ok(html.includes('Cloud conflict detected. Automatic upload stopped'));
   assert.ok(html.includes('Demo data is disabled once real inventory exists'));
-  assert.ok(!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('));
+  assert.ok(html.includes('signInWithOAuth')&&html.includes('signInWithPassword(')&&html.includes('signUp('),'The app must support Google and email/password sign-in and email registration.');
   assert.ok(!/id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"|data-action="(?:save-whatsapp-api-config|save-brevo-config|test-whatsapp-api|test-brevo-email)"/i.test(html),'Settings must not expose provider API controls.');
   assert.ok(html.includes('Email & WhatsApp manual sharing')&&html.includes('function sendEmailDraft')&&html.includes('function sendWhatsAppDraft'),'Manual email and WhatsApp draft sharing must remain available.');
   assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"'));
@@ -431,19 +431,14 @@ async function testNotificationOnboarding() {
 
   const scheduledNotifications=[],values=new Map();
   const localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
-  const scheduleSource=extractFunction("async function scheduleNotificationSetupConfirmation(plugin){","\n  function notificationPermissionLabel()");
+  const scheduleSource=extractFunction("async function scheduleNotificationSetupConfirmation(){","\n  function notificationPermissionLabel()");
   const scheduleTest=new Function('localStorage','NOTIFICATION_TEST_KEY','NOTIFICATION_TEST_ID','NATIVE_NOTIFICATION_IDS_KEY','console','MEDSTOCK_NOTIFICATION_CHANNEL_ID',
     scheduleSource+'; return scheduleNotificationSetupConfirmation;')(
       localStorage,'medstock-alert-notification-test-v1',2147482999,'medstock-alert-native-notification-ids-v1',{warn(){}},'medstock-expiry-alerts-private-v2'
     );
-  const mockPlugin={schedule:async value=>{scheduledNotifications.push(...value.notifications);return {}}};
-  await scheduleTest(mockPlugin);
-  assert.equal(scheduledNotifications.length,1,'A successful permission setup must schedule one visible confirmation notification');
-  assert.equal(scheduledNotifications[0].title,'MedStock notifications are on');
-  assert.ok(new Date(scheduledNotifications[0].schedule.at).getTime()>Date.now());
-  assert.ok(JSON.parse(localStorage.getItem('medstock-alert-native-notification-ids-v1')).includes(2147482999));
-  await scheduleTest(mockPlugin);
-  assert.equal(scheduledNotifications.length,1,'The confirmation notification must be a one-time setup check');
+  const mockPlugin={schedule:async value=>{scheduledNotifications.push(...(value.notifications||[]));return {}}};
+  assert.equal(await scheduleTest(),false,'Notification setup must not schedule an automatic test notification');
+  assert.equal(scheduledNotifications.length,0,'No surprise confirmation notification may be scheduled');
 
   const optedOut=makeHarness('granted',{optOut:true});
   await optedOut.fn();
@@ -506,12 +501,12 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
     assert.ok(fs.existsSync(file),'Missing external account deletion page: '+relative);
     const content=fs.readFileSync(file,'utf8');
     assert.ok(content.includes('DELETE ACCOUNT')&&content.includes("functions.invoke('delete-account'"),'External deletion page must require confirmation and call the deletion service.');
-    assert.ok(content.includes('signInWithOAuth')&&content.includes("provider: 'google'"),'External deletion must authenticate the same Google account.');
+    assert.ok(content.includes('signInWithOAuth')&&content.includes("provider: 'google'")&&content.includes('signInWithPassword('),'External deletion must support Google and verified email/password accounts.');
     assert.ok(content.includes('supabase-js@2.121.0'),'External deletion must load the same exact pinned Supabase SDK version.');
   }
   const edge=fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
   assert.ok(edge.includes('admin.auth.getUser(token)')&&edge.includes('admin.auth.admin.deleteUser(user.id)'),'Deletion service must authenticate the bearer token and delete only that user.');
-  assert.ok(edge.includes('providers.length !== 1')&&edge.includes("providers[0] !== 'google'"),'Deletion service must reject non-Google-only accounts.');
+  assert.ok(edge.includes('providers.length !== 1')&&edge.includes("providers[0] !== appMetadata.provider")&&edge.includes("['google', 'email']"),'Deletion service must accept only the supported Google or email provider.');
   const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql'),'utf8');
   assert.ok(migration.includes('ownership_transferred')&&migration.includes('empty_organisations_deleted')&&migration.includes('to service_role'),'Cleanup must preserve shared organisations and be service-role-only.');
 }
@@ -535,7 +530,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
   assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'Android permission must have a persistent banner and first-launch onboarding.');
   assert.ok(html.includes('data-action="allow-notifications-onboarding"')&&html.includes('data-action="dismiss-notification-onboarding"'),'The first-launch permission screen must have Allow and Not now actions.');
-  assert.ok(html.includes('scheduleNotificationSetupConfirmation')&&html.includes('NOTIFICATION_TEST_ID'),'Successful permission setup must schedule a visible test notification.');
+  assert.ok(html.includes('scheduleNotificationSetupConfirmation')&&!html.includes('new Date(Date.now()+6000)')&&!html.includes('6-second test notification'),'Notification permission must never schedule an automatic test alert.');
   assert.ok(!html.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications"),'Android reminders must not be scheduled by a second startup timer.');
   assert.ok(html.includes("addListener?.('appStateChange'")&&html.includes('refreshExpiryStateOnResume();'),'Android resume must regenerate missed in-app alerts and refresh scheduled reminders.');
   assert.ok(html.includes("addEventListener('visibilitychange'")&&html.includes('setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume()}'),'Foreground browser/PWA use must run an expiry sweep after visibility changes and periodically.');
@@ -565,7 +560,12 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('.notification-card{display:block'));
   assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"'));
   assert.ok(html.includes('com.medstock.alert://login-callback'));
-  assert.ok(!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('));
+  assert.ok(html.includes('pattern="[0-9]{9}"')&&html.includes('Choose a nine-digit numeric PIN'),'The app lock must require a nine-digit PIN.');
+  assert.ok(html.includes('create_organisation_profile')&&html.includes('firstOrganisationForm'),'First-time use must collect organisation and operator details before the cloud dashboard.');
+  assert.ok(html.includes("functions.invoke('device-approval'")&&html.includes('Approve this device'),'Untrusted sign-in sessions must pass the email device-approval gate.');
+  assert.ok(html.includes('data-action="start-full-tour"')&&html.includes('Full app tour'),'The complete Full Tour must remain available alongside Quick Tour.');
+  assert.ok(html.includes('applyTheme')&&html.includes('name="theme"'),'Theme selection must be stored and applied.');
+  assert.ok(html.includes('signInWithOAuth')&&html.includes('signInWithPassword(')&&html.includes('signUp('),'The app must support Google and email/password sign-in and email registration.');
 }
 
 (async()=>{
