@@ -8,6 +8,7 @@ const takeoverMigration=fs.readFileSync(path.join(root,'supabase/migrations/2026
 const legacyCleanupMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224122000_revoke_legacy_trusted_sessions.sql'),'utf8');
 const releaseMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224165000_invalidate_pending_device_approval_on_release.sql'),'utf8');
 const totpMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224180000_require_totp_for_google_linked_accounts.sql'),'utf8');
+const profileMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224103000_verified_email_auth_and_organisation_profiles.sql'),'utf8');
 const edge=fs.readFileSync(path.join(root,'supabase/functions/device-approval/index.ts'),'utf8');
 
 // Google is the primary option. The same account can use its linked email/password credential as fallback.
@@ -44,6 +45,14 @@ assert.ok(html.includes('appLockFailures>=5')&&html.includes('appLockBlockedUnti
 assert.ok(!html.includes('data-action="disable-app-lock"')&&!html.includes("if(a==='disable-app-lock')")&&html.includes("Enter your current nine-digit device PIN to change it:")&&html.includes('A nine-digit PIN will be required after your first account sign-in.'),'The app lock must remain mandatory and changing it must require the current PIN.');
 assert.ok(html.includes("function canEditOrganisationInventory(){if(!authSession?.user")&&html.includes("if(deviceApprovalStatus!=='approved')")&&html.includes('if(!cloudOrgId)'),'Stock changes must require account sign-in, server-approved device session and organisation setup.');
 
+// First-time organisation registration saves profile and creates one private owner workspace.
+assert.ok(html.includes("async function showFirstOrganisationSetup()")&&html.includes('id="firstOrganisationForm"'),'A first-time organisation setup screen must be available.');
+assert.ok(html.includes('name="orgName" required')&&html.includes('name="fullName" required')&&html.includes('name="organizationType" required'),'Organisation name, account-holder name and organisation type must be required.');
+assert.ok(html.includes('value="'+esc(authSession.user.email||'')+'" readonly'),'The verified login email must be displayed read-only and not changed in the setup screen.');
+assert.ok(html.includes("client.rpc('create_organisation_profile'")&&html.includes('p_name:name,p_full_name:fullName,p_phone:phone||null,p_organization_type:type'),'The first-time setup form must save profile and organisation details using the secured RPC.');
+assert.ok(profileMigration.includes("create table if not exists public.user_profiles")&&profileMigration.includes("check (length(trim(full_name)) between 2 and 120)"),'The user profile table must enforce an owner-linked valid full name.');
+assert.ok(profileMigration.includes("v_type not in ('Retail pharmacy','Hospital pharmacy','Wholesale distributor','Clinic','Medical store','Other')")&&profileMigration.includes("values(v_name,auth.uid(),nullif(trim(coalesce(p_phone,'')),''),v_type)"),'The database must validate organisation types and save the organisation contact details.');
+assert.ok(profileMigration.includes("values(v_org_id,auth.uid(),'owner')"),'The first registered user must become the owner of the new organisation.');
 // The account has one active device; a completed TOTP login can replace the old session.
 assert.ok(sessionMigration.includes('user_id uuid primary key references auth.users(id)')&&sessionMigration.includes('lease_expires_at'),'Each auth user must have one active session lease.');
 assert.ok(sessionMigration.includes('on conflict(user_id) do update')&&sessionMigration.includes('lease_expires_at<=v_now'),'The session claim must be atomic and reclaim only an expired lease.');
