@@ -1122,13 +1122,13 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   let tourIndex=0;
   const videoTourChapters=[
     {title:'Dashboard overview',time:0,tourStep:0},
-    {title:'Batch-wise inventory',time:11,tourStep:1},
-    {title:'Stock history',time:22,tourStep:3},
-    {title:'Expiry alerts',time:33,tourStep:5},
-    {title:'Discarded history',time:44,tourStep:6},
-    {title:'Reports and analytics',time:55,tourStep:8},
-    {title:'Device reminders and backups',time:66,tourStep:9},
-    {title:'Google-only cloud access',time:77,tourStep:10}
+    {title:'Batch-wise inventory',time:11,tourStep:4},
+    {title:'Stock history',time:22,tourStep:6},
+    {title:'Expiry alerts',time:33,tourStep:8},
+    {title:'Discarded history',time:44,tourStep:9},
+    {title:'Reports and analytics',time:55,tourStep:11},
+    {title:'Device reminders and backups',time:66,tourStep:12},
+    {title:'Google-only cloud access',time:77,tourStep:13}
   ];
   function openVideoTour(){
     const chapters=videoTourChapters.map((c,i)=>'<div class="tour-chapter-item"><button class="btn btn-small tour-chapter" type="button" data-action="video-tour-chapter" data-time="'+c.time+'">'+String(i+1).padStart(2,'0')+' · '+esc(c.title)+'</button><button class="btn btn-small" type="button" data-action="video-tour-voice" data-step="'+c.tourStep+'" aria-label="Play clear narration for '+esc(c.title)+'" title="Play clear narration">🔊</button></div>').join('');
