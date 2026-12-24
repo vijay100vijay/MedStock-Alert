@@ -36,7 +36,7 @@ read('scripts/build-native-bridge.js');
 const bridgeEntry = read('scripts/native-bridge-entry.js');
 if (bridgeEntry && !bridgeEntry.includes('window.MedStockBarcodeScanner')) errors.push('The native bridge must expose the ML Kit barcode scanner.');
 const androidResources = read('scripts/add-android-resources.js');
-if (androidResources && (!androidResources.includes('android.permission.CAMERA') || !androidResources.includes('com.google.mlkit.vision.DEPENDENCIES'))) errors.push('Android resource generation must declare camera permission and the ML Kit barcode scanner model.');
+if (androidResources && (!androidResources.includes('android.permission.CAMERA') || !androidResources.includes('android.permission.SCHEDULE_EXACT_ALARM') || !androidResources.includes('com.google.mlkit.vision.DEPENDENCIES'))) errors.push('Android resource generation must declare camera, exact-alarm permission and the ML Kit barcode scanner model.');
 read('scripts/build-tour-video.py');
 
 const configText = read('capacitor.config.json');
