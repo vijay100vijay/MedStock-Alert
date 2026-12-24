@@ -1,16 +1,21 @@
-name: Build MedStock Alert Android APK # v3.10.1 Step 1 safety verification
+name: Build MedStock Alert debug APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/medstock-auth-onboarding-ui]
     paths:
       - "www/**"
       - "public/**"
       - "scripts/**"
       - "media/**"
       - "package.json"
+      - "package-lock.json"
       - "capacitor.config.json"
+      - "index.html"
+      - "privacy.html"
+      - "delete-account.html"
+      - "supabase/**"
       - ".github/workflows/android-debug-apk.yml"
 
 permissions:
@@ -54,17 +59,16 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Restore bundled offline app tour assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
+      - name: Install tour generation tools
         run: |
-          mkdir -p media www/media public/media
-          gh release download medstock-tour-v3.9.9 --repo vijay100vijay/MedStock-Alert --dir media --pattern medstock-app-tour.mp4 --pattern medstock-app-tour-poster.png
-          test "$(stat -c%s media/medstock-app-tour.mp4)" -gt 10000
-          test "$(stat -c%s media/medstock-app-tour-poster.png)" -gt 10000
-          cp media/medstock-app-tour.mp4 media/medstock-app-tour-poster.png www/media/
-          cp media/medstock-app-tour.mp4 media/medstock-app-tour-poster.png public/media/
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg espeak python3-pil
+          python3 -m venv --system-site-packages .venv-tour
+          .venv-tour/bin/pip install playwright==1.66.1
+          .venv-tour/bin/python -m playwright install --with-deps chromium
+
+      - name: Generate slow-English narrated tour from this app branch
+        run: .venv-tour/bin/python scripts/build-tour-video.py
 
       - name: Syntax-check release and SDK scripts
         run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js
