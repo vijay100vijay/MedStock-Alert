@@ -4,6 +4,7 @@ const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261224121000_single_active_account_session_and_linked_password.sql'),'utf8');
 const activation=fs.readFileSync(path.join(root,'supabase/migrations/20261224121500_backwards_compatible_device_activation.sql'),'utf8');
+const takeover=fs.readFileSync(path.join(root,'supabase/migrations/20261224122500_approved_device_takeover.sql'),'utf8');
 const legacyCleanup=fs.readFileSync(path.join(root,'supabase/migrations/20261224122000_revoke_legacy_trusted_sessions.sql'),'utf8');
 const edge=fs.readFileSync(path.join(root,'supabase/functions/device-approval/index.ts'),'utf8');
 assert.ok(html.includes("signInWithPassword({email,password})"),'Email/password sign-in must be available.');
@@ -19,6 +20,9 @@ assert.ok(migration.includes('user_id uuid primary key references auth.users(id)
 assert.ok(migration.includes('on conflict(user_id) do update')&&migration.includes('lease_expires_at<=v_now'),'Session claims must be atomic and expire safely.');
 assert.ok(activation.includes('create or replace function private.is_device_session_approved()')&&activation.includes('d.revoked_at is null'),'An existing approved device must remain valid until another device is actually approved.');
 assert.ok(activation.includes('activate_medstock_device_session')&&activation.includes('session_id <> p_session_id')&&activation.includes('revoked_at = v_now'),'Device replacement must atomically revoke the prior trusted session.');
+assert.ok(takeover.includes('on conflict (user_id) do update')&&takeover.includes('session_id = excluded.session_id'),'A deliberate approved replacement must atomically take ownership of the account session.');
+assert.ok(edge.includes('A second device may request approval while another device remains active.')&&edge.includes('recipient deliberately approves'),'A second device must be able to trigger email approval without receiving inventory access first.');
+assert.ok(html.includes("deviceApprovalStatus==='not_requested'||deviceApprovalStatus==='another_device_active'"),'The sign-in screen must request approval when a different device is currently active.');
 assert.ok(legacyCleanup.includes('update public.trusted_device_sessions')&&legacyCleanup.includes('active_session.session_id <> old_session.session_id'),'Rollout must revoke legacy extra device approvals while retaining the latest trusted device.');
 assert.ok(activation.includes('lease_expires_at = v_now + interval \'5 minutes\''),'A pending replacement approval must retain a bounded session claim.');
 assert.ok(edge.includes('claim_medstock_active_session')&&edge.includes('release_medstock_active_session'),'The server must claim and release sessions.');
