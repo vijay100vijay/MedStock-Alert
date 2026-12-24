@@ -935,11 +935,16 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       return false;
     }
   }
-  let nativeNotificationSchedulePromise=null,nativeNotificationScheduleRequested=false;
   async function scheduleNativeExpiryNotifications(){
-    if(nativeNotificationSchedulePromise){nativeNotificationScheduleRequested=true;return nativeNotificationSchedulePromise}
+    if(scheduleNativeExpiryNotifications.pending){scheduleNativeExpiryNotifications.requested=true;return scheduleNativeExpiryNotifications.pending}
     let result=0;
-    do{nativeNotificationScheduleRequested=false;nativeNotificationSchedulePromise=scheduleNativeExpiryNotificationsRun();try{result=await nativeNotificationSchedulePromise}finally{nativeNotificationSchedulePromise=null}}while(nativeNotificationScheduleRequested);
+    do{
+      scheduleNativeExpiryNotifications.requested=false;
+      const pending=scheduleNativeExpiryNotificationsRun();
+      scheduleNativeExpiryNotifications.pending=pending;
+      try{result=await pending}
+      finally{if(scheduleNativeExpiryNotifications.pending===pending)scheduleNativeExpiryNotifications.pending=null}
+    }while(scheduleNativeExpiryNotifications.requested);
     return result;
   }
   async function scheduleNativeExpiryNotificationsRun(){
