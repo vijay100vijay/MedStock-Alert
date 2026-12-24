@@ -18,6 +18,32 @@ function html(message: string, ok = true) {
     { status: ok ? 200 : 400, headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } },
   );
 }
+function decisionConfirmationPage(token: string, intent: "approve" | "deny") {
+  const verb = intent === "approve" ? "Approve this device" : "Deny this sign-in";
+  const explanation = intent === "approve"
+    ? "Only approve if you personally started this MedStock sign-in."
+    : "Deny this request if you did not start this sign-in.";
+  const safeToken = JSON.stringify(token);
+  const safeIntent = JSON.stringify(intent);
+  const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>MedStock device security</title></head><body style="margin:0;padding:28px;background:#f3f6f8;color:#183448;font-family:system-ui,-apple-system,Segoe UI,sans-serif"><main style="max-width:560px;margin:7vh auto;background:#fff;border:1px solid #e0e8ec;border-radius:18px;padding:28px"><div style="font-size:12px;font-weight:700;letter-spacing:1px;color:#0f8b83">MEDSTOCK ALERT · ACCOUNT SECURITY</div><h1 style="font-size:24px;margin:14px 0 8px">${verb}?</h1><p style="line-height:1.6;color:#526879">${explanation}</p><p style="line-height:1.6;color:#526879">Opening this page has not changed your device approval. Press the button below to confirm your decision. This link is single-use and expires after 20 minutes.</p><button id="confirm" type="button" style="border:0;border-radius:10px;padding:13px 18px;background:${intent === "approve" ? "#0f8b83" : "#b43d3d"};color:white;font-weight:700;font-size:15px">${verb}</button><p id="status" role="status" aria-live="polite" style="margin-top:16px;color:#526879"></p></main><script>
+const token=${safeToken}, decision=${safeIntent};
+document.getElementById("confirm").addEventListener("click", async () => {
+  const button=document.getElementById("confirm"), status=document.getElementById("status");
+  button.disabled=true; status.textContent="Saving your decision securely…";
+  try {
+    const response=await fetch(location.pathname,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"email_decision",token,decision})});
+    const result=await response.json();
+    if(!response.ok||!result.ok) throw new Error(result.error||"The decision could not be saved.");
+    status.textContent=decision==="approve"?"Device approved. Return to MedStock and tap Check approval.":"Sign-in denied. This session cannot access organisation inventory.";
+    button.textContent="Decision saved";
+  } catch(error) {
+    status.textContent=error.message||"The decision could not be saved. Request a new approval email if the link has expired.";
+    button.disabled=false;
+  }
+});
+</script></body></html>`;
+  return new Response(page,{status:200,headers:{...headers,"Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer"}});
+}
 function adminKey(): string {
   const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
   if (raw) {
@@ -70,35 +96,66 @@ Deno.serve(async (req: Request) => {
     }
     const tokenHash = await sha256(token);
     const { data: request, error } = await admin.from("device_approval_requests")
-      .select("id,user_id,session_id,device_label,status,expires_at")
+      .select("id,status,expires_at")
       .eq("token_hash", tokenHash).maybeSingle();
     if (error || !request) return html("This approval link is invalid or has already been used.", false);
     if (request.status !== "pending" || new Date(request.expires_at).getTime() <= Date.now()) {
       return html("This approval request has expired or has already been decided.", false);
     }
-    const approved = action === "approve";
-    const { error: updateError } = await admin.from("device_approval_requests")
-      .update({ status: approved ? "approved" : "denied", decided_at: new Date().toISOString() })
-      .eq("id", request.id).eq("status", "pending");
-    if (updateError) return html("The security decision could not be saved. Please retry from the email.", false);
-    if (approved) {
-      const { error: trustError } = await admin.from("trusted_device_sessions").upsert({
-        session_id: request.session_id,
-        user_id: request.user_id,
-        device_label: request.device_label,
-        approved_at: new Date().toISOString(),
-        revoked_at: null,
-        last_seen_at: new Date().toISOString(),
-      }, { onConflict: "session_id" });
-      if (trustError) return html("The device decision was recorded, but the trusted-device entry could not be saved. Contact support.", false);
-      return html("Device approved. Return to the MedStock app and tap Check approval. This approval applies only to the sign-in session that requested it.");
-    }
-    await admin.from("trusted_device_sessions").update({ revoked_at: new Date().toISOString() })
-      .eq("session_id", request.session_id).eq("user_id", request.user_id);
-    return html("Device denied. This sign-in session will not be allowed to access organisation inventory.");
+    // GET only displays a confirmation page. Email security scanners that follow links
+    // cannot approve or deny a device without a separate deliberate POST button click.
+    return decisionConfirmationPage(token, action as "approve" | "deny");
   }
 
   if (req.method !== "POST") return json({ error: "Use POST or an approval link." }, 405);
+  const body = await req.json().catch(() => ({}));
+  if (body?.action === "email_decision") {
+    const token = String(body?.token || "");
+    const decision = String(body?.decision || "");
+    if (!/^[a-f0-9]{64}$/.test(token) || !["approve", "deny"].includes(decision)) {
+      return json({ ok: false, error: "This approval confirmation is invalid." }, 400);
+    }
+    try {
+      const tokenHash = await sha256(token);
+      const now = new Date().toISOString();
+      const { data: request, error: lookupError } = await admin.from("device_approval_requests")
+        .select("id,user_id,session_id,device_label,status,expires_at")
+        .eq("token_hash", tokenHash).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!request || request.status !== "pending" || new Date(request.expires_at).getTime() <= Date.now()) {
+        return json({ ok: false, error: "This approval request is invalid, expired, or already decided. Request a new email." }, 409);
+      }
+      const status = decision === "approve" ? "approved" : "denied";
+      const { data: claimed, error: claimError } = await admin.from("device_approval_requests")
+        .update({ status, decided_at: now })
+        .eq("id", request.id).eq("status", "pending").gt("expires_at", now)
+        .select("id").maybeSingle();
+      if (claimError) throw claimError;
+      if (!claimed) return json({ ok: false, error: "This link has already been used or has expired." }, 409);
+      if (decision === "approve") {
+        const { error: trustError } = await admin.from("trusted_device_sessions").upsert({
+          session_id: request.session_id,
+          user_id: request.user_id,
+          device_label: request.device_label,
+          approved_at: now,
+          revoked_at: null,
+          last_seen_at: now,
+        }, { onConflict: "session_id" });
+        if (trustError) {
+          await admin.from("device_approval_requests").update({ status: "pending", decided_at: null }).eq("id", request.id).eq("status", "approved");
+          throw trustError;
+        }
+      } else {
+        await admin.from("trusted_device_sessions").update({ revoked_at: now })
+          .eq("session_id", request.session_id).eq("user_id", request.user_id);
+      }
+      return json({ ok: true, status });
+    } catch (error) {
+      console.error("Device email decision error:", error instanceof Error ? error.message : "Unknown error");
+      return json({ ok: false, error: "The security decision could not be saved. Request a new approval email or contact support." }, 500);
+    }
+  }
+
   const authorization = req.headers.get("Authorization") || "";
   const jwt = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!jwt) return json({ error: "Sign in before checking device approval." }, 401);
@@ -120,7 +177,6 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Use a verified Google or email/password MedStock account." }, 403);
     }
 
-    const body = await req.json().catch(() => ({}));
     const action = String(body?.action || "status");
     const { data: trusted, error: trustedError } = await admin.from("trusted_device_sessions")
       .select("session_id,approved_at,revoked_at").eq("session_id", sessionId).eq("user_id", user.id).maybeSingle();
