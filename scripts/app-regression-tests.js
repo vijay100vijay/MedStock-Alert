@@ -217,6 +217,8 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes('if(!availability?.isAvailable)'),'Barcode availability must read the ML Kit isAvailable property.');
   assert.ok(html.includes("const barcode=String(raw.barcode||raw.Barcode||raw['Barcode / GTIN']||'').trim()"),'Excel product import must define the barcode field.');
   assert.ok(html.includes("if(barcode)product.barcode=barcode"),'Live-stock import must update the existing product barcode.');
+  assert.ok(html.includes("if(barcode&&state.products.some(p=>String(p.barcode||'').trim()===barcode&&p.id!==product?.id))"),'Live-stock import must reject duplicate product barcodes.');
+  assert.ok(html.includes("form,barcode,createdAt:new Date().toISOString()"),'New stock-imported products must retain their barcode.');
   assert.ok(html.includes('Medicine name, manufacturer, strength / dosage form, batch / lot number and quantity are required.'));
   assert.ok(!html.includes('Expiry date is the only required field'));
   assert.ok(html.includes('directory:fs.Directory.Documents'),'Android exports must use persistent Documents storage, not temporary cache.');
