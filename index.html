@@ -524,7 +524,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     const f=new FormData(form),type=String(f.get('type')),qty=Number(f.get('quantity')),selectedReason=String(f.get('reason')||''),otherReason=String(f.get('reasonOther')||'').trim(),warehouse=String(f.get('warehouse')||'');let reason=selectedReason==='Other'?otherReason:selectedReason;
     if(!Number.isFinite(qty)||qty<=0){toast('Enter a valid quantity.');return}
     const expiryDays=remainingDays(b),expired=expiryDays!==null&&expiryDays<=0;
-    if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type)){toast('EXPIRED / EXPIRING TODAY: receiving, returning, dispatching or issuing this batch is blocked on or after its labelled expiry date. Quarantine or dispose of it through an approved workflow.');return}
+    if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type)){toast('EXPIRED STOCK / EXPIRES TODAY: receiving, returning, dispatching or issuing this batch is blocked on or after its labelled expiry date. Quarantine or dispose of it through an approved workflow.');return}
     if(expired&&['discarded','damaged','adjustment-out'].includes(type)&&!reason){toast('A documented reason is required when removing expired stock.');return}
     if(['discarded','damaged'].includes(type)&&!reason){toast('Select a reason for discarding or removing stock.');return}
     if(selectedReason==='Other'&&!otherReason){toast('Please enter the other reason.');return}
