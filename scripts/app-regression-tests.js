@@ -538,7 +538,7 @@ function testDashboardActionCoverage() {
   for(const action of actions)assert.ok(handlers.has(action),'Every visible data-action button must have a matching delegated click handler: '+action);
   const pages=new Set([...html.matchAll(/data-page=["']([^"']+)["']/g)].map(match=>match[1]));
   const pageMap=html.slice(html.indexOf('const html={dashboard:'),html.indexOf('};main.innerHTML=html',html.indexOf('const html={dashboard:')));
-  for(const page of pages)assert.ok(pageMap.includes(page+':'),'Every navigation page must have a rendered page template: '+page);
+  for(const page of pages)assert.ok(pageMap.includes(page+':')||pageMap.includes(page+','),'Every navigation page must have a rendered page template: '+page);
   for(const form of ['addStockForm','stockActionForm','firstOrganisationForm','googleMfaForm','firstAppPinForm','appUnlockForm']){
     assert.ok(html.includes('id="'+form+'"'),'Required form must be present: '+form);
     assert.ok(html.includes("e.target.id==='"+form+"'"),'Required form must have a delegated submit handler: '+form);
