@@ -25,19 +25,23 @@ const dayLabel=n=>Math.abs(Number(n))+' '+(Math.abs(Number(n))===1?'day':'days')
 
 async function testPhaseOneSafetyRequirements() {
   assert.ok(html.includes('function getAlertStages(batch)'),'Missed and expired alert stage generation must exist');
-  assert.ok(html.includes("result.push({key:'catchup'")&&html.includes("result.push({key:'expired'"),'Both missed and expired event types must be generated');
-  assert.ok(html.includes('function generateAlerts()')&&html.includes('function alertsPage(){generateAlerts();'),'Alert events must be generated on startup and when opening the alerts page');
+  assert.ok(html.includes("const catchupKey='catchup_'+iso(latest.due)")&&html.includes("result.push({key:'expired'")),'Missed reminder cycles and expired event types must be generated');
+  assert.ok(html.includes('function generateAlerts(options={})')&&html.includes('function render(){generateAlerts();')&&html.includes('generateAlerts({suppressExternal:true})'),'Alert events must be generated on startup, after cloud downloads and whenever a page renders');
   assert.ok(html.includes("const dailySummaryBody='Daily stock summary: '+dailyBatches.length"),'Daily reminder must summarize every active batch');
   assert.ok(html.includes('group.items.length>5?' )&&html.includes("+' more batch(es)'"),'Grouped reminders must disclose any additional batches beyond the visible preview');
-  assert.ok(html.includes("if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type))"),'Expired batches must block all ordinary receive/return/dispatch/issue transactions');
-  assert.ok(html.includes("function excelDate(v,role='expiry')")&&html.includes('const day=+m[1],mo=+m[2],y=+m[3]'),'Indian CSV day/month dates must be parsed without day/month swapping');
+  assert.ok(html.includes("const expiryDays=remainingDays(b),expired=expiryDays!==null&&expiryDays<=0;")&&html.includes("if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type))"),'Expired batches and stock expiring today must block ordinary receive/return/dispatch/issue transactions');
+  assert.ok(html.includes("function excelDate(v,role='expiry')")&&html.includes('const day=+m[1],mo=+m[2],y=+m[3]')&&html.includes('v.getUTCFullYear()'),'Indian CSV day/month text and Excel date cells must retain the correct calendar day');
 }
 
 async function testDates() {
   const excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function ");
   const excelDate=new Function('iso','window',excelSource+'; return excelDate;')(iso,{XLSX:null});
-  assert.equal(excelDate('05/03/2027'),'2027-03-05');
+  assert.equal(excelDate('05/03/2027'),'2027-03-05','5 March must remain 5 March, not become 3 May');
   assert.equal(excelDate('05-03-2027'),'2027-03-05');
+  assert.equal(excelDate('03/05/2027'),'2027-05-03','Numeric dates are interpreted as Indian DD/MM/YYYY');
+  assert.equal(excelDate('5 March 2027'),'2027-03-05');
+  assert.equal(excelDate('05-Mar-2027'),'2027-03-05');
+  assert.equal(excelDate(new Date(Date.UTC(2027,2,5))),'2027-03-05','Excel Date objects must use their UTC calendar date independent of device timezone');
   assert.equal(excelDate('31/12/2027'),'2027-12-31');
   assert.equal(excelDate('03-2027'),'2027-03-31');
   assert.equal(excelDate('2027-03'),'2027-03-31');
@@ -56,7 +60,7 @@ async function testDates() {
 
 async function testCatchUpAlerts() {
   const source=extractFunction("function getAlertStages(batch){","\n  function generateAlerts()");
-  const today=indiaTodayISO(),remaining=batch=>daysBetween(dateObj(today),dateObj(batch.expiryDate));
+  let today=indiaTodayISO();const remaining=batch=>daysBetween(dateObj(today),dateObj(batch.expiryDate));
   let prefs={'1d':false,'7d':false,'30d':false,'45d':false,'90d':false};
   const state={alerts:[]};
   const stages=new Function('remainingDays','dateObj','todayISO','reminderSettingsFor','state','iso','dayLabel',source+'; return getAlertStages;')(
@@ -68,7 +72,16 @@ async function testCatchUpAlerts() {
   assert.ok(stages({id:'expired',expiryDate:expiredDate,currentQty:5,status:'active'}).some(x=>x.key==='expired'));
   prefs={'1d':true,'7d':true,'30d':true,'45d':true,'90d':true};
   const longDate=iso(new Date(dateObj(today).getTime()+40*86400000));
-  assert.ok(stages({id:'missed',expiryDate:longDate,currentQty:5,status:'active'}).some(x=>x.key==='catchup'));
+  const missedBatch={id:'missed',expiryDate:longDate,currentQty:5,status:'active'};
+  const firstCatchup=stages(missedBatch).find(x=>x.key.startsWith('catchup_'));
+  assert.ok(firstCatchup,'Missed 90-day/45-day reminders must create an in-app catch-up alert after reopening.');
+  state.alerts.push({batchId:'missed',stage:firstCatchup.key,expiryDate:longDate});
+  today=iso(new Date(dateObj(today).getTime()+16*86400000));
+  const laterCatchup=stages(missedBatch).find(x=>x.key.startsWith('catchup_'));
+  assert.ok(laterCatchup&&laterCatchup.key!==firstCatchup.key,'A previous catch-up must not suppress a later missed 30-day reminder.');
+  const alreadyExpired={id:'already-expired',expiryDate:iso(new Date(dateObj(today).getTime()-86400000)),currentQty:5,status:'active'};
+  const expiredStages=stages(alreadyExpired);
+  assert.ok(expiredStages.some(x=>x.key.startsWith('catchup_'))&&expiredStages.some(x=>x.key==='expired'),'Reopening after expiry must preserve both missed-reminder history and the expired-stock alert.');
 }
 
 async function testNativeReminderGrouping() {
