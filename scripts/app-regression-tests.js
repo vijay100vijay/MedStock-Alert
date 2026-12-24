@@ -223,7 +223,7 @@ async function testSafetyGuards() {
   assert.ok(html.includes('Cloud conflict detected. Automatic upload stopped'));
   assert.ok(html.includes('Demo data is disabled once real inventory exists'));
   assert.ok(!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('));
-  assert.ok(html.includes('src="media/medstock-app-tour.mp4"'));
+  assert.ok(html.includes('releases/download/medstock-tour-v3.9.9/medstock-app-tour.mp4'));
 }
 
 
@@ -505,7 +505,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('position:fixed;top:60px;left:max(0px,calc(50vw - 800px))'));
   assert.ok(html.includes('.alert-row{display:flex'));
   assert.ok(html.includes('.notification-card{display:block'));
-  assert.ok(html.includes('src="media/medstock-app-tour.mp4"'));
+  assert.ok(html.includes('releases/download/medstock-tour-v3.9.9/medstock-app-tour.mp4'));
   assert.ok(html.includes('com.medstock.alert://login-callback'));
   assert.ok(!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('));
 }
