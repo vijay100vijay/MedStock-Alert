@@ -1,6 +1,4 @@
--- Live MedStock-Alert project scheduler is already configured.
--- Reproducible setup: supabase/migrations/20261223060000_medstock_scheduler_setup.sql
--- Live status (2026-12-23): pg_cron + pg_net installed; Vault secret
--- medstock_cron_secret generated; medstock-scheduler Edge Function deployed
--- with Vault-backed secret verification; medstock-alert-scheduler active every minute.
--- No secret values belong in this file.
+-- MedStock automated email/WhatsApp scheduler has been disabled.
+-- The medstock-alert-scheduler pg_cron job was removed from the live project.
+-- The deployed medstock-scheduler Edge Function now returns HTTP 410 and performs no sends.
+-- Manual email and WhatsApp sharing is initiated by the user from their device.
