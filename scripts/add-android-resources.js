@@ -31,23 +31,34 @@ function main() {
   let manifest = fs.readFileSync(manifestPath, 'utf8');
   // ML Kit barcode scanning needs camera permission and the optional bundled
   // Google Play Services scanner model declaration on Android.
+  for (const permission of [
+    'android.permission.POST_NOTIFICATIONS',
+    'android.permission.RECEIVE_BOOT_COMPLETED'
+  ]) {
+    if (!manifest.includes(permission)) {
+      const manifestTag = manifest.indexOf('<manifest');
+      const manifestOpen = manifestTag < 0 ? -1 : manifest.indexOf('>', manifestTag);
+      if (manifestOpen < 0) throw new Error('Could not find Android manifest root element.');
+      manifest = manifest.slice(0, manifestOpen + 1) + '\n    <uses-permission android:name="' + permission + '" />' + manifest.slice(manifestOpen + 1);
+    }
+  }
   if (!manifest.includes('android.permission.CAMERA')) {
     const manifestTag = manifest.indexOf('<manifest');
     const manifestOpen = manifestTag < 0 ? -1 : manifest.indexOf('>', manifestTag);
     if (manifestOpen < 0) throw new Error('Could not find Android manifest root element.');
-    manifest = manifest.slice(0, manifestOpen + 1) + '\\n    <uses-permission android:name="android.permission.CAMERA" />' + manifest.slice(manifestOpen + 1);
+    manifest = manifest.slice(0, manifestOpen + 1) + '\n    <uses-permission android:name="android.permission.CAMERA" />' + manifest.slice(manifestOpen + 1);
   }
   if (!manifest.includes('android.permission.SCHEDULE_EXACT_ALARM')) {
     const manifestTag = manifest.indexOf('<manifest');
     const manifestOpen = manifestTag < 0 ? -1 : manifest.indexOf('>', manifestTag);
     if (manifestOpen < 0) throw new Error('Could not find Android manifest root element.');
-    manifest = manifest.slice(0, manifestOpen + 1) + '\\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />' + manifest.slice(manifestOpen + 1);
+    manifest = manifest.slice(0, manifestOpen + 1) + '\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />' + manifest.slice(manifestOpen + 1);
   }
   if (!manifest.includes('com.google.mlkit.vision.DEPENDENCIES')) {
     const applicationStart = manifest.indexOf('<application');
     const applicationEnd = applicationStart < 0 ? -1 : manifest.indexOf('>', applicationStart);
     if (applicationEnd < 0) throw new Error('Could not find Android application declaration for ML Kit scanner metadata.');
-    manifest = manifest.slice(0, applicationEnd + 1) + '\\n        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />' + manifest.slice(applicationEnd + 1);
+    manifest = manifest.slice(0, applicationEnd + 1) + '\n        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />' + manifest.slice(applicationEnd + 1);
   }
   const deepLinkFilter = `
         <intent-filter>
@@ -59,18 +70,20 @@ function main() {
   if (!manifest.includes('android:scheme="@string/custom_url_scheme"')) {
     const activityEnd = manifest.indexOf('</activity>');
     if (activityEnd < 0) throw new Error('Could not find Android MainActivity for OAuth deep-link registration.');
-    manifest = manifest.slice(0, activityEnd) + deepLinkFilter + '\\n' + manifest.slice(activityEnd);
+    manifest = manifest.slice(0, activityEnd) + deepLinkFilter + '\n' + manifest.slice(activityEnd);
     fs.writeFileSync(manifestPath, manifest, 'utf8');
   }
+
+  fs.writeFileSync(manifestPath, manifest, 'utf8');
 
   const valuesDir = path.join(appMain, 'res', 'values');
   const stringsPath = path.join(valuesDir, 'strings.xml');
   fs.mkdirSync(valuesDir, { recursive: true });
-  let strings = fs.existsSync(stringsPath) ? fs.readFileSync(stringsPath, 'utf8') : '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n';
+  let strings = fs.existsSync(stringsPath) ? fs.readFileSync(stringsPath, 'utf8') : '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n';
   if (/<string name="custom_url_scheme">[^<]*<\/string>/.test(strings)) {
     strings = strings.replace(/<string name="custom_url_scheme">[^<]*<\/string>/, '<string name="custom_url_scheme">com.medstock.alert</string>');
   } else {
-    strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert</string>\\n</resources>');
+    strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert</string>\n</resources>');
   }
   fs.writeFileSync(stringsPath, strings, 'utf8');
   console.log('MedStock Android notification icon, camera permission, ML Kit scanner metadata and Google OAuth deep link configured.');
