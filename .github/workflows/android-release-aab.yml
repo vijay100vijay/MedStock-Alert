@@ -93,7 +93,8 @@ jobs:
         shell: bash
         run: |
           echo "MEDSTOCK_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
-          echo "MEDSTOCK_VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+          VERSION_NAME=$(node -p 'require("./package.json").version')
+          echo "MEDSTOCK_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           node scripts/configure-android-release-signing.js
 
       - name: Build signed Android App Bundle
