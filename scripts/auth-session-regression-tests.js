@@ -12,6 +12,7 @@ assert.ok(html.includes("resetPasswordForEmail(email"),'Forgot-password flow mus
 assert.ok(html.includes("event==='PASSWORD_RECOVERY'")&&html.includes("get('type')==='recovery'")&&html.includes('id="passwordRecoveryForm"')&&html.includes("auth.updateUser({password})"),'Forgot-password email links must open a form that saves the replacement password.');
 assert.ok(html.includes("auth.updateUser({password})"),'Signed-in Google users must be able to set a password.');
 assert.ok(html.includes('id="googlePasswordForm"'),'Password setup must be available in Settings.');
+assert.ok(html.includes("if(!authSession?.user||!isGoogleAuthSession(authSession))")&&html.includes("Sign in to your verified MedStock account first, then set or change its password here.")&&!html.includes("This option is for accounts that have signed in with Google."),'Either an authorised Google or email/password session must be able to set or change the same account password from Settings.');
 assert.ok(html.includes("providers.every(provider=>['google','email'].includes(provider))"),'Linked Google/email provider sessions must be accepted.');
 assert.ok(html.includes("result.status==='another_device_active'"),'A second active device must be rejected.');
 assert.ok(html.includes('accountSessionHeartbeatTimer=setInterval'),'The session lease must be refreshed while the app is active.');
