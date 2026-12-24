@@ -128,7 +128,9 @@ async function testBackupAndOperationalGuards() {
   const validate=new Function('isSaneInventoryDate',validatorSource+'; return validateBackupPayload;')(sane);
   const good={products:[{id:'p1',name:'Paracetamol'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:''}]};
   assert.equal(validate(good).batches.length,1);
-  assert.throws(()=>validate(JSON.parse('{"products":[],"batches":[],"__proto__":{"admin":true}}')),/Unsafe backup property/);
+  const unsafeNested=JSON.parse('{"products":[{"id":"p1","name":"Paracetamol","extra":{"__proto__":{"admin":true}}}],"batches":[]}');
+  assert.throws(()=>validate(unsafeNested),/Unsafe backup property/);
+  assert.throws(()=>validate(JSON.parse('{"products":[],"batches":[],"__proto__":{"admin":true}}')),/Unsupported backup section/);
   assert.throws(()=>validate({products:[{id:'p1',name:'  '}],batches:[]}),/valid medicine name/);
   assert.ok(html.includes('EXPIRED STOCK: receiving, returning, dispatching or issuing this batch is blocked.'));
   assert.ok(html.includes('const barcodeOwner=barcode&&state.products.find'));
