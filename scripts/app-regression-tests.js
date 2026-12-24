@@ -273,6 +273,8 @@ async function testSafetyGuards() {
   assert.ok(html.includes('Cloud conflict detected. Automatic upload stopped'));
   assert.ok(html.includes('Demo data is disabled once real inventory exists'));
   assert.ok(!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('));
+  assert.ok(!/Brevo|Mailjet|whatsappAccessToken|whatsappPhoneNumberId|\/api\/whatsapp\/|\/api\/brevo\//i.test(html),'Settings and app code must not expose provider API controls or endpoints.');
+  assert.ok(html.includes('Email & WhatsApp manual sharing')&&html.includes('function sendEmailDraft')&&html.includes('function sendWhatsAppDraft'),'Manual email and WhatsApp draft sharing must remain available.');
   assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"'));
 }
 
@@ -491,14 +493,12 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(html.includes("return !!ok}")&&html.includes('if(!backupCreated){toast('),'Account deletion must stop if the user requested an inventory backup but it could not be created.');
   assert.ok(html.includes('plugin.cancel({notifications:ids.map(id=>({id}))})')&&html.includes('localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY)'),'Revoked cloud accounts must not leave old-user expiry notifications scheduled on the device.');
   assert.ok(html.includes('localStorage.removeItem(APP_LOCK_STORAGE_KEY)')&&html.includes('localStorage.removeItem(NOTIFICATION_PROMPT_KEY)'),'Account revocation must also reset the previous user device lock and notification onboarding state.');
-  assert.ok(html.includes("fetch('/api/whatsapp/snapshot/delete'")&&fs.readFileSync(path.join(root,'server.js'),'utf8').includes("pathname==='/api/whatsapp/snapshot/delete'"),'Revoked accounts on the local desktop must also clear the local WhatsApp inventory snapshot and scheduler history.');
-  assert.ok(html.includes('clearTimeout(whatsappSnapshotTimer);whatsappSnapshotTimer=null;'),'Account cleanup must cancel a queued local snapshot write before deleting the server-side snapshot.');
   for(const relative of ['privacy.html','www/privacy.html','public/privacy.html']){
     const file=path.join(root,relative);
     assert.ok(fs.existsSync(file),'Missing public privacy policy: '+relative);
     const content=fs.readFileSync(file,'utf8');
     assert.ok(content.includes('Privacy Policy')&&content.includes('local browser/device storage'),'Privacy policy must disclose the local data store.');
-    assert.ok(content.includes('Supabase')&&content.includes('Google')&&content.includes('Brevo')&&content.includes('Mailjet')&&content.includes('WhatsApp'),'Privacy policy must identify the configured service providers.');
+    assert.ok(content.includes('Supabase')&&content.includes('Google')&&content.includes('manual sharing')&&content.includes('does not store'),'Privacy policy must disclose manual sharing and confirm provider credentials are not stored.');
     assert.ok(content.includes('delete-account.html'),'Privacy policy must link to account deletion.');
   }
   for(const relative of ['delete-account.html','www/delete-account.html','public/delete-account.html']){
@@ -508,7 +508,6 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
     assert.ok(content.includes('DELETE ACCOUNT')&&content.includes("functions.invoke('delete-account'"),'External deletion page must require confirmation and call the deletion service.');
     assert.ok(content.includes('signInWithOAuth')&&content.includes("provider: 'google'"),'External deletion must authenticate the same Google account.');
     assert.ok(content.includes('supabase-js@2.121.0'),'External deletion must load the same exact pinned Supabase SDK version.');
-    assert.ok(content.includes("fetch('/api/whatsapp/snapshot/delete'")&&content.includes('localCleanupWarning'),'When hosted on the local desktop, the external deletion page must clean its local snapshot or report a warning.');
   }
   const edge=fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
   assert.ok(edge.includes('admin.auth.getUser(token)')&&edge.includes('admin.auth.admin.deleteUser(user.id)'),'Deletion service must authenticate the bearer token and delete only that user.');
