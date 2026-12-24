@@ -176,7 +176,7 @@ def main():
                 overlay_chapter(screen_path, index, chapter[0], chapter[1])
                 audio_path = TMP / f"voice_{index:02d}.mp3"
                 clip_path = TMP / f"clip_{index:02d}.mp4"
-                run(["edge-tts", "--voice", "en-IN-NeerjaNeural", "--rate=-15%", "--text", chapter[2], "--write-media", str(audio_path)])
+                run([str(Path(sys.executable).with_name("edge-tts")), "--voice", "en-IN-NeerjaNeural", "--rate=-15%", "--text", chapter[2], "--write-media", str(audio_path)])
                 run([
                     "ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", str(FPS), "-i", str(screen_path),
                     "-i", str(audio_path), "-t", str(SCENE_SECONDS),
