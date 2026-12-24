@@ -140,7 +140,7 @@ async function testExpiredDispatchAndBatchArchive() {
       FakeFormData,state,()=>-1,message=>messages.push(message),()=>{counts.movement++},()=>{counts.saved++;return true},
       ()=>{},()=>{},()=>({name:'Paracetamol'}),()=>true,()=> 'new-id',()=> 'Tester',null
     );
-  dispatch({preventDefault(){},dataset:{id:batch.id},values:{type:'dispatched',quantity:'2',reason:'',reasonOther:'',warehouse:'',reference:''}});
+  dispatch({preventDefault(){},target:{dataset:{id:batch.id},values:{type:'dispatched',quantity:'2',reason:'',reasonOther:'',warehouse:'',reference:''}}});
   assert.equal(batch.currentQty,10,'Expired batch quantity must not decrease from dispatch');
   assert.equal(counts.movement,0,'Expired dispatch must not create a stock movement');
   assert.equal(counts.saved,0,'Expired dispatch must not be saved');
