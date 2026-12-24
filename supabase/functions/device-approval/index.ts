@@ -207,6 +207,12 @@ Deno.serve(async (req: Request) => {
         .eq("session_id", sessionId).eq("user_id", user.id);
       return json({ status: "approved" });
     }
+    if (trusted?.revoked_at) {
+      return json({
+        status: "session_replaced",
+        error: "This device was signed out because another device was approved for the account. Sign in again to request a new approval.",
+      });
+    }
     if (action === "status") {
       const { data: existing, error } = await admin.from("device_approval_requests")
         .select("status,expires_at").eq("session_id", sessionId).eq("user_id", user.id)
