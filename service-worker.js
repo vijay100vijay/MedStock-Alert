@@ -1,4 +1,4 @@
-const CACHE='medstock-alert-v11';
+const CACHE='medstock-alert-v12';
 const FILES=['./','./index.html','./manifest.webmanifest','./icon.svg','./native-bridge.js','./media/medstock-app-tour.mp4','./media/medstock-app-tour-poster.png'];
 
 self.addEventListener('install',event=>{
