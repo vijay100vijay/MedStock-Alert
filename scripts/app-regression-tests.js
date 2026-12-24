@@ -176,7 +176,7 @@ async function testBackupAndOperationalGuards() {
   assert.throws(()=>validate({products:[{id:'p1',name:'  '}],batches:[]}),/valid medicine name/);
   assert.ok(html.includes('EXPIRED STOCK: receiving, returning, dispatching or issuing this batch is blocked.'));
   assert.ok(html.includes('const barcodeOwner=barcode&&state.products.find'));
-  assert.ok(html.includes("if(!product||!manufacturer||!form||!batchNo)"));
+  assert.ok(html.includes("if(!name||!manufacturer||!form||!batchNo)"));
   assert.ok(html.includes("b.status='inactive'"));
   assert.ok(html.includes('This batch still has '));
   assert.ok(html.includes("const badKeys=new Set(['__proto__','prototype','constructor'])"));
