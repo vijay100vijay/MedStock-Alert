@@ -57,7 +57,7 @@ assert.ok(profileMigration.includes("v_type not in ('Retail pharmacy','Hospital 
 assert.ok(profileMigration.includes("values(v_org_id,auth.uid(),'owner')"),'The first registered user must become the owner of the new organisation.');
 // Settings no longer repeats the organisation-registration data or duplicates cloud workspace setup.
 const settingsStart=html.indexOf('function settingsPage()');
-const settingsEnd=html.indexOf('\\n\\n  const AUTH_CONFIG_KEY',settingsStart);
+const settingsEnd=html.indexOf('  const AUTH_CONFIG_KEY',settingsStart);
 const settingsMarkup=html.slice(settingsStart,settingsEnd);
 assert.ok(settingsMarkup.includes('App preferences')&&!settingsMarkup.includes('Organisation / company name')&&!settingsMarkup.includes('Operator name'),'Settings must not repeat organisation and operator details collected during first-time registration.');
 assert.ok(!settingsMarkup.includes('Cloud inventory & organisation workspace')&&!settingsMarkup.includes('cloudOrgName')&&!settingsMarkup.includes('cloud-create-org'),'The redundant cloud/organisation information card and duplicate create-organisation controls must be removed.');
