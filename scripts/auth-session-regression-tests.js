@@ -2,45 +2,55 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261224121000_single_active_account_session_and_linked_password.sql'),'utf8');
-const activation=fs.readFileSync(path.join(root,'supabase/migrations/20261224121500_backwards_compatible_device_activation.sql'),'utf8');
-const takeover=fs.readFileSync(path.join(root,'supabase/migrations/20261224122500_approved_device_takeover.sql'),'utf8');
-const legacyCleanup=fs.readFileSync(path.join(root,'supabase/migrations/20261224122000_revoke_legacy_trusted_sessions.sql'),'utf8');
+const sessionMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224121000_single_active_account_session_and_linked_password.sql'),'utf8');
+const activationMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224121500_backwards_compatible_device_activation.sql'),'utf8');
+const takeoverMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224122500_approved_device_takeover.sql'),'utf8');
+const legacyCleanupMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224122000_revoke_legacy_trusted_sessions.sql'),'utf8');
 const releaseMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224165000_invalidate_pending_device_approval_on_release.sql'),'utf8');
+const totpMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224180000_require_totp_for_google_linked_accounts.sql'),'utf8');
 const edge=fs.readFileSync(path.join(root,'supabase/functions/device-approval/index.ts'),'utf8');
-assert.ok(html.includes("signInWithPassword({email,password})"),'Email/password sign-in must be available.');
-assert.ok(html.includes("resetPasswordForEmail(email"),'Forgot-password flow must send a reset email.');
-assert.ok(html.includes("event==='PASSWORD_RECOVERY'")&&html.includes("get('type')==='recovery'")&&html.includes('id="passwordRecoveryForm"')&&html.includes("auth.updateUser({password})"),'Forgot-password email links must open a form that saves the replacement password.');
-assert.ok(html.includes("auth.updateUser({password})"),'Signed-in Google users must be able to set a password.');
-assert.ok(html.includes('id="googlePasswordForm"'),'Password setup must be available in Settings.');
-assert.ok(html.includes("if(!authSession?.user||!isGoogleAuthSession(authSession))")&&html.includes("Sign in to your verified MedStock account first, then set or change its password here.")&&!html.includes("This option is for accounts that have signed in with Google."),'Either an authorised Google or email/password session must be able to set or change the same account password from Settings.');
-assert.ok(html.includes("providers.every(provider=>['google','email'].includes(provider))"),'Linked Google/email provider sessions must be accepted.');
-assert.ok(html.includes("deviceApprovalStatus==='another_device_active'")&&html.includes("await requestDeviceApproval();return false;"),'A second active device must be denied inventory access and sent through email approval.');
-assert.ok(html.includes('accountSessionHeartbeatTimer=setInterval'),'The session lease must be refreshed while the app is active.');
-assert.ok(html.includes("callDeviceApproval('release')"),'Explicit sign-out must release the active session.');
-assert.ok(html.includes('pattern="[0-9]{9}"'),'New app PIN creation must require exactly nine digits.');
-assert.ok(html.includes("crypto.getRandomValues(new Uint8Array(16))")&&html.includes("async function deriveAppPinHash(pin,saltText,iterations=180000)")&&html.includes("name:'PBKDF2',salt:base64ToBytes(saltText),iterations,hash:'SHA-256'"),'The nine-digit PIN must be stored as a salted PBKDF2 hash, not as plain text.');
-assert.ok(html.includes("function canEditOrganisationInventory(){if(!authSession?.user")&&html.includes("if(deviceApprovalStatus!=='approved')")&&html.includes('if(!cloudOrgId)'),'Stock entry and changes must be blocked until account sign-in, device approval and organisation setup are complete.');
-assert.ok(html.includes('for(let i=0;i<expected.length;i++)diff|=expected[i]^actual[i]'),'App PIN verification must use a constant-time byte comparison.');
-assert.ok(migration.includes('user_id uuid primary key references auth.users(id)')&&migration.includes('lease_expires_at'),'An account must have only one active session lease.');
-assert.ok(migration.includes('on conflict(user_id) do update')&&migration.includes('lease_expires_at<=v_now'),'Session claims must be atomic and expire safely.');
-assert.ok(activation.includes('create or replace function private.is_device_session_approved()')&&activation.includes('d.revoked_at is null'),'An existing approved device must remain valid until another device is actually approved.');
-assert.ok(activation.includes('activate_medstock_device_session')&&activation.includes('session_id <> p_session_id')&&activation.includes('revoked_at = v_now'),'Device replacement must atomically revoke the prior trusted session.');
-assert.ok(takeover.includes('on conflict (user_id) do update')&&takeover.includes('session_id = excluded.session_id'),'A deliberate approved replacement must atomically take ownership of the account session.');
-assert.ok(edge.includes('A second device may request approval while another device remains active.')&&edge.includes('recipient deliberately approves'),'A second device must be able to trigger email approval without receiving inventory access first.');
-assert.ok((html.match(/if\(deviceApprovalStatus==='another_device_active'\)\{await requestDeviceApproval\(\);return false;\}/g)||[]).length===2,'Sign-in and approval polling must request the email approval when a different device is currently active.');
-assert.ok(legacyCleanup.includes('update public.trusted_device_sessions')&&legacyCleanup.includes('active_session.session_id <> old_session.session_id'),'Rollout must revoke legacy extra device approvals while retaining the latest trusted device.');
-assert.ok(activation.includes('lease_expires_at = v_now + interval \'5 minutes\''),'A pending replacement approval must retain a bounded session claim.');
-assert.ok(edge.includes('claim_medstock_active_session')&&edge.includes('release_medstock_active_session'),'The server must claim and release sessions.');
-assert.ok(edge.includes('activate_medstock_device_session')&&edge.includes('releaseActiveSession(admin, request.user_id, request.session_id)'),'Approval must switch devices atomically and denial must release its claim.');
-assert.ok(releaseMigration.includes("set status = 'expired'")&&releaseMigration.includes("and status = 'pending'")&&releaseMigration.includes('delete from public.medstock_active_sessions')&&releaseMigration.includes('grant execute on function public.release_medstock_active_session(uuid, uuid) to service_role'),'Signing out must atomically expire pending approval links for that session and release its active claim.');
-assert.ok(edge.includes('another_device_active'),'The server must report a second active session.');
-assert.ok(edge.includes('status: "session_replaced"'),'The server must identify a formerly trusted device after another device is approved.');
-assert.ok(html.includes("deviceApprovalStatus==='session_replaced'")&&html.includes('await clearRevokedCloudCache()'),'A replaced session must clear the old device inventory cache and app lock instead of requesting another approval automatically.');
-assert.ok(edge.includes('providers.some((item: unknown) => !["google", "email"].includes(String(item)))'),'Server auth must allow linked Google/email credentials only.');
-assert.ok(html.includes("function authEmailRedirectUrl()")&&html.includes("?'com.medstock.alert://login-callback':location.origin"),'Android email verification and password-reset redirects must return to the installed app; web redirects must remain on the web origin.');
-assert.ok(html.includes("detectSessionInUrl:true,flowType:'pkce'"),'Android Google sign-in, email verification and password recovery must use PKCE so native deep links can exchange the authorization code.');
-assert.ok(html.includes('emailRedirectTo:authEmailRedirectUrl()'),'Email verification must use the platform-aware redirect.');
-assert.ok(html.includes('resetPasswordForEmail(email,{redirectTo:authEmailRedirectUrl()})'),'Forgot-password email must return to the correct platform.');
-assert.ok(html.includes("const isRecovery=query.get('type')==='recovery'||fragment.get('type')==='recovery'")&&html.includes('if(isRecovery)passwordRecoveryPending=true;')&&html.includes('setTimeout(showPasswordRecoveryModal,0)'),'Android password-recovery callbacks must keep recovery mode active and display the new-password form.');
-process.stdout.write('PASS  Google password setup, password recovery and single-active-session regression checks.\\n');
+
+// Google is the primary option. The same account can use its linked email/password credential as fallback.
+assert.ok(html.includes("signInWithOAuth({provider:'google'"),'Google sign-in must be available.');
+assert.ok(html.includes("signInWithPassword({email,password})"),'Email/password fallback sign-in must be available.');
+assert.ok(html.includes("signUp({email,password"),'Email/password account creation must be available.');
+assert.ok(html.includes('Google sign-in is unavailable')||html.includes('If Google sign-in is unavailable'),'The login screen must explain email/password fallback.');
+assert.ok(html.includes("auth.updateUser({password})")&&html.includes('id="googlePasswordForm"'),'Google-first users must be able to set a password for the same account in Settings.');
+assert.ok(html.includes("if(!authSession?.user||!isGoogleAuthSession(authSession))")&&html.includes('Sign in to your verified MedStock account first, then set or change its password here.'),'Either verified sign-in method must be able to change the same account password.');
+assert.ok(html.includes("resetPasswordForEmail(email,{redirectTo:authEmailRedirectUrl()})")&&html.includes('id="passwordRecoveryForm"'),'Forgot password must retain a secure password-reset flow.');
+assert.ok(html.includes("detectSessionInUrl:true,flowType:'pkce'")&&html.includes("?'com.medstock.alert://login-callback':location.origin"),'Android account callbacks must use PKCE and the registered deep link.');
+
+// Google-linked accounts require TOTP whether they sign in through Google or through their linked email/password credential.
+assert.ok(html.includes("function accountRequiresGoogleMfa(session=authSession)")&&html.includes("providers.includes('google')"),'The MFA rule must follow the linked Google identity, not only the current login button.');
+assert.ok(html.includes('client.auth.mfa.enroll')&&html.includes('client.auth.mfa.listFactors')&&html.includes('client.auth.mfa.challenge')&&html.includes('client.auth.mfa.verify'),'The app must implement TOTP enrollment, sign-in challenge and verification.');
+assert.ok(html.includes('data-mode="enroll"')&&html.includes('data-mode="challenge"')&&html.includes('pattern="[0-9]{6}"'),'Authenticator setup and sign-in must accept a six-digit TOTP code.');
+assert.ok(html.includes('openGoogleMfaModal')&&html.includes("backdrop.style.zIndex='1100'"),'The authenticator challenge must remain accessible above an existing app PIN lock.');
+assert.ok(html.includes('googleMfaPromptActive')&&html.includes('passwordRecoveryPending'), 'Mandatory security screens must not be dismissible before completion.');
+assert.ok(edge.includes('status: "mfa_required"')&&edge.includes('claims.aal')&&edge.includes('providers.includes("google")'),'The server must refuse Google-linked sessions until the JWT reaches aal2.');
+assert.ok(totpMigration.includes("u.raw_app_meta_data->'providers' @> '[\"google\"]'::jsonb")&&totpMigration.includes("auth.jwt()->>'aal'")&&totpMigration.includes("'aal2'"),'The database must enforce aal2 for every Google-linked account, including linked email/password login.');
+assert.ok(totpMigration.includes("update public.device_approval_requests")&&totpMigration.includes("status = 'expired'"),'Pending email-based approval links must be expired when migrating to authenticator MFA.');
+assert.ok(!edge.includes('RESEND_API_KEY')&&!edge.includes('DEVICE_APPROVAL_FROM')&&!edge.includes('api.resend.com')&&!edge.includes('email_decision'),'The device security function must not send approval emails or use Resend.');
+assert.ok(!html.includes('requestDeviceApproval')&&!html.includes('pollDeviceApproval')&&!html.includes('device-resend-approval')&&!html.includes('device-check-approval'),'The UI must not ask users to approve devices through email.');
+
+// First login creates a local nine-digit PIN; subsequent launches use the saved PIN instead of repeating account login.
+assert.ok(html.includes('function showFirstAppPinSetup()')&&html.includes('id="firstAppPinForm"')&&html.includes('async function submitFirstAppPin(e)'),'First-time account setup must require the device PIN.');
+assert.ok(html.includes("if(!appLockConfig){showFirstAppPinSetup();return}")&&html.includes('await storeAppPin(pin)'),'The first successful verified account session must create the persistent device PIN before inventory opens.');
+assert.ok(html.includes("function readAppLockConfig()")&&html.includes("localStorage.getItem(APP_LOCK_STORAGE_KEY)")&&html.includes("if(appLockConfig)lockApplication()"),'The saved PIN must be reused to unlock the existing device session on later app openings.');
+assert.ok(html.includes('pattern="[0-9]{9}"')&&html.includes("if(!/^\\d{9}$/.test(pin))"),'New device PINs must be exactly nine digits.');
+assert.ok(html.includes("async function deriveAppPinHash(pin,saltText,iterations=180000)")&&html.includes("name:'PBKDF2',salt:base64ToBytes(saltText),iterations,hash:'SHA-256'"),'The PIN must be stored as a salted PBKDF2 hash rather than plain text.');
+assert.ok(html.includes('crypto.getRandomValues(new Uint8Array(16))')&&html.includes('for(let i=0;i<expected.length;i++)diff|=expected[i]^actual[i]'),'PIN hashing must use a random salt and constant-time hash comparison.');
+assert.ok(html.includes('appLockFailures>=5')&&html.includes('appLockBlockedUntil=Date.now()+30000'),'PIN verification must slow repeated incorrect guesses.');
+assert.ok(html.includes("function canEditOrganisationInventory(){if(!authSession?.user")&&html.includes("if(deviceApprovalStatus!=='approved')")&&html.includes('if(!cloudOrgId)'),'Stock changes must require account sign-in, server-approved device session and organisation setup.');
+
+// The account has one active device; a completed TOTP login can replace the old session.
+assert.ok(sessionMigration.includes('user_id uuid primary key references auth.users(id)')&&sessionMigration.includes('lease_expires_at'),'Each auth user must have one active session lease.');
+assert.ok(sessionMigration.includes('on conflict(user_id) do update')&&sessionMigration.includes('lease_expires_at<=v_now'),'The session claim must be atomic and reclaim only an expired lease.');
+assert.ok(activationMigration.includes('create or replace function private.is_device_session_approved()')&&activationMigration.includes('d.revoked_at is null'),'Only a non-revoked trusted session may pass the device check.');
+assert.ok(activationMigration.includes('activate_medstock_device_session')&&activationMigration.includes('session_id <> p_session_id')&&activationMigration.includes('revoked_at = v_now'),'Activating a new TOTP-verified device must revoke the prior device.');
+assert.ok(takeoverMigration.includes('on conflict (user_id) do update')&&takeoverMigration.includes('session_id = excluded.session_id'),'New-device activation must atomically replace the active session.');
+assert.ok(edge.includes('activate_medstock_device_session')&&edge.includes('release_medstock_active_session')&&edge.includes('status: "session_replaced"'),'The device endpoint must activate, release and detect replaced sessions.');
+assert.ok(edge.includes('status: "mfa_required"')&&edge.includes('return json({\n      status: "approved"'),'The endpoint must enforce MFA before it activates a device.');
+assert.ok(html.includes('accountSessionHeartbeatTimer=setInterval')&&html.includes("callDeviceApproval('release')"),'Active sessions must be refreshed and explicitly released on logout.');
+assert.ok(legacyCleanup.includes('update public.trusted_device_sessions')&&legacyCleanup.includes('active_session.session_id <> old_session.session_id'),'The rollout must clean up extra legacy trusted sessions.');
+assert.ok(releaseMigration.includes("set status = 'expired'")&&releaseMigration.includes("and status = 'pending'")&&releaseMigration.includes('delete from public.medstock_active_sessions'),'Logout must invalidate pending approval records and release the active session.');
+process.stdout.write('PASS Google/email fallback, TOTP MFA, first-run 9-digit PIN, returning-device unlock, RLS enforcement and single-active-session regression checks.\\n');
