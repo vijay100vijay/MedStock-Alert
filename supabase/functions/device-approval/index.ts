@@ -147,21 +147,21 @@ Deno.serve(async (req: Request) => {
       if (claimError) throw claimError;
       if (!claimed) return json({ ok: false, error: "This link has already been used or has expired." }, 409);
       if (decision === "approve") {
-        const { error: trustError } = await admin.from("trusted_device_sessions").upsert({
-          session_id: request.session_id,
-          user_id: request.user_id,
-          device_label: request.device_label,
-          approved_at: now,
-          revoked_at: null,
-          last_seen_at: now,
-        }, { onConflict: "session_id" });
-        if (trustError) {
+        const { data: activated, error: activationError } = await admin.rpc("activate_medstock_device_session", {
+          p_user_id: request.user_id,
+          p_session_id: request.session_id,
+          p_device_label: request.device_label,
+        });
+        if (activationError || activated !== true) {
           await admin.from("device_approval_requests").update({ status: "pending", decided_at: null }).eq("id", request.id).eq("status", "approved");
-          throw trustError;
+          if (activationError) throw activationError;
+          return json({ ok: false, error: "This sign-in session is no longer active. Return to MedStock and request a new approval email." }, 409);
         }
       } else {
         await admin.from("trusted_device_sessions").update({ revoked_at: now })
           .eq("session_id", request.session_id).eq("user_id", request.user_id);
+        // A denied sign-in must release its claim so the previously approved device can continue.
+        await releaseActiveSession(admin, request.user_id, request.session_id);
       }
       return json({ ok: true, status });
     } catch (error) {
@@ -200,6 +200,16 @@ Deno.serve(async (req: Request) => {
     const deviceLabel = cleanLabel(body?.device_label);
     const ownsSession = await claimActiveSession(admin, user.id, sessionId, deviceLabel);
     if (!ownsSession) {
+      // If this is still the approved device, keep it working while a replacement is only awaiting approval.
+      // The approval RPC revokes this trusted row atomically when the replacement is actually approved.
+      const { data: previousTrusted, error: previousTrustedError } = await admin.from("trusted_device_sessions")
+        .select("session_id,approved_at,revoked_at").eq("session_id", sessionId).eq("user_id", user.id).maybeSingle();
+      if (previousTrustedError) throw previousTrustedError;
+      if (previousTrusted?.approved_at && !previousTrusted.revoked_at) {
+        await admin.from("trusted_device_sessions").update({ last_seen_at: new Date().toISOString() })
+          .eq("session_id", sessionId).eq("user_id", user.id);
+        return json({ status: "approved" });
+      }
       return json({
         status: "another_device_active",
         error: "This account is already active on another device. Sign out there before trying again.",
