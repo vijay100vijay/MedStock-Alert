@@ -55,11 +55,12 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
   @media(max-width:760px){
-    .topbar{height:auto;min-height:60px;flex-wrap:wrap;align-items:flex-start;gap:8px;padding:9px 12px}.layout{padding-top:58px}
-    .brand{flex:1 1 150px;min-width:0}
-    .top-right{width:100%;flex:1 1 100%;justify-content:flex-start;gap:6px}
+    .topbar{height:56px;min-height:56px;flex-wrap:nowrap;align-items:center;gap:8px;padding:0 12px;overflow:hidden}
+    .brand{flex:0 0 auto;min-width:0}
+    .top-right{width:auto;flex:1 1 auto;min-width:0;justify-content:flex-end;gap:6px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:thin}
     .top-right .mode-pill{display:none}
-    .sidebar{top:108px;max-height:calc(100vh - 108px);max-height:calc(100dvh - 108px)}
+    .sidebar{top:56px;max-height:calc(100vh - 56px);max-height:calc(100dvh - 56px)}
+    .layout{padding-top:56px}
   }
   @media(max-width:520px){
     .top-right .user-chip{display:none}
