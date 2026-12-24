@@ -21,13 +21,13 @@ IMPORTANT
 - Supabase project region is eu-west-1, not Mumbai. Supabase does not let you change an existing project's region in place. If India-region hosting is required, create a separate project in ap-south-1 and migrate before production use.
 - No company organisation, user account, inventory snapshot or recipients have been created in this database yet.
 - The Edge Function requires the CRON_SECRET Edge Function secret before it will accept scheduled calls.
-- Brevo and WhatsApp sending secrets are not configured yet.
+- Mailjet and WhatsApp sending secrets are not configured yet.
 
 NEXT REQUIRED ACTIONS
 A. Supabase Dashboard > Edge Functions > Secrets: add CRON_SECRET (generate a long random value and keep it private).
 B. Supabase Dashboard > Database > Vault: add the same value under the name medstock_cron_secret.
 C. Run SCHEDULE_CLOUD_NOTIFICATIONS.sql once in SQL Editor.
-C. Add BREVO_API_KEY and BREVO_SENDER_EMAIL when your Brevo sender is verified.
+C. Add MAILJET_API_KEY, MAILJET_SECRET_KEY and MAILJET_SENDER_EMAIL when your Mailjet sender is verified.
 D. Add WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID after Meta setup and template approvals. WHATSAPP_GRAPH_VERSION may remain v26.0.
 E. In MedStock, continue with Google, create your organisation, then configure recipients and reminder settings.
 F. Verify Google OAuth Client ID/Secret and Supabase redirect URLs. MedStock account login is Google-only. Email notification delivery is a separate provider feature.
