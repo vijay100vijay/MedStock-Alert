@@ -773,7 +773,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     const notifications=selected.map(([date,group])=>{const rows=group.items.slice(0,5).map(x=>x.name+' · '+x.batch+' · '+x.stage).join(' | ');const extra=group.items.length>5?' | +'+(group.items.length-5)+' more batch(es)':'';return {id:nativeNotificationId('medstock-digest-'+date,used),title:'MedStock · '+group.items.length+' batch reminder(s)',body:rows+extra,schedule:{at:group.at,isExactNotification:true,isExactMandatory:false,allowWhileIdle:true},extra:{source:'medstock-alert',date,batchCount:group.items.length}}});
     // One recurring stock-review prompt keeps longer-dated batches from being silently forgotten beyond the rolling schedule window.
     const dailyId=2147483000;used.add(dailyId);notifications.push({id:dailyId,title:'MedStock · Daily expiry review',body:'Open MedStock Alert to refresh expiry reminders and review the expiry watchlist before issuing stock.',schedule:{on:{hour:9,minute:15}},extra:{source:'medstock-alert',stage:'daily-review'}});
-    await plugin.schedule({notifications});if(catchupKeyToMark)localStorage.setItem(catchupKeyToMark,'done');expiredKeysToMark.forEach(key=>localStorage.setItem(key,'done'));localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,JSON.stringify(notifications.map(n=>n.id)));
+    const scheduleResult=await plugin.schedule({notifications});if(scheduleResult?.warning){const detail=typeof scheduleResult.warning==='string'?scheduleResult.warning:scheduleResult.warning.message||'Exact alarm access was not granted.';toast('Android scheduled reminders in inexact mode. Allow “Alarms & reminders” for MedStock in Android Settings for better on-time delivery. '+detail)}if(catchupKeyToMark)localStorage.setItem(catchupKeyToMark,'done');expiredKeysToMark.forEach(key=>localStorage.setItem(key,'done'));localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,JSON.stringify(notifications.map(n=>n.id)));
     return notifications.length-1;
   }
   async function disableDeviceNotifications(){
@@ -803,8 +803,21 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
         let permission=await plugin.checkPermissions();
         if(permission?.display!=='granted')permission=await plugin.requestPermissions();
         if(permission?.display!=='granted'){state.settings.deviceNotificationsEnabled=false;save();toast('Android notification permission was not granted. Enable it in Android Settings to receive reminders.');if(page==='settings')render();return}
+        let exactAlarmGranted=null;
+        try{
+          if(typeof plugin.checkExactNotificationSetting==='function'){
+            let exactStatus=await plugin.checkExactNotificationSetting();
+            exactAlarmGranted=exactStatus?.exact_alarm==='granted';
+            if(!exactAlarmGranted&&typeof plugin.changeExactNotificationSetting==='function'){
+              await plugin.changeExactNotificationSetting();
+              exactStatus=await plugin.checkExactNotificationSetting();
+              exactAlarmGranted=exactStatus?.exact_alarm==='granted';
+            }
+          }
+        }catch(error){console.warn('Exact alarm permission check:',error.message);exactAlarmGranted=false}
         state.settings.deviceNotificationsEnabled=true;state.settings.browserNotifications=true;save();
         const count=await scheduleNativeExpiryNotifications();
+        if(exactAlarmGranted===false)toast('Notification permission is enabled, but exact alarms are not. Allow “Alarms & reminders” for MedStock in Android Settings; otherwise Android may delay expiry reminders.');
         toast(count?'Android reminders enabled · '+count+' upcoming reminders scheduled for 9:00 AM.':'Android reminders enabled. No future expiry reminders are currently due to be scheduled.');
         if(page==='settings')render();
       }catch(e){toast('Could not enable Android notifications: '+(e.message||'Please check app notification settings.'))}
