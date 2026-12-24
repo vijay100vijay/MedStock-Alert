@@ -76,6 +76,18 @@ function main() {
 
   fs.writeFileSync(manifestPath, manifest, 'utf8');
 
+  const xmlDir = path.join(appMain, 'res', 'xml');
+  const filePathsPath = path.join(xmlDir, 'file_paths.xml');
+  fs.mkdirSync(xmlDir, { recursive: true });
+  let filePaths = fs.existsSync(filePathsPath)
+    ? fs.readFileSync(filePathsPath, 'utf8')
+    : '<?xml version="1.0" encoding="utf-8"?>\\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\\n</paths>\\n';
+  if (!filePaths.includes('name="medstock_exports"')) {
+    if (!filePaths.includes('</paths>')) throw new Error('Capacitor Share file_paths.xml is missing its paths root element.');
+    filePaths = filePaths.replace('</paths>', '    <files-path name="medstock_exports" path="MedStockExports/" />\\n</paths>');
+  }
+  fs.writeFileSync(filePathsPath, filePaths, 'utf8');
+
   const valuesDir = path.join(appMain, 'res', 'values');
   const stringsPath = path.join(valuesDir, 'strings.xml');
   fs.mkdirSync(valuesDir, { recursive: true });
