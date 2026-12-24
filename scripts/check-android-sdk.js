@@ -12,7 +12,7 @@ if(!fs.existsSync(variablesFile)||!fs.existsSync(appGradleFile)){
 const variables=fs.readFileSync(variablesFile,'utf8');
 const appGradle=fs.readFileSync(appGradleFile,'utf8');
 const value=(name,source)=>{
-  const match=source.match(new RegExp('\\\\b'+name+'\\\\s*=\\\\s*(\\\\d+)'));
+  const match=source.match(new RegExp(name+'\\s*=\\s*(\\d+)'));
   return match?Number(match[1]):null;
 };
 const compile=value('compileSdkVersion',variables);
@@ -23,7 +23,7 @@ if(major>=9){
     console.error('Capacitor 9 requires the supported Android SDK configuration compileSdkVersion=37 and targetSdkVersion=37. Found:',{compile,target});
     process.exit(1);
   }
-  if(!/compileSdk\\s+(?:rootProject\\.ext\\.compileSdkVersion|37)|compileSdk\\s*=\\s*(?:rootProject\\.ext\\.compileSdkVersion|37)/.test(appGradle)){
+  if(!/compileSdk\\s*=\\s*(?:rootProject\\.ext\\.compileSdkVersion|37)|compileSdk\\s+(?:rootProject\\.ext\\.compileSdkVersion|37)/.test(appGradle)){
     console.error('Android app build.gradle does not derive compileSdk from the Capacitor 9 project variables.');
     process.exit(1);
   }
