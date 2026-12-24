@@ -98,7 +98,7 @@ const privacyPage = read('public/privacy.html');
 const deletionPage = read('public/delete-account.html');
 const deletionFunction = read('supabase/functions/delete-account/index.ts');
 const deletionMigration = read('supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql');
-if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local browser/device storage') || !privacyPage.includes('Supabase') || !privacyPage.includes('manual sharing') || !privacyPage.includes('does not sell') || !privacyPage.includes('local browser/device storage'))) errors.push('Public privacy policy must accurately disclose local storage and manual notification sharing.');
+if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local storage available to the Application') || !privacyPage.includes('Supabase') || !privacyPage.includes('pre-filled draft') || !privacyPage.includes('MedStock Alert does not sell personal information'))) errors.push('Public privacy policy must accurately disclose local storage, cloud hosting, user-directed sharing and the no-sale policy.');
 if (privacyPage && !privacyPage.includes('delete-account.html')) errors.push('Privacy policy must link to the external account deletion page.');
 if (appHtml && (!appHtml.includes('supabase-js@2.121.0') || appHtml.includes('supabase-js@2\\\'') || appHtml.includes('supabase-js@2\\\"'))) errors.push('Main app Supabase SDK URL must be exactly pinned.');
 if (deletionPage && !deletionPage.includes('supabase-js@2.121.0')) errors.push('External deletion page Supabase SDK URL must be exactly pinned.');
