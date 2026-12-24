@@ -580,9 +580,9 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     const email=authSession?.user?.email||'this email account';
     stopAccountSessionHeartbeat();
     if(deviceApprovalPollTimer)clearInterval(deviceApprovalPollTimer);deviceApprovalPollTimer=null;
-    deviceApprovalStatus='another_device_active';authSession=null;updateAuthButtons();
-    try{await supabaseClient?.auth?.signOut({scope:'local'})}catch{}
-    setCloudStatus('This email account is already active on another device.');
+    deviceApprovalStatus='session_replaced';
+    await clearRevokedCloudCache();
+    setCloudStatus('This device was signed out because another device was approved for this account.');
     showSingleSessionDialog(email);
     return false;
   }
@@ -591,7 +591,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     accountSessionHeartbeatBusy=true;
     try{
       const result=await callDeviceApproval('status');
-      if(result.status==='another_device_active')return await rejectSingleSession();
+      if(['another_device_active','session_replaced'].includes(result.status))return await rejectSingleSession();
       deviceApprovalStatus=result.status||deviceApprovalStatus;
       if(deviceApprovalStatus==='not_requested'){await ensureDeviceApproved();return false}
       return deviceApprovalStatus==='approved';
@@ -605,13 +605,14 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     if(!setupRequired)deviceApprovalPollTimer=setInterval(()=>pollDeviceApproval(false),15000);
   }
   async function requestDeviceApproval(){
-    try{const result=await callDeviceApproval('request');deviceApprovalStatus=result.status||'pending';showDeviceApprovalDialog('Approval email sent to '+(result.sent_to||authSession?.user?.email||'your registered email')+'. Check your inbox and approve this device.',false);}
+    try{const result=await callDeviceApproval('request');if(result.status==='session_replaced'){await rejectSingleSession();return;}deviceApprovalStatus=result.status||'pending';showDeviceApprovalDialog('Approval email sent to '+(result.sent_to||authSession?.user?.email||'your registered email')+'. Check your inbox and approve this device.',false);}
     catch(error){deviceApprovalStatus='setup_required';showDeviceApprovalDialog(error.message||'Could not send the approval email.',true);}
   }
   async function pollDeviceApproval(showErrors=true){
     if(!authSession?.user)return false;
     try{
       const result=await callDeviceApproval('status');deviceApprovalStatus=result.status||'unknown';
+      if(deviceApprovalStatus==='session_replaced'){await rejectSingleSession();return false;}
       if(deviceApprovalStatus==='another_device_active'){await requestDeviceApproval();return false;}
       if(deviceApprovalStatus==='approved'){
         if(deviceApprovalPollTimer)clearInterval(deviceApprovalPollTimer);deviceApprovalPollTimer=null;closeModal();await handleCloudAuthChange(authSession);return true;
@@ -631,6 +632,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     if(deviceApprovalCheckPromise)return deviceApprovalCheckPromise;
     deviceApprovalCheckPromise=(async()=>{
       const result=await callDeviceApproval('status');deviceApprovalStatus=result.status||'unknown';
+      if(deviceApprovalStatus==='session_replaced'){await rejectSingleSession();return false;}
       if(deviceApprovalStatus==='another_device_active'){await requestDeviceApproval();return false;}
       if(deviceApprovalStatus==='approved')return true;
       if(deviceApprovalStatus==='not_requested'||deviceApprovalStatus==='another_device_active'){await requestDeviceApproval();return false;}
