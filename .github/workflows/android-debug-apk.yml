@@ -39,7 +39,7 @@ jobs:
           java-version: "21"
 
       - name: Install project dependencies
-        run: npm install
+        run: npm ci
 
       - name: Generate and validate reproducible npm lockfile
         run: |
@@ -53,7 +53,7 @@ jobs:
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
-      - name: Upload npm lockfile for source-control adoption
+      - name: Archive validated npm lockfile
         uses: actions/upload-artifact@v4
         with:
           name: MedStock-Alert-dependency-lockfile
