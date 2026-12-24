@@ -340,7 +340,38 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     if(label)label.textContent=signed?'Google: '+(authSession.user.email||'account'):'Google account not connected';
   }
   function loadSupabaseSdk(){if(window.supabase?.createClient)return Promise.resolve();if(supabaseLoadPromise)return supabaseLoadPromise;supabaseLoadPromise=new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0';sc.onload=()=>window.supabase?.createClient?resolve():reject(new Error('Supabase library did not load'));sc.onerror=()=>reject(new Error('Could not load Supabase library. Check your internet connection.'));document.head.appendChild(sc)});return supabaseLoadPromise;}
-  async function getSupabaseClient(){const cfg=readAuthConfig();if(!cfg.url||!cfg.anonKey)throw new Error('First connect your Supabase project in Settings & backup.');if(supabaseClient)return supabaseClient;await loadSupabaseSdk();supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});supabaseClient.auth.onAuthStateChange((event,session)=>{if(session?.user&&!isGoogleAuthSession(session)){authSession=null;updateAuthButtons();supabaseClient.auth.signOut().catch(()=>{});setTimeout(()=>toast('Access denied. Sign in with Google to use MedStock cloud services.'),0);setTimeout(()=>handleCloudAuthChange(null),0);return}authSession=session;updateAuthButtons();setTimeout(()=>handleCloudAuthChange(session),0)});const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;authSession=data.session;if(authSession?.user&&!isGoogleAuthSession(authSession)){authSession=null;await supabaseClient.auth.signOut().catch(()=>{});toast('This account is not authorised. Continue with Google to access MedStock cloud services.')}updateAuthButtons();if(authSession?.user)setTimeout(()=>handleCloudAuthChange(authSession),0);return supabaseClient;}
+  async function clearRevokedCloudCache(){
+    try{await supabaseClient?.auth?.signOut({scope:'local'})}catch{}
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY);
+    localStorage.removeItem(CLOUD_LOCAL_EDIT_KEY);
+    cloudOrgId='';cloudOrgName='';cloudOrgRole='';cloudMemberships=[];cloudNotifications=[];
+    state=defaultState();authSession=null;updateHeader();updateAuthButtons();
+    if(page==='dashboard')render();else nav('dashboard');
+  }
+  async function verifyCloudAccountSession(){
+    if(!authSession?.user){
+      if(localStorage.getItem(CLOUD_ACTIVE_ORG_KEY))await clearRevokedCloudCache();
+      return;
+    }
+    try{
+      const {data,error}=await supabaseClient.auth.getUser(authSession.access_token);
+      if(error){
+        if([401,403].includes(Number(error.status))||['session_not_found','user_not_found'].includes(error.code)){
+          await clearRevokedCloudCache();
+          toast('This Google account is no longer active. Its local cloud inventory cache was removed.');
+        }else console.warn('MedStock account validation was unavailable; keeping the local cache while offline:',error.message);
+        return;
+      }
+      if(!data?.user||data.user.id!==authSession.user.id){
+        await clearRevokedCloudCache();
+        toast('The MedStock account changed. The previous account cache was removed.');
+      }
+    }catch(error){
+      console.warn('MedStock account validation was unavailable; keeping the local cache while offline:',error.message);
+    }
+  }
+  async function getSupabaseClient(){const cfg=readAuthConfig();if(!cfg.url||!cfg.anonKey)throw new Error('First connect your Supabase project in Settings & backup.');if(supabaseClient)return supabaseClient;await loadSupabaseSdk();supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});supabaseClient.auth.onAuthStateChange((event,session)=>{if(session?.user&&!isGoogleAuthSession(session)){authSession=null;updateAuthButtons();supabaseClient.auth.signOut().catch(()=>{});setTimeout(()=>toast('Access denied. Sign in with Google to use MedStock cloud services.'),0);setTimeout(()=>handleCloudAuthChange(null),0);return}authSession=session;updateAuthButtons();setTimeout(()=>handleCloudAuthChange(session),0)});const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;authSession=data.session;if(authSession?.user&&!isGoogleAuthSession(authSession)){authSession=null;await supabaseClient.auth.signOut().catch(()=>{});toast('This account is not authorised. Continue with Google to access MedStock cloud services.')}if(authSession?.user)await verifyCloudAccountSession();else if(localStorage.getItem(CLOUD_ACTIVE_ORG_KEY))await clearRevokedCloudCache();updateAuthButtons();if(authSession?.user)setTimeout(()=>handleCloudAuthChange(authSession),0);return supabaseClient;}
   async function initAuth(){try{if(readAuthConfig().url&&readAuthConfig().anonKey){await getSupabaseClient();await setupNativeDeepLinks()}else updateAuthButtons()}catch(e){updateAuthButtons();console.warn('Supabase auth is not ready:',e.message)}}
   function authModal(){
     const connected=!!(readAuthConfig().url&&readAuthConfig().anonKey);
