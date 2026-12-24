@@ -1,6 +1,6 @@
 # MedStock Alert
 
-**Version:** 3.10.4
+**Version:** 3.10.5
 
 MedStock Alert is a batch-wise pharmacy inventory and expiry-management app. It tracks products, batches, stock movements, low-stock levels, expiry reminders, discarded stock, equipment care, reports and backups.
 
@@ -42,14 +42,16 @@ A Play Store release requires a production-signed Android App Bundle (.aab), a p
 
 Capacitor 9 targets Android API 37. This is above the current Google Play target requirement of API 36 for new apps and updates from 31 August 2026. Keep Capacitor and Android SDK configuration aligned rather than manually lowering the target SDK.
 
-Do not commit a keystore, key password, service-role key, WhatsApp token, Mailjet secret, or other provider credentials. GitHub Actions secrets are the appropriate location for release signing credentials once the developer creates and securely backs up the upload key.
+Do not commit a keystore, key password, or Supabase service-role key. MedStock does not require email-provider or WhatsApp-provider API credentials. GitHub Actions secrets are the appropriate location for release signing credentials once the developer creates and securely backs up the upload key.
 
-## Cloud workspace and notifications
+## Notifications and manual message sharing
 
-Cloud email and WhatsApp delivery require verified provider credentials, approved templates, recipient consent and live delivery tests. A provider API acceptance response is not proof that a recipient received the message. The Supabase project is in EU West (Ireland); choose a different regional architecture before production if India-only data residency is required.
+Expiry alerts and device notifications are separate from message sharing. Email and WhatsApp actions open a pre-filled draft in the user's installed app; the user reviews and sends it. MedStock does not call email or WhatsApp provider APIs, store provider tokens, send scheduled messages, or confirm message delivery. See `MANUAL_MESSAGE_SHARING.txt` for the manual workflow.
+
+The Supabase project is in EU West (Ireland); choose a different regional architecture before production if India-only data residency is required.
 
 ## Security notes
 
 - Local inventory uses browser/device storage. The optional six-digit app PIN is a screen lock, not encryption of the inventory database or exported backups.
-- Never put Supabase service-role/secret keys, WhatsApp access tokens, Mailjet secrets or signing keystores in browser code or a public repository.
-- Do not enable notification sending until provider secrets, sender approvals, recipient addresses and WhatsApp opt-in have been checked with test recipients.
+- Never put Supabase service-role/secret keys or signing keystores in browser code or a public repository.
+- Manual message drafts are not sent by MedStock; review the recipient and content in your own email or messaging application before sending.
