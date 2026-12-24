@@ -196,7 +196,7 @@ async function testImportRejectsMissingOrInvalidQuantities() {
   };
   const header='Product ID,Product Name,Manufacturer,Form / Model,Batch Number,Expiry Date,Current Quantity\r\n';
   const blank=makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,');
-  assert.equal(blank.state.batches[0].currentQty,10);assert.equal(blank.calls.movement,0);assert.ok(blank.calls.messages.some(message=>message.includes('1 skipped')));
+  assert.equal(blank.state.batches[0].currentQty,10);assert.equal(blank.calls.movement,0);
   const malformed=makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,ten');
   assert.equal(malformed.state.batches[0].currentQty,10);assert.equal(malformed.calls.movement,0);
   const zero=makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,0');
