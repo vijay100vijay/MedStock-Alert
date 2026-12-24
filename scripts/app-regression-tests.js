@@ -208,9 +208,9 @@ async function testCsvParser() {
 async function testImportRejectsMissingOrInvalidQuantities() {
   const importSource=extractFunction("function importLiveStock(e){","\n  function excelDate"),parserSource=extractFunction("function parseCsvRows(text){","\n  function parseImportNumber");
   const parseCsvRows=new Function(parserSource+'; return parseCsvRows;')(),numberSource=extractFunction("function parseImportNumber(value){","\n  function importLiveStock(e)"),parseImportNumber=new Function(numberSource+'; return parseImportNumber;')(),excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function "),excelDate=new Function('iso','window',excelSource+'; return excelDate;')(iso,{XLSX:null});
-  const makeRun=(csv,canEdit=true)=>{
+  const makeRun=(csv,canEdit=true,initialState=null)=>{
     const product={id:'p1',name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet',barcode:''},batch={id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:'',currentQty:10,openingQty:10,status:'active'};
-    const state={settings:{userName:'Tester'},products:[product],batches:[batch],movements:[]},calls={movement:0,saved:0,messages:[]};
+    const state=initialState||{settings:{userName:'Tester'},products:[product],batches:[batch],movements:[]},calls={movement:0,saved:0,messages:[]};
     class Reader{readAsText(){this.result=csv;this.onload()}}
     const movement=(target,type,quantity)=>{calls.movement++;target.currentQty+=type==='adjustment-in'?quantity:-quantity;return true};
     const run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','canEditOrganisationInventory','isReusableEquipmentCategory',importSource+'; return importLiveStock;')(
@@ -238,6 +238,9 @@ async function testImportRejectsMissingOrInvalidQuantities() {
   assert.equal(importedEquipment.state.batches[1].serialNumber,'BP-SN-002');
   assert.equal(importedEquipment.state.batches[1].batchNumber,'BP-SN-002');
   assert.equal(importedEquipment.state.batches[1].expiryDate,'','Equipment without a product expiry must import without a fabricated date.');
+  const existingEquipmentState={settings:{userName:'Tester'},products:[{id:'eq-existing',name:'Digital BP monitor',manufacturer:'Vital Instruments',form:'Automatic BP monitor',category:'Medical equipment',barcode:''}],batches:[{id:'eq-existing-batch',productId:'eq-existing',batchNumber:'BP-SN-009',serialNumber:'BP-SN-009',expiryDate:'',mfgDate:'',currentQty:1,openingQty:1,status:'active'}],movements:[]};
+  const zeroEquipment=makeRun(equipmentHeader+'Digital BP monitor,Vital Instruments,Automatic BP monitor,,BP-SN-009,Medical equipment,,0',true,existingEquipmentState);
+  assert.equal(zeroEquipment.state.batches[0].currentQty,0,'Import must support an existing equipment asset becoming unavailable/retired.');
 }
 
 
@@ -247,13 +250,22 @@ async function testExpiredDispatchAndBatchArchive() {
   const isExpiryQuarantineWarehouse=new Function(quarantineSource+'; return isExpiryQuarantineWarehouse;')();
   const dispatchSource=extractFunction("function submitStockAction(e){","\n  function deleteBatch(id)");
   class FakeFormData { constructor(form){this.values=form.values} get(key){return this.values[key]??''} }
+  const restrictedBatch={id:'role-locked',productId:'p1',batchNumber:'ROLE-LOT',currentQty:10,unit:'strips',expiryDate:'2027-12-31',status:'active'};
+  const restrictedState={batches:[restrictedBatch],movements:[],discarded:[]},restrictedMessages=[],restrictedCounts={movement:0,saved:0};
+  const restrictedDispatch=new Function('FormData','state','remainingDays','toast','movement','save','closeModal','render','productOf','confirm','uid','currentOperator','authSession','isExpiryQuarantineWarehouse','canEditOrganisationInventory',dispatchSource+'; return submitStockAction;')(
+    FakeFormData,restrictedState,()=>10,message=>restrictedMessages.push(message),()=>{restrictedCounts.movement++},()=>{restrictedCounts.saved++;return true},()=>{},()=>{},()=>({name:'Paracetamol'}),()=>true,()=> 'new-id',()=> 'Tester',null,isExpiryQuarantineWarehouse,()=>false
+  );
+  restrictedDispatch({preventDefault(){},target:{dataset:{id:restrictedBatch.id},values:{type:'dispatched',quantity:'2',reason:'',reasonOther:'',warehouse:'',reference:''}}});
+  assert.equal(restrictedBatch.currentQty,10,'A read-only staff member must not dispatch stock.');
+  assert.equal(restrictedCounts.movement,0,'Blocked staff dispatch must not record a movement.');
+  assert.equal(restrictedCounts.saved,0,'Blocked staff dispatch must not save inventory.');
   for(const blockedType of ['received','returned','dispatched','issued']){
     const batch={id:'expired-'+blockedType,productId:'p1',batchNumber:'EXP-LOT',currentQty:10,unit:'strips',expiryDate:'2026-01-01',status:'active'};
     const state={batches:[batch],movements:[],discarded:[]},messages=[],counts={movement:0,saved:0};
-    const dispatch=new Function('FormData','state','remainingDays','toast','movement','save','closeModal','render','productOf','confirm','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',
+    const dispatch=new Function('FormData','state','remainingDays','toast','movement','save','closeModal','render','productOf','confirm','uid','currentOperator','authSession','isExpiryQuarantineWarehouse','canEditOrganisationInventory',
       dispatchSource+'; return submitStockAction;')(
         FakeFormData,state,()=>-1,message=>messages.push(message),()=>{counts.movement++},()=>{counts.saved++;return true},
-        ()=>{},()=>{},()=>({name:'Paracetamol'}),()=>true,()=> 'new-id',()=> 'Tester',null,isExpiryQuarantineWarehouse
+        ()=>{},()=>{},()=>({name:'Paracetamol'}),()=>true,()=> 'new-id',()=> 'Tester',null,isExpiryQuarantineWarehouse,()=>true
       );
     dispatch({preventDefault(){},target:{dataset:{id:batch.id},values:{type:blockedType,quantity:'2',reason:'',reasonOther:'',warehouse:'',reference:''}}});
     assert.equal(batch.currentQty,10,'Expired stock quantity must not change after blocked '+blockedType);
@@ -291,14 +303,21 @@ async function testExpiredDispatchAndBatchArchive() {
 
   const archiveSource=extractFunction("function deleteBatch(id){","\n  function saveSettings(e)");
   const archiveState={batches:[{id:'archive-1',productId:'p1',batchNumber:'EMPTY-LOT',currentQty:0,status:'active'}]},archiveMessages=[];
-  const archive=new Function('state','productOf','toast','confirm','save','closeModal','render',
+  const archive=new Function('state','productOf','toast','confirm','save','closeModal','render','canEditOrganisationInventory',
     archiveSource+'; return deleteBatch;')(
-      archiveState,()=>({name:'Paracetamol'}),message=>archiveMessages.push(message),()=>true,()=>true,()=>{},()=>{}
+      archiveState,()=>({name:'Paracetamol'}),message=>archiveMessages.push(message),()=>true,()=>true,()=>{},()=>{},()=>true
     );
   archive('archive-1');
   assert.equal(archiveState.batches.length,1,'Archiving must preserve the batch record for stock history');
   assert.equal(archiveState.batches[0].status,'inactive','Archived batches must be excluded from live inventory');
   assert.ok(archiveMessages.some(message=>message.includes('historical links have been preserved')));
+  const lockedArchiveState={batches:[{id:'locked-archive',productId:'p1',batchNumber:'LOCKED-LOT',currentQty:0,status:'active'}]},lockedArchiveMessages=[],lockedArchiveSaves={count:0};
+  const lockedArchive=new Function('state','productOf','toast','confirm','save','closeModal','render','canEditOrganisationInventory',archiveSource+'; return deleteBatch;')(
+    lockedArchiveState,()=>({name:'Paracetamol'}),message=>lockedArchiveMessages.push(message),()=>true,()=>{lockedArchiveSaves.count++;return true},()=>{},()=>{},()=>false
+  );
+  lockedArchive('locked-archive');
+  assert.equal(lockedArchiveState.batches[0].status,'active','Read-only staff must not archive a batch.');
+  assert.equal(lockedArchiveSaves.count,0,'A blocked archive must not save changes.');
 }
 
 async function testSafetyGuards() {
@@ -356,7 +375,9 @@ async function testBackupAndOperationalGuards() {
   const equipmentBackup={products:[{id:'eq1',name:'Digital BP monitor',category:'Medical equipment'}],batches:[{id:'eq-b1',productId:'eq1',batchNumber:'BP-SN-001',serialNumber:'BP-SN-001',expiryDate:'',mfgDate:'',currentQty:1,openingQty:1,warrantyExpiry:'2028-12-31',calibrationDue:'2027-02-01',maintenanceDue:'2027-03-01'}]};
   assert.equal(validate(equipmentBackup).batches[0].serialNumber,'BP-SN-001','Backups must restore non-expiring serialised equipment and its care dates.');
   assert.throws(()=>validate({products:[{id:'eq2',name:'Pulse oximeter',category:'Medical equipment'}],batches:[{id:'eq-b2',productId:'eq2',batchNumber:'POX-01',expiryDate:'',currentQty:1}]}),/serial number and quantity of one/,'Non-expiring equipment without a serial number must be rejected.');
-  assert.throws(()=>validate({products:[{id:'med1',name:'Paracetamol',category:'Medicine'}],batches:[{id:'med-b1',productId:'med1',batchNumber:'MED-01',expiryDate:'',currentQty:10}]}),/serial number and quantity of one/,'Medicines must never bypass mandatory expiry validation.');
+  const retiredEquipmentBackup={products:[{id:'eq3',name:'Retired BP monitor',category:'Medical equipment'}],batches:[{id:'eq-b3',productId:'eq3',batchNumber:'BP-SN-003',serialNumber:'BP-SN-003',expiryDate:'',currentQty:0,openingQty:1,status:'inactive'}]};
+  assert.equal(validate(retiredEquipmentBackup).batches[0].currentQty,0,'A retired or unavailable serialised asset with zero quantity must remain restorable.');
+  assert.throws(()=>validate({products:[{id:'med1',name:'Paracetamol',category:'Medicine'}],batches:[{id:'med-b1',productId:'med1',batchNumber:'MED-01',expiryDate:'',currentQty:10}]}),/only valid for reusable equipment/,'Medicines must never bypass mandatory expiry validation.');
   const unsafeNested=JSON.parse('{"products":[{"id":"p1","name":"Paracetamol","extra":{"__proto__":{"admin":true}}}],"batches":[]}');
   assert.throws(()=>validate(unsafeNested),/Unsafe backup property/);
   assert.throws(()=>validate(JSON.parse('{"products":[],"batches":[],"__proto__":{"admin":true}}')),/Unsupported backup section/);
