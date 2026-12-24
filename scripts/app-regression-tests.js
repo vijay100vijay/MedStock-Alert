@@ -185,6 +185,7 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes('expiryMonthYear'));
   assert.ok(html.includes('function lockApplication'));
   assert.ok(html.includes('function scanBarcodeForAddStock'));
+  assert.ok(html.includes('directory:fs.Directory.Documents'),'Android exports must use persistent Documents storage, not temporary cache.');
   assert.ok(html.includes('if(!window.XLSX){toast(\'Excel tools are unavailable offline. Saving the inventory as CSV instead.\')'));
   assert.ok(html.includes('localBusinessISO(d.date)'),'Discard-date filtering must use India local date, not UTC date');
   assert.ok(html.includes('1 day')&&html.includes("'day':'days'"));
