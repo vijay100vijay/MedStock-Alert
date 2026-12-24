@@ -126,6 +126,7 @@ if (appHtml.includes('github.com/vijay100vijay/MedStock-Alert/releases/download'
 if (!appHtml.includes('src="media/medstock-app-tour.mp4"') || !appHtml.includes('poster="media/medstock-app-tour-poster.png"')) {
   errors.push('The offline MP4 player and its poster must use bundled local media.');
 }
+if (!appHtml.includes('callback.searchParams') || !appHtml.includes('exchangeCodeForSession(code)')) errors.push('Native Google OAuth must extract and exchange the PKCE code from the deep link.');
 if (!appHtml.includes('com.medstock.alert://login-callback')) {
   errors.push('Native Google OAuth callback must be configured in the app.');
 }
