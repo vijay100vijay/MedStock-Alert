@@ -160,7 +160,7 @@ async function testRemovedProviderApis() {
   assert.ok(!fs.existsSync(path.join(root,'WHATSAPP_API_SETUP.txt')));
   assert.ok(fs.existsSync(path.join(root,'MANUAL_MESSAGE_SHARING.txt')));
   const guide=fs.readFileSync(path.join(root,'MANUAL_MESSAGE_SHARING.txt'),'utf8');
-  assert.ok(guide.includes('draft')&&guide.includes('does not confirm'));
+  assert.ok(guide.includes('draft')&&guide.includes('cannot confirm'));
 }
 
 (async()=>{
