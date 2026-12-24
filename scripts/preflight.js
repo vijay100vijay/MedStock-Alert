@@ -95,7 +95,7 @@ if (!appHtml.includes("client.auth.signInWithOAuth({provider:'google'")) {
 }
 if (!appHtml.includes('function lockApplication') || !appHtml.includes('appLockOverlay')) errors.push('The local app PIN lock is missing.');
 if (!appHtml.includes('function showNotificationOnboarding') || !appHtml.includes('notificationPermissionBanner') || !appHtml.includes('allow-notifications-onboarding')) errors.push('First-launch notification permission onboarding and its persistent allow banner are required.');
-if (!appHtml.includes('position:fixed;top:60px;left:max(calc((100vw - 1600px)/2),0px)') || !appHtml.includes('position:fixed;left:0;right:0;top:56px')) errors.push('Desktop and mobile navigation must remain fixed while the user scrolls.');
+if (!appHtml.includes('position:fixed;top:60px;left:max(0px,calc(50vw - 800px))') || !appHtml.includes('position:fixed;left:0;right:0;top:56px')) errors.push('Desktop and mobile navigation must remain fixed while the user scrolls.');
 if (!appHtml.includes('scheduleNotificationSetupConfirmation') || !appHtml.includes('NOTIFICATION_TEST_ID')) errors.push('A visible notification setup confirmation must be scheduled after permission is granted.');
 if (!appHtml.includes('MEDSTOCK_NOTIFICATION_CHANNEL_ID') || !appHtml.includes('importance:5') || !appHtml.includes('visibility:1') || !appHtml.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID')) errors.push('Android reminders must use a high-importance, lock-screen-visible notification channel.');
 if (!appHtml.includes('through Mailjet') || !appHtml.includes('MAILJET_SECRET_KEY')) errors.push('Cloud email instructions must match the deployed Mailjet scheduler.');
