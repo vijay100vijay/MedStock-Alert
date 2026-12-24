@@ -29,5 +29,7 @@ assert.ok(activation.includes('lease_expires_at = v_now + interval \'5 minutes\'
 assert.ok(edge.includes('claim_medstock_active_session')&&edge.includes('release_medstock_active_session'),'The server must claim and release sessions.');
 assert.ok(edge.includes('activate_medstock_device_session')&&edge.includes('releaseActiveSession(admin, request.user_id, request.session_id)'),'Approval must switch devices atomically and denial must release its claim.');
 assert.ok(edge.includes('another_device_active'),'The server must report a second active session.');
+assert.ok(edge.includes('status: "session_replaced"'),'The server must identify a formerly trusted device after another device is approved.');
+assert.ok(html.includes("deviceApprovalStatus==='session_replaced'")&&html.includes('await clearRevokedCloudCache()'),'A replaced session must clear the old device inventory cache and app lock instead of requesting another approval automatically.');
 assert.ok(edge.includes('providers.some((item: unknown) => !["google", "email"].includes(String(item)))'),'Server auth must allow linked Google/email credentials only.');
 process.stdout.write('PASS  Google password setup, password recovery and single-active-session regression checks.\\n');
