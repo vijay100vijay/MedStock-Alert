@@ -19,7 +19,7 @@ FONT_REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 WIDTH, HEIGHT = 1280, 720
 FPS = 24
-SCENE_SECONDS = 11
+SCENE_SECONDS = 15
 
 CHAPTERS = [
     ("Dashboard overview", "See products, live batches, expiry risk and urgent actions in one daily view.",
@@ -36,8 +36,8 @@ CHAPTERS = [
      "Use reports to review inventory and stock movements. Export your data regularly. CSV is available offline; Excel requires the spreadsheet library."),
     ("Device reminders and backups", "Enable Android notifications and export a recoverable backup.",
      "Enable device notifications in Settings. Android reminders are scheduled locally. Save regular JSON backups and export batch-level CSV files to a safe location."),
-    ("Google-only cloud access", "Use Google sign-in for your organisation workspace.",
-     "MedStock supports Google-only account access for cloud inventory. Organisation membership and staff roles control who may view or update shared stock.")
+    ("Secure sign-in and organisation setup", "Use Google or email login and approve new devices.",
+     "MedStock supports Google sign-in and verified email and password accounts. For a new sign-in session, check your email and choose Approve or Deny before organisation inventory opens. On first use, enter your organisation name, your name, contact number and organisation type. Approved team members share the organisation inventory according to their role.")
 ]
 
 def run(command):
@@ -176,7 +176,7 @@ def main():
                 overlay_chapter(screen_path, index, chapter[0], chapter[1])
                 audio_path = TMP / f"voice_{index:02d}.wav"
                 clip_path = TMP / f"clip_{index:02d}.mp4"
-                run(["espeak", "-v", "en-us+f3", "-s", "185", "-p", "48", "-a", "170", "-w", str(audio_path), chapter[2]])
+                run(["espeak", "-v", "en-us+f3", "-s", "145", "-p", "46", "-a", "170", "-w", str(audio_path), chapter[2]])
                 run([
                     "ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", str(FPS), "-i", str(screen_path),
                     "-i", str(audio_path), "-t", str(SCENE_SECONDS),
