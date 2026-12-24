@@ -783,10 +783,11 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
           if(product&&(String(product.name||'').toLowerCase()!==productName.toLowerCase()||String(product.manufacturer||'').toLowerCase()!==manufacturer.toLowerCase()||String(product.form||'').toLowerCase()!==form.toLowerCase())){skipRow(rowNumber,'Product ID does not match the supplied name, manufacturer or strength/form.');continue}
           if(!product&&productName!=='Unnamed item')product=state.products.find(p=>String(p.name||'').toLowerCase()===productName.toLowerCase()&&String(p.manufacturer||'').toLowerCase()===manufacturer.toLowerCase()&&String(p.form||'').toLowerCase()===form.toLowerCase());
           if(barcode&&state.products.some(p=>String(p.barcode||'').trim()===barcode&&p.id!==product?.id)){skipRow(rowNumber,'Barcode is already assigned to a different product.');continue}
+          let isNewProduct=false;
           if(!product){
             const requestedId=sourceProductId&&!state.products.some(p=>p.id===sourceProductId)?sourceProductId:uid();
             product={id:requestedId,name:productName,category:String(val(raw,'Category','category')||'Other'),manufacturer,brand:String(val(raw,'Brand','brand')||''),generic:String(val(raw,'Generic Name','generic')||''),form,barcode,createdAt:new Date().toISOString()};
-            state.products.push(product);
+            isNewProduct=true;
           }else{
             product.name=productName||product.name;
             if(val(raw,'Category','category'))product.category=String(val(raw,'Category','category'));
@@ -809,6 +810,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
           const batchStatus=String(val(raw,'Batch Status','status')||'active').trim().toLowerCase();
           const quantityIssues=[];if(desiredQty===null)quantityIssues.push('Current quantity is missing or invalid.');if(openingRaw!==''&&openingQty===null)quantityIssues.push('Opening quantity is invalid.');if(purchasePrice===null)quantityIssues.push('Purchase price is invalid.');if(minStock===null)quantityIssues.push('Minimum stock is invalid.');if(!['active','inactive'].includes(batchStatus))quantityIssues.push('Batch status must be active or inactive.');if(quantityIssues.length){skipRow(rowNumber,quantityIssues.join(' '));continue}
           if(batch&&desiredQty>num(batch.currentQty)&&daysBetween(dateObj(todayISO()),dateObj(expiry))<=0){skipRow(rowNumber,'Cannot increase available quantity for expired stock or stock expiring today.');continue}
+          if(isNewProduct)state.products.push(product);
           const prefs={
             '1d':bool(val(raw,'Reminder 1 Day','reminder1d'),true),
             '7d':bool(val(raw,'Reminder 7 Days','reminder7d'),true),
