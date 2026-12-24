@@ -81,10 +81,10 @@ function main() {
   fs.mkdirSync(xmlDir, { recursive: true });
   let filePaths = fs.existsSync(filePathsPath)
     ? fs.readFileSync(filePathsPath, 'utf8')
-    : '<?xml version="1.0" encoding="utf-8"?>\\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\\n</paths>\\n';
+    : '<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\n</paths>\n';
   if (!filePaths.includes('name="medstock_exports"')) {
     if (!filePaths.includes('</paths>')) throw new Error('Capacitor Share file_paths.xml is missing its paths root element.');
-    filePaths = filePaths.replace('</paths>', '    <files-path name="medstock_exports" path="MedStockExports/" />\\n</paths>');
+    filePaths = filePaths.replace('</paths>', '    <files-path name="medstock_exports" path="MedStockExports/" />\n</paths>');
   }
   fs.writeFileSync(filePathsPath, filePaths, 'utf8');
 
