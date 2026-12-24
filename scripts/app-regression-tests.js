@@ -362,7 +362,7 @@ async function testBackupAndOperationalGuards() {
   assert.throws(()=>validate({products:[{id:'p1',name:'Paracetamol',notes:'data:text/html;base64,PHNjcmlwdD4='}],batches:[]}),/HTML or executable content/);
   assert.ok(html.includes('EXPIRED STOCK / EXPIRES TODAY:')&&html.includes('this stock movement is blocked'));
   assert.ok(html.includes('const barcodeOwner=barcode&&state.products.find'));
-  assert.ok(html.includes("if(!name||!manufacturer||!form||!batchNo)"));
+  assert.ok(html.includes("if(!name||!manufacturer||!form||(!reusableEquipment&&!batchNo)||(reusableEquipment&&!serialNumber))"),"Reusable equipment is validated by serial number; expirable stock is validated by batch number.");
   assert.ok(html.includes("b.status='inactive'"));
   assert.ok(html.includes('This batch still has '));
   assert.ok(html.includes("const badKeys=new Set(['__proto__','prototype','constructor'])"));
@@ -376,7 +376,7 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes("if(barcode)product.barcode=barcode"),'Live-stock import must update the existing product barcode.');
   assert.ok(html.includes("if(barcode&&state.products.some(p=>String(p.barcode||'').trim()===barcode&&p.id!==product?.id))"),'Live-stock import must reject duplicate product barcodes.');
   assert.ok(html.includes("form,barcode,createdAt:new Date().toISOString()"),'New stock-imported products must retain their barcode.');
-  assert.ok(html.includes('Medicine name, manufacturer, strength / dosage form, batch / lot number and quantity are required.'));
+  assert.ok(html.includes('Equipment name, manufacturer, form/model and serial number are required.')&&html.includes('Product name, manufacturer, strength/form and batch/lot number are required.'),'Validation messages must distinguish reusable equipment from expirable stock.');
   assert.ok(!html.includes('Expiry date is the only required field'));
   assert.ok(html.includes("directory:fs.Directory.Data")&&html.includes("path:'MedStockExports/'+name"),'Android exports must use persistent app-private storage, not a public or temporary directory.');
   assert.ok(!html.includes('Excel tools are unavailable offline. Saving the inventory as CSV instead.'),'Offline Excel exports must create real XLSX workbooks, not fall back to CSV.');
