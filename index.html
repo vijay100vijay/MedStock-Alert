@@ -458,7 +458,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       if(error){
         if([401,403].includes(Number(error.status))||['session_not_found','user_not_found'].includes(error.code)){
           await clearRevokedCloudCache();
-          toast('This Google account is no longer active. Its local cloud inventory cache was removed.');
+          toast('This MedStock account is no longer active. Its local cloud inventory cache was removed.');
         }else console.warn('MedStock account validation was unavailable; keeping the local cache while offline:',error.message);
         return;
       }
@@ -536,7 +536,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       if(data?.user&&authSession)authSession={...authSession,user:data.user};
       updateAuthButtons();form.reset();
       if(status)status.textContent='Password saved. You can now sign in using this email and password, or continue using Google.';
-      toast('Email/password sign-in is now available for this Google account.');
+      toast('Email/password sign-in is now available for this MedStock account.');
     }catch(error){if(status)status.textContent=error.message||'The account password could not be updated.'}
     finally{if(button){button.disabled=false;button.textContent='Set / change email password'}}
   }
@@ -561,13 +561,13 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     if(error){if(isRecovery)passwordRecoveryPending=false;throw error;}
     try{await window.MedStockBrowser?.close?.()}catch{}
     if(isRecovery){passwordRecoveryPending=true;setTimeout(showPasswordRecoveryModal,0);toast('Password reset verified. Choose your new account password.');}
-    else toast('Google sign-in completed. Loading your organisation workspace.');
+    else toast('Account verification or sign-in completed. Loading your organisation workspace.');
     return true;
   }
   async function setupNativeDeepLinks(){
     const cap=window.Capacitor,app=window.MedStockApp;if(!cap||typeof cap.getPlatform!=='function'||cap.getPlatform()!=='android'||!app||nativeDeepLinkInitialized)return;
     nativeDeepLinkInitialized=true;
-    await app.addListener('appUrlOpen',async event=>{try{await handleNativeAuthCallback(event?.url||'')}catch(error){toast('Google sign-in could not return to MedStock: '+(error.message||'callback failed'))}});
+    await app.addListener('appUrlOpen',async event=>{try{await handleNativeAuthCallback(event?.url||'')}catch(error){toast('The sign-in or recovery link could not return to MedStock: '+(error.message||'callback failed'))}});
     try{const launch=await app.getLaunchUrl();if(launch?.url)await handleNativeAuthCallback(launch.url)}catch(error){console.warn('Native launch URL was not an OAuth callback:',error.message)}
   }
   let deviceApprovalStatus='unknown',deviceApprovalPollTimer=null,orgSetupUiOpen=false,deviceApprovalCheckPromise=null,accountSessionHeartbeatTimer=null,accountSessionHeartbeatBusy=false;
@@ -667,7 +667,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     if(hasLocal&&confirm('Download a JSON backup of the inventory currently saved on this device before deleting your account?')){
       try{const backupCreated=await backup();if(!backupCreated){toast('Backup could not be created. Account deletion was stopped so your inventory is not lost.');return}}catch(error){toast('Backup could not be created: '+(error.message||'unknown error'));return}
     }
-    const phrase=prompt('PERMANENT ACCOUNT DELETION\\nThis removes your MedStock Google account and its cloud membership. If you are the only organisation owner, that organisation and its shared inventory will also be deleted.\\n\\nType DELETE ACCOUNT to continue:');
+    const phrase=prompt('PERMANENT ACCOUNT DELETION\\nThis removes your MedStock account and its cloud membership. If you are the only organisation owner, that organisation and its shared inventory will also be deleted.\\n\\nType DELETE ACCOUNT to continue:');
     if(phrase!=='DELETE ACCOUNT'){toast('Account deletion cancelled.');return}
     const button=document.querySelector('[data-action="delete-account"]');
     if(button){button.disabled=true;button.textContent='Deleting account…'}
