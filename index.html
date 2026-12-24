@@ -782,6 +782,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
           let product=sourceProductId?state.products.find(p=>p.id===sourceProductId):null;
           if(product&&(String(product.name||'').toLowerCase()!==productName.toLowerCase()||String(product.manufacturer||'').toLowerCase()!==manufacturer.toLowerCase()||String(product.form||'').toLowerCase()!==form.toLowerCase())){skipRow(rowNumber,'Product ID does not match the supplied name, manufacturer or strength/form.');continue}
           if(!product&&productName!=='Unnamed item')product=state.products.find(p=>String(p.name||'').toLowerCase()===productName.toLowerCase()&&String(p.manufacturer||'').toLowerCase()===manufacturer.toLowerCase()&&String(p.form||'').toLowerCase()===form.toLowerCase());
+          if(product)product={...product};
           if(barcode&&state.products.some(p=>String(p.barcode||'').trim()===barcode&&p.id!==product?.id)){skipRow(rowNumber,'Barcode is already assigned to a different product.');continue}
           let isNewProduct=false;
           if(!product){
@@ -810,7 +811,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
           const batchStatus=String(val(raw,'Batch Status','status')||'active').trim().toLowerCase();
           const quantityIssues=[];if(desiredQty===null)quantityIssues.push('Current quantity is missing or invalid.');if(openingRaw!==''&&openingQty===null)quantityIssues.push('Opening quantity is invalid.');if(purchasePrice===null)quantityIssues.push('Purchase price is invalid.');if(minStock===null)quantityIssues.push('Minimum stock is invalid.');if(!['active','inactive'].includes(batchStatus))quantityIssues.push('Batch status must be active or inactive.');if(quantityIssues.length){skipRow(rowNumber,quantityIssues.join(' '));continue}
           if(batch&&desiredQty>num(batch.currentQty)&&daysBetween(dateObj(todayISO()),dateObj(expiry))<=0){skipRow(rowNumber,'Cannot increase available quantity for expired stock or stock expiring today.');continue}
-          if(isNewProduct)state.products.push(product);
+          if(isNewProduct)state.products.push(product);else{const storedProduct=state.products.find(item=>item.id===product.id);if(storedProduct)Object.assign(storedProduct,product)}
           const prefs={
             '1d':bool(val(raw,'Reminder 1 Day','reminder1d'),true),
             '7d':bool(val(raw,'Reminder 7 Days','reminder7d'),true),
