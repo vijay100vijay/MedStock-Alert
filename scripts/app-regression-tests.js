@@ -270,7 +270,7 @@ async function testNativeGoogleAuthCallback() {
 
 
 async function testNotificationChannelConfig() {
-  const source=extractFunction("async function ensureMedStockNotificationChannel(plugin){","\\n  async function scheduleNativeExpiryNotifications");
+  const source=extractFunction("async function ensureMedStockNotificationChannel(plugin){","\n  async function scheduleNativeExpiryNotifications");
   const created=[];
   const ensure=new Function('window','console','MEDSTOCK_NOTIFICATION_CHANNEL_ID',
     source+'; return ensureMedStockNotificationChannel;')(
