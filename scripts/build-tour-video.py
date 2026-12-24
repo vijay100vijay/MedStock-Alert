@@ -116,7 +116,7 @@ def main():
             if not privacy_match:
                 raise RuntimeError("The app privacy policy version could not be read for the isolated tour preview.")
             page.add_init_script(f"localStorage.setItem('medstock-privacy-accepted-version', '{privacy_match.group(1)}');")
-            page.add_init_script("localStorage.setItem('medstock-auth-public-config-v1', JSON.stringify({url:'https://xvsagsfuejuzfkkysdgv.supabase.co',anonKey:'sb_publishable_tour_preview'}));")
+            page.add_init_script("window.__MEDSTOCK_TOUR_PREVIEW__ = true;")
             page.goto(url, wait_until="domcontentloaded", timeout=60000)
             page.locator(".main").wait_for(state="visible", timeout=30000)
             page.locator(".main h1").wait_for(state="visible", timeout=30000)
