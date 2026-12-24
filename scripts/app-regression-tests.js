@@ -261,6 +261,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications require an explicit user permission action');
   assert.ok(html.includes('isExactNotification:true')&&html.includes('allowWhileIdle:true'),'Android reminders must request exact and Doze-aware scheduling.');
   assert.ok(html.includes('changeExactNotificationSetting')&&html.includes('checkExactNotificationSetting'),'The enable-reminders action must check and request exact-alarm access.');
+  assert.ok(html.includes('Unrestricted')&&html.includes('battery saver'),'The app must explain Android battery optimization limits for reminder delivery.');
   assert.ok(html.includes('.topbar{min-height:60px;height:60px'));
   assert.ok(html.includes('position:sticky;top:60px;height:calc(100vh - 60px)'));
   assert.ok(html.includes('.alert-row{display:flex'));
