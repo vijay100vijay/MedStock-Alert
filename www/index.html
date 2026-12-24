@@ -597,7 +597,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       }
       const el=$('#deviceApprovalMessage');
       if(el&&deviceApprovalStatus==='pending')el.textContent='Your approval is still pending. Check your email and select Approve or Deny.';
-      if(deviceApprovalStatus==='not_requested')await requestDeviceApproval();
+      if(deviceApprovalStatus==='not_requested'||deviceApprovalStatus==='another_device_active')await requestDeviceApproval();
       return false;
     }catch(error){if(showErrors){const el=$('#deviceApprovalMessage');if(el)el.textContent=error.message||'Could not check the approval status.'}return false;}
   }
@@ -608,7 +608,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       const result=await callDeviceApproval('status');deviceApprovalStatus=result.status||'unknown';
       if(deviceApprovalStatus==='another_device_active'){await rejectSingleSession();return false;}
       if(deviceApprovalStatus==='approved')return true;
-      if(deviceApprovalStatus==='not_requested'){await requestDeviceApproval();return false;}
+      if(deviceApprovalStatus==='not_requested'||deviceApprovalStatus==='another_device_active'){await requestDeviceApproval();return false;}
       if(deviceApprovalStatus==='denied'){showDeviceApprovalDialog('This sign-in was denied. Sign out and start a new sign-in only if you are authorised.',true);return false;}
       showDeviceApprovalDialog('Approval is pending. Open the security email and approve this device.',false);return false;
     })();
