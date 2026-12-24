@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Record an actual MedStock Alert walkthrough in Chromium and assemble a narrated MP4."""
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -36,8 +37,8 @@ CHAPTERS = [
      "Use reports to review inventory and stock movements. Export your data regularly. CSV is available offline; Excel requires the spreadsheet library."),
     ("Device reminders and backups", "Enable Android notifications and export a recoverable backup.",
      "Enable device notifications in Settings. Android reminders are scheduled locally. Save regular JSON backups and export batch-level CSV files to a safe location."),
-    ("Secure sign-in and organisation setup", "Use Google or email login and approve new devices.",
-     "MedStock supports Google sign-in and verified email and password accounts. For a new sign-in session, check your email and choose Approve or Deny before organisation inventory opens. On first use, enter your organisation name, your name, contact number and organisation type. Approved team members share the organisation inventory according to their role.")
+    ("Secure sign-in and organisation setup", "Verify new sign-ins with an authenticator and protect this device with a nine-digit PIN.",
+     "Sign in with Google or with the verified email and password for the same MedStock account. If that account has a linked Google identity, complete the six-digit authenticator check when signing in on a new device. MedStock does not send new-device approval emails or SMS. On first use, create your nine-digit app PIN. Ordinary app openings use this local PIN while the saved account session remains valid. Enter your organisation name, your name, contact number and organisation type, then invite authorised team members and assign their roles.")
 ]
 
 def run(command):
@@ -108,6 +109,13 @@ def main():
             context = browser.new_context(viewport={"width": 1365, "height": 768}, device_scale_factor=1, service_workers="block")
             page = context.new_page()
             page.on("pageerror", lambda error: page_errors.append(str(error)))
+            # The real app must require policy acceptance. The tour runs in an isolated automated browser,
+            # so it pre-acknowledges the exact policy version only to let the capture reach app screens.
+            app_html = (ROOT / "index.html").read_text(encoding="utf-8")
+            privacy_match = re.search(r"MEDSTOCK_PRIVACY_POLICY_VERSION='([^']+)'", app_html)
+            if not privacy_match:
+                raise RuntimeError("The app privacy policy version could not be read for the isolated tour preview.")
+            page.add_init_script(f"localStorage.setItem('medstock-privacy-accepted-version', '{privacy_match.group(1)}');")
             page.add_init_script("localStorage.setItem('medstock-auth-public-config-v1', JSON.stringify({url:'https://xvsagsfuejuzfkkysdgv.supabase.co',anonKey:'sb_publishable_tour_preview'}));")
             page.goto(url, wait_until="domcontentloaded", timeout=60000)
             page.locator(".main").wait_for(state="visible", timeout=30000)
@@ -160,7 +168,7 @@ def main():
                 page.screenshot(path=str(path), full_page=False, animations="disabled")
                 screenshots.append(path)
 
-            # Show the Google-only sign-in screen without attempting real authentication.
+            # Show the sign-in screen without attempting real authentication.
             auth_button = page.locator('#authSignInBtn').first
             if auth_button.count():
                 auth_button.click()
