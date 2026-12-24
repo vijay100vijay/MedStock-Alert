@@ -33,7 +33,8 @@ if (pkgText) {
 }
 
 read('scripts/build-native-bridge.js');
-read('scripts/native-bridge-entry.js');
+const bridgeEntry = read('scripts/native-bridge-entry.js');
+if (bridgeEntry && !bridgeEntry.includes('window.MedStockBarcodeScanner')) errors.push('The native bridge must expose the ML Kit barcode scanner.');
 read('scripts/add-android-resources.js');
 read('scripts/build-tour-video.py');
 
@@ -91,6 +92,9 @@ for (const token of googleOnlyTokens) {
 if (!appHtml.includes("client.auth.signInWithOAuth({provider:'google'")) {
   errors.push('Google OAuth sign-in must remain available.');
 }
+if (!appHtml.includes('function lockApplication') || !appHtml.includes('appLockOverlay')) errors.push('The local app PIN lock is missing.');
+if (!appHtml.includes('function scanBarcodeForAddStock') || !appHtml.includes('name="barcode"')) errors.push('The product barcode scanner is missing.');
+if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot reminders must request Doze-aware delivery.');
 if (!appHtml.includes('medstock-app-tour.mp4')) {
   errors.push('The actual MP4 app tour must be embedded in the application.');
 }
@@ -121,7 +125,7 @@ if (!appHtml.includes('com.medstock.alert://login-callback')) {
   errors.push('Native Google OAuth callback must be configured in the app.');
 }
 if (pkg) {
-  for (const required of ['@capacitor/app','@capacitor/browser','@capacitor/filesystem','@capacitor/share','@capacitor/local-notifications']) {
+  for (const required of ['@capacitor/app','@capacitor/browser','@capacitor/filesystem','@capacitor/share','@capacitor/local-notifications','@capacitor-mlkit/barcode-scanning']) {
     if (!pkg.dependencies?.[required]) errors.push('Missing native Capacitor plugin: ' + required);
   }
 }
