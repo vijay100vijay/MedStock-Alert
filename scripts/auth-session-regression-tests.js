@@ -32,4 +32,8 @@ assert.ok(edge.includes('another_device_active'),'The server must report a secon
 assert.ok(edge.includes('status: "session_replaced"'),'The server must identify a formerly trusted device after another device is approved.');
 assert.ok(html.includes("deviceApprovalStatus==='session_replaced'")&&html.includes('await clearRevokedCloudCache()'),'A replaced session must clear the old device inventory cache and app lock instead of requesting another approval automatically.');
 assert.ok(edge.includes('providers.some((item: unknown) => !["google", "email"].includes(String(item)))'),'Server auth must allow linked Google/email credentials only.');
+assert.ok(html.includes("function authEmailRedirectUrl()")&&html.includes("?'com.medstock.alert://login-callback':location.origin"),'Android email verification and password-reset redirects must return to the installed app; web redirects must remain on the web origin.');
+assert.ok(html.includes('emailRedirectTo:authEmailRedirectUrl()'),'Email verification must use the platform-aware redirect.');
+assert.ok(html.includes('resetPasswordForEmail(email,{redirectTo:authEmailRedirectUrl()})'),'Forgot-password email must return to the correct platform.');
+assert.ok(html.includes("const isRecovery=query.get('type')==='recovery'||fragment.get('type')==='recovery'")&&html.includes('if(isRecovery)passwordRecoveryPending=true;')&&html.includes('setTimeout(showPasswordRecoveryModal,0)'),'Android password-recovery callbacks must keep recovery mode active and display the new-password form.');
 process.stdout.write('PASS  Google password setup, password recovery and single-active-session regression checks.\\n');
