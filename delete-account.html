@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="index,follow">
+<title>Delete your MedStock Alert account</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:#183246;background:#f4f7f8}
+body{margin:0;line-height:1.6}.wrap{max-width:760px;margin:42px auto;padding:0 18px 60px}
+.card{background:#fff;border:1px solid #e1e8eb;border-radius:18px;padding:26px;margin-bottom:16px}
+h1{font-size:clamp(27px,5vw,36px);line-height:1.15;margin:0 0 10px}
+p,li{color:#526675}a{color:#087b78}
+button{background:#0d7773;color:#fff;border:0;border-radius:10px;padding:12px 17px;font-weight:700;font-size:15px;cursor:pointer}
+button.danger{background:#b53c37}button:disabled{opacity:.55;cursor:wait}
+input{font:inherit;border:1px solid #bdcbd1;border-radius:9px;padding:12px;width:100%;box-sizing:border-box}
+label{display:block;font-weight:650;margin:14px 0 6px}
+.notice{background:#fff7e8;border:1px solid #ebd7a5;border-radius:10px;padding:14px}
+.status{padding:13px 15px;background:#edf5f5;border-radius:10px;margin:15px 0;min-height:22px}
+.hidden{display:none}.muted{color:#71818c;font-size:13px}
+</style>
+</head>
+<body><main class="wrap">
+<section class="card">
+<div class="muted">MEDSTOCK ALERT · ACCOUNT CONTROL</div>
+<h1>Delete your MedStock Alert account</h1>
+<p>This webpage lets you request account deletion without opening the MedStock app. Sign in with the same Google account used in MedStock, review the effects, and confirm deletion.</p>
+<p><a href="./privacy.html">Read the MedStock Alert Privacy Policy</a></p>
+<div class="notice"><strong>What deletion does:</strong>
+<ul>
+<li>Your MedStock authentication account is permanently deleted.</li>
+<li>Your organisation memberships and account-specific notification and invitation records are removed.</li>
+<li>If you own an organisation with other members, ownership is transferred to another member and the shared inventory stays with that organisation.</li>
+<li>If you are the only member of an organisation you own, that organisation and its shared inventory are deleted.</li>
+<li>Local files, offline copies on other devices, exported backups, and messages already delivered to recipients are not remotely recalled.</li>
+</ul>
+</div>
+<div id="status" class="status" role="status" aria-live="polite">Checking sign-in status…</div>
+<div id="signedOut"><button id="googleSignIn">Continue with Google</button><p class="muted">Use the Google account connected to your MedStock organisation. If sign-in returns an invalid redirect error, the developer must add this exact page URL to the Supabase Authentication redirect allow-list.</p></div>
+<div id="signedIn" class="hidden">
+<p>Signed in as <strong id="accountEmail"></strong></p>
+<label for="confirmText">Type DELETE ACCOUNT to confirm permanent deletion</label>
+<input id="confirmText" autocomplete="off" spellcheck="false" placeholder="DELETE ACCOUNT">
+<p><button class="danger" id="deleteButton">Permanently delete account</button></p>
+<p class="muted">This action cannot be undone. Please export any local inventory you need before continuing.</p>
+</div>
+<div id="finished" class="hidden"><h2>Account deletion completed</h2><p>Your MedStock account has been deleted. You can close this page.</p></div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+  const SUPABASE_URL = "https://xvsagsfuejuzfkkysdgv.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_XfgEEdMPGbrNOU-UoZk4QA_4TZA2PgE";
+  const status = document.getElementById('status');
+  const signedOut = document.getElementById('signedOut');
+  const signedIn = document.getElementById('signedIn');
+  const finished = document.getElementById('finished');
+  const googleSignIn = document.getElementById('googleSignIn');
+  const deleteButton = document.getElementById('deleteButton');
+  let client = null;
+
+  function showStatus(message, error = false) {
+    status.textContent = message;
+    status.style.background = error ? '#fff0ef' : '#edf5f5';
+    status.style.color = error ? '#9e3732' : '#315c60';
+  }
+  function showUser(user) {
+    signedOut.classList.toggle('hidden', !!user);
+    signedIn.classList.toggle('hidden', !user);
+    document.getElementById('accountEmail').textContent = user?.email || 'Google account';
+    showStatus(user ? 'Your Google account is authenticated. Review the effects above before deleting.' : 'Sign in with Google to request deletion.');
+  }
+  async function boot() {
+    if (!window.supabase?.createClient) {
+      showStatus('The secure sign-in library could not load. Check your internet connection and reload this page.', true);
+      googleSignIn.disabled = true;
+      return;
+    }
+    client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
+    });
+    const { data, error } = await client.auth.getSession();
+    if (error) showStatus('Could not check your Google session: ' + error.message, true);
+    showUser(data?.session?.user || null);
+    client.auth.onAuthStateChange((_event, session) => showUser(session?.user || null));
+  }
+  googleSignIn.addEventListener('click', async () => {
+    if (!client) return;
+    googleSignIn.disabled = true;
+    showStatus('Opening Google sign-in…');
+    const { error } = await client.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin + window.location.pathname }
+    });
+    if (error) {
+      googleSignIn.disabled = false;
+      showStatus('Google sign-in could not start: ' + error.message, true);
+    }
+  });
+  deleteButton.addEventListener('click', async () => {
+    if (!client) return;
+    if (document.getElementById('confirmText').value.trim() !== 'DELETE ACCOUNT') {
+      showStatus('Type DELETE ACCOUNT exactly to confirm.', true);
+      return;
+    }
+    if (!window.confirm('Permanently delete this MedStock account? This cannot be undone.')) return;
+    deleteButton.disabled = true;
+    showStatus('Submitting account deletion securely…');
+    try {
+      const { data, error } = await client.functions.invoke('delete-account', { body: {} });
+      if (error) throw new Error(error.message || 'Account deletion service error.');
+      if (!data?.ok) throw new Error(data?.error || 'The service did not confirm deletion.');
+      try { await client.auth.signOut(); } catch (_) {}
+      try { localStorage.clear(); sessionStorage.clear(); } catch (_) {}
+      signedIn.classList.add('hidden');
+      signedOut.classList.add('hidden');
+      finished.classList.remove('hidden');
+      showStatus('Account deletion completed.');
+    } catch (error) {
+      deleteButton.disabled = false;
+      showStatus(error.message || 'Account deletion failed. Please retry.', true);
+    }
+  });
+  boot().catch(error => showStatus(error.message || 'Could not load account status.', true));
+})();
+</script>
+</body></html>
