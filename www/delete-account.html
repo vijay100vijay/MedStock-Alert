@@ -31,7 +31,7 @@ label{display:block;font-weight:650;margin:14px 0 6px}
 <li>Your organisation memberships and account-specific notification and invitation records are removed.</li>
 <li>If you own an organisation with other members, ownership is transferred to another member and the shared inventory stays with that organisation.</li>
 <li>If you are the only member of an organisation you own, that organisation and its shared inventory are deleted.</li>
-<li>Local files, offline copies on other devices, exported backups, and messages already delivered to recipients are not remotely recalled.</li>
+<li>When another device next reconnects and verifies that the account session has been revoked, MedStock clears that account's local inventory cache, app PIN, and scheduled expiry reminders. An offline device cannot be reached remotely, so its local copy may remain until it reconnects and completes that check. Exported backup files and messages already delivered to recipients cannot be remotely recalled.</li>
 </ul>
 </div>
 <div id="status" class="status" role="status" aria-live="polite">Checking sign-in status…</div>
