@@ -1,0 +1,120 @@
+name: Build MedStock Alert signed Play Store AAB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: medstock-play-aab-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      MEDSTOCK_KEYSTORE_FILE: ${{ github.workspace }}/android/app/medstock-upload-key.jks
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Check release signing secrets
+        shell: bash
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Install project dependencies
+        run: npm install
+
+      - name: Install tour video generation tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg espeak python3-pil
+          python3 -m venv --system-site-packages .venv-tour
+          .venv-tour/bin/pip install playwright==1.66.1
+          .venv-tour/bin/python -m playwright install --with-deps chromium
+
+      - name: Generate narrated MedStock tour video
+        run: .venv-tour/bin/python scripts/build-tour-video.py
+
+      - name: Build native plugin bridge
+        run: npm run build:native-bridge
+
+      - name: Validate app and regression suite
+        run: |
+          npm run preflight
+          npm run test:logic
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); const v=a.metadata?.vulnerabilities||{}; console.log('Dependency audit:',JSON.stringify(v)); if(Number(v.high||0)>0||Number(v.critical||0)>0) process.exit(1)"
+
+      - name: Generate Capacitor Android project
+        run: npx cap add android
+
+      - name: Sync Android web assets and plugins
+        run: npx cap sync android
+
+      - name: Verify Google Play target SDK
+        run: node scripts/check-android-sdk.js
+
+      - name: Add MedStock Android resources
+        run: node scripts/add-android-resources.js
+
+      - name: Decode release upload key
+        shell: bash
+        run: |
+          mkdir -p android/app
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$MEDSTOCK_KEYSTORE_FILE"
+          test -s "$MEDSTOCK_KEYSTORE_FILE"
+          chmod 600 "$MEDSTOCK_KEYSTORE_FILE"
+
+      - name: Set increasing version code and configure release signing
+        shell: bash
+        run: |
+          echo "MEDSTOCK_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "MEDSTOCK_VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+          node scripts/configure-android-release-signing.js
+
+      - name: Build signed Android App Bundle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew bundleRelease
+
+      - name: Verify AAB signature and archive
+        shell: bash
+        run: |
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          test -s "$AAB"
+          unzip -t "$AAB"
+          jarsigner -verify -verbose -certs "$AAB" > aab-signature-check.txt
+          grep -E "jar verified|jar is signed" aab-signature-check.txt
+
+      - name: Upload signed Android App Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-Play-Store-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
