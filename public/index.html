@@ -199,7 +199,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     try{
       const platform=window.Capacitor?.getPlatform?.()||'web';
       const availability=await scanner.isAvailable();
-      if(!availability?.available){toast('Camera barcode scanning is unavailable on this device. Enter the code manually.');return}
+      if(!availability?.isAvailable){toast('Camera barcode scanning is unavailable on this device. Enter the code manually.');return}
       if(platform==='web'){
         const permission=await scanner.checkPermissions();if(permission?.camera!=='granted'){const requested=await scanner.requestPermissions();if(requested?.camera!=='granted'){toast('Camera permission was not granted.');return}}
         document.body.classList.add('barcode-scanner-active');$('#barcodeScanHud')?.classList.add('show');
