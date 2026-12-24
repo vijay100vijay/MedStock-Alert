@@ -54,6 +54,18 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Restore bundled offline app tour assets
+        shell: bash
+        run: |
+          mkdir -p media www/media public/media
+          BASE="https://github.com/vijay100vijay/MedStock-Alert/releases/download/medstock-tour-v3.9.9"
+          curl --fail --location --retry 3 "$BASE/medstock-app-tour.mp4" --output media/medstock-app-tour.mp4
+          curl --fail --location --retry 3 "$BASE/medstock-app-tour-poster.png" --output media/medstock-app-tour-poster.png
+          test "$(stat -c%s media/medstock-app-tour.mp4)" -gt 10000
+          test "$(stat -c%s media/medstock-app-tour-poster.png)" -gt 10000
+          cp media/medstock-app-tour.mp4 media/medstock-app-tour-poster.png www/media/
+          cp media/medstock-app-tour.mp4 media/medstock-app-tour-poster.png public/media/
+
       - name: Syntax-check release and SDK scripts
         run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js
 
