@@ -92,9 +92,10 @@ jobs:
       - name: Set increasing version code and configure release signing
         shell: bash
         run: |
-          echo "MEDSTOCK_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
-          VERSION_NAME=$(node -p 'require("./package.json").version')
-          echo "MEDSTOCK_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          export MEDSTOCK_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
+          export MEDSTOCK_VERSION_NAME=$(node -p 'require("./package.json").version')
+          echo "MEDSTOCK_VERSION_CODE=$MEDSTOCK_VERSION_CODE" >> "$GITHUB_ENV"
+          echo "MEDSTOCK_VERSION_NAME=$MEDSTOCK_VERSION_NAME" >> "$GITHUB_ENV"
           node scripts/configure-android-release-signing.js
 
       - name: Build signed Android App Bundle
