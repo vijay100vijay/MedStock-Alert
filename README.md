@@ -2,7 +2,7 @@
 
 **Version:** 3.10.8
 
-MedStock Alert is a batch-wise pharmacy and medical-business inventory and expiry-management app. It tracks products, batches, stock movements, low-stock levels, expiry reminders, discarded stock, equipment care, reports and backups.
+MedStock Alert is a healthcare inventory and expiry-management app for doctors, private medical practices, clinics, nursing homes, hospitals, pharmacies, diagnostic/pathology laboratories, dental and eye-care centres, blood banks and other healthcare facilities. It tracks medicines, vaccines, clinical supplies, consumables, reusable equipment, product batches, stock movements, low-stock levels, expiry reminders, discarded stock, equipment care, reports and backups.
 
 ## Account access and first-time setup
 

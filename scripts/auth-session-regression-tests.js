@@ -9,6 +9,7 @@ const legacyCleanupMigration=fs.readFileSync(path.join(root,'supabase/migrations
 const releaseMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224165000_invalidate_pending_device_approval_on_release.sql'),'utf8');
 const totpMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224180000_require_totp_for_google_linked_accounts.sql'),'utf8');
 const profileMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224103000_verified_email_auth_and_organisation_profiles.sql'),'utf8');
+const healthcareOrgMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224185500_expand_healthcare_organisation_types.sql'),'utf8');
 const privacy=fs.readFileSync(path.join(root,'privacy.html'),'utf8');
 const tourScript=fs.readFileSync(path.join(root,'scripts/build-tour-video.py'),'utf8');
 const edge=fs.readFileSync(path.join(root,'supabase/functions/device-approval/index.ts'),'utf8');
@@ -55,6 +56,13 @@ assert.ok(html.includes("client.rpc('create_organisation_profile'")&&html.includ
 assert.ok(profileMigration.includes("create table if not exists public.user_profiles")&&profileMigration.includes("check (length(trim(full_name)) between 2 and 120)"),'The user profile table must enforce an owner-linked valid full name.');
 assert.ok(profileMigration.includes("v_type not in ('Retail pharmacy','Hospital pharmacy','Wholesale distributor','Clinic','Medical store','Other')")&&profileMigration.includes("values(v_name,auth.uid(),nullif(trim(coalesce(p_phone,'')),''),v_type)"),'The database must validate organisation types and save the organisation contact details.');
 assert.ok(profileMigration.includes("values(v_org_id,auth.uid(),'owner')"),'The first registered user must become the owner of the new organisation.');
+const healthcareOrgTypes=['Private medical practice','Nursing home','Diagnostic / pathology laboratory','Dental clinic','Eye-care clinic','Blood bank','Physiotherapy / rehabilitation centre','Other healthcare facility'];
+for(const type of healthcareOrgTypes){
+  assert.ok(html.includes('<option>'+type+'</option>'),'First-time setup must offer the healthcare organisation type: '+type);
+  assert.ok(healthcareOrgMigration.includes("'"+type+"'"),'The database must accept the healthcare organisation type: '+type);
+}
+assert.ok(healthcareOrgMigration.includes('create or replace function private.create_organisation_profile_impl'),'The new organisation-type allow-list must update the private authenticated registration function.');
+
 // Settings no longer repeats the organisation-registration data or duplicates cloud workspace setup.
 const settingsStart=html.indexOf('function settingsPage()');
 const settingsEnd=html.indexOf('  const AUTH_CONFIG_KEY',settingsStart);
