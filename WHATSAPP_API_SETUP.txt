@@ -1,100 +1,11 @@
-MEDSTOCK ALERT V3.8.1 – WHATSAPP CLOUD API SETUP
-================================================
+MEDSTOCK ALERT – MANUAL WHATSAPP SHARING
 
-WHAT THE LOCAL WHATSAPP SCHEDULER DOES
-- Sends a batch expiry alert only on a selected reminder day: 1, 7, 30, 45 or 90 days before expiry, plus any custom day offsets configured on that batch (for example 9 days). It does not send the same threshold alert every day.
-- Sends one consolidated end-of-day report to each configured opted-in recipient once per India calendar day when the daily report switch is enabled.
-- Default mode is Full details: one WhatsApp template message with a UTF-8 TXT report attached. The attachment contains all batch-level live stock details, pending alerts, alerts reviewed/completed today, low stock, expired and near-expiry batches, all stock movements today, all discard/damage records today with reasons and balances, plus equipment maintenance/calibration dates due within 30 days.
-- The WhatsApp message itself identifies MedStock Alert. The attached report is named MedStock_Alert_Daily_Report_YYYY-MM-DD.txt.
-- Optional Summary-only mode remains available, but it contains counts and selected priority details only; it cannot include unlimited batch rows in the WhatsApp message body.
-- One message is sent separately to each configured opted-in phone number; this is not a WhatsApp group broadcast.
+Automated WhatsApp Cloud API integration, access-token configuration, templates, scheduled reports and server-side message sending have been removed from MedStock Alert.
 
-IMPORTANT LOCAL-SCHEDULER LIMITATION
-- Keep the Windows PC awake and connected to the internet, and keep the black START-MEDSTOCK.bat server window running at the reminder/report time. The browser tab may be closed after the latest inventory has synced, but the server must remain running.
-- If the PC is off, sleeping, offline, or the local server is stopped, a scheduled WhatsApp message cannot be sent. The next server run does not guarantee backfilling missed threshold days. For reliable unattended operation, move the scheduler and secrets to a secure always-on cloud backend.
-- The browser sends the latest local inventory snapshot to the server when the app is opened or records are saved. Open MedStock after setting up WhatsApp and save any changes before leaving the PC running.
+To share a batch manually:
+1. Open Settings & backup > Email & WhatsApp manual sharing.
+2. Enable the WhatsApp draft option and enter the recipient number with country code.
+3. Open Expiry alerts and choose WhatsApp for the required batch.
+4. Review the pre-filled message in WhatsApp and press Send yourself.
 
-META WHATSAPP SETUP
-1. Open https://developers.facebook.com/apps/ and create a Meta developer app for your business.
-2. Add the WhatsApp product and connect or create the WhatsApp Business Account (WABA).
-3. Add/register the business phone number that will send the inventory alerts. Complete any number verification steps shown by Meta.
-4. Copy the numeric Phone Number ID shown in the WhatsApp API setup panel. Do not use the visible phone number in this field.
-5. Create a System User access token for the business in Meta Business Settings. Assign the WhatsApp account/phone number to that system user and grant the WhatsApp Business Messaging permission needed to send messages. Use a production/system-user token rather than a short-lived test token. The local report uploader also needs permission to upload WhatsApp media for the attached TXT report.
-6. Keep the access token private. Paste it only into MedStock Settings > WhatsApp Business API automation. It is stored in the Windows user's application-data folder outside the public app files. It is not encrypted; protect the Windows user account and do not share the file or PC profile.
-7. Submit the WhatsApp Business phone-number display name “MedStock Alert” for Meta review. Meta controls whether that sender display name is approved and shown to recipients. MedStock includes “MedStock Alert” in the message text too, but the app cannot override Meta's sender identity review.
-8. Get explicit opt-in from every employee/recipient before adding their number to automated notifications. Tell them they will receive batch expiry alerts and one daily stock report. Remove anyone who withdraws consent.
-
-CREATE AND GET APPROVAL FOR THESE MESSAGE TEMPLATES
-Create the templates in WhatsApp Manager. Select the language you will enter in MedStock (default en_US). Use the exact template names and variable order below. Meta reviews and approves templates; a template cannot be used until its status is approved.
-
-A) Expiry notification
-Template name: medstock_expiry_alert
-Language: en_US
-Suggested body:
-MedStock Alert expiry notice for {{1}}: Product {{2}}, batch {{3}}, expires {{4}}, available stock {{5}}, {{6}} days remaining. Please review.
-Variable order:
-{{1}} Organisation name
-{{2}} Product name
-{{3}} Batch number
-{{4}} Expiry date
-{{5}} Current quantity and unit
-{{6}} Days remaining
-
-B) Full-detail daily inventory report (recommended default)
-Template name: medstock_daily_report_document
-Language: en_US
-Header format: DOCUMENT
-Suggested body:
-MedStock Alert daily inventory report for {{1}}. The attached text file contains complete batch-level stock, pending and completed alerts, expiry reminders, low stock, stock movements and disposal details.
-Variable {{1}} is the report date and organisation name, for example: 2026-12-23 | Example Pharmacy. The local server uploads one UTF-8 text file to Meta and attaches it to this single WhatsApp template message. The report includes all batch rows and today's movement/disposal detail. Keep the report under 5 MB.
-
-C) Optional summary-only daily inventory report
-Template name: medstock_daily_report
-Language: en_US
-Header: None
-Suggested body:
-Daily report: {{1}}
-Variable {{1}} is the compact one-message MedStock Alert summary. Choose Summary-only in MedStock if you use this template.
-
-CONNECT THE API IN MEDSTOCK ALERT
-1. Start MedStock by double-clicking START-MEDSTOCK.bat. Keep its black command window open.
-2. Open http://localhost:4173 and go to Settings & backup > WhatsApp Business API automation.
-3. Paste the Meta system-user access token.
-4. Enter the numeric Phone Number ID and Graph API version (the app defaults to v26.0; use a version currently supported for your Meta app).
-5. Enter recipient numbers in international format with country code, digits only (for example, 91XXXXXXXXXX). Configure no more than 20 recipients in this local prototype.
-6. Confirm all recipients opted in.
-7. Enter the approved expiry template name/language. Enable the expiry-threshold switch if you want automatic threshold alerts.
-8. Turn on “Send one consolidated WhatsApp inventory report each day” and select the India-time send time (default 18:00). Leave Daily report format on “Full details – one message with TXT report attachment” and use the approved document template name medstock_daily_report_document. Choose Summary-only only if you have created the optional text-only template.
-9. Click Save WhatsApp API settings.
-10. Click Preview full daily report to inspect the report generated from your current saved inventory snapshot. Then click Send test WhatsApp report. This sends a real test message (with a small test TXT report in Full details mode) to the first configured recipient using the approved daily template and may incur Meta charges.
-11. Open the dashboard or save inventory records so the latest data snapshot reaches the local server. Keep the PC, internet and server running through the configured send time.
-
-WHAT THE DAILY REPORT CONTAINS (FULL-DETAIL MODE)
-- Executive summary: organisation, report date/time, product count, active batch count, batches with stock, zero-stock count, stock on hand split by unit, pending alerts, reviewed/completed alerts today, low stock, expired stock, near-expiry stock and today's transaction counts.
-- Complete live stock: every batch row, including product name, category, manufacturer, brand, batch number, MFG, EXP, days remaining, current quantity, opening quantity, unit, minimum stock, status, supplier, warehouse and purchase price per unit.
-- All pending alerts and all alerts reviewed/completed on the report date.
-- All low-stock batches, expired batches with stock and batches expiring within 45 days.
-- Every stock movement today: timestamp, transaction type, product, batch, quantity/unit, before/after balance, reason, employee and warehouse.
-- Every discarded/damaged entry today: discard timestamp, product, batch, removal type, quantity/unit, reason, before/after balance, employee and warehouse.
-- Equipment maintenance, calibration and warranty dates due within 30 days.
-- The report is a UTF-8 TXT attachment sent inside the same approved WhatsApp document-template message. It is not split into multiple messages. The WhatsApp message body stays short; open the attachment to see the full list.
-- Use Settings > WhatsApp Business API automation > Preview full daily report to inspect the exact text file before sending.
-
-SUMMARY-ONLY MODE
-- Summary-only mode uses the old text-only template and sends counts plus selected detail rows in the message body. It cannot list every batch and transaction because the body has a finite size limit. Full-detail document mode is the recommended default.
-
-SENDER NAME / PROVIDER NAME
-- For email, Brevo is only the delivery provider. The configured sender display name is “MedStock Alert”; the verified sender email address is still visible.
-- For WhatsApp, the visible business sender name is controlled by Meta's approved WhatsApp Business phone-number display name. Submit “MedStock Alert” for approval in Meta Business Manager. The API cannot force a display name that Meta has not approved. The WhatsApp message body and report attachment also identify MedStock Alert.
-
-COSTS, POLICY AND DELIVERY STATUS
-- WhatsApp Business Platform messages are not unlimited-free. Meta charges according to message category, recipient market and current rate card; any solution-provider fees may be additional.
-- Business-initiated WhatsApp messages generally require approved templates outside the customer-service window. Get and record consent for the alert/report categories and expected frequency; honour opt-outs. Follow Meta's current WhatsApp Business policies and template rules.
-- A successful API response means Meta accepted the send request; it is not proof that the recipient received or read the message. This local prototype does not yet include delivery-status webhooks.
-- The app makes one daily-report send attempt per configured recipient after the selected time. In Full details mode, it uploads one report attachment and sends one document-template message to each recipient. The attachment is reused for the recipient sends for that report run. Failed sends are retried up to three times, at least 30 minutes apart. No software can guarantee delivery if credentials, templates, recipient number, account quality, billing, internet or the PC/server are unavailable.
-- Never share your access token. Do not expose port 4173 to the public internet.
-
-REFERENCE LINKS
-- Meta WhatsApp Business Platform overview: https://developers.facebook.com/documentation/business-messaging/whatsapp/overview
-- Meta media-based message template example: https://www.postman.com/meta/whatsapp-business-platform/request/2qbotrb/send-message-template-media
-- WhatsApp Business messaging policy: https://whatsappbusiness.com/policy/
+No WhatsApp access token, Phone Number ID, template name or Graph API version is required or stored by the app.
