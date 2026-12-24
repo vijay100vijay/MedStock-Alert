@@ -75,6 +75,9 @@ jobs:
       - name: Validate app before Android build
         run: npm run preflight
 
+      - name: Syntax-check regression tests
+        run: node --check scripts/app-regression-tests.js
+
       - name: Run medicine expiry and data-safety regression tests
         run: npm run test:logic
 
