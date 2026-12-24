@@ -340,8 +340,22 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     openModal(`<div class="modal-head"><div><div class="eyebrow">SECURE ACCOUNT ACCESS</div><h2>Welcome to MedStock Alert</h2><p>Continue using your authorised Google account.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><div class="note">Only Google sign-in is supported. Email/password, email OTP and magic-link sign-in are not available in MedStock.</div><button class="btn btn-dark" style="width:100%;justify-content:center;margin-bottom:10px" type="button" data-action="auth-google">G &nbsp; Continue with Google</button><div class="hint">Your organisation and inventory access are checked by the MedStock database after Google authentication.</div></div>`,true);
   }
   async function handleNativeAuthCallback(url){
-    if(!url||!String(url).startsWith('com.medstock.alert://login-callback'))return false;
-    const client=await getSupabaseClient();const {error}=await client.auth.exchangeCodeForSession(String(url));if(error)throw error;
+    if(!url)return false;
+    let callback;try{callback=new URL(String(url))}catch{return false}
+    if(callback.protocol!=='com.medstock.alert:'||callback.hostname!=='login-callback')return false;
+    const query=callback.searchParams,fragment=new URLSearchParams(callback.hash.replace(/^#/,''));
+    const providerError=query.get('error_description')||fragment.get('error_description')||query.get('error')||fragment.get('error');
+    if(providerError)throw new Error(providerError);
+    const code=query.get('code')||fragment.get('code');
+    const client=await getSupabaseClient();
+    let error=null;
+    if(code){({error}=await client.auth.exchangeCodeForSession(code))}
+    else{
+      const access_token=query.get('access_token')||fragment.get('access_token'),refresh_token=query.get('refresh_token')||fragment.get('refresh_token');
+      if(!access_token||!refresh_token)throw new Error('Google returned to MedStock without an authorisation code. Check the Supabase redirect URL and Google OAuth configuration.');
+      ({error}=await client.auth.setSession({access_token,refresh_token}));
+    }
+    if(error)throw error;
     try{await window.MedStockBrowser?.close?.()}catch{}
     toast('Google sign-in completed. Loading your organisation workspace.');return true;
   }
