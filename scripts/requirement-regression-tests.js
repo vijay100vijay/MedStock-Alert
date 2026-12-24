@@ -77,6 +77,7 @@ function testExistingLocalDataAndPermanentSigningSetup(){
  assert.ok(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('medstock-alert-v12'));
  assert.ok(html.includes("protected stock information")&&html.includes("Sign in before opening protected stock information."),'Inventory, movement, discarded, expiry and report screens must require account sign-in.');
  assert.ok(html.includes('data-action="seed">＋ Load demo data')&&html.includes('stock and expiry tracking only'),'Signed-out demo data must be explicitly opt-in and the app must display its inventory-only disclaimer.');
+ assert.ok(html.includes('window.__MEDSTOCK_TOUR_PREVIEW__===true')&&html.includes('tour-preview-user'),'The generated tour must use isolated fake preview access without connecting to live accounts or cloud stock.');
  assert.ok(html.includes('function refreshTeamNotifications(')&&html.includes('record_organization_notification_action'),'The notification centre must load shared team alerts and use the audited server action RPC.');
  assert.ok(html.includes('teamBackupUserSelect')&&html.includes('saveBackupSettings')&&html.includes('escalation_after_minutes'),'Organisation Owners and Admins must be able to configure a backup contact and escalation delay.');
  assert.ok(html.includes('data-action="team-alert-seen"')&&html.includes('data-action="team-alert-action"')&&html.includes('teamNotificationActionForm'),'Team alerts must have seen and action-taken confirmations with an action note.');
