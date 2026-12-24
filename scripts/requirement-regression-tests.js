@@ -74,7 +74,13 @@ function testExistingLocalDataAndPermanentSigningSetup(){
  );
  const state=load();assert.deepEqual(state.products,saved.products);assert.deepEqual(state.batches,saved.batches);assert.deepEqual(state.movements,saved.movements);
  assert.ok(extract('function load(){','\n  function save()').includes('localStorage.getItem(KEY)'));assert.ok(html.includes("const KEY='medstock-alert-v1'"));
- assert.ok(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('medstock-alert-v11'));
+ assert.ok(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('medstock-alert-v12'));
+ assert.ok(html.includes("protected stock information")&&html.includes("Sign in before opening protected stock information."),'Inventory, movement, discarded, expiry and report screens must require account sign-in.');
+ assert.ok(html.includes('function refreshTeamNotifications(')&&html.includes('record_organization_notification_action'),'The notification centre must load shared team alerts and use the audited server action RPC.');
+ assert.ok(html.includes('teamBackupUserSelect')&&html.includes('saveBackupSettings')&&html.includes('escalation_after_minutes'),'Organisation Owners and Admins must be able to configure a backup contact and escalation delay.');
+ assert.ok(html.includes('data-action="team-alert-seen"')&&html.includes('data-action="team-alert-action"')&&html.includes('teamNotificationActionForm'),'Team alerts must have seen and action-taken confirmations with an action note.');
+ const scheduler=fs.readFileSync(path.join(root,'supabase/functions/medstock-scheduler/index.ts'),'utf8');
+ assert.ok(scheduler.includes('verify_medstock_scheduler_secret')&&scheduler.includes('organization_notifications')&&scheduler.includes('backup_escalation'),'The scheduled team alert worker must authenticate, create shared expiry alerts and escalate unacknowledged alerts.');
  const ignore=fs.readFileSync(path.join(root,'.gitignore'),'utf8').split(/\r?\n/);
  for(const x of ['*.jks','*.keystore','*.p12','*.pfx','key.properties'])assert.ok(ignore.includes(x));
  const wf=fs.readFileSync(path.join(root,'.github/workflows/android-release-aab.yml'),'utf8');
