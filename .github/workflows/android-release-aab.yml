@@ -46,7 +46,7 @@ jobs:
           done
 
       - name: Install project dependencies
-        run: npm install
+        run: npm ci
 
       - name: Install tour video generation tools
         run: |
