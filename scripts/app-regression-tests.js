@@ -131,7 +131,7 @@ async function testCsvParser() {
 
 
 async function testExpiredDispatchAndBatchArchive() {
-  const dispatchSource=extractFunction("function submitStockAction(e){","\\n  function deleteBatch(id)");
+  const dispatchSource=extractFunction("function submitStockAction(e){","\n  function deleteBatch(id)");
   class FakeFormData { constructor(form){this.values=form.values} get(key){return this.values[key]??''} }
   const batch={id:'expired-1',productId:'p1',batchNumber:'EXP-LOT',currentQty:10,unit:'strips',expiryDate:'2026-01-01',status:'active'};
   const state={batches:[batch],movements:[],discarded:[]},messages=[],counts={movement:0,saved:0};
@@ -146,7 +146,7 @@ async function testExpiredDispatchAndBatchArchive() {
   assert.equal(counts.saved,0,'Expired dispatch must not be saved');
   assert.ok(messages.some(message=>message.includes('EXPIRED STOCK')),'Expired dispatch must show a visible safety warning');
 
-  const archiveSource=extractFunction("function deleteBatch(id){","\\n  function saveSettings(e)");
+  const archiveSource=extractFunction("function deleteBatch(id){","\n  function saveSettings(e)");
   const archiveState={batches:[{id:'archive-1',productId:'p1',batchNumber:'EMPTY-LOT',currentQty:0,status:'active'}]},archiveMessages=[];
   const archive=new Function('state','productOf','toast','confirm','save','closeModal','render',
     archiveSource+'; return deleteBatch;')(
