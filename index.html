@@ -345,7 +345,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   const CLOUD_SYNC_META_KEY='medstock-cloud-sync-meta-v1';
   const CLOUD_LOCAL_EDIT_KEY='medstock-cloud-local-edit-v1';
   let cloudOrgId=localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)||'', cloudOrgName='', cloudOrgRole='', cloudVersion=0, cloudMemberships=[], cloudSyncTimer=null, cloudSyncBusy=false, cloudApplying=false, cloudBootstrapPromise=null;
-  let supabaseClient=null, supabaseLoadPromise=null, authSession=null, authMode='signin', nativeDeepLinkInitialized=false, passwordRecoveryPending=false;
+  let supabaseClient=null, supabaseLoadPromise=null, authSession=null, authMode='signin', nativeDeepLinkInitialized=false, passwordRecoveryPending=(new URLSearchParams(location.hash.replace(/^#/,'')).get('type')==='recovery'||new URLSearchParams(location.search).get('type')==='recovery');
   function cloudHasLocalRecords(){return ['products','batches','movements','discarded','alerts','equipment'].some(k=>Array.isArray(state[k])&&state[k].length>0)}
   function cloudPayload(){return {schemaVersion:1,products:state.products||[],batches:state.batches||[],movements:state.movements||[],discarded:state.discarded||[],alerts:state.alerts||[],equipment:state.equipment||[],settings:{orgName:state.settings.orgName||'My Organisation',lowStockDefault:Number(state.settings.lowStockDefault||10)}}}
   function readCloudMeta(){try{return JSON.parse(localStorage.getItem(CLOUD_SYNC_META_KEY)||'{}')}catch{return {}}}
