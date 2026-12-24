@@ -199,22 +199,6 @@ Deno.serve(async (req: Request) => {
     if (!["status", "request"].includes(action)) return json({ error: "Unknown device approval action." }, 400);
     const deviceLabel = cleanLabel(body?.device_label);
     const ownsSession = await claimActiveSession(admin, user.id, sessionId, deviceLabel);
-    if (!ownsSession) {
-      // If this is still the approved device, keep it working while a replacement is only awaiting approval.
-      // The approval RPC revokes this trusted row atomically when the replacement is actually approved.
-      const { data: previousTrusted, error: previousTrustedError } = await admin.from("trusted_device_sessions")
-        .select("session_id,approved_at,revoked_at").eq("session_id", sessionId).eq("user_id", user.id).maybeSingle();
-      if (previousTrustedError) throw previousTrustedError;
-      if (previousTrusted?.approved_at && !previousTrusted.revoked_at) {
-        await admin.from("trusted_device_sessions").update({ last_seen_at: new Date().toISOString() })
-          .eq("session_id", sessionId).eq("user_id", user.id);
-        return json({ status: "approved" });
-      }
-      return json({
-        status: "another_device_active",
-        error: "This account is already active on another device. Sign out there before trying again.",
-      });
-    }
     const { data: trusted, error: trustedError } = await admin.from("trusted_device_sessions")
       .select("session_id,approved_at,revoked_at").eq("session_id", sessionId).eq("user_id", user.id).maybeSingle();
     if (trustedError) throw trustedError;
@@ -229,11 +213,21 @@ Deno.serve(async (req: Request) => {
         .order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (error) throw error;
       if (existing?.status === "denied") return json({ status: "denied" });
-      if (existing?.status === "pending" && new Date(existing.expires_at).getTime() > Date.now()) return json({ status: "pending" });
+      if (existing?.status === "pending" && new Date(existing.expires_at).getTime() > Date.now()) {
+        return json({ status: "pending", expires_at: existing.expires_at });
+      }
+      if (!ownsSession) {
+        return json({
+          status: "another_device_active",
+          error: "This account is active on another device. A secure approval email is required before this device can take over.",
+        });
+      }
       return json({ status: "not_requested" });
     }
-    if (action !== "request") return json({ error: "Unknown device approval action." }, 400);
-
+    // A second device may request approval while another device remains active.
+    // It receives no inventory access: the active session changes only after the
+    // recipient deliberately approves the one-time email link.
+    
     const resendKey = Deno.env.get("RESEND_API_KEY");
     const from = Deno.env.get("DEVICE_APPROVAL_FROM");
     if (!resendKey || !from) {
