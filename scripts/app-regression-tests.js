@@ -395,6 +395,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(html.includes('data-action="delete-account"') && html.includes('function deleteMedStockAccount()'),'Settings must expose a real in-app account deletion action.');
   assert.ok(html.includes("client.functions.invoke('delete-account'") && html.includes("phrase!=='DELETE ACCOUNT'"),'In-app deletion must call the authenticated server function and require typed confirmation.');
   assert.ok(html.includes('./privacy.html') && html.includes('./delete-account.html'),'In-app settings must link to both the privacy policy and external deletion page.');
+  assert.ok(html.includes('supabase-js@2.121.0')&&!html.includes('supabase-js@2\'')&&!html.includes('supabase-js@2\"'),'The main app must load an exact pinned Supabase SDK version.');
   for(const relative of ['privacy.html','www/privacy.html','public/privacy.html']){
     const file=path.join(root,relative);
     assert.ok(fs.existsSync(file),'Missing public privacy policy: '+relative);
@@ -409,6 +410,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
     const content=fs.readFileSync(file,'utf8');
     assert.ok(content.includes('DELETE ACCOUNT')&&content.includes("functions.invoke('delete-account'"),'External deletion page must require confirmation and call the deletion service.');
     assert.ok(content.includes('signInWithOAuth')&&content.includes("provider: 'google'"),'External deletion must authenticate the same Google account.');
+    assert.ok(content.includes('supabase-js@2.121.0'),'External deletion must load the same exact pinned Supabase SDK version.');
   }
   const edge=fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
   assert.ok(edge.includes('admin.auth.getUser(token)')&&edge.includes('admin.auth.admin.deleteUser(user.id)'),'Deletion service must authenticate the bearer token and delete only that user.');
