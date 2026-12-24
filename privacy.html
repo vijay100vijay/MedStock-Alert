@@ -1,62 +1,244 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="index,follow">
-<title>Privacy Policy – MedStock Alert</title>
+<meta name="description" content="Official MedStock Alert Privacy Policy and Data Protection Notice.">
+<meta name="color-scheme" content="light">
+<title>Privacy Policy &amp; Data Protection Notice | MedStock Alert</title>
 <style>
-:root{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:#183246;background:#f4f7f8}
-body{margin:0;line-height:1.65}.wrap{max-width:900px;margin:38px auto;padding:0 18px 60px}
-header,.panel{background:#fff;border:1px solid #e1e8eb;border-radius:18px;padding:26px;margin-bottom:16px}
-h1{font-size:clamp(28px,5vw,38px);line-height:1.15;margin:0 0 8px}h2{font-size:19px;margin:26px 0 8px;color:#174e5c}
-p,li{color:#526675}a{color:#087b78}small,.muted{color:#71818c}
-.notice{padding:13px 15px;background:#fff8e8;border:1px solid #ead7a8;border-radius:10px}
-nav{display:flex;gap:16px;flex-wrap:wrap;margin-top:15px}
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172b3a;background:#f3f6f8;font-synthesis:none;text-rendering:optimizeLegibility}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;line-height:1.72;background:#f3f6f8;color:#243746}
+a{color:#087b78;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:#075e5a}
+.shell{max-width:1040px;margin:0 auto;padding:34px 22px 72px}
+.hero{position:relative;overflow:hidden;padding:34px 38px 30px;border-radius:18px;background:linear-gradient(130deg,#102b3f 0%,#17485a 65%,#087b78 130%);color:#fff;box-shadow:0 14px 34px rgba(16,43,63,.13)}
+.brand{font-size:11px;font-weight:800;letter-spacing:.17em;text-transform:uppercase;color:#a9e3dc}
+.hero h1{max-width:760px;margin:12px 0 9px;font-size:clamp(29px,5vw,43px);line-height:1.12;letter-spacing:-.035em}
+.hero .lede{max-width:760px;margin:0;color:#e0edf0;font-size:15px}
+.meta{display:flex;gap:10px 26px;flex-wrap:wrap;margin-top:24px;padding-top:18px;border-top:1px solid rgba(255,255,255,.2);color:#d2e5e8;font-size:12px}
+.meta strong{color:#fff;font-weight:700}
+.navbar{display:flex;flex-wrap:wrap;gap:9px 20px;margin:16px 0 22px;padding:14px 18px;border:1px solid #dce5e9;border-radius:12px;background:#fff;font-size:12px;font-weight:700}
+.notice{padding:17px 19px;margin:0 0 18px;border:1px solid #cfe4e1;border-left:4px solid #0f8b83;border-radius:10px;background:#f7fcfb}
+.notice strong{display:block;margin-bottom:4px;color:#164b50}
+.layout{display:grid;grid-template-columns:238px minmax(0,1fr);gap:18px;align-items:start}
+.contents{position:sticky;top:18px;padding:19px 17px;border:1px solid #dfe7eb;border-radius:13px;background:#fff;box-shadow:0 3px 12px rgba(16,43,63,.035)}
+.contents h2{margin:0 0 11px;color:#193a4d;font-size:12px;letter-spacing:.09em;text-transform:uppercase}
+.contents ol{margin:0;padding-left:19px}
+.contents li{margin:5px 0;color:#6b7e8b;font-size:12px;line-height:1.45}
+.contents a{color:#486373;text-decoration:none}
+.contents a:hover{text-decoration:underline;color:#087b78}
+.document{min-width:0;padding:28px 34px 34px;border:1px solid #dfe7eb;border-radius:13px;background:#fff;box-shadow:0 3px 12px rgba(16,43,63,.035)}
+.document p{margin:9px 0 13px;color:#435968}
+.document h2{margin:31px 0 10px;padding-top:19px;border-top:1px solid #edf1f3;color:#174e5c;font-size:19px;line-height:1.35;letter-spacing:-.01em}
+.document h2:first-of-type{margin-top:5px;padding-top:0;border-top:0}
+.document h3{margin:19px 0 6px;color:#24495b;font-size:15px}
+.document ul,.document ol{margin:7px 0 15px;padding-left:23px}
+.document li{margin:6px 0;color:#435968}
+.document strong{color:#263f50}
+.data-table{width:100%;border-collapse:collapse;margin:12px 0 17px;font-size:13px}
+.data-table th,.data-table td{padding:11px 12px;border:1px solid #e1e8ec;text-align:left;vertical-align:top}
+.data-table th{background:#f3f7f8;color:#24495b;font-weight:750}
+.data-table td{color:#435968}
+.small{font-size:12px;color:#71818c!important}
+.callout{padding:14px 16px;margin:15px 0;border-radius:9px;background:#f5f8fa;border:1px solid #e2e9ed;color:#536b79}
+.footer{margin-top:17px;padding:20px 24px;border:1px solid #dfe7eb;border-radius:12px;background:#fff;color:#667c89;font-size:12px}
+.footer p{margin:5px 0}
+.backtop{display:inline-block;margin-top:15px;font-size:12px;font-weight:700}
+@media(max-width:760px){.shell{padding:14px 12px 40px}.hero{padding:25px 22px}.layout{grid-template-columns:1fr}.contents{position:static}.document{padding:22px 19px}.data-table{display:block;overflow-x:auto;white-space:normal}}
+@media print{body{background:#fff}.shell{max-width:none;padding:0}.hero,.contents,.document,.footer{box-shadow:none}.layout{display:block}.contents,.navbar{display:none}.hero{border-radius:0}.document,.footer{border:0}.document h2{break-after:avoid}.document p,.document li{orphans:3;widows:3}}
 </style>
 </head>
-<body><main class="wrap">
-<header>
-<div class="muted">MEDSTOCK ALERT · LEGAL</div>
-<h1>Privacy Policy</h1>
-<p><strong>Effective date:</strong> 24 December 2026</p>
-<p>This Privacy Policy describes the information MedStock Alert collects, uses, stores and protects when an authorised user accesses the pharmacy and medical-business inventory application. It should be read together with the organisation's internal access and record-management rules.</p>
-<nav><a href="./index.html">Open MedStock Alert</a><a href="./delete-account.html">Request account deletion</a></nav>
+<body>
+<main class="shell" id="top">
+<header class="hero">
+  <div class="brand">MedStock Alert &nbsp;·&nbsp; Legal &amp; Data Protection</div>
+  <h1>Privacy Policy &amp; Data Protection Notice</h1>
+  <p class="lede">This Notice sets out, in formal terms, the manner in which information is collected, accessed, used, stored, disclosed, retained and deleted when MedStock Alert is installed or used.</p>
+  <div class="meta">
+    <span><strong>Effective date:</strong> 24 December 2026</span>
+    <span><strong>Last revised:</strong> 24 December 2026</span>
+    <span><strong>Policy version:</strong> 2026-12-24-v3</span>
+  </div>
 </header>
-<section class="panel">
-<h2>1. Information handled by the app</h2>
-<ul>
-<li><strong>Account and profile information:</strong> account identifier, email address, authentication provider (Google or email/password), email-verification status, full name, phone number and profile details supplied during registration.</li>
-<li><strong>Inventory and business records:</strong> medicine/product names, manufacturer or brand details, batch numbers, manufacturing and expiry dates, quantities, prices or stock values entered by the user, warehouse/supplier details, stock movements, discarded-stock records, equipment details, and organisation membership and invitations.</li>
-<li><strong>Notification information:</strong> expiry reminder content and device notification preferences. Manual email and WhatsApp sharing is initiated by the user in their own email or messaging app.</li>
-<li><strong>Device-security information:</strong> a sign-in session identifier, a short device/browser label, trusted-session status, authenticator-factor status for accounts that use Google sign-in, and a random local device identifier. For Google-linked accounts, Supabase Auth manages a time-based one-time password (TOTP) authenticator factor. The app does not create or send new-device approval links.</li>
-<li><strong>Device and permission information:</strong> notification permission state and barcode values scanned using the device camera. Camera frames are used to read the barcode when the user starts scanning.</li>
-<li><strong>App settings:</strong> organisation and operator details, reminder preferences, selected theme, font-size preference, and a salted PIN-verification hash when the nine-digit app lock is enabled. The PIN hash is a local screen-lock control; it does not encrypt the inventory database or exported backups.</li>
-</ul>
-<p>MedStock Alert is designed for pharmacy inventory management. Do not enter patient names, prescriptions, diagnoses, or other patient-identifiable health information into inventory fields.</p>
-<h2>2. How information is stored</h2>
-<p>Inventory used in local mode is stored in the app's local browser/device storage. The required nine-digit app PIN is a local screen lock used to unlock the saved app session on this device. The app asks for the PIN when it is opened and again after it returns from the background. It does not encrypt the local inventory database or backup files. Users should protect their device and exported backups accordingly.</p>
-<p>When a user signs in and accesses an organisation workspace, shared inventory, organisation profile, user profile, membership, invitation, trusted-device session state and related records are stored in the MedStock Supabase project. The connected project is hosted in the EU West (Ireland) region. Authentication is supported through Google or a verified email/password account. Accounts with a linked Google identity must also complete TOTP authenticator verification, including when they use the linked email/password sign-in option. Cloud access is restricted by organisation membership, role permissions, verified device sessions, the required authentication assurance level and database Row Level Security.</p>
-<p>Backups and spreadsheets are created when a user requests an export and are saved or shared through the device/browser. MedStock does not automatically upload a user's exported backup file.</p>
-<h2>3. Why information is used</h2>
-<ul>
-<li>To display and manage inventory, batch quantities, expiry dates, and stock history.</li>
-<li>To generate local expiry reminders and Android device notifications.</li>
-<li>To authenticate users, verify email addresses for email/password accounts, verify TOTP codes for Google-linked accounts, protect trusted device sessions, prevent unauthorised access and provide organisation-based synchronisation.</li>
-<li>To scan product barcodes and assist with inventory entry.</li>
-<li>To protect the service, prevent unauthorised access, troubleshoot failures, and maintain operational records.</li>
-</ul>
-<h2>4. Service providers and sharing</h2><p>Google may provide third-party sign-in. Supabase provides authentication, database hosting and server-side functions, including TOTP authenticator enrollment and code verification. Supabase Auth may send account-verification and password-reset messages using the project's configured authentication email service. These messages are for account access and recovery; they are not new-device approval emails. MedStock does not use Resend, SMS or email approval links to authorise a new device.</p><p>Manual email and WhatsApp sharing is a separate, user-initiated communication feature. For manual sharing, MedStock opens the user's email or WhatsApp application with a pre-filled draft; the user reviews and sends it, and the selected application processes the message under its own terms and privacy practices. MedStock does not sell personal or inventory information.</p><p>MedStock does not store Google account passwords or Google OAuth provider credentials. Email/password authentication is handled by Supabase Auth; the app does not save email passwords in local inventory storage or in organisation profile records. Supabase Auth protects and verifies the email/password credential within its authentication system.</p><p>Information is not sold by MedStock Alert. Organisation members with the appropriate role can access the organisation's shared inventory and related records.</p>
-<h2>5. Authenticator security, notifications and camera access</h2>
-<p>Every account with a linked Google identity must complete a six-digit TOTP authenticator check before a new sign-in session can access cloud inventory. This requirement also applies when the same account signs in with its linked email and password. The authenticator code is generated in the user's authenticator app and verified by Supabase Auth; MedStock does not send a new-device approval email or SMS. Only one trusted device session may access cloud inventory for an account at a time. When another device completes the required security check and becomes active, the previous trusted session is revoked. After the first successful sign-in on a device, the user creates a nine-digit app PIN. MedStock asks for this PIN whenever the app is opened and when the app returns from the background, similar to a banking app's app-lock flow. The saved account session remains available while valid, so the user does not need to repeat Google/email sign-in or the authenticator check for each ordinary opening. The PIN only unlocks that device's saved session; it does not replace the account password or Google-linked authenticator check after sign-out, reinstall, session expiry or revocation. Android notification permission is separately requested from the user before scheduled device reminders are enabled. Reminder content can include product names, batch numbers, expiry status and quantities; MedStock creates a private lock-screen notification channel by default so details are hidden on secure lock screens, subject to the user's Android notification settings. Users can change notification permissions and lock-screen display settings in Android settings. Barcode scanning requires camera permission and is started only when the user chooses the scan action.</p>
-<h2>6. Retention and deletion</h2>
-<p>Local inventory remains on the device until the user clears app data, uninstalls the app, or deletes the local records. Cloud organisation records remain while the organisation exists. Users can request deletion inside MedStock Alert or through the external <a href="./delete-account.html">account deletion page</a>.</p>
-<p>When an account is deleted, its authentication account, profile, trusted-device sessions, authenticator factors, account-specific membership and invitation records are removed. If the user owns an organisation with other members, ownership is transferred to another member and the shared organisation data remains available to those members. If the user is the only member of an organisation they own, that organisation and its shared inventory are deleted. Deleting a non-owner account removes that user's membership but does not delete the organisation's records.</p>
-<p>When another device next reconnects and verifies that the account session has been revoked, MedStock clears that account's local inventory cache, sync metadata, app PIN, and scheduled expiry reminders. An offline device cannot be reached remotely, so its cached copy may remain until it reconnects and completes that verification. Files already exported by the user, email messages already delivered, and WhatsApp messages already delivered cannot be remotely recalled. Service providers may retain protected backups or security logs for limited operational, legal, or recovery periods under their own retention practices.</p>
-<h2>7. Security</h2>
-<p>Cloud organisation data is protected through verified account sessions, TOTP assurance for Google-linked accounts, one active trusted-device session per account, role-based access and database Row Level Security. Authenticator factors are managed by Supabase Auth. No new-device approval tokens or Resend credentials are used by the app. Server-side service keys are kept in the Supabase function environment and are not embedded in the app. No internet-connected service can guarantee absolute security. Users should use trusted devices, keep their operating system updated, and avoid sharing access credentials or exported inventory backups.</p>
-<h2>8. Children's privacy</h2>
-<p>MedStock Alert is a business inventory tool and is not designed for children.</p>
-<h2>9. Changes and contact</h2>
-<p>This policy may be updated when the app's features or providers change. The current policy will be published on this page. For privacy questions or support, use the developer contact email shown on the official MedStock Alert Google Play listing.</p>
-<p class="muted"><small>MedStock Alert · Privacy Policy · Effective 24 December 2026</small></p>
-</section></main></body></html>
+<nav class="navbar" aria-label="Policy links">
+  <a href="./index.html">Open MedStock Alert</a>
+  <a href="./delete-account.html">Account deletion request</a>
+  <a href="#contact">Privacy and grievance contact</a>
+</nav>
+<div class="notice">
+  <strong>Important information</strong>
+  MedStock Alert is a business inventory and batch-expiry management application. It is not intended to function as an electronic medical record, patient-care system or repository for patient-identifiable clinical information. Users and organisations must not enter patient names, diagnoses, prescriptions or medical histories into ordinary inventory fields.
+</div>
+<div class="layout">
+<aside class="contents" aria-label="Table of contents">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#scope">Scope and interpretation</a></li>
+    <li><a href="#responsible-party">Responsible party and roles</a></li>
+    <li><a href="#information">Information handled</a></li>
+    <li><a href="#purposes">Purposes of processing</a></li>
+    <li><a href="#collection">Collection and permissions</a></li>
+    <li><a href="#storage">Storage and hosting</a></li>
+    <li><a href="#authentication">Account and device security</a></li>
+    <li><a href="#notifications">Notifications and camera</a></li>
+    <li><a href="#sharing">Disclosure and sharing</a></li>
+    <li><a href="#transfers">International processing</a></li>
+    <li><a href="#retention">Retention</a></li>
+    <li><a href="#deletion">Account and data deletion</a></li>
+    <li><a href="#rights">User rights and requests</a></li>
+    <li><a href="#security">Security safeguards</a></li>
+    <li><a href="#children">Children</a></li>
+    <li><a href="#third-party">Third-party services</a></li>
+    <li><a href="#changes">Changes to this Notice</a></li>
+    <li><a href="#contact">Contact and grievances</a></li>
+    <li><a href="#law">Applicable law</a></li>
+  </ol>
+</aside>
+<article class="document">
+  <p><strong>PLEASE READ THIS NOTICE CAREFULLY.</strong> It applies to the MedStock Alert application, its associated account and organisation workspace functions, and the related services made available through the application. By accessing or using the application after being presented with this Notice, the user acknowledges that the information practices described herein have been brought to their attention. Where applicable law requires separate consent or a permission, such consent or permission will be sought separately and may be withdrawn through the relevant available control.</p>
+
+  <h2 id="scope">1. Scope, interpretation and application</h2>
+  <p>1.1. This Privacy Policy and Data Protection Notice (the <strong>“Notice”</strong>) governs the handling of information in connection with MedStock Alert (the <strong>“Application”</strong> or <strong>“Service”</strong>), including local inventory functions, account authentication, organisation-based cloud inventory, expiry reminders, barcode scanning, exports and account-management facilities.</p>
+  <p>1.2. References to <strong>“we”, “us” or “our”</strong> mean the developer or publisher responsible for MedStock Alert, as identified in the official Google Play listing. References to <strong>“user”, “you” or “your”</strong> mean any individual who installs, registers for, accesses or otherwise uses the Service.</p>
+  <p>1.3. This Notice applies to information processed by the Application and its service providers for the purposes stated herein. It does not govern the independent privacy practices of Google, Supabase, Android, an email provider, WhatsApp or any other third-party service, each of which is subject to its own terms and privacy notices.</p>
+  <p>1.4. This Notice is intended to be read in conjunction with the permission prompts displayed by the Application, the Google Play Data safety disclosures and any applicable organisation-level policies. Nothing in this Notice shall be construed as limiting a right or protection that cannot lawfully be excluded or restricted.</p>
+
+  <h2 id="responsible-party">2. Responsible party and organisation responsibilities</h2>
+  <p>2.1. The developer or publisher identified in the official Google Play listing is responsible for the operation of MedStock Alert and for the processing activities undertaken for account administration, authentication, application security and provision of the Service.</p>
+  <p>2.2. Where an organisation creates or administers a shared workspace, its owner or authorised administrator determines which personnel may be invited, the roles assigned to those personnel and the business records made available to them. The organisation is responsible for ensuring that it has the necessary authority to enter, upload and share those records and that its authorised users comply with applicable law and internal confidentiality requirements.</p>
+  <p>2.3. The developer's public support and privacy contact channel is the developer contact mechanism published in the official Google Play listing for MedStock Alert. That channel may be used to submit privacy questions, complaints and data-related requests. The Application does not represent that an organisation's owner or administrator is the developer's legal representative.</p>
+
+  <h2 id="information">3. Categories of information handled</h2>
+  <p>3.1. Depending upon the functions used, the Application may collect, receive, create or otherwise process the following categories of information:</p>
+  <table class="data-table">
+    <thead><tr><th scope="col">Category</th><th scope="col">Examples of information</th><th scope="col">Source</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Account and identity information</strong></td><td>Account identifier, email address, authentication provider, email-verification status, name, phone number and profile details supplied during registration.</td><td>Provided by the user or received from the selected sign-in provider.</td></tr>
+      <tr><td><strong>Organisation information</strong></td><td>Organisation name, organisation type, owner/admin details, membership, role assignments and invitations.</td><td>Provided by the registering user or authorised organisation members.</td></tr>
+      <tr><td><strong>Inventory and business information</strong></td><td>Product or medicine names, brand or manufacturer details, batch numbers, manufacturing and expiry dates, quantities, prices or stock values, suppliers, warehouse details, stock movements, discarded-stock entries, equipment information and related records.</td><td>Entered, imported, scanned or otherwise submitted by users.</td></tr>
+      <tr><td><strong>Authentication and security information</strong></td><td>Authentication and session identifiers, trusted-session state, device/browser label, random local device identifier, authenticator-factor status and security events necessary to maintain account access.</td><td>Generated by the Application or authentication service during sign-in and use.</td></tr>
+      <tr><td><strong>Device and permission information</strong></td><td>Notification permission status, reminder preferences and barcode values obtained when the user initiates a scan.</td><td>Device operating system and user-authorised application functions.</td></tr>
+      <tr><td><strong>Local application settings</strong></td><td>Theme, font-size preference, reminder settings and a salted verification hash associated with the nine-digit application PIN.</td><td>Selected or configured by the user and stored on the device.</td></tr>
+    </tbody>
+  </table>
+  <p>3.2. Inventory entries may contain commercially sensitive information belonging to the user or organisation. Users should ensure that only authorised personnel are granted access to the relevant organisation workspace.</p>
+  <p>3.3. The Application is not designed to request patient records, diagnoses, prescriptions, patient identifiers or medical histories. Users shall refrain from entering such information. If an organisation chooses to enter information outside the intended inventory purpose, that organisation remains responsible for determining whether it has lawful authority to do so.</p>
+
+  <h2 id="purposes">4. Purposes for which information is processed</h2>
+  <p>4.1. Information is processed only for purposes connected with the operation, security and improvement of the Service, including:</p>
+  <ul>
+    <li>creating and administering user accounts, organisation profiles, memberships and invitations;</li>
+    <li>authenticating users, verifying email addresses, completing applicable authenticator checks and maintaining trusted device sessions;</li>
+    <li>recording, displaying, importing, synchronising and managing inventory, batches, stock movements, expiry dates and related business records;</li>
+    <li>calculating expiry status, generating local reminders and presenting notification preferences;</li>
+    <li>enabling user-initiated barcode scanning and assisting with inventory entry;</li>
+    <li>providing account recovery, customer support, technical troubleshooting and service maintenance;</li>
+    <li>detecting, investigating and preventing unauthorised access, misuse, fraud, security incidents or violations of applicable law; and</li>
+    <li>complying with lawful directions, regulatory obligations and other legal requirements applicable to the Service.</li>
+  </ul>
+  <p>4.2. Information shall not be processed for a purpose materially incompatible with the purposes described in this Notice unless the user is notified and any consent or other legal requirement applicable to that additional purpose is satisfied.</p>
+
+  <h2 id="collection">5. Manner of collection and application permissions</h2>
+  <p>5.1. Information may be supplied directly by the user during registration, organisation setup, inventory entry, file import, account-management actions or support communications. Certain technical and security information is generated automatically when the user signs in or uses the Service.</p>
+  <p>5.2. The Application requests access to device functions only when the relevant function is invoked or enabled. Camera access is used when the user expressly starts barcode scanning. Notification permission is requested separately before scheduled device reminders are enabled. A user may manage or revoke operating-system permissions through the device settings; doing so may disable the associated function.</p>
+  <p>5.3. Barcode scanning is initiated by the user. The Application uses the scan result to assist with product identification or inventory entry. A camera preview is not intended to operate as a background recording facility.</p>
+  <p>5.4. When the user elects to export a spreadsheet or backup, the Application generates the requested file for saving or sharing through the device or browser. The Application does not automatically upload a user-created export file to the cloud.</p>
+
+  <h2 id="storage">6. Local storage, cloud storage and hosting</h2>
+  <p>6.1. <strong>Local mode.</strong> Inventory used without an organisation cloud session is maintained in the local storage available to the Application on the device or browser. Local records remain there until the user deletes them, clears the relevant application data or uninstalls the Application, subject to the device platform's own data-management behaviour.</p>
+  <p>6.2. <strong>Cloud mode.</strong> When the user signs in and accesses an organisation workspace, the relevant account profile, organisation profile, membership, invitation, trusted-device session and shared inventory records are processed and stored in the MedStock Alert cloud environment. The current Supabase project is hosted in the <strong>EU West (Ireland)</strong> region.</p>
+  <p>6.3. Access to shared cloud records is restricted by organisation membership, assigned role permissions, verified device-session status, required authentication assurance and database-level access controls, including Row Level Security.</p>
+  <p>6.4. A locally stored inventory record and a cloud organisation record are distinct copies for purposes of storage and synchronisation. The presence or deletion of one copy does not necessarily mean that another copy, a user-exported file or a copy held by an organisation member has also been deleted.</p>
+
+  <h2 id="authentication">7. Authentication, authenticator verification and application PIN</h2>
+  <p>7.1. Users may authenticate through Google sign-in or through a verified email-address and password account. Account credentials are handled by the authentication provider. The Application does not store a user's Google account password in its inventory records or local inventory database.</p>
+  <p>7.2. Where an account has a linked Google identity, a time-based one-time password (<strong>“TOTP”</strong>) authenticator check is required before a new sign-in session is permitted to access cloud inventory. This requirement also applies when that account is accessed through its linked email-and-password sign-in option. The authenticator code is generated by the user's authenticator application and verified by Supabase Auth.</p>
+  <p>7.3. MedStock Alert does not send new-device approval links or new-device approval codes by email or SMS. Account-verification and password-reset messages, where applicable, are separate authentication and recovery communications and shall not be treated as device-approval messages.</p>
+  <p>7.4. Only one trusted device session per account may access cloud inventory at a time. When a new device successfully completes the applicable security checks and becomes active, the previous trusted device session is revoked.</p>
+  <p>7.5. After the first successful account sign-in on a device, the user is required to configure a nine-digit application PIN. The PIN is a local screen-lock measure. The Application asks for the PIN whenever the app is opened and when it returns from the background, while the saved account session remains valid. It does not require the user to repeat Google/email sign-in or the authenticator check at each ordinary opening.</p>
+  <p>7.6. The PIN is not an account password, does not replace TOTP verification when a new sign-in is required, and does not encrypt the local inventory database or exported backup files. Sign-out, reinstallation, clearing application data, session expiry or session revocation may require the user to authenticate again and complete the security checks applicable to that account.</p>
+
+  <h2 id="notifications">8. Notifications and reminder information</h2>
+  <p>8.1. Expiry reminders are generated for inventory-management purposes and may contain product names, batch numbers, expiry status and quantities. The information displayed on a lock screen is also affected by the user's Android notification and lock-screen privacy settings.</p>
+  <p>8.2. The user controls whether notification permission is granted and whether reminders are enabled. Revocation of notification permission may prevent the Application from displaying scheduled reminders. The user should review the operating system's notification settings where confidential inventory information may be visible on a shared or unattended device.</p>
+
+  <h2 id="sharing">9. Disclosure, access and sharing of information</h2>
+  <p>9.1. <strong>Organisation members.</strong> Shared inventory and organisation records may be made available to the owner, administrators and other members who have been granted the relevant role or permission. Users should not assume that information entered into a shared workspace is visible only to the person who entered it.</p>
+  <p>9.2. <strong>Service providers.</strong> Information may be disclosed to infrastructure and technology providers strictly as necessary to provide authentication, database hosting, cloud functions, application operation, security and related support. The principal providers currently used for these functions are Google for identity sign-in and Supabase for authentication, database hosting and server-side functions.</p>
+  <p>9.3. <strong>User-directed communications.</strong> If the user selects an email or WhatsApp sharing action, the Application may open the selected communication application with a pre-filled draft. The user remains responsible for reviewing, editing and sending that draft. Once sent, the message and its contents are handled by the selected provider under that provider's own terms and privacy practices.</p>
+  <p>9.4. <strong>Legal and safety disclosures.</strong> Information may be disclosed where reasonably necessary to comply with a binding legal obligation, lawful governmental or judicial process, protect the rights or safety of users or others, investigate suspected misuse, or establish, exercise or defend legal claims, subject to applicable law.</p>
+  <p>9.5. <strong>Business transfer.</strong> In the event of a lawful reorganisation, merger, acquisition or transfer of the Service, information may be transferred as part of that transaction, subject to appropriate notice and applicable legal requirements.</p>
+  <p>9.6. MedStock Alert does not sell personal information. It does not authorise third parties to use organisation inventory or account information for their own unrelated marketing purposes.</p>
+
+  <h2 id="transfers">10. International processing and transfer</h2>
+  <p>10.1. The cloud database and related project services are presently hosted in the EU West (Ireland) region. Accordingly, information submitted to the cloud workspace may be transmitted to, stored in or accessed from a location outside the user's state or country of residence.</p>
+  <p>10.2. Where information is transferred across national borders, such transfer and subsequent processing shall be subject to the requirements of applicable data-protection law and the relevant service-provider arrangements. Users should consult the privacy notices of Google and Supabase for information concerning their respective processing activities.</p>
+
+  <h2 id="retention">11. Retention and disposal</h2>
+  <p>11.1. Local inventory remains on the device until the user deletes it, clears the Application's data or uninstalls the Application. User-created export files remain under the control of the person or organisation that saves or shares them.</p>
+  <p>11.2. Cloud account and organisation information is retained for as long as the account, organisation workspace or relevant business records remain necessary to provide the Service, subject to deletion requests and any retention required or permitted by applicable law.</p>
+  <p>11.3. Security records, operational records and protected provider backups may be retained for a limited period where reasonably necessary for service integrity, disaster recovery, investigation of security incidents or compliance with legal obligations. Such retained information shall not be used for unrelated purposes.</p>
+  <p>11.4. Retention periods may differ between the Application, the organisation workspace and the independent systems of service providers or user-selected communication applications. Information already exported or delivered to third parties cannot ordinarily be recalled by MedStock Alert.</p>
+
+  <h2 id="deletion">12. Account deletion and consequences of deletion</h2>
+  <p>12.1. A user may initiate account deletion from the account/privacy controls within the Application or through the external <a href="./delete-account.html">MedStock Alert account deletion webpage</a>. The external route requires authentication using the same Google account or verified email-and-password account used for MedStock Alert and a positive confirmation of the deletion request.</p>
+  <p>12.2. Upon successful processing of an account deletion request, the authentication account, profile, trusted-device sessions, authenticator factors and account-specific membership and invitation records are removed in accordance with the deletion operation.</p>
+  <p>12.3. Where the deleting user is the owner of an organisation that has other members, ownership is transferred to another member and the organisation's shared inventory remains available to those remaining members. Where the deleting user is the sole member and owner, the organisation and its shared inventory are deleted. Where the deleting user is not the owner, that user's membership is removed; the organisation's records remain with the organisation and its authorised members.</p>
+  <p>12.4. A device that is online or next reconnects and verifies that the account session has been revoked is designed to clear the affected account's local inventory cache, sync metadata, application PIN and scheduled expiry reminders. An offline device cannot receive a remote deletion or revocation instruction while disconnected. Its local cached copy may therefore remain until it reconnects and completes the relevant verification.</p>
+  <p>12.5. Account deletion does not remotely erase files previously exported by the user, copies independently retained by organisation members, or email and WhatsApp messages already delivered to recipients. Such copies must be dealt with by the person or organisation controlling them, subject to applicable law.</p>
+  <p>12.6. Where any limited retention is required or permitted by law, or is reasonably necessary for security, recovery or the resolution of a dispute, the relevant information may be retained for that limited purpose and protected against unrelated use.</p>
+
+  <h2 id="rights">13. User rights and privacy requests</h2>
+  <p>13.1. Subject to the laws applicable to the user and the relevant processing activity, a user may request information about personal data associated with their account, seek correction of inaccurate information, request erasure, raise an objection or grievance, or withdraw consent where processing is based on consent.</p>
+  <p>13.2. A request may be submitted through the privacy and grievance contact mechanism identified in Section 18. To protect account security, the developer may require reasonable verification of the requester's identity before disclosing, correcting or deleting account-related information.</p>
+  <p>13.3. A request concerning organisation inventory may need to be reviewed by the organisation owner or administrator where the relevant records belong to the organisation or are shared with other authorised members. The developer may be unable to erase records that the organisation is entitled or legally required to retain, except as required by applicable law.</p>
+  <p>13.4. Users may withdraw device-level notification or camera permissions through their operating system settings. Disabling a permission may prevent the associated feature from operating but will not, by itself, delete previously stored account or organisation records.</p>
+  <p>13.5. We shall review and respond to privacy requests in accordance with applicable legal requirements. A request may be declined or limited where the law permits or requires the relevant information to be retained or where the request cannot be fulfilled without affecting the rights of another person.</p>
+
+  <h2 id="security">14. Security safeguards and user obligations</h2>
+  <p>14.1. Reasonable technical and organisational safeguards are applied to protect information against unauthorised access, alteration, disclosure, loss or destruction. These safeguards include authenticated account sessions, applicable TOTP verification, trusted-device session controls, organisation role permissions, database Row Level Security and encrypted network communication using HTTPS/TLS where supported by the service.</p>
+  <p>14.2. Authentication credentials and authenticator factors are managed through the configured authentication service. Server-side service credentials are maintained in the server-side environment and are not intended to be embedded in the Application's public client code.</p>
+  <p>14.3. The nine-digit application PIN is a local access-control measure only. It does not encrypt the local inventory database or exported backups. Users must secure their device, avoid disclosing their PIN or account credentials, use trusted devices, keep their operating system reasonably up to date and protect exported files from unauthorised access.</p>
+  <p>14.4. No electronic transmission, storage system or internet-connected service can be guaranteed to be completely secure. Accordingly, although reasonable safeguards are applied, absolute security cannot be warranted. Users should promptly report suspected unauthorised access through the contact channel identified in this Notice.</p>
+
+  <h2 id="children">15. Children's privacy</h2>
+  <p>15.1. MedStock Alert is a business inventory application intended for pharmacy and medical-business operations. It is not designed for or directed to children. The Service should be registered and used by persons authorised to act for themselves or for the relevant organisation.</p>
+
+  <h2 id="third-party">16. Third-party services and external applications</h2>
+  <p>16.1. Google may process information when the user selects Google sign-in. Supabase processes authentication, account, session and cloud database information to provide the Service. Android and the device manufacturer may process notification and permission information as part of operating-system functionality.</p>
+  <p>16.2. Where a user independently selects an email provider, WhatsApp or another external application, that provider processes information under its own privacy notice and contractual terms. MedStock Alert does not control the independent data practices, retention periods or security arrangements of those third parties.</p>
+  <p>16.3. Users are encouraged to review the applicable third-party privacy notices before authorising sign-in or transmitting information through an external service.</p>
+
+  <h2 id="changes">17. Amendments to this Notice</h2>
+  <p>17.1. This Notice may be amended from time to time to reflect changes in the Application, its functionality, service providers, security practices or applicable law. The revised version shall be published at the official MedStock Alert privacy-policy webpage and made available from within the Application.</p>
+  <p>17.2. The effective date and policy version shall be updated whenever a material revision is made. Where a material change requires renewed notice or consent under applicable law or platform policy, the Application may require the user to review and acknowledge the revised Notice before continuing to use the Service.</p>
+  <p>17.3. Continued use of the Service after a revised Notice becomes effective shall not be treated as a waiver of any statutory right or as a substitute for consent where separate consent is legally required.</p>
+
+  <h2 id="contact">18. Privacy contact and grievance mechanism</h2>
+  <p>18.1. All privacy questions, requests for access or correction, deletion requests, objections and complaints relating to MedStock Alert may be submitted through the developer contact email or support mechanism published in the official Google Play listing for this Application. Please identify the subject as <strong>“MedStock Alert – Privacy Request”</strong> and provide sufficient information to enable the request to be reviewed. Do not include passwords, one-time authenticator codes or other secret credentials in a support request.</p>
+  <p>18.2. The developer contact mechanism published in the official Google Play listing is the designated initial channel for privacy and grievance communications concerning the Service. A request may be referred to the relevant service provider or organisation administrator where the issue falls within that party's responsibility.</p>
+  <p>18.3. The official external account-deletion route is available at <a href="./delete-account.html">Delete your MedStock Alert account</a>. This route is separate from ordinary technical support enquiries.</p>
+
+  <h2 id="law">19. Applicable law and interpretation</h2>
+  <p>19.1. This Notice shall be interpreted in accordance with the laws of India, including applicable data-protection and information-technology requirements, to the extent applicable to the processing concerned. Where the user is located in another jurisdiction, mandatory protections that cannot lawfully be excluded shall continue to apply.</p>
+  <p>19.2. If any provision of this Notice is held to be invalid or unenforceable, the remaining provisions shall continue to apply to the fullest extent permitted by law. No provision shall be interpreted to exclude a statutory right or remedy that cannot lawfully be excluded.</p>
+  <p>19.3. This Notice describes privacy and data-handling practices. It does not constitute legal advice, a guarantee of absolute security or a waiver of rights under applicable law.</p>
+
+  <div class="callout">
+    <strong>Operational reminder:</strong> Organisation owners and administrators should review user permissions regularly, remove access for personnel who no longer require it, and ensure that inventory exports and local device copies are handled under their organisation's confidentiality and retention requirements.
+  </div>
+  <a class="backtop" href="#top">Back to the beginning ↑</a>
+</article>
+</div>
+<footer class="footer">
+  <p><strong>MedStock Alert · Privacy Policy &amp; Data Protection Notice</strong></p>
+  <p>Effective date: 24 December 2026 &nbsp;|&nbsp; Policy version: 2026-12-24-v3</p>
+  <p>This webpage is the official text of the Notice. It is intended to remain publicly accessible and available from within the Application.</p>
+</footer>
+</main>
+</body>
+</html>
