@@ -807,7 +807,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   function markAllNotificationsRead(){state.alerts.forEach(a=>{if(a.status==='new'){a.status='reviewed';a.reviewedAt=new Date().toISOString()}});save();render();toast('All in-app notifications marked as read.')}
   function applyTheme(){const theme=state?.settings?.theme==='dark'?'dark':'light';document.documentElement.setAttribute('data-theme',theme);document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#0d1922':'#102b3f');}
   function applyFontSize(){const scales={small:.9,medium:1,large:1.12,'extra-large':1.25};const size=state?.settings?.fontSize||'medium';document.documentElement.style.setProperty('--app-font-scale',String(scales[size]||1))}
-  const MEDSTOCK_PRIVACY_POLICY_VERSION='2026-12-24-v2';
+  const MEDSTOCK_PRIVACY_POLICY_VERSION='2026-12-24-v3';
   function setupFirstLaunchPrivacyGate(){
     const gate=document.getElementById('privacyFirstLaunchGate');
     const frame=document.getElementById('firstLaunchPrivacyFrame');
