@@ -98,7 +98,7 @@ const privacyPage = read('public/privacy.html');
 const deletionPage = read('public/delete-account.html');
 const deletionFunction = read('supabase/functions/delete-account/index.ts');
 const deletionMigration = read('supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql');
-if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local browser/device storage') || !privacyPage.includes('Supabase') || !privacyPage.includes('Brevo') || !privacyPage.includes('Mailjet') || !privacyPage.includes('WhatsApp'))) errors.push('Public privacy policy must accurately disclose local storage and configured providers.');
+if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local browser/device storage') || !privacyPage.includes('Supabase') || !privacyPage.includes('manual sharing') || !privacyPage.includes('does not store'))) errors.push('Public privacy policy must accurately disclose local storage and manual notification sharing.');
 if (privacyPage && !privacyPage.includes('delete-account.html')) errors.push('Privacy policy must link to the external account deletion page.');
 if (appHtml && (!appHtml.includes('supabase-js@2.121.0') || appHtml.includes('supabase-js@2\\\'') || appHtml.includes('supabase-js@2\\\"'))) errors.push('Main app Supabase SDK URL must be exactly pinned.');
 if (deletionPage && !deletionPage.includes('supabase-js@2.121.0')) errors.push('External deletion page Supabase SDK URL must be exactly pinned.');
@@ -121,7 +121,8 @@ if (appHtml.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()
 if (!appHtml.includes("addListener?.('appStateChange'")) errors.push('Android notification refresh must be wired to the native app-resume event.');
 if (!appHtml.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'") || !appHtml.includes('importance:5') || !appHtml.includes('visibility:0') || !appHtml.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID')) errors.push('Android reminders must use a high-importance channel with private lock-screen content.');
 if (!appHtml.includes('Daily stock summary: ') || !appHtml.includes('dailyDueWithin30Count') || !appHtml.includes('dailyExpiredCount') || !appHtml.includes('dailyUrgentCount')) errors.push('The recurring daily notification must summarize all active batches and their expiry risk.');
-if (!appHtml.includes('through Mailjet') || !appHtml.includes('MAILJET_SECRET_KEY')) errors.push('Cloud email instructions must match the deployed Mailjet scheduler.');
+if (/Brevo|Mailjet|whatsappAccessToken|whatsappPhoneNumberId|\/api\/whatsapp\/|\/api\/brevo\//i.test(appHtml)) errors.push('Removed email/WhatsApp provider APIs must not remain in the app interface or scripts.');
+if (!appHtml.includes('function sendEmailDraft') || !appHtml.includes('function sendWhatsAppDraft')) errors.push('Manual email and WhatsApp sharing must remain available.');
 if (!appHtml.includes('function scanBarcodeForAddStock') || !appHtml.includes('name="barcode"')) errors.push('The product barcode scanner is missing.');
 if (!appHtml.includes("addListener?.('appRestoredResult'")) errors.push('The barcode scanner must recover scan results after Android process restoration.');
 if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot reminders must request Doze-aware delivery.');
