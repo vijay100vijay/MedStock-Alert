@@ -230,6 +230,32 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes('1 day')&&html.includes("'day':'days'"));
 }
 
+
+async function testNativeGoogleAuthCallback() {
+  const source=extractFunction("async function handleNativeAuthCallback(url){","\\n  async function setupNativeDeepLinks()");
+  const exchanged=[],shown=[],closed={value:0};
+  const client={auth:{
+    exchangeCodeForSession:async code=>{exchanged.push(code);return {error:null}},
+    setSession:async tokens=>{shown.push(tokens);return {error:null}}
+  }};
+  const handler=new Function('getSupabaseClient','window','toast','URL','URLSearchParams',
+    source+'; return handleNativeAuthCallback;')(
+      async()=>client,{MedStockBrowser:{close:async()=>{closed.value++}}},message=>shown.push(message),URL,URLSearchParams
+    );
+  assert.equal(await handler('com.medstock.alert://login-callback?code=pkce-code-123'),true);
+  assert.deepEqual(exchanged,['pkce-code-123'],'Supabase must receive the PKCE code, not the complete callback URL');
+  assert.equal(closed.value,1,'The browser tab must close after successful session exchange');
+  await assert.rejects(()=>handler('com.medstock.alert://login-callback?error=access_denied&error_description=User%20cancelled'),/User cancelled/);
+  assert.equal(await handler('https://example.com/?code=ignored'),false,'Unrelated deep links must not be accepted');
+  assert.equal(await handler('com.medstock.alert://login-callback'),false,'A callback without a code or session tokens must fail safely');
+  const tokenHandler=new Function('getSupabaseClient','window','toast','URL','URLSearchParams',
+    source+'; return handleNativeAuthCallback;')(
+      async()=>client,{MedStockBrowser:{close:async()=>{}}},()=>{},URL,URLSearchParams
+    );
+  assert.equal(await tokenHandler('com.medstock.alert://login-callback#access_token=access&refresh_token=refresh'),true);
+  assert.deepEqual(shown[0],{access_token:'access',refresh_token:'refresh'});
+}
+
 async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
   assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications require an explicit user permission action');
@@ -254,6 +280,7 @@ async function testSettingsAndMobileLayout() {
     ['Offline CSV parsing',testCsvParser],
     ['Backup validation and operational safety guards',testBackupAndOperationalGuards],
     ['Expired-stock dispatch block and history-preserving archive',testExpiredDispatchAndBatchArchive],
+    ['Android Google PKCE callback exchange',testNativeGoogleAuthCallback],
     ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
     ['Medicine safety and security guards',testSafetyGuards]
   ];
