@@ -70,13 +70,18 @@ async function testNativeReminderGrouping() {
   const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
   const productOf=b=>({name:'Medicine '+b.id});
   const nativeNotificationId=(key,used)=>{let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(!id)id=1;while(used.has(id))id=id>=2147483646?1:id+1;used.add(id);return id};
-  const scheduler=new Function('getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId','ensureMedStockNotificationChannel','MEDSTOCK_NOTIFICATION_CHANNEL_ID',
-    source+'; return scheduleNativeExpiryNotifications;')(()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'test-ids',nativeNotificationId,async()=>true,'medstock-expiry-alerts');
+  const scheduler=new Function('getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId','ensureMedStockNotificationChannel','MEDSTOCK_NOTIFICATION_CHANNEL_ID','remainingDays',
+    source+'; return scheduleNativeExpiryNotifications;')(()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'test-ids',nativeNotificationId,async()=>true,'medstock-expiry-alerts',batch=>daysBetween(dateObj(indiaTodayISO()),dateObj(batch.expiryDate)));
   await scheduler();
   const digests=scheduled.filter(item=>item.extra&&item.extra.date);
   assert.ok(digests.length<=5,'500 batches sharing an expiry must create a handful of date digests, not 500 notifications');
   assert.ok(digests.some(item=>item.extra.batchCount===500),'A digest must include all 500 batches');
-  assert.ok(scheduled.some(item=>item.extra&&item.extra.stage==='daily-review'));
+  const daily=scheduled.find(item=>item.extra&&item.extra.stage==='daily-review');
+  assert.ok(daily,'A daily all-batch stock summary must always be scheduled.');
+  assert.equal(daily.extra.batchCount,500,'The daily summary must account for all 500 active batches.');
+  assert.equal(daily.extra.dueWithin30Count,500,'The daily summary must include every batch due within 30 days.');
+  assert.ok(daily.body.includes('500 active batches')&&daily.body.includes('500 due within 30 days'),'The daily notification must show the actual batch totals.');
+
   assert.ok(scheduled.every(item=>item.channelId==='medstock-expiry-alerts'),'Every Android reminder must use the dedicated high-importance channel.');
   assert.equal(new Set(scheduled.map(item=>item.id)).size,scheduled.length,'Notification IDs must be unique');
 }
@@ -184,8 +189,8 @@ async function test200BatchNotificationCoverage() {
   const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
   const productOf=b=>({name:'Medicine '+b.id});
   const nativeNotificationId=(key,used)=>{let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(!id)id=1;while(used.has(id)){id=id>=2147483646?1:id+1}used.add(id);return id};
-  const scheduler=new Function('getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId','toast','ensureMedStockNotificationChannel','MEDSTOCK_NOTIFICATION_CHANNEL_ID',
-    source+'; return scheduleNativeExpiryNotifications;')(()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'wide-ids',nativeNotificationId,message=>warningMessages.push(message),async()=>true,'medstock-expiry-alerts');
+  const scheduler=new Function('getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId','toast','ensureMedStockNotificationChannel','MEDSTOCK_NOTIFICATION_CHANNEL_ID','remainingDays',
+    source+'; return scheduleNativeExpiryNotifications;')(()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'wide-ids',nativeNotificationId,message=>warningMessages.push(message),async()=>true,'medstock-expiry-alerts',batch=>daysBetween(dateObj(indiaTodayISO()),dateObj(batch.expiryDate)));
   await scheduler();
   const digests=scheduled.filter(item=>item.extra&&item.extra.date);
   const batchEvents=digests.reduce((sum,item)=>sum+Number(item.extra.batchCount||0),0);
@@ -193,6 +198,11 @@ async function test200BatchNotificationCoverage() {
   assert.ok(digests.every(item=>item.schedule.allowWhileIdle===true),'One-shot reminders must request delivery during Doze');
   assert.ok(digests.every(item=>item.schedule.isExactNotification===true),'Expiry reminders must request exact alarm scheduling.');
   assert.ok(scheduled.every(item=>item.channelId==='medstock-expiry-alerts'),'One-shot and daily notifications must use the dedicated channel.');
+  const daily=scheduled.find(item=>item.extra&&item.extra.stage==='daily-review');
+  assert.ok(daily,'The 200-batch schedule must include the recurring daily stock summary.');
+  assert.equal(daily.extra.batchCount,200,'The daily summary must account for all 200 active batches.');
+  assert.equal(daily.extra.dueWithin30Count,0,'The daily summary must distinguish later-dated batches from the 30-day risk window.');
+  assert.ok(daily.body.includes('200 active batches')&&daily.body.includes('0 due within 30 days'));
   assert.ok(digests.length<449,'The 200-batch schedule must stay within the app notification budget');
   assert.ok(warningMessages.some(message=>message.includes('inexact mode')&&message.includes('Alarms & reminders')),'Users must be warned when Android falls back to inexact alarms.');
 }
