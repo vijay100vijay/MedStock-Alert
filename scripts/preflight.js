@@ -99,6 +99,7 @@ if (!appHtml.includes('function scanBarcodeForAddStock') || !appHtml.includes('n
 if (!appHtml.includes("addListener?.('appRestoredResult'")) errors.push('The barcode scanner must recover scan results after Android process restoration.');
 if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot reminders must request Doze-aware delivery.');
 if (!appHtml.includes('isExactNotification:true')) errors.push('Android one-shot reminders must request exact alarm delivery.');
+if (!appHtml.includes('changeExactNotificationSetting') || !appHtml.includes('scheduleResult?.warning')) errors.push('Android must request exact-alarm access and warn when exact delivery is unavailable.');
 if (!appHtml.includes('medstock-app-tour.mp4')) {
   errors.push('The actual MP4 app tour must be embedded in the application.');
 }
