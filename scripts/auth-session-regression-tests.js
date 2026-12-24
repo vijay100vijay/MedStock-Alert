@@ -6,6 +6,7 @@ const migration=fs.readFileSync(path.join(root,'supabase/migrations/202612241210
 const activation=fs.readFileSync(path.join(root,'supabase/migrations/20261224121500_backwards_compatible_device_activation.sql'),'utf8');
 const takeover=fs.readFileSync(path.join(root,'supabase/migrations/20261224122500_approved_device_takeover.sql'),'utf8');
 const legacyCleanup=fs.readFileSync(path.join(root,'supabase/migrations/20261224122000_revoke_legacy_trusted_sessions.sql'),'utf8');
+const releaseMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261224165000_invalidate_pending_device_approval_on_release.sql'),'utf8');
 const edge=fs.readFileSync(path.join(root,'supabase/functions/device-approval/index.ts'),'utf8');
 assert.ok(html.includes("signInWithPassword({email,password})"),'Email/password sign-in must be available.');
 assert.ok(html.includes("resetPasswordForEmail(email"),'Forgot-password flow must send a reset email.');
@@ -32,6 +33,7 @@ assert.ok(legacyCleanup.includes('update public.trusted_device_sessions')&&legac
 assert.ok(activation.includes('lease_expires_at = v_now + interval \'5 minutes\''),'A pending replacement approval must retain a bounded session claim.');
 assert.ok(edge.includes('claim_medstock_active_session')&&edge.includes('release_medstock_active_session'),'The server must claim and release sessions.');
 assert.ok(edge.includes('activate_medstock_device_session')&&edge.includes('releaseActiveSession(admin, request.user_id, request.session_id)'),'Approval must switch devices atomically and denial must release its claim.');
+assert.ok(releaseMigration.includes("set status = 'expired'")&&releaseMigration.includes("and status = 'pending'")&&releaseMigration.includes('delete from public.medstock_active_sessions')&&releaseMigration.includes('grant execute on function public.release_medstock_active_session(uuid, uuid) to service_role'),'Signing out must atomically expire pending approval links for that session and release its active claim.');
 assert.ok(edge.includes('another_device_active'),'The server must report a second active session.');
 assert.ok(edge.includes('status: "session_replaced"'),'The server must identify a formerly trusted device after another device is approved.');
 assert.ok(html.includes("deviceApprovalStatus==='session_replaced'")&&html.includes('await clearRevokedCloudCache()'),'A replaced session must clear the old device inventory cache and app lock instead of requesting another approval automatically.');
