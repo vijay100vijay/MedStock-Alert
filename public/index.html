@@ -601,7 +601,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   async function handleNativeAuthCallback(url){
     if(!url)return false;
     let callback;try{callback=new URL(String(url))}catch{return false}
-    if(callback.protocol!=='com.medstock.alert:'||callback.hostname!=='login-callback')return false;
+    if(callback.protocol!=='com.medstock.alert.audit:'||callback.hostname!=='login-callback')return false;
     finishNativeGoogleOAuth();
     const query=callback.searchParams,fragment=new URLSearchParams(callback.hash.replace(/^#/,''));
     const providerError=query.get('error_description')||fragment.get('error_description')||query.get('error')||fragment.get('error');
@@ -631,7 +631,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(cap&&typeof cap.getPlatform==='function'&&cap.getPlatform()==='android'){
         if(!window.MedStockBrowser?.open)throw new Error('Android secure browser plugin is missing. Reinstall the latest MedStock APK.');
         await setupNativeDeepLinks();
-        const {data,error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:'com.medstock.alert://login-callback',skipBrowserRedirect:true}});
+        const {data,error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:'com.medstock.alert.audit://login-callback',skipBrowserRedirect:true}});
         if(error)throw error;if(!data?.url)throw new Error('Supabase did not return a Google authorisation URL.');
         await openNativeGoogleOAuth(window.MedStockBrowser,data.url);return;
       }
