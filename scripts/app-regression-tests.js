@@ -422,7 +422,7 @@ async function testBackupAndOperationalGuards() {
   assert.ok(!html.includes('Excel tools are unavailable offline. Saving the inventory as CSV instead.'),'Offline Excel exports must create real XLSX workbooks, not fall back to CSV.');
   assert.ok(html.includes('function buildOfflineXlsx(')&&html.includes('buildOfflineXlsx(sheets)'),'Full inventory export must use the built-in offline XLSX writer.');
   assert.ok(html.includes("directory:fs.Directory.Data")&&html.includes("path:'MedStockExports/'+name")&&html.includes("share.share({title:name")&&html.includes("reader.readAsText(file)"),'Android backup must save in persistent app-private storage, share the export, and support restore from the Android file picker.');
-  assert.ok(html.includes("signInWithOAuth({provider:'google'")&&html.includes("redirectTo:'com.medstock.alert://login-callback'")&&html.includes("openNativeGoogleOAuth(window.MedStockBrowser,data.url)")&&html.includes("browser.addListener('browserFinished'"),'Android Google sign-in must use the secure browser, callback and explicit cancellation handling.');
+  assert.ok(html.includes("signInWithOAuth({provider:'google'")&&html.includes("redirectTo:'com.medstock.alert.audit://login-callback'")&&html.includes("openNativeGoogleOAuth(window.MedStockBrowser,data.url)")&&html.includes("browser.addListener('browserFinished'"),'Android Google sign-in must use the secure browser, callback and explicit cancellation handling.');
   assert.ok(html.includes('function refreshExpiryStateOnResume()'),'Expiry sweep must be available independently of page navigation.');
   assert.ok(html.includes('localBusinessISO(d.date)'),'Discard-date filtering must use India local date, not UTC date');
   assert.ok(html.includes('1 day')&&html.includes("'day':'days'"));
@@ -450,19 +450,19 @@ async function testNativeGoogleAuthCallback() {
   assert.equal(removals.value,1,'Cancellation must remove the native browser listener');
   messages.length=0;
   await api.openNativeGoogleOAuth(browser,'https://accounts.google.test/oauth');
-  assert.equal(await api.handleNativeAuthCallback('com.medstock.alert://login-callback?code=pkce-code-123'),true);
+  assert.equal(await api.handleNativeAuthCallback('com.medstock.alert.audit://login-callback?code=pkce-code-123'),true);
   assert.equal(api.isPending(),false,'Successful callback must clear pending OAuth state');
   assert.deepEqual(exchanged,['pkce-code-123'],'Supabase must receive the PKCE code, not the complete callback URL');
   assert.equal(closed.value,1,'The browser tab must close after successful session exchange');
   assert.ok(!messages.some(x=>x.includes('cancelled')),'A successful callback must not be reported as a cancellation');
   assert.equal(removals.value,2,'Successful callback must remove its browser listener');
-  await assert.rejects(()=>api.handleNativeAuthCallback('com.medstock.alert://login-callback?error=access_denied&error_description=User%20cancelled'),/User cancelled/);
+  await assert.rejects(()=>api.handleNativeAuthCallback('com.medstock.alert.audit://login-callback?error=access_denied&error_description=User%20cancelled'),/User cancelled/);
   assert.equal(await api.handleNativeAuthCallback('https://example.com/?code=ignored'),false,'Unrelated deep links must not be accepted');
-  await assert.rejects(()=>api.handleNativeAuthCallback('com.medstock.alert://login-callback'),/without an authorisation code/);
+  await assert.rejects(()=>api.handleNativeAuthCallback('com.medstock.alert.audit://login-callback'),/without an authorisation code/);
   const tokenApi=new Function('getSupabaseClient','window','toast','URL','URLSearchParams',source+';return {handleNativeAuthCallback};')(
     async()=>client,{MedStockBrowser:{close:async()=>{}}},()=>{},URL,URLSearchParams
   );
-  assert.equal(await tokenApi.handleNativeAuthCallback('com.medstock.alert://login-callback#access_token=access&refresh_token=refresh'),true);
+  assert.equal(await tokenApi.handleNativeAuthCallback('com.medstock.alert.audit://login-callback#access_token=access&refresh_token=refresh'),true);
   assert.deepEqual(shown[shown.length-1],{access_token:'access',refresh_token:'refresh'});
 }
 
@@ -611,7 +611,7 @@ async function testAndroidBuildResources() {
   const escapedNewline=String.fromCharCode(92,92)+'n';
   assert.ok(!resources.includes(escapedNewline),'Android XML generator must not write literal backslash-n text into the manifest or strings.xml.');
   assert.ok(resources.includes("android.permission.POST_NOTIFICATIONS")&&resources.includes("android.permission.RECEIVE_BOOT_COMPLETED")&&resources.includes("android.permission.SCHEDULE_EXACT_ALARM"),'Android manifest must declare notifications, reboot restore and exact-alarm access.');
-  assert.ok(resources.includes('android:scheme="@string/custom_url_scheme"')&&resources.includes('com.medstock.alert</string>'),'Android manifest must register the exact Google OAuth callback scheme.');
+  assert.ok(resources.includes('android:scheme="@string/custom_url_scheme"')&&resources.includes('com.medstock.alert.audit</string>'),'Android manifest must register the exact Google OAuth callback scheme.');
   assert.ok(resources.includes('name="medstock_exports"')&&resources.includes('path="MedStockExports/"')&&resources.includes('file_paths.xml'),'Android FileProvider must share only the private MedStockExports folder.');
   assert.ok(resources.includes("fs.writeFileSync(manifestPath, manifest, 'utf8')"),'Android manifest edits must be written even when the deep-link filter already exists.');
   assert.ok(bridgeEntry.includes('window.MedStockBrowser = Browser')&&bridgeEntry.includes('window.MedStockApp = App')&&bridgeEntry.includes('window.MedStockFilesystem = { plugin: Filesystem, Directory }')&&bridgeEntry.includes('window.MedStockShare = Share'),'Native bridge must expose Browser, App, Filesystem and Share for phone sign-in and backup.');
@@ -652,7 +652,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('.alert-row{display:flex'));
   assert.ok(html.includes('.notification-card{display:block'));
   assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"'));
-  assert.ok(html.includes('com.medstock.alert://login-callback'));
+  assert.ok(html.includes('com.medstock.alert.audit://login-callback'));
   assert.ok(html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'Keep existing email/password sign-in while leaving OTP sign-in unavailable.');
 }
 
