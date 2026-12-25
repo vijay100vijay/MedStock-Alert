@@ -980,7 +980,17 @@ function testMenuNavigationAfterSignInEveryRole() {
   assert.equal(canManage(null,null,null),true,'Local mode retains normal menu access.');
 }
 (async()=>{
+
+async function testGoogleSignInCopy() {
+  assert.ok(html.includes('Continue with Google, then complete the authenticator verification step when prompted.'), 'Sign-in screen must explain Google sign-in and authenticator verification');
+  assert.ok(!html.includes('Use Google or your verified email address.'), 'Outdated sign-in explanation must be removed');
+  assert.ok(html.includes('data-action="auth-google"'), 'Existing Google sign-in action must remain');
+  assert.ok(html.includes('id="authForm"') && html.includes('name="email"') && html.includes('name="password"'), 'Existing email form must remain unchanged; do not add or remove sign-in methods');
+  assert.ok(html.includes('To begin, sign in with Google and complete the authenticator verification step when prompted.'), 'Tour must describe Google sign-in and authenticator verification');
+  assert.ok(html.includes('async function submitEmailAuth(e)') && html.includes('signInWithPassword'), 'Existing email authentication implementation must remain unchanged');
+}
   const tests=[
+    ['Google sign-in wording and unchanged sign-in methods',testGoogleSignInCopy],
     ['Step 1: missed/expired alerts, first-launch notifications, batch reminders, expired-stock blocking and Indian CSV dates',testPhaseOneSafetyRequirements],
     ['Indian date and month/year parsing',testDates],
     ['Urgent, expired and missed reminder alerts',testCatchUpAlerts],
