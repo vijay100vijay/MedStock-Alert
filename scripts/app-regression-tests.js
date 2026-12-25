@@ -281,12 +281,12 @@ async function testExcelBadRowsAreSkippedIndividually() {
 
   // Exercise the actual Settings workbook importer, not only its validation helper.
   // This catches the historical ReferenceError and proves later good rows still import.
-  const fullImportSource=extractFunction("function importExcel(e){","\\n  let nativeNotificationTimer");
-  const normalizerSource=extractFunction("function normalizedQuantityNumber(value){","\\n  function hasValidQuantityPrecision");
+  const fullImportSource=extractFunction("function importExcel(e){","\n  let nativeNotificationTimer");
+  const normalizerSource=extractFunction("function normalizedQuantityNumber(value){","\n  function hasValidQuantityPrecision");
   const normalizer=new Function(quantityValidationSource+normalizerSource+";return normalizedQuantityNumber;")();
-  const excelSource=extractFunction("function excelDate(v,role='expiry')","\\n  function ");
+  const excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function ");
   const excelDate=new Function("iso","window",excelSource+";return excelDate;")(iso,{XLSX:null});
-  const skippedModalSource=extractFunction("function showImportSkippedRows(fileName,skippedRows){","\\n  function importLiveStock(e){");
+  const skippedModalSource=extractFunction("function showImportSkippedRows(fileName,skippedRows){","\n  function importLiveStock(e){");
   const modal=[],messages=[];
   const showSkipped=new Function("esc","openModal",skippedModalSource+";return showImportSkippedRows;")(
     value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"),
