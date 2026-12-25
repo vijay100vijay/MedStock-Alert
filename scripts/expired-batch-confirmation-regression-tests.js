@@ -195,7 +195,7 @@ function createExcelImport(expiry){
       ()=>true,state,Reader,()=>{},{XLSX},XLSX,selector=>selector==='#excelImportMode'?{value:'merge'}:null,
       ()=>true,()=>({settings:{},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[]}),
       ()=>('excel-'+(++uid)),value=>value,()=>true,()=>{saves++;return true},()=>{},message=>toasts.push(message),console,
-      (items,onConfirm,onCancel)=>{pending={items,onConfirm,onCancel};return false}
+      (items,onConfirm,onCancel)=>{pending={items,onConfirm,onCancel};return false},dateLib.isBatchExpiredOnDeviceDate
     );
   const target={files:[{name:'live-stock.xlsx'}],value:'selected'};
   importer.run({target});
