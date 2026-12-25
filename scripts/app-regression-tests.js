@@ -838,7 +838,9 @@ async function testSettingsAndMobileLayout() {
 function testMenuNavigationAfterSignInEveryRole() {
   assert.ok(html.includes("const $$=(sel,root=document)=>Array.from(root.querySelectorAll(sel))"),'Menu selection must return all matching items.');
   const htmlWithoutMultiSelect=html.replaceAll("$('.nav-btn').forEach",'');assert.equal(htmlWithoutMultiSelect.includes("$('.nav-btn').forEach"),false,'No menu loop may call forEach on querySelector.');
-  assert.ok(html.includes("document.addEventListener('click',event=>{\n    const menu=event.target.closest?.('.nav-btn[data-page]')"),'Menu clicks must be delegated and survive post-login re-renders.');
+  assert.ok(html.includes('id="mobileMenuToggle"')&&html.includes('aria-controls="appSidebar"')&&html.includes('aria-expanded="false"'),'Phones must have an accessible hamburger menu toggle linked to the navigation drawer.');
+  assert.ok(html.includes('id="sidebarScrim"')&&html.includes('id="sidebarCloseButton"'),'The mobile drawer must close using its outside scrim and an explicit close control.');
+  assert.ok(html.includes('.sidebar.open{transform:translateX(0)!important;visibility:visible!important;opacity:1!important}')&&html.includes('.sidebar-scrim.open{display:block}'),'The mobile navigation must slide in over a dismissible scrim, not use a horizontal scrolling strip.');
   assert.ok(html.includes("window.MedStockApp?.addListener?.('backButton'"),'Android hardware Back must be connected.');
   const navStart=html.indexOf('const MENU_PAGES=new Set('),navEnd=html.indexOf('function pageHead',navStart);
   assert.ok(navStart>=0&&navEnd>navStart,'Navigation and Back functions must exist in the app.');
@@ -846,27 +848,67 @@ function testMenuNavigationAfterSignInEveryRole() {
   const menuPages=['dashboard','inventory','movements','discarded','alerts','notifications','equipment','reports','settings'];
   const roles=['staff','pharmacist','inventory_manager','admin','owner'];
   for(const role of roles){
-    const buttons=menuPages.map(page=>{const button={dataset:{page},active:page==='dashboard'};button.classList={toggle(_name,value){button.active=Boolean(value)}};return button});
+    const makeNode=()=>{const classes=new Set(),attrs={};return {attrs,focused:false,classList:{toggle(name,force){if(force)classes.add(name);else classes.delete(name)},contains(name){return classes.has(name)}},setAttribute(name,value){attrs[name]=String(value)},removeAttribute(name){delete attrs[name]},getAttribute(name){return attrs[name]??null},focus(){this.focused=true},querySelector(selector){return selector==='.nav-btn.active'?buttons.find(button=>button.active)||null:null}}};
+    const buttons=menuPages.map(page=>{const button=makeNode();button.dataset={page};button.active=page==='dashboard';button.classList.toggle('active',button.active);return button});
+    const sidebar=makeNode(),scrim=makeNode(),toggle=makeNode(),modalBackdrop=makeNode(),body=makeNode();
+    const nodes={'#appSidebar':sidebar,'#sidebarScrim':scrim,'#mobileMenuToggle':toggle,'#modalBackdrop':modalBackdrop};
+    let renders=0,closed=0,delegated=null,keyHandler=null,mobile=true,modalOpen=false;
     const $$=selector=>{assert.equal(selector,'.nav-btn');return buttons};
-    let renders=0,modalOpen=false,closed=0,delegated=null;
-    const $=selector=>selector==='#modalBackdrop'?{classList:{contains:()=>modalOpen}}:null;
-    const document={addEventListener(type,handler){if(type==='click')delegated=handler}};
-    const factory=new Function('initialPage','dataRecoveryRequired','$$','$','render','closeModal','document','let page=initialPage,pageHistory=[];'+navSource+';return {nav,goBack,handleApplicationBack,get page(){return page}};');
-    const app=factory('dashboard',false,$$,$,()=>renders++,()=>{closed++},document);
-    for(const target of menuPages){const button=buttons.find(item=>item.dataset.page===target);delegated({target:{closest:selector=>selector==='.nav-btn[data-page]'?button:null},preventDefault(){}});assert.equal(app.page,target,role+' must open '+target+'.');assert.equal(buttons.filter(item=>item.active).length,1,role+' must have exactly one active menu item.');}
+    const $=selector=>selector==='#modalBackdrop'?{classList:{contains:()=>modalOpen}}:(nodes[selector]||null);
+    const document={body,addEventListener(type,handler){if(type==='click')delegated=handler;if(type==='keydown')keyHandler=handler}};
+    const window={matchMedia:query=>({matches:query==='(max-width:720px)'&&mobile})};
+    const factory=new Function('initialPage','dataRecoveryRequired','$$','$','render','closeModal','document','window','let page=initialPage,pageHistory=[];'+navSource+';return {nav,goBack,handleApplicationBack,setMobileSidebarOpen,get page(){return page},get sidebarOpen(){return mobileSidebarOpen}};');
+    const app=factory('dashboard',false,$$,$,()=>renders++,()=>{closed++;modalOpen=false},document,window);
+    app.setMobileSidebarOpen(false,false);
+    const dispatch=(selector,target)=>delegated({target:{closest:value=>value===selector?target:null},preventDefault(){}});
+    assert.equal(buttons.length,menuPages.length,role+' must see every page available in the existing read-only/edit permission model.');
+    for(const target of menuPages){const button=buttons.find(item=>item.dataset.page===target);dispatch('.nav-btn[data-page]',button);assert.equal(app.page,target,role+' must open '+target+'.');assert.equal(buttons.filter(item=>item.active).length,1,role+' must have exactly one active menu item.');assert.equal(button.getAttribute('aria-current'),'page',role+' active page must be announced accessibly.');}
     assert.ok(renders>=menuPages.length,role+' menu clicks must render the selected page.');
+    app.nav('dashboard',{replace:true});
+    dispatch('#mobileMenuToggle',toggle);
+    assert.equal(app.sidebarOpen,true,role+' must open the sidebar from the hamburger button.');
+    assert.equal(sidebar.classList.contains('open'),true);
+    assert.equal(scrim.classList.contains('open'),true,'Outside scrim must appear while the drawer is open.');
+    assert.equal(toggle.getAttribute('aria-expanded'),'true');
+    assert.equal(sidebar.getAttribute('aria-hidden'),'false');
+    assert.equal(body.classList.contains('mobile-nav-open'),true,'Background page scrolling must be locked while the drawer is open.');
+    dispatch('#sidebarScrim',scrim);
+    assert.equal(app.sidebarOpen,false,'An outside tap must close the drawer.');
+    assert.equal(scrim.classList.contains('open'),false);
+    assert.equal(toggle.getAttribute('aria-expanded'),'false');
+    dispatch('#mobileMenuToggle',toggle);
+    dispatch('#sidebarCloseButton',makeNode());
+    assert.equal(app.sidebarOpen,false,'The drawer close control must close the sidebar.');
+    dispatch('#mobileMenuToggle',toggle);
+    const chosen=buttons.find(item=>item.dataset.page==='inventory');
+    dispatch('.nav-btn[data-page]',chosen);
+    assert.equal(app.page,'inventory');
+    assert.equal(app.sidebarOpen,false,'Selecting a page must close the drawer.');
+    assert.equal(toggle.getAttribute('aria-expanded'),'false');
+    assert.equal(buttons.filter(item=>item.active).length,1);
+    dispatch('#mobileMenuToggle',toggle);
+    let prevented=false;keyHandler({key:'Escape',preventDefault(){prevented=true}});
+    assert.equal(prevented,true,'Escape must be consumed while the drawer is open.');
+    assert.equal(app.sidebarOpen,false,'Escape must close the drawer.');
+    dispatch('#mobileMenuToggle',toggle);
+    const beforeBackPage=app.page;
+    assert.equal(app.handleApplicationBack(),'sidebar','Android Back must close the drawer before changing pages or exiting.');
+    assert.equal(app.sidebarOpen,false);
+    assert.equal(app.page,beforeBackPage);
     app.nav('dashboard',{replace:true});app.nav('inventory');app.nav('alerts');assert.equal(app.goBack(),true);assert.equal(app.page,'inventory');assert.equal(app.goBack(),true);assert.equal(app.page,'dashboard');assert.equal(app.goBack(),false);
     modalOpen=true;assert.equal(app.handleApplicationBack(),'modal','Back must close a modal before changing page.');assert.equal(closed,1);
     modalOpen=false;app.nav('inventory');assert.equal(app.handleApplicationBack(),'page');assert.equal(app.page,'dashboard');assert.equal(app.handleApplicationBack(),'exit');
+    mobile=false;app.setMobileSidebarOpen(true,false);
+    assert.equal(app.sidebarOpen,false,'Desktop sidebar remains permanently available and does not enter mobile drawer mode.');
+    assert.equal(sidebar.getAttribute('aria-hidden'),'false');
+    assert.ok(html.includes("cloudOrgRole==='staff'"),'Staff remains read-only while retaining the same permitted read pages.');
   }
   const accessMatch=html.match(/const canManageInventory=([^;]+);/);assert.ok(accessMatch,'Inventory role guard must exist.');
   const canManage=new Function('authSession','cloudOrgId','cloudOrgRole','return '+accessMatch[1]+';');
   for(const role of ['owner','admin','pharmacist','inventory_manager'])assert.equal(canManage({user:{id:'test'}},'org',role),true,role+' can edit inventory.');
   assert.equal(canManage({user:{id:'test'}},'org','staff'),false,'Staff stays read-only.');
   assert.equal(canManage(null,null,null),true,'Local mode retains normal menu access.');
-  assert.ok(html.includes("cloudOrgRole==='staff'"),'The save guard must also enforce Staff read-only access.');
 }
-
 (async()=>{
   const tests=[
     ['Step 1: missed/expired alerts, first-launch notifications, batch reminders, expired-stock blocking and Indian CSV dates',testPhaseOneSafetyRequirements],
