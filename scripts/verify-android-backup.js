@@ -45,7 +45,7 @@ function verifyManifest(manifest, label, allowCompiledResourceIds = false) {
   const extraction = attribute(tag, 'dataExtractionRules', label);
 
   if (allowBackup !== 'false') fail(label + ': android:allowBackup must be false, found ' + allowBackup + '.');
-  const compiledResource = /^@ref\\/0x[0-9a-f]+$/i;
+  const compiledResource = /^@ref\/0x[0-9a-f]+$/i;
   if (legacy !== '@xml/backup_rules' && !legacy.endsWith('backup_rules') &&
       !(allowCompiledResourceIds && compiledResource.test(legacy))) {
     fail(label + ': android:fullBackupContent must reference @xml/backup_rules, found ' + legacy + '.');
@@ -163,7 +163,7 @@ function verifyApk(apk) {
   const extractionReference = attribute(manifestTag, 'dataExtractionRules', 'Built APK manifest');
   const resourceTable = run(aapt, ['dump', 'resources', apk]);
   function verifyCompiledReference(reference, resourceName) {
-    const id = /^@ref\\/(0x[0-9a-f]+)$/i.exec(reference);
+    const id = /^@ref\/(0x[0-9a-f]+)$/i.exec(reference);
     if (!id) {
       if (reference === '@xml/' + resourceName) return;
       fail('Built APK manifest has an unexpected resource reference for ' + resourceName + ': ' + reference);
