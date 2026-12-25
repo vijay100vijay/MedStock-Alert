@@ -678,7 +678,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
   let pinSetupModalActive=false,legacyPinVerifiedThisLaunch=false;
   const DEVICE_ID_KEY='medstock-device-id-v1';
   function medstockDeviceId(){let id=localStorage.getItem(DEVICE_ID_KEY);if(!id){id=crypto.randomUUID();localStorage.setItem(DEVICE_ID_KEY,id)}return id}
-  function medstockDeviceLabel(){const ua=navigator.userAgent||'';const os=/Android/i.test(ua)?'Android':/iPhone|iPad/i.test(ua)?'iOS':/Windows/i.test(ua)?'Windows':/Macintosh/i.test(ua)?'Mac':'Browser';const browser=/Edg\\//i.test(ua)?'Edge':/Chrome\\//i.test(ua)?'Chrome':/Firefox\\//i.test(ua)?'Firefox':/Safari\\//i.test(ua)?'Safari':'Web';return os+' · '+browser}
+  function medstockDeviceLabel(){const ua=navigator.userAgent||'';const os=/Android/i.test(ua)?'Android':/iPhone|iPad/i.test(ua)?'iOS':/Windows/i.test(ua)?'Windows':/Macintosh/i.test(ua)?'Mac':'Browser';const browser=/Edg\//i.test(ua)?'Edge':/Chrome\//i.test(ua)?'Chrome':/Firefox\//i.test(ua)?'Firefox':/Safari\//i.test(ua)?'Safari':'Web';return os+' · '+browser}
   function accountRequiresGoogleMfa(session=authSession){
     const providers=session?.user?.app_metadata?.providers;
     return Array.isArray(providers)&&providers.includes('google');
@@ -778,7 +778,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     e.preventDefault();
     const form=e.target,button=form.querySelector('button[type="submit"]'),status=$('#googleMfaStatus');
     const factorId=String(form.dataset.factorId||''),code=String(new FormData(form).get('code')||'').trim();
-    if(!factorId||!/^\\d{6}$/.test(code)){if(status)status.textContent='Enter the six-digit code shown in your authenticator app.';return}
+    if(!factorId||!/^\d{6}$/.test(code)){if(status)status.textContent='Enter the six-digit code shown in your authenticator app.';return}
     if(button){button.disabled=true;button.textContent='Verifying…'}
     try{
       const client=await getSupabaseClient();
