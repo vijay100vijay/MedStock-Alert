@@ -41,6 +41,9 @@ jobs:
       - name: Install project dependencies
         run: npm ci
 
+      - name: Install pinned browser libraries
+        run: npm run install:browser-libraries && npm run build:vendor-libs
+
       - name: Generate and validate reproducible npm lockfile
         run: |
           test -s package-lock.json
