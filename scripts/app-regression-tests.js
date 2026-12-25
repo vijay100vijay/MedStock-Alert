@@ -466,6 +466,27 @@ async function testNativeGoogleAuthCallback() {
   assert.deepEqual(shown[shown.length-1],{access_token:'access',refresh_token:'refresh'});
 }
 
+async function testAndroidLocalhostOAuthGuard(){
+  const source=extractFunction('function isAndroidUserAgent(){','\\n  async function authGoogle()');
+  const make=(userAgent,hostname,platform,browserAvailable)=>new Function('navigator','location','window',source+';return {isAndroidUserAgent,isLoopbackAuthOrigin,shouldUseNativeGoogleOAuth};')(
+    {userAgent},{hostname},{Capacitor:{getPlatform:()=>platform},MedStockBrowser:browserAvailable?{open(){}}:null,MedStockApp:browserAvailable?{addListener(){}}:null}
+  );
+  const native=make('Mozilla/5.0 (Linux; Android 15)','localhost','android',true);
+  assert.equal(native.shouldUseNativeGoogleOAuth(),true,'Android Capacitor APK must use the registered custom-scheme callback.');
+  const bridgeFallback=make('Mozilla/5.0 (Linux; Android 15)','localhost','web',true);
+  assert.equal(bridgeFallback.shouldUseNativeGoogleOAuth(),true,'Native Android plugins must take priority even if platform detection reports web.');
+  const androidBrowser=make('Mozilla/5.0 (Linux; Android 15)','localhost','web',false);
+  assert.equal(androidBrowser.isAndroidUserAgent(),true);
+  assert.equal(androidBrowser.isLoopbackAuthOrigin(),true);
+  assert.equal(androidBrowser.shouldUseNativeGoogleOAuth(),false);
+  const desktop=make('Mozilla/5.0 (Windows NT 10.0)','localhost','web',false);
+  assert.equal(desktop.isAndroidUserAgent(),false,'Desktop local development must retain normal web OAuth.');
+  const hostedAndroid=make('Mozilla/5.0 (Linux; Android 15)','medstock.example.com','web',false);
+  assert.equal(hostedAndroid.isLoopbackAuthOrigin(),false,'Hosted Android web apps may use their HTTPS callback.');
+  assert.ok(html.includes('if(isAndroidUserAgent()&&isLoopbackAuthOrigin())throw new Error('),'Android localhost OAuth must stop before an unreachable callback.');
+  assert.ok(html.includes("redirectTo:nativeRedirectTo"),'Native sign-in must keep the app deep-link callback.');
+}
+
 async function testNotificationChannelConfig() {
   const source=extractFunction("async function ensureMedStockNotificationChannel(plugin){","\n  async function scheduleNativeExpiryNotifications");
   const created=[];
@@ -672,6 +693,7 @@ async function testSettingsAndMobileLayout() {
     ['Backup validation and operational safety guards',testBackupAndOperationalGuards],
     ['Expired-stock dispatch block and history-preserving archive',testExpiredDispatchAndBatchArchive],
     ['Android Google PKCE callback exchange',testNativeGoogleAuthCallback],
+    ['Android localhost OAuth callback guard',testAndroidLocalhostOAuthGuard],
     ['Android notification channel visibility',testNotificationChannelConfig],
     ['First-launch Android notification permission onboarding',testNotificationOnboarding],
     ['Play Store account deletion and privacy policy',testPlayStoreAccountDeletionAndPrivacy],
