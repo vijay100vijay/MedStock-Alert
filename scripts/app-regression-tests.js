@@ -177,9 +177,13 @@ async function testAddStockGuards() {
   const wholeStrips={settings:{customCategories:[]},products:[],batches:[],movements:[]};
   makeSubmit(wholeStrips,[],{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-WS',unit:'strips',quantity:'2'},querySelector(){return {focus(){}}}}});
   assert.equal(wholeStrips.batches[0].currentQty,2,'Add-stock must accept 2 whole strips.');
-  const fractionalMl={settings:{customCategories:[]},products:[],batches:[],movements:[]};
-  makeSubmit(fractionalMl,[],{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-ML',unit:'mL',quantity:'2.5'},querySelector(){return {focus(){}}}}});
-  assert.equal(fractionalMl.batches[0].currentQty,2.5,'Add-stock must accept 2.5 mL.');
+  const fractionalMl={settings:{customCategories:[]},products:[],batches:[],movements:[]},fractionalMlMessages=[];
+  makeSubmit(fractionalMl,fractionalMlMessages,{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-ML',unit:'mL',quantity:'2.5'},querySelector(){return {focus(){}}}}});
+  assert.equal(fractionalMl.batches.length,0,'Add-stock rejects decimals for mL.');
+  assert.ok(fractionalMlMessages.some(x=>x.includes('whole number')));
+  const wholeMl={settings:{customCategories:[]},products:[],batches:[],movements:[]};
+  makeSubmit(wholeMl,[],{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-ML-2',unit:'mL',quantity:'2'},querySelector(){return {focus(){}}}}});
+  assert.equal(wholeMl.batches[0].currentQty,2,'Add-stock accepts whole mL quantities.');
   const tooLarge={settings:{customCategories:[]},products:[],batches:[],movements:[]},largeMessages=[];
   makeSubmit(tooLarge,largeMessages,{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-LARGE',unit:'strips',quantity:'1000001'},querySelector(){return {focus(){}}}}});
   assert.equal(tooLarge.batches.length,0);
@@ -190,13 +194,15 @@ async function testAddStockGuards() {
 async function testBatchQuantityRules() {
   assert.equal(quantityRules.isValidBatchQuantity('2.5','strips',false),false);
   assert.equal(quantityRules.isValidBatchQuantity('2','strips',false),true);
-  assert.equal(quantityRules.isValidBatchQuantity('2.5','mL',false),true);
+  assert.equal(quantityRules.isValidBatchQuantity('2.5','mL',false),false,'Decimal quantities are rejected for liquids as well as countable stock.');
   assert.equal(quantityRules.isValidBatchQuantity('2.1234','mL',false),false);
   assert.equal(quantityRules.isValidBatchQuantity('1000000','boxes',false),true);
   assert.equal(quantityRules.isValidBatchQuantity('1000001','boxes',false),false);
   const legacyTransfer={currentQty:2.5,unit:'strips'};
   assert.equal(quantityRules.legacyFractionalRemovalAllowed('2.5',legacyTransfer,'transfer'),true,'A whole-batch transfer leaves its fractional balance intact.');
-  assert.equal(quantityRules.isValidBatchQuantity('1,000,000','boxes',false),true,'Comma-grouped quantities remain valid in CSV imports.');
+  assert.equal(quantityRules.isValidBatchQuantity('1,000,000','boxes',false),true,'International comma grouping is accepted.');
+  assert.equal(quantityRules.isValidBatchQuantity('1,00,000','boxes',false),true,'Indian comma grouping is accepted.');
+  assert.equal(quantityRules.isValidBatchQuantity('1,00,00,000','boxes',false),false,'Quantities above one million are rejected.');
   const oldFractionCheck={currentQty:2.5,unit:'strips'};
   assert.equal(quantityRules.legacyFractionalRemovalAllowed('0.5',oldFractionCheck,'dispatched'),true,'An old fractional countable batch can be reduced without rounding.');
   const source=extractFunction("function movement(batch,type,qty,reason,extra={}){","\n  const nav=");
@@ -209,8 +215,15 @@ async function testBatchQuantityRules() {
   assert.equal(full.currentQty,1000000);
   assert.ok(messages.some(x=>x.includes('1,000,000')));
   const boundary={id:'boundary',productId:'p1',currentQty:999990,unit:'strips',expiryDate:'2027-12-31'};
+  state.movements.push({id:'issued-boundary',batchId:'boundary',type:'dispatched',quantity:10});
   assert.equal(move(boundary,'returned',10,'test'),true);
   assert.equal(boundary.currentQty,1000000);
+  const noDispatch={id:'no-dispatch',productId:'p1',currentQty:3,unit:'strips',expiryDate:'2027-12-31'};
+  assert.equal(move(noDispatch,'returned',1,'test'),false,'Returns without a matching dispatch are blocked.');
+  state.movements.push({id:'dispatch-two',batchId:'return-cap',type:'dispatched',quantity:4},{id:'return-one',batchId:'return-cap',type:'returned',quantity:1});
+  const returnCap={id:'return-cap',productId:'p1',currentQty:1,unit:'strips',expiryDate:'2027-12-31'};
+  assert.equal(move(returnCap,'returned',4,'test'),false,'A return cannot exceed outstanding dispatched quantity after previous returns.');
+  assert.equal(returnCap.currentQty,1);
   const above={id:'above',productId:'p1',currentQty:999990,unit:'strips',expiryDate:'2027-12-31'};
   assert.equal(move(above,'adjustment-in',11,'test'),false);
   assert.equal(above.currentQty,999990);
@@ -235,7 +248,7 @@ async function testCsvParser() {
   assert.throws(()=>parse('Name,Quantity\r\nA,2,extra'),/more values than the header/);
   assert.throws(()=>parse('Name,Quantity\r\nA,"2"x'),/after a quoted field/);
   const numberSource=extractFunction("function parseImportNumber(value){","\n  function importLiveStock(e)"),parseNumber=new Function('roundQuantity',numberSource+'; return parseImportNumber;')(quantityRules.roundQuantity);
-  assert.equal(parseNumber('1,250.5'),1250.5);assert.equal(parseNumber('0'),0);assert.equal(parseNumber(''),null);assert.equal(parseNumber('twelve'),null);assert.equal(parseNumber('-1'),null);
+  assert.equal(parseNumber('1,250.5'),null,'CSV stock quantities reject decimals.');assert.equal(parseNumber('1,00,000'),100000,'Indian-grouped CSV quantities parse correctly.');assert.equal(parseNumber('1,000,000'),1000000);assert.equal(parseNumber('0'),0);assert.equal(parseNumber(''),null);assert.equal(parseNumber('twelve'),null);assert.equal(parseNumber('-1'),null);
 }
 async function testImportRejectsMissingOrInvalidQuantities() {
   const importSource=extractFunction("function importLiveStock(e){","\n  function excelDate"),parserSource=extractFunction("function parseCsvRows(text){","\n  function parseImportNumber");
@@ -261,8 +274,12 @@ async function testImportRejectsMissingOrInvalidQuantities() {
   const unitHeader='Product ID,Product Name,Manufacturer,Form / Model,Batch Number,Expiry Date,Current Quantity,Unit\r\n';
   const countable=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,strips');
   assert.equal(countable.state.batches[0].currentQty,10,'CSV import must reject fractional strips.');
-  const validMl=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,mL');
-  assert.equal(validMl.state.batches[0].currentQty,2.5,'CSV import must accept 2.5 mL.');
+  const fractionalMl=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,mL');
+  assert.equal(fractionalMl.state.batches[0].currentQty,10,'CSV import must reject fractional mL too.');
+  const validIndian=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"1,00,000",strips');
+  assert.equal(validIndian.state.batches[0].currentQty,100000,'CSV import accepts Indian comma-grouped whole quantities.');
+  const validMl=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2,mL');
+  assert.equal(validMl.state.batches[0].currentQty,2,'CSV import accepts whole mL quantities.');
   const maxOk=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,1000000,strips');
   assert.equal(maxOk.state.batches[0].currentQty,1000000,'CSV import must accept the exact maximum.');
   const maxBad=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,1000001,strips');
@@ -385,7 +402,7 @@ async function testBackupAndOperationalGuards() {
   assert.equal(validate(good).batches.length,1);
 
   const fractionalLiquid={products:[{id:'p1',name:'Fluid'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-ML',expiryDate:'2027-12-31',mfgDate:'',unit:'mL',openingQty:2.5,currentQty:2.5}]};
-  assert.equal(validate(fractionalLiquid).batches[0].currentQty,2.5);
+  assert.throws(()=>validate(fractionalLiquid),/whole number/,'Backup restore rejects fractional stock quantities for liquid units too.');
   const fractionalCount={products:[{id:'p1',name:'Tablet'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-S',expiryDate:'2027-12-31',mfgDate:'',unit:'strips',openingQty:2.5,currentQty:2.5}]};
   assert.throws(()=>validate(fractionalCount),/whole number/);
   const oversized={products:[{id:'p1',name:'Tablet'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-L',expiryDate:'2027-12-31',mfgDate:'',unit:'boxes',openingQty:1000001,currentQty:1000001}]};
@@ -417,13 +434,25 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes('Medicine name, manufacturer, strength / dosage form, batch / lot number and quantity are required.'));
   assert.ok(html.includes('function importExcel(e)')&&html.includes('isValidBatchQuantity(openingRaw,unit,true)'),'Excel imports must validate unit precision and batch limits.');
   assert.ok(html.includes('vendor/supabase.js')&&!html.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'),'Supabase must load locally.');
+  assert.ok(html.includes('vendor/xlsx.full.min.js')&&!html.includes('cdn.jsdelivr.net/npm/xlsx@'),'SheetJS must be bundled locally for offline import.');
+  assert.ok(html.includes('skipImportRow(\'Batches\'')&&html.includes('skipImportRow(\'Products\'')&&html.includes('showImportSkippedRows(file.name,skippedRows)'),'The general workbook importer must report every invalid product/batch row and its reason.');
+  assert.ok(html.includes('const QUANTITY_INPUT_PATTERN=')&&html.includes("'1,00,000'"),'Quantity entry must support Indian comma grouping and whole-number validation.');
+  assert.ok(html.includes('APP_LOCK_ATTEMPTS_STORAGE_KEY')&&html.includes('persistAppLockAttempts()'),'PIN failures and lockout time must persist across app restarts.');
+  assert.ok(html.includes('data-action="restore-batch"')&&html.includes('function restoreBatch(id)'),'Archived batches must provide a restore action with balance validation.');
+  assert.ok(html.includes('function canExportLiveStock()')&&html.includes('Sign in before exporting live stock.')&&html.includes('No records to export.'),'Live-stock export must require sign-in and non-empty inventory.');
+  assert.ok(html.includes('function roundMoney('),'Prices and totals must round to two decimal places.');
+  assert.ok(html.includes('data-action="save-reminder-settings"')&&html.includes('reminderSettingsDefaults()'),'Saved default reminder settings must feed the alert settings used for new batches.');
+  assert.ok(html.includes('max-width:calc(100vw - 32px)')&&html.includes('left:50%')&&html.includes('word-wrap:break-word')&&html.includes('transform:translate(-50%,0)'),'Toasts must stay centered and wrap within mobile viewport width.');
   assert.ok(html.includes('vendor/xlsx.full.min.js')&&!html.includes('cdn.jsdelivr.net/npm/xlsx@'),'SheetJS must load locally.');
   assert.ok(!html.includes('Expiry date is the only required field'));
+  assert.ok(html.includes('expiryPastWarning')&&html.includes('Past expiry date.'),'New batches with past expiry dates must show a visible warning.');
+  assert.ok(html.includes('function returnableQuantityForBatch(batch)')&&html.includes('Return quantity cannot exceed the outstanding dispatched quantity'),'Return quantities must be capped by outstanding dispatches.');
+  assert.ok(html.includes('data-action="change-password"')&&html.includes('authSession?.user')&&html.includes('PASSWORD_RECOVERY')&&html.includes('Password reset email sent.'),'Signed-out password recovery and signed-in password updates must show accurate prompts and confirmations.');
   assert.ok(html.includes("directory:fs.Directory.Data")&&html.includes("path:'MedStockExports/'+name"),'Android exports must use persistent app-private storage, not a public or temporary directory.');
   assert.ok(!html.includes('Excel tools are unavailable offline. Saving the inventory as CSV instead.'),'Offline Excel exports must create real XLSX workbooks, not fall back to CSV.');
   assert.ok(html.includes('function buildOfflineXlsx(')&&html.includes('buildOfflineXlsx(sheets)'),'Full inventory export must use the built-in offline XLSX writer.');
   assert.ok(html.includes("directory:fs.Directory.Data")&&html.includes("path:'MedStockExports/'+name")&&html.includes("share.share({title:name")&&html.includes("reader.readAsText(file)"),'Android backup must save in persistent app-private storage, share the export, and support restore from the Android file picker.');
-  assert.ok(html.includes("signInWithOAuth({provider:'google'")&&html.includes("const nativeRedirectTo='com.medstock.alert://login-callback'")&&html.includes("authorizeUrl.searchParams.get('redirect_to')")&&html.includes("requestedRedirect!==nativeRedirectTo")&&html.includes("openNativeGoogleOAuth(window.MedStockBrowser,data.url)")&&html.includes("browser.addListener('browserFinished'")&&html.includes("closed before MedStock received its callback"),'Android Google sign-in must use the secure browser, request the native callback and diagnose a missing callback without claiming user cancellation.');
+  assert.ok(html.includes("signInWithOAuth({provider:'google'")&&html.includes("function authRedirectUrl(){return window.Capacitor?.getPlatform?.()==='android'?'com.medstock.alert://login-callback':location.origin}")&&html.includes('const nativeRedirectTo=authRedirectUrl()')&&html.includes("authorizeUrl.searchParams.get('redirect_to')")&&html.includes("requestedRedirect!==nativeRedirectTo")&&html.includes("openNativeGoogleOAuth(window.MedStockBrowser,data.url)")&&html.includes("browser.addListener('browserFinished'")&&html.includes("closed before MedStock received its callback"),'Android Google sign-in must use the secure browser, request the native callback and diagnose a missing callback without claiming user cancellation.');
   assert.ok(html.includes('function refreshExpiryStateOnResume()'),'Expiry sweep must be available independently of page navigation.');
   assert.ok(html.includes('localBusinessISO(d.date)'),'Discard-date filtering must use India local date, not UTC date');
   assert.ok(html.includes('1 day')&&html.includes("'day':'days'"));
@@ -498,6 +527,7 @@ async function testAndroidLocalhostOAuthGuard(){
   assert.equal(hostedAndroid.isLoopbackAuthOrigin(),false,'Hosted Android web apps may use their HTTPS callback.');
   assert.ok(html.includes('if(isAndroidUserAgent()&&isLoopbackAuthOrigin())throw new Error('),'Android localhost OAuth must stop before an unreachable callback.');
   assert.ok(html.includes("redirectTo:nativeRedirectTo"),'Native sign-in must keep the app deep-link callback.');
+  assert.ok(html.includes('com.medstock.alert://login-callback')&&!html.includes('redirectTo:\'http://localhost:4173'),'OAuth redirects must use the configured native scheme on Android and a dynamic origin on web.');
 }
 
 async function testNotificationChannelConfig() {
@@ -666,6 +696,9 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'"),'A new private notification channel ID must replace previously public lock-screen channel settings.');
   assert.ok(html.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'Every Android scheduled alert must be attached to the visible MedStock channel.');
 
+  assert.ok((html.match(/data-action="add-equipment"/g)||[]).length===1,'Equipment care must have one Add equipment button, not duplicate reminder actions.');
+  assert.ok(html.includes('name="manufacturer"')&&html.includes('name="model"')&&html.includes('name="location"'),'Equipment care form must include manufacturer, model and location alongside serial and care dates.');
+  assert.ok(!html.includes('data-action="seed">＋ Load sample data</button><button class="btn btn-primary" data-action="add-stock"'),'Sample-data loading must not clutter the dashboard toolbar.');
   const desktopSidebar = html.match(/\.sidebar\{[^}]*\}/);
   assert.ok(desktopSidebar && /position:fixed/.test(desktopSidebar[0]) && /top:60px/.test(desktopSidebar[0]) && /bottom:0/.test(desktopSidebar[0]) && /overflow-y:auto/.test(desktopSidebar[0]),'Desktop sidebar must stay pinned below the header and remain independently scrollable.');
   assert.ok(html.includes('position:fixed;left:0;right:0;top:56px;bottom:auto;width:100%;z-index:35') && html.includes('overflow-x:auto') && html.includes('overflow-y:hidden'),'Mobile navigation must remain fixed below the header and swipe horizontally without scrolling away.');
