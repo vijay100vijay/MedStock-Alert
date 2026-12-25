@@ -262,6 +262,21 @@ async function testSampleFormsExportImportRoundTrip(){
   assert.equal(excelState.batches.length,7,'Repeated XLSX import must not duplicate batches.');
 }
 
+function testExcelQuantityGroupingAndMaximum(){
+  const valid={productName:'Indian maximum',manufacturer:'Test Labs',form:'500 mg tablet',batchNumber:'MAX-INDIA',expiryDate:'2027-12-31',openingQty:'10,00,000',currentQty:'10,00,000',minStock:'1,00,000',unit:'strips',purchasePrice:12.5};
+  const malformed={productName:'Malformed grouping',manufacturer:'Test Labs',form:'500 mg tablet',batchNumber:'BAD-GROUP',expiryDate:'2027-12-31',openingQty:'1,0,0',currentQty:'1,0,0',minStock:0,unit:'strips',purchasePrice:12.5};
+  const overLimit={productName:'Over the limit',manufacturer:'Test Labs',form:'500 mg tablet',batchNumber:'OVER-LIMIT',expiryDate:'2027-12-31',openingQty:1000001,currentQty:1000001,minStock:0,unit:'strips',purchasePrice:12.5};
+  const rows=[valid,malformed,overLimit];
+  const mockXlsx={read:()=>({Sheets:{Batches:{rows}},SheetNames:['Batches']}),utils:{sheet_to_json:sheet=>sheet.rows}};
+  const state=makeImportState(),result=createXlsxImporter(new Uint8Array([1]),state,{value:0},mockXlsx);
+  assert.equal(state.batches.length,1,'Only the valid Indian-grouped maximum row should be imported from Excel.');
+  assert.equal(state.batches[0].openingQty,1000000);
+  assert.equal(state.batches[0].currentQty,1000000);
+  assert.equal(state.batches[0].minStock,100000);
+  const skipped=result.skippedReports.flatMap(report=>report.rows||[]);
+  assert.deepEqual(skipped.map(item=>item.rowNumber),['Batches row 3','Batches row 4'],'Excel import should report both invalid worksheet rows.');
+  assert.ok(skipped.every(item=>/whole number|1,000,000/.test(item.reason)),'Each invalid Excel quantity row must show a clear reason.');
+}
 function testExcelImportSkipsOnlyTheBadRow(){
   const badRow={};Object.defineProperty(badRow,'productName',{get(){throw new ReferenceError('rowIndex is not defined')}});
   const goodRow={productName:'Valid medicine',manufacturer:'Test Labs',form:'500 mg tablet',batchNumber:'GOOD-01',expiryDate:'2027-12-31',openingQty:10,currentQty:10,minStock:0,unit:'strips',purchasePrice:12.5};
@@ -313,9 +328,13 @@ function testQuantityRoundingEveryPath(){
   assert.equal(parser('1,00,00'),null,'Incomplete Indian grouping is rejected.');
   assert.equal(parser('100,00,000'),null,'Three-digit leading Indian group is rejected.');
   assert.equal(parser('1000001'),null,'Import parser enforces the one-million cap.');
+  assert.equal(parser(1000000),1000000,'Numeric Excel cell accepts exactly one million.');
+  assert.equal(parser(1000001),null,'Numeric Excel cell cannot bypass the one-million cap.');
   const normalize=new Function(quantityCore+';return normalizedQuantityNumber;')();
   assert.ok(Number.isNaN(normalize('1,0,0')),'Excel normalization rejects malformed grouping.');
   assert.equal(normalize('1,00,000'),100000,'Excel normalization accepts Indian grouping.');
+  assert.equal(normalize('10,00,000'),1000000,'Excel normalization accepts the Indian-grouped maximum.');
+  assert.ok(Number.isNaN(normalize('1,00,00')),'Excel normalization rejects incomplete Indian grouping.');
   const unitSource=extract('function unitBreakdown(batches){','function reportsPage()');
   assert.ok(unitSource.includes('roundQuantity((by[u]||0)+roundQuantity(b.currentQty||0))'));
   const reports=extract('function reportsPage(){','function notificationDeliveryLabel');
@@ -340,6 +359,7 @@ function testApplicationSyntaxAndRecoveryStartup(){
   testRecoveryDetectionAndSaveLock();
   testBackupRestoreUnlocksRecovery();
   await testSampleFormsExportImportRoundTrip();
+  testExcelQuantityGroupingAndMaximum();
   testExcelImportSkipsOnlyTheBadRow();
   testQuantityRoundingEveryPath();
   testApplicationSyntaxAndRecoveryStartup();

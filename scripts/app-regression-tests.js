@@ -202,6 +202,9 @@ async function testBatchQuantityRules() {
   assert.equal(quantityRules.legacyFractionalRemovalAllowed('2.5',legacyTransfer,'transfer'),true,'A whole-batch transfer leaves its fractional balance intact.');
   assert.equal(quantityRules.isValidBatchQuantity('1,000,000','boxes',false),true,'International comma grouping is accepted.');
   assert.equal(quantityRules.isValidBatchQuantity('1,00,000','boxes',false),true,'Indian comma grouping is accepted.');
+  assert.equal(quantityRules.isValidBatchQuantity('10,00,000','boxes',false),true,'Indian grouping accepts exactly one million.');
+  for(const malformed of ['1,0,0','1,00,00','1,000,00'])assert.equal(quantityRules.isValidBatchQuantity(malformed,'boxes',false),false,'Reject malformed quantity grouping '+malformed);
+  assert.equal(quantityRules.isValidBatchQuantity('10,00,001','boxes',false),false,'Indian-grouped values above one million are rejected.');
   assert.equal(quantityRules.isValidBatchQuantity('1,00,00,000','boxes',false),false,'Quantities above one million are rejected.');
   const oldFractionCheck={currentQty:2.5,unit:'strips'};
   assert.equal(quantityRules.legacyFractionalRemovalAllowed('0.5',oldFractionCheck,'dispatched'),true,'An old fractional countable batch can be reduced without rounding.');
@@ -248,7 +251,7 @@ async function testCsvParser() {
   assert.throws(()=>parse('Name,Quantity\r\nA,2,extra'),/more values than the header/);
   assert.throws(()=>parse('Name,Quantity\r\nA,"2"x'),/after a quoted field/);
   const numberSource=extractFunction("function parseImportMoney(value){","\n  function showImportSkippedRows"),parseNumber=new Function('roundQuantity',quantityValidationSource+numberSource+'; return parseImportNumber;')(quantityRules.roundQuantity),parseMoney=new Function('roundMoney',numberSource+'; return parseImportMoney;')(value=>Math.round(Number(value)*100)/100);
-  assert.equal(parseNumber('1,250.5'),null,'CSV stock quantities reject decimals.');assert.equal(parseNumber('1,00,000'),100000,'Indian-grouped CSV quantities parse correctly.');assert.equal(parseNumber('1,000,000'),1000000);assert.equal(parseNumber('0'),0);assert.equal(parseNumber(''),null);assert.equal(parseNumber('twelve'),null);assert.equal(parseNumber('-1'),null);assert.equal(parseMoney('18.756'),18.76,'Import prices accept decimals but round to cents.');assert.equal(parseMoney('1,25,000.50'),125000.5,'Currency parser accepts Indian comma grouping.');assert.equal(parseMoney('-3'),null);
+  assert.equal(parseNumber('1,250.5'),null,'CSV stock quantities reject decimals.');assert.equal(parseNumber('1,00,000'),100000,'Indian-grouped CSV quantities parse correctly.');assert.equal(parseNumber('10,00,000'),1000000,'Indian grouping must accept the exact one-million maximum.');assert.equal(parseNumber('1,000,000'),1000000);assert.equal(parseNumber(1000000),1000000,'Numeric Excel cells accept the exact maximum.');assert.equal(parseNumber(1000001),null,'Numeric Excel cells cannot bypass the one-million maximum.');assert.equal(parseNumber('1000001'),null,'Text quantities cannot exceed one million.');for(const bad of ['1,0,0','1,00,00','1,000,00','10,00,001','1,000,001'])assert.equal(parseNumber(bad),null,'Reject incorrectly grouped or oversized quantity '+bad);assert.equal(parseNumber('0'),0);assert.equal(parseNumber(''),null);assert.equal(parseNumber('twelve'),null);assert.equal(parseNumber('-1'),null);assert.equal(parseMoney('18.756'),18.76,'Import prices accept decimals but round to cents.');assert.equal(parseMoney('1,25,000.50'),125000.5,'Currency parser accepts Indian comma grouping.');assert.equal(parseMoney('1,0,0'),null,'Currency import also rejects malformed comma grouping.');assert.equal(parseMoney('-3'),null);
 }
 async function testExcelBadRowsAreSkippedIndividually() {
   const helperSource=extractFunction("function collectExcelBatchReminderRows(","\n  function importExcel");
@@ -310,6 +313,12 @@ async function testImportRejectsMissingOrInvalidQuantities() {
   assert.equal(maxOk.state.batches[0].currentQty,1000000,'CSV import must accept the exact maximum.');
   const maxBad=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,1000001,strips');
   assert.equal(maxBad.state.batches[0].currentQty,10,'CSV import must reject 1,000,001.');
+  const indianMaximum=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"10,00,000",strips');
+  assert.equal(indianMaximum.state.batches[0].currentQty,1000000,'Live-stock CSV import accepts the Indian-grouped exact maximum.');
+  const wrongGrouping=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"1,0,0",strips');
+  assert.equal(wrongGrouping.state.batches[0].currentQty,10,'Live-stock CSV import rejects malformed comma grouping.');assert.equal(wrongGrouping.calls.movement,0);
+  const indianOverLimit=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"10,00,001",strips');
+  assert.equal(indianOverLimit.state.batches[0].currentQty,10,'Live-stock CSV import rejects Indian-grouped values above one million.');
 
 }
 
