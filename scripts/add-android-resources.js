@@ -75,7 +75,6 @@ function createBackupRules(xmlDir) {
   fs.writeFileSync(path.join(xmlDir, 'backup_rules.xml'), legacyRules, 'utf8');
   fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), extractionRules, 'utf8');
 }
-`;
 
 function main() {
   if (!fs.existsSync(path.join(projectRoot, 'android', 'app', 'src', 'main'))) {
