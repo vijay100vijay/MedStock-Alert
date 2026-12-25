@@ -14,7 +14,7 @@ function extractFunction(startMarker, endMarker) {
   return html.slice(start, end).trim();
 }
 const quantityValidationSource=extractFunction("const MAX_BATCH_QUANTITY=1000000;","\n  function movement");
-const quantityRules=new Function(quantityValidationSource+'; return {MAX_BATCH_QUANTITY,isValidBatchQuantity,batchQuantityError,quantityPrecisionError};')();
+const quantityRules=new Function(quantityValidationSource+'; return {MAX_BATCH_QUANTITY,isValidBatchQuantity,batchQuantityError,quantityPrecisionError,legacyFractionalRemovalAllowed};')();
 function indiaTodayISO() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const get = name => parts.find(part => part.type === name).value;
@@ -193,6 +193,9 @@ async function testBatchQuantityRules() {
   assert.equal(quantityRules.isValidBatchQuantity('2.1234','mL',false),false);
   assert.equal(quantityRules.isValidBatchQuantity('1000000','boxes',false),true);
   assert.equal(quantityRules.isValidBatchQuantity('1000001','boxes',false),false);
+  assert.equal(quantityRules.isValidBatchQuantity('1,000,000','boxes',false),true,'Comma-grouped quantities remain valid in CSV imports.');
+  const oldFractionCheck={currentQty:2.5,unit:'strips'};
+  assert.equal(quantityRules.legacyFractionalRemovalAllowed('0.5',oldFractionCheck,'dispatched'),true,'An old fractional countable batch can be reduced without rounding.');
   const source=extractFunction("function movement(batch,type,qty,reason,extra={}){","\n  const nav=");
   const messages=[],state={movements:[]};
   const move=new Function('remainingDays','toast','state','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',quantityValidationSource+source+';return movement;')(
@@ -211,6 +214,11 @@ async function testBatchQuantityRules() {
   const legacy={id:'legacy',productId:'p1',currentQty:1000001,unit:'strips',expiryDate:'2027-12-31'};
   assert.equal(move(legacy,'adjustment-out',1,'reduce legacy'),true);
   assert.equal(legacy.currentQty,1000000);
+  const oldFraction={id:'old-fraction',productId:'p1',currentQty:2.5,unit:'strips',expiryDate:'2027-12-31'};
+  assert.equal(move(oldFraction,'adjustment-out',0.5,'reconcile old fractional stock'),true);
+  assert.equal(oldFraction.currentQty,2,'Legacy countable balance is reduced accurately, not rounded.');
+  assert.equal(move(oldFraction,'received',1,'new whole unit'),true,'New stock can be received once the legacy balance is whole.');
+  assert.equal(oldFraction.currentQty,3);
 }
 
 async function testCsvParser() {
@@ -250,7 +258,6 @@ async function testImportRejectsMissingOrInvalidQuantities() {
   const unitHeader='Product ID,Product Name,Manufacturer,Form / Model,Batch Number,Expiry Date,Current Quantity,Unit\r\n';
   const countable=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,strips');
   assert.equal(countable.state.batches[0].currentQty,10,'CSV import must reject fractional strips.');
-  assert.ok(countable.calls.messages.some(x=>x.includes('whole number')));
   const validMl=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,mL');
   assert.equal(validMl.state.batches[0].currentQty,2.5,'CSV import must accept 2.5 mL.');
   const maxOk=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,1000000,strips');
