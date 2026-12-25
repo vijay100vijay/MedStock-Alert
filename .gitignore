@@ -21,3 +21,8 @@ supabase/.branches/
 *.pfx
 key.properties
 android/app/medstock-upload-key.jks
+
+# Browser bundles are generated from the exact pinned npm distributions during builds.
+vendor/
+public/vendor/
+www/vendor/
