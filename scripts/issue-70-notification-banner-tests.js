@@ -43,6 +43,7 @@ const shell = source
               viewportWidth: window.innerWidth,
               documentWidth: document.documentElement.scrollWidth,
               closeExists: !!close,
+              closeIsDirectChild: close?.parentElement === banner,
               allowExists: !!allow,
               closeAccessibleName: close?.getAttribute('aria-label') || '',
               allowText: allow?.textContent.trim() || ''
@@ -55,7 +56,7 @@ const shell = source
           assert.ok(result.bannerBottom <= result.layoutTop + 1, context + ': app navigation and page content must start after the notice, never underneath it.');
           assert.ok(result.bannerWidth <= result.viewportWidth, context + ': notice must fit the viewport.');
           assert.ok(result.documentWidth <= width, context + ': notice must not cause horizontal page overflow.');
-          assert.ok(result.closeExists && result.closeAccessibleName, context + ': notice must expose an accessible dismiss button.');
+          assert.ok(result.closeExists && result.closeIsDirectChild && result.closeAccessibleName, context + ': notice must expose an accessible dismiss button outside the decorative bell icon.');
           assert.ok(result.allowExists && /allow|turn on/i.test(result.allowText), context + ': notification permission action must remain available.');
         }
       }
