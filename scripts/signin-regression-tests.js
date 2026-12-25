@@ -69,6 +69,40 @@ async function main(){
  assert.ok(html.includes("if(a==='mfa-retry')retryGoogleMfa()")&&html.includes("if(a==='mfa-signout')signOutFromGoogleMfa()"));
  console.log('PASS authenticator actions: actual Try again and Sign out handlers.');
 
+ 
+ const read=extract('function readAppLockConfig(){','\n  function bytesToBase64(');
+ const bytes=extract('function bytesToBase64(bytes){','\n  async function deriveAppPinHash(');
+ const derive=extract('async function deriveAppPinHash(pin,saltText,iterations=180000){','\n  async function verifyAppPin(');
+ const verify=extract('async function verifyAppPin(pin){','\n  function lockApplication(');
+ const lock=extract('function lockApplication(focus=true){','\n  async function unlockApp(');
+ const unlock=extract('async function unlockApp(e){','\n  async function saveAppLock(');
+ const store=extract('async function storeAppPin(pin){','\n  async function submitFirstAppPin(');
+ const crypto=require('node:crypto').webcrypto,values=new Map();
+ const localStorage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
+ const input={value:'123456789',select(){}},message={textContent:''},overlay={classList:{add(){this.visible=true},remove(){this.visible=false}}};
+ const elements={'#appUnlockPin':input,'#appLockMessage':message,'#appLockOverlay':overlay};
+ const pinSandbox={crypto,window:{crypto},TextEncoder,btoa,atob,localStorage,APP_LOCK_STORAGE_KEY:'medstock-alert-device-lock-v1',
+  appLockConfig:null,appLockLocked:false,appLockNeedsReauth:false,appLockFailures:0,appLockBlockedUntil:0,
+  legacyPinVerifiedThisLaunch:false,authSession:null,deviceApprovalStatus:'unknown',pendingRestoredBarcode:'',page:'dashboard',
+  $:selector=>elements[selector]||null,toast:()=>{},showNotificationOnboarding:async()=>{},console,setTimeout:()=>0,
+  addStockModal:()=>{},setScannedBarcode:()=>{}};
+ pinSandbox.readAppLockConfig=actualFunction(read,pinSandbox);
+ pinSandbox.bytesToBase64=actualFunction(bytes,pinSandbox);
+ pinSandbox.base64ToBytes=actualFunction(extract('function base64ToBytes(value){','\n  async function deriveAppPinHash('),pinSandbox);
+ pinSandbox.deriveAppPinHash=actualFunction(derive,pinSandbox);
+ pinSandbox.verifyAppPin=actualFunction(verify,pinSandbox);
+ pinSandbox.lockApplication=actualFunction(lock,pinSandbox);
+ pinSandbox.unlockApp=actualFunction(unlock,pinSandbox);
+ pinSandbox.storeAppPin=actualFunction(store,pinSandbox);
+ await pinSandbox.storeAppPin('123456789');
+ const saved=JSON.parse(localStorage.getItem('medstock-alert-device-lock-v1'));
+ assert.equal(saved.length,9);assert.ok(saved.salt&&saved.hash&&!JSON.stringify(saved).includes('123456789'));
+ pinSandbox.appLockConfig=pinSandbox.readAppLockConfig();
+ pinSandbox.lockApplication();assert.equal(overlay.visible,true);
+ input.value='123456789';await pinSandbox.unlockApp({preventDefault(){}});
+ assert.equal(pinSandbox.appLockLocked,false);assert.equal(overlay.visible,false);
+ console.log('PASS F: real PBKDF2 PIN persists in localStorage and unlocks after simulated app restart.');
+
  // Existing auth-session suite separately checks email signup/sign-in, device approval, mandatory PIN gating and saved PIN initialization.
  assert.ok(html.includes('signUp({email,password')&&html.includes('signInWithPassword({email,password})'));
  assert.ok(html.includes("if(!appLockConfig){showFirstAppPinSetup();return}")&&html.includes("if(deviceApprovalStatus!=='approved')"));
