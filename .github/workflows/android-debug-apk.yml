@@ -62,17 +62,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Install tour generation tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg python3-pil
-          python3 -m venv --system-site-packages .venv-tour
-          .venv-tour/bin/pip install playwright==1.66.1 edge-tts==7.4.2
-          .venv-tour/bin/python -m playwright install --with-deps chromium
-
-      - name: Generate slow-English narrated tour from this app branch
-        run: .venv-tour/bin/python scripts/build-tour-video.py
-
       - name: Syntax-check release and SDK scripts
         run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js
 
