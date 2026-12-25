@@ -40,8 +40,10 @@ try {
 
   npm ci
   if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
-  npm run install:browser-libraries
-  if ($LASTEXITCODE -ne 0) { throw 'Pinned browser library installation failed.' }
+  npm install --no-save --package-lock=false @supabase/supabase-js@2.121.0 https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz playwright@1.58.2
+  if ($LASTEXITCODE -ne 0) { throw 'Pinned browser and responsive-test library installation failed.' }
+  npx playwright install chromium
+  if ($LASTEXITCODE -ne 0) { throw 'Playwright Chromium installation failed.' }
   npm run build:vendor-libs
   if ($LASTEXITCODE -ne 0) { throw 'Bundled browser library generation failed.' }
   npm run build:native-bridge
