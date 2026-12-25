@@ -322,7 +322,7 @@ async function testExpiredDispatchAndBatchArchive() {
   const archiveState={batches:[{id:'archive-1',productId:'p1',batchNumber:'EMPTY-LOT',currentQty:0,status:'active'}]},archiveMessages=[];
   const archive=new Function('state','productOf','toast','confirm','save','closeModal','render',
     archiveSource+'; return deleteBatch;')(
-      archiveState,()=>({name:'Paracetamol'}),message=>archiveMessages.push(message),()=>true,()=>true,()=>{},()=>{}
+      archiveState,()=>({name:'Paracetamol'}),message=>archiveMessages.push(message),()=>true,()=>true,()=>{},()=>{},null,'',''
     );
   archive('archive-1');
   assert.equal(archiveState.batches.length,1,'Archiving must preserve the batch record for stock history');
