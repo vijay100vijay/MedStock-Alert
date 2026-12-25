@@ -292,11 +292,13 @@ async function testExcelBadRowsAreSkippedIndividually() {
     value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"),
     html=>settingsImportModal.push(html)
   );
-  const settingsGoodFirst={productName:"Paracetamol",manufacturer:"Acme Labs",form:"500 mg tablet",batchNumber:"LOT-A",expiryDate:"2030-12-31",openingQty:5,currentQty:5,minStock:0,unit:"tablets",purchasePrice:2,customReminderDays:"7,30"};
+  const settingsGoodFirst={productName:"Paracetamol",manufacturer:"Acme Labs",form:"500 mg tablet",batchNumber:"LOT-A",expiryDate:"2030-12-31",openingQty:"1,00,000",currentQty:"1,00,000",minStock:"1,000",unit:"tablets",purchasePrice:2,customReminderDays:"7,30"};
   const settingsBadReminder={productName:"Bad reminder",manufacturer:"Acme Labs",form:"500 mg tablet",batchNumber:"LOT-BAD",expiryDate:"2030-12-31",openingQty:5,currentQty:5,minStock:0,unit:"tablets",purchasePrice:2,customReminderDays:"0,999"};
+  const settingsBadGrouping={productName:"Bad grouping",manufacturer:"Acme Labs",form:"500 mg tablet",batchNumber:"LOT-GROUP",expiryDate:"2030-12-31",openingQty:"1,00,000",currentQty:"1,0,0",minStock:0,unit:"tablets",purchasePrice:2,customReminderDays:"7"};
   const settingsMalformedRecord=null;
-  const settingsGoodAfter={productName:"Cetirizine",manufacturer:"Acme Labs",form:"10 mg tablet",batchNumber:"LOT-C",expiryDate:"2030-12-31",openingQty:3,currentQty:3,minStock:0,unit:"tablets",purchasePrice:1,customReminderDays:"45"};
-  const settingsImportSheets={"Products":[],"Batches":[settingsGoodFirst,settingsBadReminder,settingsMalformedRecord,settingsGoodAfter],"Stock Movements":[],"Discarded History":[],"Alerts":[],"Equipment Care":[],"Settings":[]};
+  const settingsGoodAfter={productName:"Cetirizine",manufacturer:"Acme Labs",form:"10 mg tablet",batchNumber:"LOT-C",expiryDate:"2030-12-31",openingQty:"10,00,000",currentQty:"10,00,000",minStock:"1,00,000",unit:"tablets",purchasePrice:1,customReminderDays:"45"};
+  const settingsOverLimit={productName:"Over limit",manufacturer:"Acme Labs",form:"500 mg tablet",batchNumber:"LOT-OVER",expiryDate:"2030-12-31",openingQty:"10,00,001",currentQty:"10,00,001",minStock:0,unit:"tablets",purchasePrice:2,customReminderDays:"7"};
+  const settingsImportSheets={"Products":[],"Batches":[settingsGoodFirst,settingsBadReminder,settingsBadGrouping,settingsMalformedRecord,settingsGoodAfter,settingsOverLimit],"Stock Movements":[],"Discarded History":[],"Alerts":[],"Equipment Care":[],"Settings":[]};
   const settingsMockXlsx={read(){return {Sheets:settingsImportSheets,SheetNames:Object.keys(settingsImportSheets)};},utils:{sheet_to_json(sheet){return sheet;}}};
   class SettingsWorkbookReader{readAsArrayBuffer(){this.result=new ArrayBuffer(8);this.onload();}}
   const settingsInitialState={products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[],settings:{}};
@@ -324,13 +326,18 @@ async function testExcelBadRowsAreSkippedIndividually() {
   assert.equal(settingsImporter.state.batches.length,2,"Both valid rows, including the row after malformed data, must be imported.");
   assert.deepEqual(settingsImporter.state.batches.map(batch=>batch.batchNumber),["LOT-A","LOT-C"]);
   assert.deepEqual(settingsImporter.state.batches.map(batch=>batch.customReminderDays),[[7,30],[45]]);
+  assert.deepEqual(settingsImporter.state.batches.map(batch=>batch.openingQty),[100000,1000000],"Settings Excel import accepts Indian grouping and preserves exact numeric values.");
+  assert.deepEqual(settingsImporter.state.batches.map(batch=>batch.currentQty),[100000,1000000],"Settings Excel import accepts 1,00,000 and the exact 1,000,000 maximum.");
+  assert.deepEqual(settingsImporter.state.batches.map(batch=>batch.minStock),[1000,100000]);
   assert.equal(settingsImporter.state.products.length,2,"Only products belonging to valid batch rows should be created.");
   assert.equal(settingsSaved,1,"A workbook with valid rows must be settingsSaved once.");
   assert.equal(settingsRendered,1,"The app must render after importing valid rows.");
   assert.equal(settingsImportModal.length,1,"Skipped rows must be shown to the user.");
   assert.ok(settingsImportModal[0].includes("Batches row 3")&&settingsImportModal[0].includes("Invalid custom reminder day"),"The invalid reminder row number and reason must be reported.");
-  assert.ok(settingsImportModal[0].includes("Batches row 4")&&settingsImportModal[0].includes("not a valid record"),"The malformed record row number and reason must be reported.");
-  assert.ok(settingsImportMessages.some(message=>message.includes("2 batch row(s) imported")&&message.includes("2 row(s) skipped")),"The completion message must distinguish imported and skipped rows.");
+  assert.ok(settingsImportModal[0].includes("Batches row 4")&&settingsImportModal[0].includes("Current quantity is missing or is not a whole number"),"Malformed grouping 1,0,0 must be skipped with its row number and reason.");
+  assert.ok(settingsImportModal[0].includes("Batches row 5")&&settingsImportModal[0].includes("not a valid record"),"The malformed record row number and reason must be reported.");
+  assert.ok(settingsImportModal[0].includes("Batches row 7")&&settingsImportModal[0].includes("cannot exceed 1,000,000") , "Values above one million must be skipped with their row number and reason.");
+  assert.ok(settingsImportMessages.some(message=>message.includes("2 batch row(s) imported")&&message.includes("4 row(s) skipped")),"The completion message must distinguish imported and skipped rows.");
   assert.equal(settingsImportEvent.target.value,"","The file input must reset after import.");
 }
 async function testImportRejectsMissingOrInvalidQuantities() {
