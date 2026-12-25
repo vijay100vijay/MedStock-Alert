@@ -172,10 +172,142 @@ function createXlsxImporter(buffer,state,sequence){
   const messages=[];
   class Reader{readAsArrayBuffer(){this.result=buffer;this.onload()}}
   const source=extract('function importExcel(e){','let nativeNotificationTimer');
-  const importer=new Function('FileReader','state','window','XLSX','confirm','excelDate','isSaneInventoryDate','uid','save','render','toast','console','$','defaultState',
+  const importer=new Function('FileReader','state','window','XLSX','confirm','excelDate','isSaneInventoryDate','uid','save','render','toast','console','
+  importer({target:{files:[{name:'medstock-live-stock.xlsx',size:buffer.length}],value:''}});
+  return {messages};
+}
+async function exportSamples(state){
+  const downloads=[];
+  const download=async(name,content,type)=>{downloads.push({name,content,type});return true};
+  const productOf=batch=>state.products.find(p=>p.id===batch.productId)||{};
+  const reminderSettingsFor=batch=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true,...(batch.reminderSettings||{})});
+  const cellSource=extract('function csvCell(v){','async function exportCSV()');
+  const csvSource=extract('async function exportCSV(){','async function exportMovements()');
+  const exportCSV=new Function('state','productOf','reminderSettingsFor','todayISO','download','toast',
+    cellSource+csvSource+';return exportCSV;')(state,productOf,reminderSettingsFor,todayISO,download,()=>{});
+  await exportCSV();
+  const excelSource=extract('async function exportLiveStockExcel(){','function parseCsvRows');
+  const exportExcel=new Function('state','productOf','reminderSettingsFor','todayISO','download','toast','window','XLSX',
+    excelSource+';return exportLiveStockExcel;')(state,productOf,reminderSettingsFor,todayISO,download,()=>{},{XLSX},XLSX);
+  await exportExcel();
+  const csv=downloads.find(item=>item.name.endsWith('.csv')),xlsx=downloads.find(item=>item.name.endsWith('.xlsx'));
+  assert.ok(csv&&xlsx,'CSV and XLSX exports must both be created.');
+  return {csv:csv.content,xlsx:xlsx.content};
+}
+
+async function testSampleFormsExportImportRoundTrip(){
+  const sample=makeSampleState();
+  assert.equal(sample.products.length,7);
+  assert.ok(sample.products.every(p=>String(p.form||'').trim()),'All sample products must have strength/form.');
+  assert.equal(sample.products.find(p=>p.name==='Paracetamol 500 mg').form,'500 mg tablet');
+  assert.equal(sample.products.find(p=>p.name==='Amoxicillin 500 mg').form,'500 mg capsule');
+  assert.equal(sample.products.find(p=>p.name==='Sterile surgical gloves').form,'Powder-free nitrile examination gloves');
+  assert.equal(sample.products.find(p=>p.name==='Digital BP monitor').form,'Automatic upper-arm digital blood pressure monitor');
+
+  const migrateState={products:[
+    {id:'sample-p1',name:'Paracetamol 500 mg',isSample:true,form:''},
+    {id:'real-p1',name:'User product',form:''},
+    {id:'sample-p2',name:'Amoxicillin 500 mg',sampleTag:'medstock-demo',form:''}
+  ]};
+  const migrate=new Function('state',sampleMigrationSource+';return repairSampleProductForms;')(migrateState);
+  assert.equal(migrate(),true);
+  assert.equal(migrateState.products[0].form,'500 mg tablet');
+  assert.equal(migrateState.products[2].form,'500 mg capsule');
+  assert.equal(migrateState.products[1].form,'','Real user records must not be altered.');
+
+  const exports=await exportSamples(sample);
+  const csvRows=parseCsvRows(exports.csv);
+  assert.equal(csvRows.length,7);
+  assert.ok(csvRows.every(row=>String(row['Form / Model']||'').trim()));
+  const workbook=XLSX.read(exports.xlsx,{type:'array',cellDates:true});
+  assert.ok(workbook.Sheets['Live Stock'],'XLSX export must contain the Live Stock sheet.');
+  const excelRows=XLSX.utils.sheet_to_json(workbook.Sheets['Live Stock'],{defval:''});
+  assert.equal(excelRows.length,7);
+  assert.ok(excelRows.every(row=>String(row['Form / Model']||'').trim()));
+
+  const csvState=makeImportState(),csvSequence={value:0};
+  let csvResult=createLiveCsvImporter(exports.csv,csvState,csvSequence);
+  assert.equal(csvResult.skipped.length,0,'CSV round-trip must skip zero rows.');
+  assert.equal(csvState.products.length,7);
+  assert.equal(csvState.batches.length,7);
+  csvResult=createLiveCsvImporter(exports.csv,csvState,csvSequence);
+  assert.equal(csvResult.skipped.length,0);
+  assert.equal(csvState.products.length,7,'Repeated CSV import must not duplicate products.');
+  assert.equal(csvState.batches.length,7,'Repeated CSV import must not duplicate batches.');
+
+  const excelState=makeImportState(),excelSequence={value:0};
+  let excelResult=createXlsxImporter(exports.xlsx,excelState,excelSequence);
+  assert.equal(excelState.products.length,7,'All sample products must import from Excel.');
+  assert.equal(excelState.batches.length,7,'All sample batches must import from Excel.');
+  assert.ok(excelResult.messages.some(m=>m.includes('7 batch row(s) checked')));
+  excelResult=createXlsxImporter(exports.xlsx,excelState,excelSequence);
+  assert.equal(excelState.products.length,7,'Repeated XLSX import must not duplicate products.');
+  assert.equal(excelState.batches.length,7,'Repeated XLSX import must not duplicate batches.');
+}
+
+function testQuantityRoundingEveryPath(){
+  const round=new Function(quantityCore+';return roundQuantity;')();
+  assert.equal(round(0.1+0.2),0.3);
+  assert.equal(round(0.7000000000000001),0.7);
+  assert.equal(round(-0.0001),0);
+
+  const movementSource=extract('function movement(batch,type,qty,reason,extra={}){','const nav=');
+  const state={movements:[]},messages=[];
+  const move=new Function('remainingDays','toast','state','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',
+    quantityCore+movementSource+';return movement;')(
+      ()=>30,m=>messages.push(m),state,()=> 'movement-'+state.movements.length,()=> 'Test',null,()=>true
+    );
+  const batch={id:'liquid-batch',productId:'p1',batchNumber:'L-1',currentQty:1,unit:'mL',expiryDate:'2027-12-31'};
+  assert.equal(move(batch,'dispatched',0.1,'test'),true);
+  assert.equal(move(batch,'dispatched',0.1,'test'),true);
+  assert.equal(move(batch,'dispatched',0.1,'test'),true);
+  assert.equal(batch.currentQty,0.7,'1 minus 0.1 three times must equal exactly 0.7.');
+  assert.equal(move(batch,'returned',0.3,'return'),true);
+  assert.equal(batch.currentQty,1,'Returning 0.3 must bring the total to exactly 1.');
+  assert.equal(move(batch,'dispatched',1.001,'over-dispatch'),false,'Rounding must never allow negative stock.');
+  assert.equal(batch.currentQty,1);
+
+  const sumSource=extract('function qtySum(batches){','const REMINDER_DEFAULTS');
+  const qtySum=new Function('roundQuantity',sumSource+';return qtySum;')(round);
+  assert.equal(qtySum([{currentQty:0.1},{currentQty:0.2}]),0.3);
+  const parser=new Function('roundQuantity',numberParserSource+';return parseImportNumber;')(round);
+  assert.equal(parser(0.30000000000000004),0.3);
+  assert.equal(parser('0.3'),0.3);
+  const unitSource=extract('function unitBreakdown(batches){','function reportsPage()');
+  assert.ok(unitSource.includes('roundQuantity((by[u]||0)+roundQuantity(b.currentQty||0))'));
+  const reports=extract('function reportsPage(){','function notificationDeliveryLabel');
+  assert.ok(reports.includes('roundQuantity(n+roundQuantity(m.quantity||0))'));
+  assert.ok(html.includes('roundQuantity(Math.max(0,MAX_BATCH_QUANTITY-available))'));
+  assert.ok(html.includes('qty=roundQuantity(Number(qtyRaw))'));
+  assert.ok(html.includes('quantity:actionQty,before,after:batch.currentQty'));
+  const live=extract('function importLiveStock(e){','function excelDate');
+  assert.ok(live.includes('Number.isFinite(n)?roundQuantity(n):0'));
+  const excel=extract('function importExcel(e){','let nativeNotificationTimer');
+  assert.ok(excel.includes('openingQty=roundQuantity(Number(openingRaw)),currentQty=roundQuantity(Number(currentRaw)),minStock=roundQuantity(Number(minStockRaw))'));
+}
+function testApplicationSyntaxAndRecoveryStartup(){
+  const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
+  assert.ok(scripts.length);
+  for(const script of scripts)new Function(script);
+  assert.ok(html.includes('if(!dataRecoveryRequired&&repairSampleProductForms())save();generateAlerts();render();if(dataRecoveryRequired)showDataRecoveryWarning();else initAuth();'));
+  assert.ok(html.includes('async function checkCloudUpdates(){if(dataRecoveryRequired||'));
+  assert.ok(html.includes('function applyCloudPayload(payload){if(dataRecoveryRequired)'));
+}
+(async()=>{
+  testRecoveryDetectionAndSaveLock();
+  testBackupRestoreUnlocksRecovery();
+  await testSampleFormsExportImportRoundTrip();
+  testQuantityRoundingEveryPath();
+  testApplicationSyntaxAndRecoveryStartup();
+  process.stdout.write('PASS Issue 16: damaged data warning, exact preservation, save/cloud lock and validated restore\n');
+  process.stdout.write('PASS Issue 17: sample forms, actual SheetJS XLSX and CSV round-trips with zero skips and no duplicates\n');
+  process.stdout.write('PASS Issue 18: shared 3-decimal rounding for stock actions, totals, imports and return limits\n');
+  process.stdout.write('All Issues 16–18 regression tests passed.\n');
+})().catch(error=>{process.stderr.write('FAIL '+(error.stack||error.message||error)+'\n');process.exitCode=1});
+,'defaultState','daysBetween','dateObj','todayISO',
     quantityCore+reminderHelpers+source+';return importExcel;')(
       Reader,state,{XLSX},XLSX,()=>true,excelDate,isSaneInventoryDate,()=> 'xlsx-generated-'+(++sequence.value),
-      ()=>true,()=>{},m=>messages.push(m),{error:error=>{throw error}},()=>null,defaultState
+      ()=>true,()=>{},m=>messages.push(m),{error:error=>{throw error}},()=>null,defaultState,daysBetween,dateObj,todayISO
     );
   importer({target:{files:[{name:'medstock-live-stock.xlsx',size:buffer.length}],value:''}});
   return {messages};
