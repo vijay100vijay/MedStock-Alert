@@ -92,6 +92,12 @@ if (pkg) {
 
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
+if (!appHtml.includes('vendor/supabase.js') || !appHtml.includes('vendor/xlsx.full.min.js')) errors.push('The app must load both browser libraries from bundled local assets.');
+if (appHtml.includes('https://cdn.jsdelivr.net/npm/@supabase/supabase-js') || appHtml.includes('https://cdn.jsdelivr.net/npm/xlsx@')) errors.push('Runtime CDN library downloads are not allowed in the app.');
+for (const asset of ['vendor/supabase.js','vendor/xlsx.full.min.js']) {
+  const file = path.join(root,'www',asset);
+  if (!fs.existsSync(file) || fs.statSync(file).size < 10000) errors.push('Missing bundled browser library: www/'+asset+' (run npm run build:vendor-libs).');
+}
 
 
 const privacyPage = read('public/privacy.html');
@@ -100,8 +106,9 @@ const deletionFunction = read('supabase/functions/delete-account/index.ts');
 const deletionMigration = read('supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql');
 if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local browser/device storage') || !privacyPage.includes('Supabase') || !privacyPage.includes('manual sharing') || !privacyPage.includes('does not store'))) errors.push('Public privacy policy must accurately disclose local storage and manual notification sharing.');
 if (privacyPage && !privacyPage.includes('delete-account.html')) errors.push('Privacy policy must link to the external account deletion page.');
-if (appHtml && (!appHtml.includes('supabase-js@2.121.0') || appHtml.includes('supabase-js@2\\\'') || appHtml.includes('supabase-js@2\\\"'))) errors.push('Main app Supabase SDK URL must be exactly pinned.');
-if (deletionPage && !deletionPage.includes('supabase-js@2.121.0')) errors.push('External deletion page Supabase SDK URL must be exactly pinned.');
+if (appHtml && !appHtml.includes('vendor/supabase.js')) errors.push('Main app must use the bundled Supabase SDK.');
+if (deletionPage && !deletionPage.includes('./vendor/supabase.js')) errors.push('External deletion page must use the bundled Supabase SDK.');
+if (pkg && (!String(pkg.scripts?.['install:browser-libraries']||'').includes('@supabase/supabase-js@2.121.0') || !String(pkg.scripts?.['install:browser-libraries']||'').includes('xlsx-0.20.3'))) errors.push('Browser libraries must use exact pinned Supabase 2.121.0 and official SheetJS 0.20.3 distributions.');
 if (deletionPage && (!deletionPage.includes('DELETE ACCOUNT') || !deletionPage.includes("functions.invoke('delete-account'") || !deletionPage.includes('signInWithOAuth'))) errors.push('External account deletion page must require Google sign-in, typed confirmation and invoke the deletion service.');
 if (deletionFunction && (!deletionFunction.includes('admin.auth.getUser(token)') || !deletionFunction.includes('admin.auth.admin.deleteUser(user.id)') || !deletionFunction.includes('providers.length !== 1'))) errors.push('Account deletion service must authenticate and delete only a Google-only caller account.');
 if (deletionMigration && (!deletionMigration.includes('ownership_transferred') || !deletionMigration.includes('empty_organisations_deleted') || !deletionMigration.includes('to service_role'))) errors.push('Account deletion cleanup must preserve shared organisations and restrict execution to service_role.');
