@@ -96,10 +96,12 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin "$GITHUB_REF_NAME"
+          git rebase "origin/$GITHUB_REF_NAME"
           git add package-lock.json vendor/supabase.min.js www/vendor/supabase.min.js public/vendor/supabase.min.js
           if ! git diff --cached --quiet; then
             git commit -m 'chore: commit pinned Supabase SDK bundle and lockfile [skip ci]'
-            git push
+            git push origin "HEAD:$GITHUB_REF_NAME"
           else
             echo 'Lockfile and local Supabase SDK bundle are already current.'
           fi
