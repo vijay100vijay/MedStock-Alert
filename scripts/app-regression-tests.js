@@ -140,10 +140,10 @@ async function testAddStockGuards() {
   }
   const makeSubmit=(state,toastMessages,saved)=>{
     let counter=0;
-    return new Function('FormData','state','excelDate','isSaneInventoryDate','toast','uid','save','closeModal','nav','currentOperator','authSession',
+    return new Function('FormData','state','excelDate','isSaneInventoryDate','toast','uid','save','closeModal','nav','currentOperator','authSession','confirm','daysBetween','dateObj','todayISO',
       quantityValidationSource+source+'; return submitAddStock;')(
       FakeFormData,state,(value,role)=>role==='expiry'?'2027-03-31':'',()=>true,
-      message=>toastMessages.push(message),()=>('test-'+(++counter)),()=>{saved.count++;return true},()=>{},()=>{},()=> 'Test operator',null
+      message=>toastMessages.push(message),()=>('test-'+(++counter)),()=>{saved.count++;return true},()=>{},()=>{},()=> 'Test operator',null,()=>true,daysBetween,dateObj,indiaTodayISO
     );
   };
   const fields={name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet',batchNumber:'LOT-01',expiryDate:'2027-12-31',quantity:'10',barcode:'',category:'',customReminderDays:'',reminder_1d:true,reminder_7d:true,reminder_30d:true,reminder_45d:true,reminder_90d:true};
