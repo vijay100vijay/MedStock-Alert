@@ -431,7 +431,7 @@ async function testBackupAndOperationalGuards() {
 
 
 async function testNativeGoogleAuthCallback() {
-  const source=extractFunction('let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null;','\n  async function setupNativeDeepLinks()');
+  const source=extractFunction('let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null,nativeGoogleOAuthCloseTimer=null;','\n  async function setupNativeDeepLinks()');
   const exchanged=[],shown=[],closed={value:0},messages=[],opened=[],listeners={},removals={value:0};
   const client={auth:{exchangeCodeForSession:async code=>{exchanged.push(code);return {error:null}},setSession:async tokens=>{shown.push(tokens);return {error:null}}}};
   const browser={
@@ -439,19 +439,31 @@ async function testNativeGoogleAuthCallback() {
     open:async options=>{opened.push(options)},
     close:async()=>{closed.value++}
   };
-  const api=new Function('getSupabaseClient','window','toast','URL','URLSearchParams',source+';return {handleNativeAuthCallback,openNativeGoogleOAuth,isPending:()=>nativeGoogleOAuthPending};')(
-    async()=>client,{MedStockBrowser:browser},message=>messages.push(message),URL,URLSearchParams
+  const timers=new Map();let nextTimerId=1;
+  const fakeSetTimeout=(callback,delay)=>{const id=nextTimerId++;timers.set(id,{callback,delay});return id};
+  const fakeClearTimeout=id=>timers.delete(id);
+  const api=new Function('getSupabaseClient','window','toast','URL','URLSearchParams','setTimeout','clearTimeout',source+';return {handleNativeAuthCallback,openNativeGoogleOAuth,isPending:()=>nativeGoogleOAuthPending,getCloseTimer:()=>nativeGoogleOAuthCloseTimer};')(
+    async()=>client,{MedStockBrowser:browser},message=>messages.push(message),URL,URLSearchParams,fakeSetTimeout,fakeClearTimeout
   );
   await api.openNativeGoogleOAuth(browser,'https://accounts.google.test/oauth');
   assert.equal(api.isPending(),true,'Google OAuth should be pending while the secure browser is open');
   assert.deepEqual(opened,[{url:'https://accounts.google.test/oauth'}]);
   listeners.browserFinished();
-  assert.equal(api.isPending(),false,'Closing the browser should end a pending sign-in');
-  assert.ok(messages.some(x=>x.includes('Google sign-in was cancelled')),'Cancelled Google login must show a clear message');
-  assert.equal(removals.value,1,'Cancellation must remove the native browser listener');
+  assert.equal(api.isPending(),true,'Browser close must leave a short window for Android to deliver the deep-link callback');
+  assert.equal(messages.length,0,'Browser close must not immediately claim that the user cancelled sign-in');
+  const closeTimerId=api.getCloseTimer();
+  assert.equal(timers.get(closeTimerId).delay,1800,'Browser close classification must allow time for the app deep-link event');
+  timers.get(closeTimerId).callback();timers.delete(closeTimerId);
+  assert.equal(api.isPending(),false,'Closing without a callback should eventually end the pending sign-in');
+  assert.ok(messages.some(x=>x.includes('closed before MedStock received its callback')),'Missing callback must show a redirect/setup diagnostic, not a cancellation claim');
+  assert.ok(!messages.some(x=>x.includes('was cancelled')),'Browser close must never be mislabeled as user cancellation');
+  assert.equal(removals.value,1,'Closed browser must remove the native browser listener');
   messages.length=0;
   await api.openNativeGoogleOAuth(browser,'https://accounts.google.test/oauth');
+  listeners.browserFinished();
+  const callbackTimerId=api.getCloseTimer();
   assert.equal(await api.handleNativeAuthCallback('com.medstock.alert://login-callback?code=pkce-code-123'),true);
+  assert.equal(timers.has(callbackTimerId),false,'A received callback must cancel the delayed browser-close diagnostic');
   assert.equal(api.isPending(),false,'Successful callback must clear pending OAuth state');
   assert.deepEqual(exchanged,['pkce-code-123'],'Supabase must receive the PKCE code, not the complete callback URL');
   assert.equal(closed.value,1,'The browser tab must close after successful session exchange');
@@ -460,8 +472,8 @@ async function testNativeGoogleAuthCallback() {
   await assert.rejects(()=>api.handleNativeAuthCallback('com.medstock.alert://login-callback?error=access_denied&error_description=User%20cancelled'),/User cancelled/);
   assert.equal(await api.handleNativeAuthCallback('https://example.com/?code=ignored'),false,'Unrelated deep links must not be accepted');
   await assert.rejects(()=>api.handleNativeAuthCallback('com.medstock.alert://login-callback'),/without an authorisation code/);
-  const tokenApi=new Function('getSupabaseClient','window','toast','URL','URLSearchParams',source+';return {handleNativeAuthCallback};')(
-    async()=>client,{MedStockBrowser:{close:async()=>{}}},()=>{},URL,URLSearchParams
+  const tokenApi=new Function('getSupabaseClient','window','toast','URL','URLSearchParams','setTimeout','clearTimeout',source+';return {handleNativeAuthCallback};')(
+    async()=>client,{MedStockBrowser:{close:async()=>{}}},()=>{},URL,URLSearchParams,fakeSetTimeout,fakeClearTimeout
   );
   assert.equal(await tokenApi.handleNativeAuthCallback('com.medstock.alert://login-callback#access_token=access&refresh_token=refresh'),true);
   assert.deepEqual(shown[shown.length-1],{access_token:'access',refresh_token:'refresh'});
