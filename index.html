@@ -49,7 +49,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     .staff-directory{overflow-x:auto;border:1px solid var(--line);border-radius:10px}.staff-directory table{min-width:760px}.staff-directory td{vertical-align:middle}.staff-role{font-weight:800;color:#31536a}.staff-status{display:inline-flex;padding:4px 8px;border-radius:16px;font-size:10px;font-weight:800;background:#e8f5ee;color:#18845c}.staff-status.inactive{background:#fff0ef;color:#bf4545}.staff-status.leave{background:#fff4df;color:#a96b0a}.staff-note{font-size:10px;color:var(--muted);line-height:1.5}
 /* Accessibility and responsive usability fixes for issues 19–38 */
 :root{--app-font-scale:1.08}
-body{font-size:calc(15px * var(--app-font-scale,1.08));line-height:1.5}
+body{font-size:calc(15px * var(--app-font-scale,1.08));line-height:1.5;zoom:var(--app-font-scale,1.08)}
 .brand{min-width:0;flex:1}.brand-name{white-space:nowrap;overflow:visible;text-overflow:clip}
 .topbar{gap:10px}.top-right{flex:0 0 auto;flex-wrap:nowrap;gap:6px}
 .btn,.nav-btn,.tab,.link-btn,.x-btn,.reminder-option{min-height:44px}
@@ -59,7 +59,7 @@ body{font-size:calc(15px * var(--app-font-scale,1.08));line-height:1.5}
 .page-head p,.settings-card p,.note,.tour-body{font-size:13px;line-height:1.65}
 .field,.search input,select,textarea{font-size:14px;min-height:44px}.search{min-width:0;flex:1 1 240px}.search input{padding-left:43px}
 .search:before{left:13px;top:50%;transform:translateY(-50%);z-index:1;pointer-events:none;font-size:21px;line-height:1}
-.form-grid{gap:16px}.head-actions,.toolbar,.notification-actions{gap:10px}
+.form-grid{gap:16px}.head-actions,.toolbar,.notification-actions{gap:10px}.panel,.settings-card,.notification-card{content-visibility:auto;contain-intrinsic-size:auto 320px}
 .modal{max-height:calc(100dvh - 24px);max-height:calc(100vh - 24px)}.modal-body{overscroll-behavior:contain}
 html[data-theme="dark"] label,html[data-theme="dark"] .hint,html[data-theme="dark"] .panel-sub,html[data-theme="dark"] .metric-foot{color:#c1d0da}
 html[data-theme="dark"] .field,html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{color:#f1f6f9;background:#14232e;border-color:#607888}
