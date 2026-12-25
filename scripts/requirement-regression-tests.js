@@ -82,7 +82,7 @@ function testExistingLocalDataAndPermanentSigningSetup(){
  for(const x of ['ANDROID_KEYSTORE_BASE64','ANDROID_KEYSTORE_PASSWORD','ANDROID_KEY_ALIAS','ANDROID_KEY_PASSWORD'])assert.ok(wf.includes('secrets.'+x));
  assert.ok(wf.includes('bundleRelease')&&wf.includes('jarsigner -verify')&&wf.includes('MEDSTOCK_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))'));
  assert.ok(!fs.existsSync(path.join(root,'android/app/medstock-upload-key.jks')));
- assert.equal(JSON.parse(fs.readFileSync(path.join(root,'capacitor.config.json'),'utf8')).appId,'com.medstock.alert');
+ assert.equal(JSON.parse(fs.readFileSync(path.join(root,'capacitor.config.json'),'utf8')).appId,'com.medstock.alert.audit');
 }
 
 (async()=>{
