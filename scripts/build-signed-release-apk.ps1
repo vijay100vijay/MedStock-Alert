@@ -35,6 +35,28 @@ try {
   npm run build:native-bridge
   if ($LASTEXITCODE -ne 0) { throw 'Native bridge build failed.' }
 
+  $MediaDir = Join-Path $Root 'media'
+  New-Item -ItemType Directory -Force -Path $MediaDir | Out-Null
+  $TourVideo = Join-Path $MediaDir 'medstock-app-tour.mp4'
+  $TourPoster = Join-Path $MediaDir 'medstock-app-tour-poster.png'
+  if (-not (Test-Path $TourVideo) -or -not (Test-Path $TourPoster)) {
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+      throw 'The offline tour assets are absent. Install GitHub CLI, run gh auth login, then rerun this build.'
+    }
+    gh release download medstock-tour-v3.9.9 --repo vijay100vijay/MedStock-Alert --dir $MediaDir --pattern medstock-app-tour.mp4 --pattern medstock-app-tour-poster.png
+    if ($LASTEXITCODE -ne 0) { throw 'Could not restore the packaged offline tour assets. Check gh auth status.' }
+  }
+  foreach ($TourAsset in @($TourVideo,$TourPoster)) {
+    if (-not (Test-Path $TourAsset) -or (Get-Item $TourAsset).Length -lt 10000) {
+      throw "Required offline tour asset is missing or incomplete: $TourAsset"
+    }
+  }
+  foreach ($Destination in @('www/media','public/media')) {
+    $Directory = Join-Path $Root $Destination
+    New-Item -ItemType Directory -Force -Path $Directory | Out-Null
+    Copy-Item -Force $TourVideo,$TourPoster -Destination $Directory
+  }
+
   if (-not (Test-Path (Join-Path $Root 'android/app/build.gradle'))) {
     npx cap add android
     if ($LASTEXITCODE -ne 0) { throw 'Capacitor Android project generation failed.' }
