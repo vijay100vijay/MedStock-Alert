@@ -661,8 +661,12 @@ async function testNotificationChannelConfig() {
 
 async function testNotificationOnboarding() {
   assert.ok(html.includes("setTimeout(()=>{if(!appLockLocked&&!dataRecoveryRequired)showNotificationOnboarding({showPrompt:true})"),'Normal first launch must run notification onboarding, but recovery mode must preserve its warning');
-  assert.ok(html.includes('data-action="allow-notifications-onboarding"'),'First-launch permission explainer must provide an Allow button');
-  assert.ok(html.includes("if(a==='allow-notifications-onboarding'){localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested');closeModal();requestNotifications()}"),'The Allow button must call the Android permission request');
+  assert.ok(html.includes('data-action="request-notifications"'),'The single banner and Settings control must provide the Allow action');
+  assert.ok(!html.includes('data-action="allow-notifications-onboarding"')&&!html.includes('function openNotificationSetupPrompt()'),'The duplicate first-launch permission modal must be removed');
+  assert.ok(html.includes("if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}"),'The single banner must be dismissible and remember dismissal');
+  assert.ok(html.includes('id="permissionStatus"')&&html.includes('data-action="request-notifications"'),'Settings must retain a way to enable notifications after dismissing the banner');
+  assert.ok(html.includes("const NOTIFICATION_BANNER_DISMISSED_KEY='medstock-alert-notification-banner-dismissed-v1'"),'Banner dismissal must persist on this device');
+  assert.ok(html.includes("const visible=!!show&&localStorage.getItem(NOTIFICATION_BANNER_DISMISSED_KEY)!=='1'"),'The permission banner must stay hidden after dismissal');
   assert.ok(html.includes("permission=await plugin.requestPermissions()"),'Android OS permission must be requested, not silently assumed granted');
   const source=extractFunction("async function showNotificationOnboarding(options={}){","\n  async function scheduleNotificationSetupConfirmation");
   const promptKey='medstock-alert-notification-onboarding-v1',optOutKey='medstock-alert-notification-optout-v1';
@@ -672,20 +676,20 @@ async function testNotificationOnboarding() {
     const state={settings:{deviceNotificationsEnabled:!!opts.enabled,browserNotifications:!!opts.enabled}};
     const calls={banner:[],prompts:0,saves:0};
     const plugin={checkPermissions:async()=>({display:permission})};
-    const fn=new Function('getNativeLocalNotifications','appLockLocked','localStorage','state','save','updateNotificationPermissionBanner','openNotificationSetupPrompt','setTimeout','console','NOTIFICATION_PROMPT_KEY','NOTIFICATION_OPTOUT_KEY',
+    const fn=new Function('getNativeLocalNotifications','appLockLocked','localStorage','state','save','updateNotificationPermissionBanner','setTimeout','console','NOTIFICATION_PROMPT_KEY','NOTIFICATION_OPTOUT_KEY','NOTIFICATION_BANNER_DISMISSED_KEY',
       source+'; return showNotificationOnboarding;')(
-      ()=>plugin,false,localStorage,state,()=>{calls.saves++},value=>calls.banner.push(value),()=>{calls.prompts++},()=>0,{warn(){}},promptKey,optOutKey
+      ()=>plugin,false,localStorage,state,()=>{calls.saves++},value=>calls.banner.push(value),()=>0,{warn(){}},promptKey,optOutKey,'medstock-alert-notification-banner-dismissed-v1'
     );
     return {fn,state,calls,localStorage};
   };
   const denied=makeHarness('denied');
   await denied.fn();
   assert.deepEqual(denied.calls.banner,[true],'A denied Android permission must leave a visible allow-notifications banner');
-  assert.equal(denied.calls.prompts,1,'The first Android launch must show the notification explanation prompt');
+  assert.equal(denied.calls.prompts,0,'First launch must not show a second notification permission modal');
   denied.localStorage.setItem(promptKey,'dismissed');
   await denied.fn();
-  assert.equal(denied.calls.prompts,1,'Dismissing onboarding must not reopen the modal on every launch');
-  assert.deepEqual(denied.calls.banner,[true,true],'The persistent allow button must remain after dismissing onboarding');
+  assert.equal(denied.calls.prompts,0,'No duplicate permission modal may appear on later launches');
+  assert.deepEqual(denied.calls.banner,[true,true],'The single permission banner remains the only onboarding surface while permission is denied');
 
   const granted=makeHarness('granted');
   await granted.fn({scheduleIfGranted:false});
