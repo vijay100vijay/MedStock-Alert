@@ -245,7 +245,7 @@ async function testSampleFormsExportImportRoundTrip(){
   let excelResult=createXlsxImporter(exports.xlsx,excelState,excelSequence);
   assert.equal(excelState.products.length,7,'All sample products must import from Excel.');
   assert.equal(excelState.batches.length,7,'All sample batches must import from Excel.');
-  assert.ok(excelResult.messages.some(m=>m.includes('7 batch row(s) checked')));
+  assert.ok(excelResult.messages.some(m=>m.includes('7 batch(es) imported; 0 skipped')));
   excelResult=createXlsxImporter(exports.xlsx,excelState,excelSequence);
   assert.equal(excelState.products.length,7,'Repeated XLSX import must not duplicate products.');
   assert.equal(excelState.batches.length,7,'Repeated XLSX import must not duplicate batches.');
