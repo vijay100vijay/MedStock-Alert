@@ -124,6 +124,29 @@ function testBackupRestoreUnlocksRecovery(){
   assert.equal(result.rendered,true);
   assert.equal(result.authStarted,1,'Cloud auth resumes only after successful restore.');
   assert.ok(JSON.parse(result.stored).products.some(p=>p.id==='rescue1'));
+  const makeStockBackup=()=>({data:{products:[{id:'product1',name:'Recovered medicine'}],batches:[{id:'batch1',productId:'product1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:'',unit:'units',currentQty:5,openingQty:5,minStock:1,purchasePrice:10}],movements:[{id:'movement1',batchId:'batch1',productId:'product1',quantity:5}],discarded:[{id:'discard1',batchId:'batch1',productId:'product1',quantity:1}],alerts:[],equipment:[],settings:{}}});
+  const negativeCases=[
+    ['negative purchase price',d=>{d.data.batches[0].purchasePrice=-1}],
+    ['negative movement quantity',d=>{d.data.movements[0].quantity=-1}],
+    ['negative discard quantity',d=>{d.data.discarded[0].quantity=-1}],
+    ['negative current stock',d=>{d.data.batches[0].currentQty=-1}],
+    ['negative opening stock',d=>{d.data.batches[0].openingQty=-1}],
+    ['negative minimum stock',d=>{d.data.batches[0].minStock=-1}],
+    ['missing current stock',d=>{delete d.data.batches[0].currentQty}]
+  ];
+  for(const [label,mutate] of negativeCases){
+    const bad=makeStockBackup();mutate(bad);
+    const rejected=run(JSON.stringify(bad),defaultState,validator);
+    assert.equal(rejected.saved,false,label+' must be rejected before saving');
+    assert.equal(rejected.stored,'DAMAGED ORIGINAL',label+' must not replace saved data');
+    assert.equal(rejected.state.products.length,0,label+' must not mutate the live state');
+    assert.ok(rejected.notices.some(x=>x.includes('Backup rejected for safety')),label+' must show a rejection notice');
+  }
+  const validStock=run(JSON.stringify(makeStockBackup()),defaultState,validator);
+  assert.equal(validStock.saved,true,'A valid backup with stock and history must still restore');
+  assert.equal(validStock.state.batches[0].currentQty,5);
+  assert.equal(validStock.state.movements[0].quantity,5);
+  assert.equal(validStock.state.discarded[0].quantity,1);
   const invalid=run('{"broken":',defaultState,validator);
   assert.equal(invalid.dataRecoveryRequired,true,'Invalid restore must leave recovery mode active.');
   assert.equal(invalid.saved,false,'Invalid restore must not save.');
