@@ -380,7 +380,7 @@ async function testBackupAndOperationalGuards() {
   const sane=new Function('todayISO',saneSource+'; return isSaneInventoryDate;')(()=>indiaTodayISO());
   const validatorSource=extractFunction("function validateBackupPayload(root){","\n  function restoreBackup(e)");
   const validate=new Function('isSaneInventoryDate',quantityValidationSource+validatorSource+'; return validateBackupPayload;')(sane);
-  const good={products:[{id:'p1',name:'Paracetamol'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:''}]};
+  const good={products:[{id:'p1',name:'Paracetamol'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:'',currentQty:1}]};
   assert.equal(validate(good).batches.length,1);
 
   const fractionalLiquid={products:[{id:'p1',name:'Fluid'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-ML',expiryDate:'2027-12-31',mfgDate:'',unit:'mL',openingQty:2.5,currentQty:2.5}]};
