@@ -312,14 +312,6 @@ function testApplicationSyntaxAndRecoveryStartup(){
   process.stdout.write('PASS Issue 18: shared 3-decimal rounding for stock actions, totals, imports and return limits\n');
   process.stdout.write('All Issues 16–18 regression tests passed.\n');
 })().catch(error=>{process.stderr.write('FAIL '+(error.stack||error.message||error)+'\n');process.exitCode=1});
-,'defaultState',
-    "const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+moneyParserSource+quantityCore+reminderHelpers+source+';return importExcel;')(
-      Reader,state,{XLSX},XLSX,()=>true,excelDate,isSaneInventoryDate,()=> 'xlsx-generated-'+(++sequence.value),
-      ()=>true,()=>{},m=>messages.push(m),{error:error=>{throw error}},()=>null,defaultState
-    );
-  importer({target:{files:[{name:'medstock-live-stock.xlsx',size:buffer.length}],value:''}});
-  return {messages};
-}
 async function exportSamples(state){
   const downloads=[];
   const download=async(name,content,type)=>{downloads.push({name,content,type});return true};
