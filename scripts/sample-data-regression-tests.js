@@ -62,6 +62,7 @@ async function testSeedGuardAndLoad() {
   assert.ok(state.products.every(x=>x.isSample&&x.sampleTag==='medstock-demo'));
   assert.ok(state.batches.every(x=>x.isSample&&x.sampleTag==='medstock-demo'));
   assert.equal(demo.saves,1);
+  assert.ok(state.products.every(x=>String(x.form||'').trim()),'Every sample product must have a strength/form for export and import.');
   assert.ok(state.products.some(x=>x.form==='Demo only – not for dispensing'),'Test-only medicines must be visibly labeled in their form field.');
 
   demo.run();
