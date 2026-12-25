@@ -60,13 +60,16 @@ jobs:
         run: |
           node --check scripts/check-android-sdk.js
           node --check scripts/configure-android-release-signing.js
-          node --check scripts/configure-android-release-build.js
+          node --check scripts/configure-android-release-build.js && node --check scripts/build-supabase-sdk.js
 
       - name: Syntax-check Android backup configuration and verification
         run: node --check scripts/add-android-resources.js && node --check scripts/verify-android-backup.js
 
       - name: Install project dependencies
         run: npm ci
+
+      - name: Bundle the pinned Supabase browser SDK locally
+        run: npm run build:supabase-sdk
 
       - name: Generate narrated MedStock tour
         run: |
