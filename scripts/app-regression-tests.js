@@ -723,6 +723,38 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'Keep existing email/password sign-in while leaving OTP sign-in unavailable.');
 }
 
+function testMenuNavigationAfterSignInEveryRole() {
+  assert.ok(html.includes("const $$=(sel,root=document)=>Array.from(root.querySelectorAll(sel))"),'Menu selection must return all matching items.');
+  assert.equal(html.includes("$('.nav-btn').forEach"),false,'No menu loop may call forEach on querySelector.');
+  assert.ok(html.includes("document.addEventListener('click',event=>{\n    const menu=event.target.closest?.('.nav-btn[data-page]')"),'Menu clicks must be delegated and survive post-login re-renders.');
+  assert.ok(html.includes("window.MedStockApp?.addListener?.('backButton'"),'Android hardware Back must be connected.');
+  const navStart=html.indexOf('const MENU_PAGES=new Set('),navEnd=html.indexOf('function pageHead',navStart);
+  assert.ok(navStart>=0&&navEnd>navStart,'Navigation and Back functions must exist in the app.');
+  const navSource=html.slice(navStart,navEnd);
+  const menuPages=['dashboard','inventory','movements','discarded','alerts','notifications','equipment','reports','settings'];
+  const roles=['staff','pharmacist','inventory_manager','admin','owner'];
+  for(const role of roles){
+    const buttons=menuPages.map(page=>{const button={dataset:{page},active:page==='dashboard'};button.classList={toggle(_name,value){button.active=Boolean(value)}};return button});
+    const $$=selector=>{assert.equal(selector,'.nav-btn');return buttons};
+    let renders=0,modalOpen=false,closed=0,delegated=null;
+    const $=selector=>selector==='#modalBackdrop'?{classList:{contains:()=>modalOpen}}:null;
+    const document={addEventListener(type,handler){if(type==='click')delegated=handler}};
+    const factory=new Function('initialPage','dataRecoveryRequired','$$','$','render','closeModal','document','let page=initialPage,pageHistory=[];'+navSource+';return {nav,goBack,handleApplicationBack,get page(){return page}};');
+    const app=factory('dashboard',false,$$,$,()=>renders++,()=>{closed++},document);
+    for(const target of menuPages){const button=buttons.find(item=>item.dataset.page===target);delegated({target:{closest:selector=>selector==='.nav-btn[data-page]'?button:null},preventDefault(){}});assert.equal(app.page,target,role+' must open '+target+'.');assert.equal(buttons.filter(item=>item.active).length,1,role+' must have exactly one active menu item.');}
+    assert.ok(renders>=menuPages.length,role+' menu clicks must render the selected page.');
+    app.nav('inventory');app.nav('alerts');assert.equal(app.goBack(),true);assert.equal(app.page,'inventory');assert.equal(app.goBack(),true);assert.equal(app.page,'dashboard');assert.equal(app.goBack(),false);
+    modalOpen=true;assert.equal(app.handleApplicationBack(),'modal','Back must close a modal before changing page.');assert.equal(closed,1);
+    modalOpen=false;app.nav('inventory');assert.equal(app.handleApplicationBack(),'page');assert.equal(app.page,'dashboard');assert.equal(app.handleApplicationBack(),'exit');
+  }
+  const accessMatch=html.match(/const canManageInventory=([^;]+);/);assert.ok(accessMatch,'Inventory role guard must exist.');
+  const canManage=new Function('authSession','cloudOrgId','cloudOrgRole','return '+accessMatch[1]+';');
+  for(const role of ['owner','admin','pharmacist','inventory_manager'])assert.equal(canManage({user:{id:'test'}},'org',role),true,role+' can edit inventory.');
+  assert.equal(canManage({user:{id:'test'}},'org','staff'),false,'Staff stays read-only.');
+  assert.equal(canManage(null,null,null),true,'Local mode retains normal menu access.');
+  assert.ok(html.includes("cloudOrgRole==='staff'"),'The save guard must also enforce Staff read-only access.');
+}
+
 (async()=>{
   const tests=[
     ['Step 1: missed/expired alerts, first-launch notifications, batch reminders, expired-stock blocking and Indian CSV dates',testPhaseOneSafetyRequirements],
@@ -745,6 +777,7 @@ async function testSettingsAndMobileLayout() {
     ['Play Store account deletion and privacy policy',testPlayStoreAccountDeletionAndPrivacy],
     ['Android manifest, OAuth deep-link and phone backup resources',testAndroidBuildResources],
     ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
+    ['Menu navigation, Android Back and all organisation roles',testMenuNavigationAfterSignInEveryRole],
     ['Medicine safety and security guards',testSafetyGuards]
   ];
   for(const [name,test] of tests){await test();process.stdout.write('PASS  '+name+'\\n')}

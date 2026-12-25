@@ -90,6 +90,9 @@ function runFixture(withSigningConfig) {
   assert.doesNotMatch(generated, /test-store-password|test-key-password|test-upload-alias/);
 }
 
+const androidResourceSource=fs.readFileSync(path.join(__dirname,'add-android-resources.js'),'utf8');
+assert.ok(androidResourceSource.includes('android.webkit.WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);'),'WebView debugging must be enabled only for debug builds and disabled in release.');
+
 try {
   fs.mkdirSync(appDir, { recursive: true });
   runFixture(false);

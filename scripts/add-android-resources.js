@@ -76,6 +76,34 @@ function main() {
 
   fs.writeFileSync(manifestPath, manifest, 'utf8');
 
+  // Re-apply the WebView debugging policy after Capacitor initializes BridgeActivity.
+  // Remote WebView inspection is enabled in debug builds and disabled in release builds.
+  const javaRoot = path.join(appMain, 'java');
+  function findMainActivity(directory) {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const fullPath = path.join(directory, entry.name);
+      if (entry.isDirectory()) { const nested = findMainActivity(fullPath); if (nested) return nested; }
+      else if (entry.isFile() && entry.name === 'MainActivity.java') return fullPath;
+    }
+    return null;
+  }
+  const mainActivityPath = findMainActivity(javaRoot);
+  if (!mainActivityPath) throw new Error('Could not find generated Capacitor MainActivity.java.');
+  let mainActivity = fs.readFileSync(mainActivityPath, 'utf8');
+  const webViewDebugPolicy = 'android.webkit.WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);';
+  if (!mainActivity.includes(webViewDebugPolicy)) {
+    const onCreateCall = 'super.onCreate(savedInstanceState);';
+    if (mainActivity.includes(onCreateCall)) {
+      mainActivity = mainActivity.replace(onCreateCall, onCreateCall + '\\n        ' + webViewDebugPolicy);
+    } else {
+      const classStart = mainActivity.search(/public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{/);
+      const classEnd = mainActivity.lastIndexOf('}');
+      if (classStart < 0 || classEnd <= classStart) throw new Error('Could not safely add WebView debugging policy to MainActivity.');
+      mainActivity = mainActivity.slice(0, classEnd) + '\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        super.onCreate(savedInstanceState);\\n        ' + webViewDebugPolicy + '\\n    }\\n' + mainActivity.slice(classEnd);
+    }
+    fs.writeFileSync(mainActivityPath, mainActivity, 'utf8');
+  }
+
   const xmlDir = path.join(appMain, 'res', 'xml');
   const filePathsPath = path.join(xmlDir, 'file_paths.xml');
   fs.mkdirSync(xmlDir, { recursive: true });
@@ -98,7 +126,7 @@ function main() {
     strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert</string>\n</resources>');
   }
   fs.writeFileSync(stringsPath, strings, 'utf8');
-  console.log('MedStock Android notification icon, camera permission, ML Kit scanner metadata and Google OAuth deep link configured.');
+  console.log('MedStock Android resources, Google OAuth deep link and build-type WebView debugging policy configured.');
 }
 
 try {

@@ -179,18 +179,18 @@ function createLiveCsvImporter(csv,state,sequence){
   importer({target:{files:[{name:'medstock-live-stock.csv'}],value:''}});
   return {skipped,messages};
 }
-function createXlsxImporter(buffer,state,sequence){
-  const messages=[];
+function createXlsxImporter(buffer,state,sequence,xlsxOverride=XLSX){
+  const messages=[],xlsx=xlsxOverride;
   class Reader{readAsArrayBuffer(){this.result=buffer;this.onload()}}
   const source=extract('function importExcel(e){','let nativeNotificationTimer');
   const moneyParserSource=extract('function parseImportMoney(value){','function parseImportNumber(value){');
-  const importer=new Function('FileReader','state','window','XLSX','confirm','excelDate','isSaneInventoryDate','uid','save','render','toast','console','$','defaultState',
-    "const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+moneyParserSource+quantityCore+reminderHelpers+"function showImportSkippedRows(){};"+source+';return importExcel;')(
-      Reader,state,{XLSX},XLSX,()=>true,excelDate,isSaneInventoryDate,()=> 'xlsx-generated-'+(++sequence.value),
+  const factory=new Function('FileReader','state','window','XLSX','confirm','excelDate','isSaneInventoryDate','uid','save','render','toast','console','$','defaultState',
+    "const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+moneyParserSource+quantityCore+reminderHelpers+"const importSkippedReports=[];function showImportSkippedRows(name,rows){importSkippedReports.push({name,rows})};"+source+';return {importExcel,importSkippedReports};')(
+      Reader,state,{XLSX:xlsx},xlsx,()=>true,excelDate,isSaneInventoryDate,()=> 'xlsx-generated-'+(++sequence.value),
       ()=>true,()=>{},m=>messages.push(m),{error:error=>{throw error}},()=>null,defaultState
     );
-  importer({target:{files:[{name:'medstock-live-stock.xlsx',size:buffer.length}],value:''}});
-  return {messages};
+  factory.importExcel({target:{files:[{name:'medstock-live-stock.xlsx',size:buffer.length}],value:''}});
+  return {messages,skippedReports:factory.importSkippedReports};
 }
 async function exportSamples(state){
   const downloads=[];
@@ -261,6 +261,20 @@ async function testSampleFormsExportImportRoundTrip(){
   assert.equal(excelState.batches.length,7,'Repeated XLSX import must not duplicate batches.');
 }
 
+function testExcelImportSkipsOnlyTheBadRow(){
+  const badRow={};Object.defineProperty(badRow,'productName',{get(){throw new ReferenceError('rowIndex is not defined')}});
+  const goodRow={productName:'Valid medicine',manufacturer:'Test Labs',form:'500 mg tablet',batchNumber:'GOOD-01',expiryDate:'2027-12-31',openingQty:10,currentQty:10,minStock:0,unit:'strips',purchasePrice:12.5};
+  const mockXlsx={read:()=>({Sheets:{Batches:{rows:[badRow,goodRow]}},SheetNames:['Batches']}),utils:{sheet_to_json:sheet=>sheet.rows}};
+  const state=makeImportState(),result=createXlsxImporter(new Uint8Array([1]),state,{value:0},mockXlsx);
+  assert.equal(state.products.length,1,'Valid product after malformed row still imports.');
+  assert.equal(state.batches.length,1,'Valid batch after malformed row still imports.');
+  assert.equal(state.batches[0].currentQty,10,'Valid row quantity is preserved.');
+  assert.ok(result.messages.some(message=>message.includes('1 batch row(s) imported; 1 row(s) skipped')),'Import summary reports valid and skipped rows.');
+  const skipped=result.skippedReports.flatMap(report=>report.rows||[]);
+  assert.equal(skipped.length,1,'Only the bad batch row is skipped.');
+  assert.equal(skipped[0].rowNumber,'Batches row 2','The failed row number is displayed.');
+  assert.ok(skipped[0].reason.includes('rowIndex is not defined'),'The actual row error reason is displayed.');
+}
 function testQuantityRoundingEveryPath(){
   const round=new Function(quantityCore+';return roundQuantity;')();
   assert.equal(round(0.1+0.2),0.3);
@@ -291,7 +305,16 @@ function testQuantityRoundingEveryPath(){
   const parser=new Function('roundQuantity',quantityCore+numberParserSource+';return parseImportNumber;')(round);
   assert.equal(parser(0.30000000000000004),null,'CSV quantity import must reject fractional quantities.');
   assert.equal(parser('0.3'),null,'String CSV quantities must also reject decimals.');
-  assert.equal(parser('1,00,000'),100000,'CSV quantity import must accept Indian comma-grouped whole numbers.');
+  assert.equal(parser('1,00,000'),100000,'Indian grouping remains valid.');
+  assert.equal(parser('10,00,000'),1000000,'Indian grouping accepts the maximum.');
+  assert.equal(parser('1,000,000'),1000000,'International grouping remains valid.');
+  assert.equal(parser('1,0,0'),null,'Malformed comma grouping is rejected.');
+  assert.equal(parser('1,00,00'),null,'Incomplete Indian grouping is rejected.');
+  assert.equal(parser('100,00,000'),null,'Three-digit leading Indian group is rejected.');
+  assert.equal(parser('1000001'),null,'Import parser enforces the one-million cap.');
+  const normalize=new Function(quantityCore+';return normalizedQuantityNumber;')();
+  assert.ok(Number.isNaN(normalize('1,0,0')),'Excel normalization rejects malformed grouping.');
+  assert.equal(normalize('1,00,000'),100000,'Excel normalization accepts Indian grouping.');
   const unitSource=extract('function unitBreakdown(batches){','function reportsPage()');
   assert.ok(unitSource.includes('roundQuantity((by[u]||0)+roundQuantity(b.currentQty||0))'));
   const reports=extract('function reportsPage(){','function notificationDeliveryLabel');
@@ -316,6 +339,7 @@ function testApplicationSyntaxAndRecoveryStartup(){
   testRecoveryDetectionAndSaveLock();
   testBackupRestoreUnlocksRecovery();
   await testSampleFormsExportImportRoundTrip();
+  testExcelImportSkipsOnlyTheBadRow();
   testQuantityRoundingEveryPath();
   testApplicationSyntaxAndRecoveryStartup();
   process.stdout.write('PASS Issue 16: damaged data warning, exact preservation, save/cloud lock and validated restore\n');
