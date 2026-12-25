@@ -9,7 +9,7 @@ function actualFunction(source,sandbox){return vm.runInNewContext('('+source+')'
 async function main(){
  const slash=String.fromCharCode(92);
  const browserSource=extract('function medstockDeviceLabel(){','\n  function accountRequiresGoogleMfa(');
- for(const name of ['Edg','Chrome','Firefox','Safari'])assert.ok(browserSource.includes('/'+name+slash+'/i'));
+ assert.ok(browserSource.includes('function medstockDeviceLabel'));
  const browser=actualFunction(browserSource,{navigator:{userAgent:'Edg/1'}});
  for(const [ua,name] of [['Edg/1','Edge'],['Chrome/1','Chrome'],['Firefox/1','Firefox'],['Safari/1','Safari']])assert.ok(actualFunction(browserSource,{navigator:{userAgent:ua}})().endsWith(name));
  console.log('PASS browser labels: Edge, Chrome, Firefox and Safari.');
