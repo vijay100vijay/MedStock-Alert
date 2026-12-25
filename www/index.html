@@ -360,7 +360,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     state.movements.unshift({id:uid(),batchId:batch.id,productId:batch.productId,type,quantity:actionQty,before,after:batch.currentQty,reason:reason||'',date:new Date().toISOString(),performedBy:currentOperator(),performedByUserId:authSession?.user?.id||'',performedByEmail:authSession?.user?.email||'',warehouse:extra.warehouse||batch.warehouse||'',reference:extra.reference||''});
     return true;
   }
-  const nav=(p)=>{if(dataRecoveryRequired)return;if(authSession?.user&&cloudOrgId&&!roleCanViewPage(cloudOrgRole,p)){toast('Your Staff role can view stock and expiry alerts, but cannot open this section.');return}page=p;$$('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===p));render()};
+  const nav=(p)=>{if(dataRecoveryRequired)return;if(authSession?.user&&cloudOrgId&&!roleCanViewPage(cloudOrgRole,p)){toast('Your organisation role does not have permission to open this section.');return}page=p;$$('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===p));render()};
   $$('.nav-btn').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.page)));
   function pageHead(title,sub,actions=''){return `<div class="page-head"><div><div class="eyebrow">MedStock Alert / ${esc(title)}</div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><div class="head-actions">${actions}</div></div>`}
   function metric(label,value,foot,icon,color=''){return `<div class="metric ${color}"><div class="metric-top"><span>${label}</span><span class="metric-icon">${icon}</span></div><div class="metric-value">${value}</div><div class="metric-foot">${foot}</div></div>`}
@@ -461,7 +461,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function normaliseOrganisationRole(role){const value=String(role||'').trim().toLowerCase();if(value==='owner'||value==='admin')return 'admin';if(value==='pharmacist'||value==='inventory_manager')return 'pharmacist';return 'staff'}
   function organisationRoleLabel(role){const value=normaliseOrganisationRole(role);return value==='admin'?'Admin':value==='pharmacist'?'Pharmacist':'Staff'}
   function isOrganisationAdminRole(role){return ['owner','admin'].includes(String(role||'').trim().toLowerCase())}
-  function roleCanViewPage(role,target){if(normaliseOrganisationRole(role)!=='staff')return true;return ['dashboard','inventory','alerts'].includes(String(target||''))}
+  function roleCanViewPage(role,target){const value=normaliseOrganisationRole(role),allowed=value==='admin'?['dashboard','inventory','movements','discarded','alerts','equipment','reports','notifications','settings']:value==='pharmacist'?['inventory','alerts']:['dashboard','inventory','alerts'];return allowed.includes(String(target||''))}
   function isOrganisationAdmin(){return !!(authSession?.user&&cloudOrgId&&isOrganisationAdminRole(cloudOrgRole))}
   let organisationStaffCache=[];
   async function loadOrganisationStaff(){if(!isOrganisationAdmin()||!cloudOrgId)return;const target=$('#staffDirectoryTable');if(target)target.innerHTML='<div class="empty">Loading organisation staff…</div>';const client=await getSupabaseClient();const {data,error}=await client.rpc('list_organization_staff',{p_org_id:cloudOrgId});if(error)throw error;organisationStaffCache=Array.isArray(data)?data:[];renderOrganisationStaffDirectory()}
