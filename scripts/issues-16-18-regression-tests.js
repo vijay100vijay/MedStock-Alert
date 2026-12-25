@@ -412,19 +412,20 @@ function testQuantityRoundingEveryPath(){
   const qtySum=new Function('roundQuantity',sumSource+';return qtySum;')(round);
   assert.equal(qtySum([{currentQty:0.1},{currentQty:0.2}]),0.3);
   const parser=new Function('roundQuantity',numberParserSource+';return parseImportNumber;')(round);
-  assert.equal(parser(0.30000000000000004),0.3);
-  assert.equal(parser('0.3'),0.3);
+  assert.equal(parser(0.30000000000000004),null,'Quantity imports reject decimal numbers.');
+  assert.equal(parser('0.3'),null,'Quantity imports reject decimal strings.');
+  assert.equal(parser('1,00,000'),100000,'Quantity imports accept Indian comma grouping.');
   const unitSource=extract('function unitBreakdown(batches){','function reportsPage()');
   assert.ok(unitSource.includes('roundQuantity((by[u]||0)+roundQuantity(b.currentQty||0))'));
   const reports=extract('function reportsPage(){','function notificationDeliveryLabel');
   assert.ok(reports.includes('roundQuantity(n+roundQuantity(m.quantity||0))'));
-  assert.ok(html.includes('roundQuantity(Math.max(0,MAX_BATCH_QUANTITY-available))'));
-  assert.ok(html.includes('qty=roundQuantity(Number(qtyRaw))'));
+  assert.ok(html.includes('Math.min(returnable,Math.max(0,MAX_BATCH_QUANTITY-available))'));
+  assert.ok(html.includes('qty=normalizedQuantityNumber(qtyRaw)'));
   assert.ok(html.includes('quantity:actionQty,before,after:batch.currentQty'));
   const live=extract('function importLiveStock(e){','function excelDate');
-  assert.ok(live.includes('Number.isFinite(n)?roundQuantity(n):0'));
+  assert.ok(live.includes('parseImportNumber(currentRaw)')&&live.includes('parseImportMoney(purchaseRaw)'));
   const excel=extract('function importExcel(e){','let nativeNotificationTimer');
-  assert.ok(excel.includes('openingQty=roundQuantity(Number(openingRaw)),currentQty=roundQuantity(Number(currentRaw)),minStock=roundQuantity(Number(minStockRaw))'));
+  assert.ok(excel.includes('Opening quantity must be a whole number')&&excel.includes('Current quantity is missing or is not a whole number'));
 }
 function testApplicationSyntaxAndRecoveryStartup(){
   const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
@@ -442,6 +443,6 @@ function testApplicationSyntaxAndRecoveryStartup(){
   testApplicationSyntaxAndRecoveryStartup();
   process.stdout.write('PASS Issue 16: damaged data warning, exact preservation, save/cloud lock and validated restore\n');
   process.stdout.write('PASS Issue 17: sample forms, actual SheetJS XLSX and CSV round-trips with zero skips and no duplicates\n');
-  process.stdout.write('PASS Issue 18: shared 3-decimal rounding for stock actions, totals, imports and return limits\n');
+  process.stdout.write('PASS Issue 18: integer stock actions, decimal-safe money totals, strict imports and return limits\n');
   process.stdout.write('All Issues 16–18 regression tests passed.\n');
 })().catch(error=>{process.stderr.write('FAIL '+(error.stack||error.message||error)+'\n');process.exitCode=1});
