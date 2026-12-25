@@ -33,5 +33,6 @@ assert.ok(privacy.includes('max-width:1040px')&&privacy.includes('line-height:1.
 const android=fs.readFileSync(path.join(root,'scripts/add-android-resources.js'),'utf8');
 assert.ok(android.includes('mipmap-anydpi-v26')&&android.includes('ic_launcher.xml'),'Branded adaptive launcher icon must be generated');
 assert.ok(android.includes('medstock_splash.xml')&&android.includes('@drawable/medstock_splash'),'Branded splash drawable must be generated and referenced');
+assert.ok(android.includes('values-v31')&&android.includes('windowSplashScreenAnimatedIcon'),'Android 12+ must use the branded system splash icon');
 assert.ok(android.includes('android:icon="@mipmap/ic_launcher"'),'Android manifest must use the branded app icon');
 console.log('PASS Issues 19–38: Indian quantity grouping, responsive header, readability, touch targets, labels, navigation/back, keyboard, concise instructions, duplicate reminder CTA, privacy reading, app icon/splash, font scaling and search layout.');
