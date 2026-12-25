@@ -1022,7 +1022,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       if(!batch||typeof batch!=='object'||Array.isArray(batch))throw new Error(source+' has an invalid batch record at index '+(index+1)+'.');
       const product=Array.isArray(data.products)?data.products.find(item=>item&&item.id===batch.productId):null;
       const batchLabel=String(batch.batchNumber||batch.id||('#'+(index+1)))+(product&&product.name?' ('+product.name+')':'');
-      if(!own(batch,'currentQty')&&!own(batch,'openingQty'))throw new Error(source+' batch '+batchLabel+' is missing its current stock quantity.');
+      if(!own(batch,'currentQty')||typeof batch.currentQty!=='number'||!Number.isFinite(batch.currentQty)||batch.currentQty<0)throw new Error(source+' batch '+batchLabel+' is missing or has an invalid current stock quantity. A finite number greater than or equal to zero is required.');
       inspect(batch,source+' batch '+batchLabel);
     });
     for(const section of ['products','movements','discarded','alerts','equipment','settings']){
