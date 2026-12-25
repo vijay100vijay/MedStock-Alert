@@ -98,7 +98,7 @@ function makeAddHandler(expiry,monthYear=''){
     source+';return submitAddStock;')(
       FakeFormData,null,()=>true,message=>toasts.push(message),state,(v)=>v,()=>true,()=>false,()=>false,
       ()=>('id-'+(++id)),()=>{saves++;return true},()=>{},()=>{},()=>'Tester',{user:{id:'u',email:'tester@example.com'}},
-      dateLib.isBatchExpiredOnDeviceDate,(items,onConfirm,onCancel)=>{pending={items,onConfirm,onCancel};return false}
+      dateLib.isBatchExpiredOnDeviceDate,(items,onConfirm,onCancel)=>{pending={items,onConfirm,onCancel};return false},dateLib.isBatchExpiredOnDeviceDate
     );
   return {run:()=>handler({preventDefault(){},target:form}),state,toasts,form,get saves(){return saves},get pending(){return pending}};
 }
@@ -146,12 +146,12 @@ function createLiveImport(expiry){
   const row={'Product Name':'Insulin','Manufacturer':'Acme Pharma','Form / Model':'100 IU/mL vial','Batch Number':'INS-OLD','Expiry Date':expiry,'MFG Date':'2026-01-01','Current Quantity':'5','Opening Quantity':'5','Category':'Medicine'};
   class Reader{readAsText(){this.result='csv';this.onload()}}
   const source=extract('function importLiveStock(e){','  function excelDate');
-  const importer=new Function('canEditOrganisationInventory','state','FileReader','ensureXlsx','window','cloudApplying','parseCsvRows','XLSX','confirm','uid','isReusableEquipmentCategory','isQuantityOnlyHealthcareSupplyCategory','excelDate','isSaneInventoryDate','parseImportNumber','movement','save','render','toast','console','confirmExpiredBatchesInApp','showImportSkippedRows',
+  const importer=new Function('canEditOrganisationInventory','state','FileReader','ensureXlsx','window','cloudApplying','parseCsvRows','XLSX','confirm','uid','isReusableEquipmentCategory','isQuantityOnlyHealthcareSupplyCategory','excelDate','isSaneInventoryDate','parseImportNumber','movement','save','render','toast','console','confirmExpiredBatchesInApp','showImportSkippedRows','isBatchExpiredOnDeviceDate',
     source+';return {run:importLiveStock,getState:()=>state};')(
       ()=>true,state,Reader,()=>{}, {},false,()=>[row],null,()=>true,()=>('live-'+(++uid)),()=>false,()=>false,
       value=>value,()=>true,value=>Number(value),()=>{throw new Error('Unexpected movement')},
       ()=>{saves++;return true},()=>{},message=>toasts.push(message),console,
-      (items,onConfirm,onCancel)=>{pending={items,onConfirm,onCancel};return false},()=>{}
+      (items,onConfirm,onCancel)=>{pending={items,onConfirm,onCancel};return false},()=>{},dateLib.isBatchExpiredOnDeviceDate
     );
   const target={files:[{name:'stock.csv',size:100}],value:'selected'};
   importer.run({target});
@@ -190,7 +190,7 @@ function createExcelImport(expiry){
   const XLSX={read:()=>wb,utils:{sheet_to_json:sheet=>sheet.rows}};
   class Reader{readAsArrayBuffer(){this.result=new ArrayBuffer(8);this.onload()}}
   const source=extract('function importExcel(e){','  let nativeNotificationTimer');
-  const importer=new Function('canEditOrganisationInventory','state','FileReader','ensureXlsx','window','XLSX','$','confirm','defaultState','uid','excelDate','isSaneInventoryDate','save','render','toast','console','confirmExpiredBatchesInApp',
+  const importer=new Function('canEditOrganisationInventory','state','FileReader','ensureXlsx','window','XLSX','$','confirm','defaultState','uid','excelDate','isSaneInventoryDate','save','render','toast','console','confirmExpiredBatchesInApp','isBatchExpiredOnDeviceDate',
     source+';return {run:importExcel,getState:()=>state};')(
       ()=>true,state,Reader,()=>{},{XLSX},XLSX,selector=>selector==='#excelImportMode'?{value:'merge'}:null,
       ()=>true,()=>({settings:{},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[]}),
