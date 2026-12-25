@@ -96,8 +96,12 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git reset --hard HEAD
+          git clean -fd vendor www/vendor public/vendor
           git fetch origin "$GITHUB_REF_NAME"
           git rebase "origin/$GITHUB_REF_NAME"
+          npm install --package-lock-only --ignore-scripts
+          npm run build:supabase-sdk
           git add package-lock.json vendor/supabase.min.js www/vendor/supabase.min.js public/vendor/supabase.min.js
           if ! git diff --cached --quiet; then
             git commit -m 'chore: commit pinned Supabase SDK bundle and lockfile [skip ci]'
