@@ -208,6 +208,7 @@ async function testBatchQuantityRules() {
   assert.equal(full.currentQty,1000000);
   assert.ok(messages.some(x=>x.includes('1,000,000')));
   const boundary={id:'boundary',productId:'p1',currentQty:999990,unit:'strips',expiryDate:'2027-12-31'};
+  state.movements.push({id:'dispatch-boundary',batchId:'boundary',type:'dispatched',quantity:10});
   assert.equal(move(boundary,'returned',10,'test'),true);
   assert.equal(boundary.currentQty,1000000);
   const above={id:'above',productId:'p1',currentQty:999990,unit:'strips',expiryDate:'2027-12-31'};
