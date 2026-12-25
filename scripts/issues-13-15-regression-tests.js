@@ -12,7 +12,7 @@ function testReminders(){
  const parser=new Function(validation+';return {parseCustomReminderDays,customReminderDaysError};')();
  assert.deepEqual(parser.parseCustomReminderDays('5, 12'),{valid:true,values:[5,12],invalid:[]});
  assert.deepEqual(parser.parseCustomReminderDays('5, 12, 5'),{valid:true,values:[5,12],invalid:[]});
- assert.deepEqual(parser.parseCustomReminderDays(''),{valid:true,values:[],invalid:[]});
+ assert.deepEqual(parser.parseCustomReminderDays(''),{valid:true,values:[],invalid:[]});assert.equal(parser.parseCustomReminderDays('[5, 12]').valid,false);
  for(const bad of ['abc','500','-1','2.5']){const result=parser.parseCustomReminderDays(bad);assert.equal(result.valid,false);assert.ok(parser.customReminderDaysError(result).includes(bad));assert.ok(parser.customReminderDaysError(result).includes('1 to 365'))}
  const add=extract('function submitAddStock(e){','\n  function stockActionModal(id)');
  class FD{constructor(e){this.v=e.fields}get(k){return this.v[k]??''}has(k){return Object.prototype.hasOwnProperty.call(this.v,k)&&this.v[k]!==false}}
@@ -40,7 +40,7 @@ function testEquipment(){
  assert.equal(saves,1);assert.equal(state.equipment.length,2);assert.deepEqual([state.equipment[1].name,state.equipment[1].serialNumber,state.equipment[1].warrantyExpiry,state.equipment[1].calibrationDue,state.equipment[1].maintenanceDue],['Digital balance','SN-20','2027-01-02','2027-02-03','2027-03-04']);
  submit({preventDefault(){},target:{fields:{name:'Microscope'},querySelector(){return {focus(){}}}}});assert.equal(state.equipment.length,3);assert.deepEqual([state.equipment[2].serialNumber,state.equipment[2].warrantyExpiry,state.equipment[2].calibrationDue,state.equipment[2].maintenanceDue],['','','','']);assert.equal(saves,2);
  assert.equal(JSON.stringify(state.products),before.products);assert.equal(JSON.stringify(state.batches),before.batches);assert.equal(JSON.stringify(state.movements),before.movements);
- const loaded=new Function('localStorage','KEY','defaultState',extract('function load(){','\n  function save()')+';return load;')({getItem:k=>k==='medstock-alert-v1'?stored:null},'medstock-alert-v1',()=>({equipment:[],products:[],batches:[],movements:[],settings:{}}));assert.equal(loaded.equipment.length,3);
+ const loaded=new Function('localStorage','KEY','defaultState',extract('function load(){','\n  function save()')+';return load;')({getItem:k=>k==='medstock-alert-v1'?stored:null},'medstock-alert-v1',()=>({equipment:[],products:[],batches:[],movements:[],settings:{}}))();assert.equal(loaded.equipment.length,3);
  const page=extract('function equipmentPage(){','\n  function unitBreakdown');assert.ok(page.includes('data-action="add-equipment"'));assert.ok(page.includes('dateText(item.warrantyExpiry)')&&page.includes('dateText(item.calibrationDue)')&&page.includes('dateText(item.maintenanceDue)'));assert.ok(page.includes('legacyBatches'));
  assert.ok(html.includes("equipment:Array.isArray(data.equipment)?data.equipment:[]"));assert.ok(html.includes("add('Equipment Care',state.equipment)"));assert.ok(html.includes("const equipmentRows=rows('Equipment Care')"));
 }
