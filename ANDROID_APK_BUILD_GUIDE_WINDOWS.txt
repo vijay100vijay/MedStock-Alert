@@ -1,5 +1,14 @@
 MEDSTOCK ALERT – ANDROID TEST BUILD AND PLAY STORE RELEASE
 
+SIGNED RELEASE APK (LOCAL KEYSTORE)
+1. If you do not already own an upload keystore, create it on your Windows PC:
+   keytool -genkeypair -v -keystore "$HOME\medstock-upload-key.jks" -alias medstock-upload -keyalg RSA -keysize 4096 -validity 10000
+2. Keep the .jks file and passwords on your PC or secure offline backup. They are excluded by .gitignore. Do not put them in GitHub, GitHub Actions secrets, or this chat.
+3. Install Android SDK Command-line Tools and Build-Tools. Set ANDROID_SDK_ROOT or ANDROID_HOME.
+4. Run: npm run android:build:release
+5. This command uses Gradle assembleRelease, requires your local keystore, verifies debuggable=false with apkanalyzer, verifies the signature with apksigner, rejects the Android Debug certificate, and checks both vendor libraries inside the APK.
+6. Output: android/app/build/outputs/apk/release/app-release.apk
+
 DEBUG APK FOR TESTING
 1. Open the private GitHub repository.
 2. Select Actions → Build MedStock Alert Android APK.
