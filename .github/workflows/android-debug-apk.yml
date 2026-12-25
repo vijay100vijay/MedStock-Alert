@@ -70,7 +70,7 @@ jobs:
           test "$(stat -c%s media/medstock-app-tour.mp4)" -gt 10000
           test "$(stat -c%s media/medstock-app-tour-poster.png)" -gt 10000
           original_size=$(stat -c%s media/medstock-app-tour.mp4)
-          ffmpeg -hide_banner -loglevel error -y -i media/medstock-app-tour.mp4 -map 0:v:0 -map 0:a? -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart media/medstock-app-tour-compressed.mp4
+          ffmpeg -hide_banner -loglevel error -y -i media/medstock-app-tour.mp4 -map 0:v:0 -map 0:a? -c:v libx264 -preset medium -crf 26 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart media/medstock-app-tour-compressed.mp4
           compressed_size=$(stat -c%s media/medstock-app-tour-compressed.mp4)
           test "$compressed_size" -gt 10000
           test "$compressed_size" -lt "$original_size"
