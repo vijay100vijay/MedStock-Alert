@@ -23,7 +23,7 @@ function testReminders(){
 function testImportRestore(){
  const validator=extract('function validateBackupPayload(root){','\n  function restoreBackup(e)');
  const validate=new Function('isSaneInventoryDate',validation+validator+';return validateBackupPayload;')(sane);
- const payload=value=>({products:[{id:'p',name:'Medicine'}],batches:[{id:'b',productId:'p',batchNumber:'LOT-1',expiryDate:'2027-12-31',customReminderDays:value}],equipment:[{id:'eq1',name:'Balance'}]});
+ const payload=value=>({products:[{id:'p',name:'Medicine'}],batches:[{id:'b',productId:'p',batchNumber:'LOT-1',expiryDate:'2027-12-31',currentQty:5,customReminderDays:value}],equipment:[{id:'eq1',name:'Balance'}]});
  assert.deepEqual(validate(payload('5, 12')).batches[0].customReminderDays,[5,12]);assert.deepEqual(validate(payload('5,5,12')).batches[0].customReminderDays,[5,12]);assert.deepEqual(validate(payload('5, 12')).equipment,[{id:'eq1',name:'Balance'}]);
  for(const bad of ['abc','500','-1','2.5'])assert.throws(()=>validate(payload(bad)));
  const live=extract('function importLiveStock(e){','\n  function excelDate');assert.ok(live.includes("parseCustomReminderDays(val(raw,'Custom Reminder Days','customReminderDays','Additional custom reminder days'))"));assert.ok(live.includes("throw new Error('Row '+rowNumber+': '+customReminderDaysError(customReminderResult)+' Import cancelled.')"));assert.ok(!live.includes('skipRow(rowNumber,customReminderDaysError(customReminderResult)'));assert.ok(live.includes('customReminderDays:customReminderResult.values'));
