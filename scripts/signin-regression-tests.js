@@ -56,6 +56,7 @@ async function main(){
     FormData:FakeFormData,closeModal:()=>closed++,updateAuthButtons:()=>{},
     toast:()=>{},handleCloudAuthChange:async()=>{continued++},console,URL,URLSearchParams
   };
+  sandbox.accountRequiresGoogleMfa=requiresMfa;
   const challengeUi=extract('function showGoogleMfaChallenge(factor){','\n  async function ensureGoogleSecondFactor()');
   const enrollUi=extract('function showGoogleMfaEnrollment(data){','\n  function showGoogleMfaChallenge(');
   const gateSource=extract('async function ensureGoogleSecondFactor(){','\n  async function submitGoogleMfa(e)');
