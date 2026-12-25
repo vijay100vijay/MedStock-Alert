@@ -74,11 +74,11 @@ function main() {
     fs.writeFileSync(manifestPath, manifest, 'utf8');
   }
 
-  const applicationMatch = manifest.match(/<application\\b[^>]*>/);
+  const applicationMatch = manifest.match(/<application[^>]*>/);
   if (!applicationMatch) throw new Error('Could not find Android application element for backup policy.');
   let applicationTag = applicationMatch[0];
   const setApplicationAttribute = (name, value) => {
-    const pattern = new RegExp('\\\\bandroid:' + name + '=\"[^\"]*\"');
+    const pattern = new RegExp('android:' + name + '=\"[^\"]*\"');
     if (pattern.test(applicationTag)) applicationTag = applicationTag.replace(pattern, 'android:' + name + '=\"' + value + '\"');
     else applicationTag = applicationTag.replace('<application', '<application android:' + name + '=\"' + value + '\"');
   };
