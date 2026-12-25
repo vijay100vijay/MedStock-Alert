@@ -848,7 +848,7 @@ function testMenuNavigationAfterSignInEveryRole() {
   const menuPages=['dashboard','inventory','movements','discarded','alerts','notifications','equipment','reports','settings'];
   const roles=['staff','pharmacist','inventory_manager','admin','owner'];
   for(const role of roles){
-    const makeNode=()=>{const classes=new Set(),attrs={};return {attrs,focused:false,classList:{toggle(name,force){if(force)classes.add(name);else classes.delete(name)},contains(name){return classes.has(name)}},setAttribute(name,value){attrs[name]=String(value)},removeAttribute(name){delete attrs[name]},getAttribute(name){return attrs[name]??null},focus(){this.focused=true},querySelector(selector){return selector==='.nav-btn.active'?buttons.find(button=>button.active)||null:null}}};
+    const makeNode=()=>{const classes=new Set(),attrs={},node={attrs,focused:false,classList:{toggle(name,force){if(force)classes.add(name);else classes.delete(name);if(name==='active')node.active=Boolean(force)},contains(name){return classes.has(name)}},setAttribute(name,value){attrs[name]=String(value)},removeAttribute(name){delete attrs[name]},getAttribute(name){return attrs[name]??null},focus(){node.focused=true},querySelector(selector){return selector==='.nav-btn.active'?buttons.find(button=>button.active)||null:null}};return node};
     const buttons=menuPages.map(page=>{const button=makeNode();button.dataset={page};button.active=page==='dashboard';button.classList.toggle('active',button.active);return button});
     const sidebar=makeNode(),scrim=makeNode(),toggle=makeNode(),modalBackdrop=makeNode(),body=makeNode();
     const nodes={'#appSidebar':sidebar,'#sidebarScrim':scrim,'#mobileMenuToggle':toggle,'#modalBackdrop':modalBackdrop};
@@ -887,7 +887,7 @@ function testMenuNavigationAfterSignInEveryRole() {
     assert.equal(toggle.getAttribute('aria-expanded'),'false');
     assert.equal(buttons.filter(item=>item.active).length,1);
     dispatch('#mobileMenuToggle',toggle);
-    let prevented=false;keyHandler({key:'Escape',preventDefault(){prevented=true}});
+    let prevented=false;keyHandler({key:'Escape',defaultPrevented:false,preventDefault(){prevented=true;this.defaultPrevented=true}});
     assert.equal(prevented,true,'Escape must be consumed while the drawer is open.');
     assert.equal(app.sidebarOpen,false,'Escape must close the drawer.');
     dispatch('#mobileMenuToggle',toggle);
