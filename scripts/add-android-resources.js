@@ -93,9 +93,9 @@ function main() {
   fs.mkdirSync(valuesDir, { recursive: true });
   let strings = fs.existsSync(stringsPath) ? fs.readFileSync(stringsPath, 'utf8') : '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n';
   if (/<string name="custom_url_scheme">[^<]*<\/string>/.test(strings)) {
-    strings = strings.replace(/<string name="custom_url_scheme">[^<]*<\/string>/, '<string name="custom_url_scheme">com.medstock.alert</string>');
+    strings = strings.replace(/<string name="custom_url_scheme">[^<]*<\/string>/, '<string name="custom_url_scheme">com.medstock.alert.audit</string>');
   } else {
-    strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert</string>\n</resources>');
+    strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert.audit</string>\n</resources>');
   }
   fs.writeFileSync(stringsPath, strings, 'utf8');
   console.log('MedStock Android notification icon, camera permission, ML Kit scanner metadata and Google OAuth deep link configured.');
