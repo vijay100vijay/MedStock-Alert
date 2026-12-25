@@ -845,6 +845,50 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'Keep existing email/password sign-in while leaving OTP sign-in unavailable.');
 }
 
+function testFontSizePreference() {
+  const defaultStateSnippet=html.slice(html.indexOf('const defaultState='),html.indexOf('\n  let state=load()',html.indexOf('const defaultState=')));
+  assert.ok(defaultStateSnippet.includes("fontSize:'medium'"),'Medium must remain the default font size for new installations.');
+  assert.ok(html.includes("const scales={small:.9,medium:1,large:1.12,'extra-large':1.25}"),'All four named font-size options must map to stable scale values.');
+
+  const applySource=extractFunction('function applyFontSize(){',' function applyTheme(){');
+  const scaleValues={small:'0.9',medium:'1',large:'1.12','extra-large':'1.25'};
+  for(const [size,expected] of Object.entries(scaleValues)){
+    const writes=[];
+    const state={settings:{fontSize:size}};
+    const document={documentElement:{style:{setProperty(name,value){writes.push([name,value])}}}};
+    const apply=new Function('state','document',applySource+';return applyFontSize;')(state,document);
+    apply();
+    assert.deepEqual(writes,[['--app-font-scale',expected]],size+' must apply its exact scale to the app CSS.');
+  }
+
+  const saveSource=extractFunction('function saveSettings(e){','\n  async function download');
+  class FakeFormData { constructor(form){this.values=form.values} get(name){return this.values[name]??''} }
+  for(const size of ['small','medium','large','extra-large','invalid-size']){
+    const state={settings:{orgName:'My Organisation',userName:'Operator',lowStockDefault:10,fontSize:'medium',theme:'light'}};
+    let saved=null,applied=0,themed=0,rendered=0,notices=[];
+    const save=()=>{saved=JSON.parse(JSON.stringify(state));return true};
+    const saveSettings=new Function('FormData','state','save','applyFontSize','applyTheme','render','toast',saveSource+';return saveSettings;')(
+      FakeFormData,state,save,()=>{applied++},()=>{themed++},()=>{rendered++},message=>notices.push(message)
+    );
+    saveSettings({preventDefault(){},target:{values:{orgName:'My Organisation',userName:'Operator',lowStockDefault:'10',fontSize:size,theme:'light'}}});
+    const expected=size==='invalid-size'?'medium':size;
+    assert.equal(state.settings.fontSize,expected,size+' must be validated and saved.');
+    assert.equal(saved.settings.fontSize,expected,size+' must be persisted by the existing Settings save operation.');
+    assert.equal(applied,1,'Saving Settings must immediately reapply the font-size preference.');
+    assert.equal(themed,1,'Saving Settings must continue applying the selected theme.');
+    assert.equal(rendered,1,'Saving Settings must rerender the interface with the new font size.');
+    assert.ok(notices.includes('Settings saved.'),'The existing Settings save confirmation must remain.');
+  }
+
+  const unscaled=/font-size:\s*[0-9]+(?:\.[0-9]+)?px(?=\s*(?:[;}]|\\?["']|!important))/g;
+  assert.equal([...html.matchAll(unscaled)].length,0,'No fixed-pixel font-size declarations may bypass the selected app scale.');
+  const scaled=(html.match(/font-size:calc\([0-9]+(?:\.[0-9]+)?px \* var\(--app-font-scale,1\)\)/g)||[]).length;
+  assert.ok(scaled>=100,'The scale must cover the app styles and generated inline text, not just the body element.');
+  assert.ok(html.includes('Scales headings, labels, help text, buttons and form fields across the app.'),'Settings must explain that the font preference applies across the interface.');
+  assert.ok(html.includes("state.settings.fontSize=['small','medium','large','extra-large'].includes(String(f.get('fontSize')))?String(f.get('fontSize')):'medium'"),'Invalid font-size values must safely fall back to Medium.');
+  assert.ok(html.includes("localStorage.setItem(KEY,JSON.stringify(state))")&&html.includes('function save(){'),'The current Settings state must continue using the app persistence mechanism.');
+}
+
 function testMenuNavigationAfterSignInEveryRole() {
   assert.ok(html.includes("const $$=(sel,root=document)=>Array.from(root.querySelectorAll(sel))"),'Menu selection must return all matching items.');
   const htmlWithoutMultiSelect=html.replaceAll("$('.nav-btn').forEach",'');assert.equal(htmlWithoutMultiSelect.includes("$('.nav-btn').forEach"),false,'No menu loop may call forEach on querySelector.');
@@ -943,6 +987,7 @@ function testMenuNavigationAfterSignInEveryRole() {
     ['Play Store account deletion and privacy policy',testPlayStoreAccountDeletionAndPrivacy],
     ['Android manifest, OAuth deep-link and phone backup resources',testAndroidBuildResources],
     ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
+    ['App font-size scaling, settings persistence and interface coverage',testFontSizePreference],
     ['Menu navigation, Android Back and all organisation roles',testMenuNavigationAfterSignInEveryRole],
     ['Medicine safety and security guards',testSafetyGuards]
   ];
