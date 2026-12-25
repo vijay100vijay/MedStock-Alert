@@ -625,10 +625,13 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     await app.addListener('appUrlOpen',async event=>{try{await handleNativeAuthCallback(event?.url||'')}catch(error){toast('Google sign-in could not return to MedStock: '+(error.message||'callback failed'))}});
     try{const launch=await app.getLaunchUrl();if(launch?.url)await handleNativeAuthCallback(launch.url)}catch(error){console.warn('Native launch URL was not an OAuth callback:',error.message)}
   }
+  function isAndroidUserAgent(){return /Android/i.test(navigator.userAgent||'')}
+  function isLoopbackAuthOrigin(){return ['localhost','127.0.0.1','0.0.0.0','::1'].includes(String(location.hostname||'').toLowerCase())}
+  function shouldUseNativeGoogleOAuth(){const cap=window.Capacitor;return !!(cap&&typeof cap.getPlatform==='function'&&cap.getPlatform()==='android')||(isAndroidUserAgent()&&typeof window.MedStockBrowser?.open==='function'&&typeof window.MedStockApp?.addListener==='function')}
   async function authGoogle(){
     if(!requireAuthNetwork())return;
-    try{const client=await getSupabaseClient();const cap=window.Capacitor;
-      if(cap&&typeof cap.getPlatform==='function'&&cap.getPlatform()==='android'){
+    try{const client=await getSupabaseClient();
+      if(shouldUseNativeGoogleOAuth()){
         if(!window.MedStockBrowser?.open)throw new Error('Android secure browser plugin is missing. Reinstall the latest MedStock APK.');
         await setupNativeDeepLinks();
         const nativeRedirectTo='com.medstock.alert://login-callback';
@@ -644,6 +647,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         }
         await openNativeGoogleOAuth(window.MedStockBrowser,data.url);return;
       }
+      if(isAndroidUserAgent()&&isLoopbackAuthOrigin())throw new Error('Google sign-in cannot return to localhost on this Android device. Open the installed MedStock Alert APK, or use the hosted HTTPS version.');
       const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});if(error)throw error;
     }catch(e){toast(authNetworkError(e)?'No internet connection. Connect and try again.':(e.message||'Google sign-in failed. Check the Google OAuth provider and redirect URLs.'))}}
   async function signOut(){try{if(cloudOrgId){const synced=await pushCloudSnapshot();if(!synced&&!confirm('Cloud sync did not complete. Signing out will clear this browser’s local inventory cache. Download a JSON backup first. Continue signing out and clearing the local cache?'))return}else if(cloudHasLocalRecords()&&!confirm('Signing out will clear this browser’s local inventory cache to prevent the next account from seeing this stock. Download a JSON backup first. Continue?'))return;if(supabaseClient)await supabaseClient.auth.signOut();cloudOrgId='';cloudOrgName='';cloudOrgRole='';localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY);localStorage.removeItem(CLOUD_LOCAL_EDIT_KEY);state=defaultState();localStorage.setItem(KEY,JSON.stringify(state));updateHeader();updateAuthButtons();if(page!=='dashboard')nav('dashboard');else render();toast('Signed out. This browser’s inventory cache was cleared; cloud records remain in the organisation workspace.')}catch(e){toast(e.message||'Could not sign out.')}}
