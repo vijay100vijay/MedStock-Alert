@@ -59,7 +59,7 @@ async function main(){
  console.log('PASS existing auth/PIN flow guards remain present; physical phone and production server remain separate tests.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
-,'FormData','getSupabaseClient','closeModal','updateAuthButtons','toast','handleCloudAuthChange',[ 'let authSession=null;',submitSource,'return submitGoogleMfa;'].join('\n'))(
+,'FormData','getSupabaseClient','closeModal','updateAuthButtons','toast','handleCloudAuthChange',[ "let authSession=null,googleMfaPromptActive=true,googleMfaPendingFactorId='factor-1',googleMfaPendingSecret='';",submitSource,'return submitGoogleMfa;'].join('\n'))(
   x=>x==='#googleMfaStatus'?status:null,FD,async()=>server,()=>{},()=>{},()=>{},async()=>{next=true});
  async function enter(code){await submit({preventDefault(){},target:{dataset:{factorId:'factor-1',mode:'challenge'},fields:{code},querySelector:()=>button}});}
  for(const code of ['12345','1234567','abc123','']){status.textContent='';await enter(code);assert.equal(status.textContent,'Enter the six-digit code shown in your authenticator app.');}
