@@ -37,7 +37,7 @@ const bridgeEntry = read('scripts/native-bridge-entry.js');
 if (bridgeEntry && !bridgeEntry.includes('window.MedStockBarcodeScanner')) errors.push('The native bridge must expose the ML Kit barcode scanner.');
 const androidResources = read('scripts/add-android-resources.js');
 if (androidResources && (!androidResources.includes('android.permission.CAMERA') || !androidResources.includes('android.permission.SCHEDULE_EXACT_ALARM') || !androidResources.includes('com.google.mlkit.vision.DEPENDENCIES'))) errors.push('Android resource generation must declare camera, exact-alarm permission and the ML Kit barcode scanner model.');
-if (androidResources && !androidResources.includes('WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)')) errors.push('Native WebView debugging must be enabled only in debug variants.');
+if (androidResources && !androidResources.includes('WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)')) errors.push('Native WebView debugging must be enabled only in debug variants.');
 read('scripts/build-tour-video.py');
 read('scripts/check-android-sdk.js');
 read('scripts/configure-android-release-signing.js');

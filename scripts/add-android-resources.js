@@ -90,7 +90,7 @@ function main() {
   const mainActivityPath = findMainActivity(javaRoot);
   if (!mainActivityPath) throw new Error('Could not find generated Capacitor MainActivity.java.');
   let mainActivity = fs.readFileSync(mainActivityPath, 'utf8');
-  const webViewDebugPolicy = 'android.webkit.WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);';
+  const webViewDebugPolicy = 'android.webkit.WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);';
   if (!mainActivity.includes(webViewDebugPolicy)) {
     const onCreateCall = 'super.onCreate(savedInstanceState);';
     if (mainActivity.includes(onCreateCall)) {
