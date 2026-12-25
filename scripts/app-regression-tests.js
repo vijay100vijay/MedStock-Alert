@@ -384,7 +384,7 @@ async function testBackupAndOperationalGuards() {
   const saneSource=extractFunction("function isSaneInventoryDate(expiry,mfg='')","\n  const money=");
   const sane=new Function('todayISO',saneSource+'; return isSaneInventoryDate;')(()=>indiaTodayISO());
   const quantitySource=extractFunction("function validateStoredQuantities(data,source='Backup'){","\n  function validateBackupPayload(root){");
-  const validatorSource=quantitySource+'\n'+extractFunction("function validateBackupPayload(root){","\\n  function restoreBackup(e)");
+  const validatorSource=quantitySource+'\n'+extractFunction("function validateBackupPayload(root){","\n  function restoreBackup(e)");
   const validate=new Function('isSaneInventoryDate','isReusableEquipmentCategory','isQuantityOnlyHealthcareSupplyCategory',validatorSource+'; return validateBackupPayload;')(sane,category=>['medical equipment','medical instrument'].includes(String(category||'').trim().toLowerCase()),category=>String(category||'').trim().toLowerCase()==='non-expiring healthcare supplies');
   const good={products:[{id:'p1',name:'Paracetamol'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:'',openingQty:0,currentQty:0}]};
   assert.equal(validate(good).batches.length,1);
