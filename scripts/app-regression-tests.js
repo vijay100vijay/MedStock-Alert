@@ -252,7 +252,7 @@ async function testCsvParser() {
 }
 async function testExcelBadRowsAreSkippedIndividually() {
   const helperSource=extractFunction("function collectExcelBatchReminderRows(","\n  function importExcel");
-  const reminderSource=extractFunction("const CUSTOM_REMINDER_MIN_DAYS=1,","\\n  function movement");
+  const reminderStart=html.indexOf("const CUSTOM_REMINDER_MIN_DAYS=1,"),reminderEnd=html.indexOf("function movement(",reminderStart),reminderSource=html.slice(reminderStart,reminderEnd);
   const reminderHelpers=new Function(reminderSource+"; return {parseCustomReminderDays,customReminderDaysError};")();
   const collect=new Function(helperSource+"; return collectExcelBatchReminderRows;")();
   const validA={Product:"Paracetamol",customReminderDays:"7,30"};
@@ -262,7 +262,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
   const rows=[validA,badReminder,malformed,validB],skipped=[];
   const result=collect(rows,reminderHelpers.parseCustomReminderDays,reminderHelpers.customReminderDaysError,
     (sheet,rowNumber,reason)=>skipped.push({rowNumber:sheet+" row "+rowNumber,reason}),
-    error=>"Row could not be imported: "+String(error?.message||error||"Unknown row error").replace(/[\\r\\n]+/g," ").slice(0,180));
+    error=>"Row could not be imported: "+String(error?.message||error||"Unknown row error").replaceAll(String.fromCharCode(13)," ").replaceAll(String.fromCharCode(10)," ").slice(0,180));
   assert.deepEqual(result.customReminderValues.get(validA),[7,30],"First valid row remains eligible for import.");
   assert.deepEqual(result.customReminderValues.get(validB),[45],"Valid row after a bad record remains eligible for import.");
   assert.equal(result.invalidReminderRows.has(badReminder),true,"Only the malformed reminder row is excluded.");
