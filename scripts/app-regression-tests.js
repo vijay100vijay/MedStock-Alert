@@ -142,7 +142,7 @@ async function testAddStockGuards() {
   const makeSubmit=(state,toastMessages,saved)=>{
     let counter=0;
     return new Function('FormData','state','excelDate','isSaneInventoryDate','toast','uid','save','closeModal','nav','currentOperator','authSession',
-      quantityValidationSource+source+'; return submitAddStock;')(
+      "const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+quantityValidationSource+source+'; return submitAddStock;')(
       FakeFormData,state,(value,role)=>role==='expiry'?'2027-03-31':'',()=>true,
       message=>toastMessages.push(message),()=>('test-'+(++counter)),()=>{saved.count++;return true},()=>{},()=>{},()=> 'Test operator',null
     );
