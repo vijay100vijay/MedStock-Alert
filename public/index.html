@@ -253,16 +253,18 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const MAX_BATCH_QUANTITY=1000000;
   const FRACTIONAL_STOCK_UNITS=new Set(['ml','l','g','kg']);
   function unitAllowsFractionalQuantity(unit){return FRACTIONAL_STOCK_UNITS.has(String(unit||'units').trim().toLowerCase())}
+  function normalizedQuantityNumber(value){return Number(String(value??'').trim().replace(/,/g,''))}
   function hasValidQuantityPrecision(value,unit,allowZero=false){
     const raw=String(value??'').trim();
-    if(!/^\d+(?:\.\d+)?$/.test(raw))return false;
-    const decimals=(raw.split('.')[1]||'').length;
+    if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(raw))return false;
+    const normalized=raw.replace(/,/g,'');
+    const decimals=(normalized.split('.')[1]||'').length;
     if(decimals>(unitAllowsFractionalQuantity(unit)?3:0))return false;
-    const number=Number(raw);
+    const number=Number(normalized);
     return Number.isFinite(number)&&(allowZero?number>=0:number>0);
   }
   function isValidBatchQuantity(value,unit,allowZero=true){
-    return hasValidQuantityPrecision(value,unit,allowZero)&&Number(value)<=MAX_BATCH_QUANTITY;
+    return hasValidQuantityPrecision(value,unit,allowZero)&&normalizedQuantityNumber(value)<=MAX_BATCH_QUANTITY;
   }
   function quantityPrecisionError(value,unit,label='Quantity',allowZero=false){
     if(hasValidQuantityPrecision(value,unit,allowZero))return '';
@@ -273,9 +275,18 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function batchQuantityError(value,unit,label='Quantity',allowZero=true){
     const precision=quantityPrecisionError(value,unit,label,allowZero);
     if(precision)return precision;
-    if(Number(value)>MAX_BATCH_QUANTITY)return label+' cannot exceed 1,000,000 per batch.';
+    if(normalizedQuantityNumber(value)>MAX_BATCH_QUANTITY)return label+' cannot exceed 1,000,000 per batch.';
     return '';
   }
+  function legacyFractionalRemovalAllowed(value,batch,type){
+    const current=Number(batch?.currentQty);
+    return ['dispatched','discarded','damaged','adjustment-out'].includes(type)
+      && !unitAllowsFractionalQuantity(batch?.unit)
+      && Number.isFinite(current)&&current>0&&!Number.isInteger(current)
+      && /^\d+(?:\.\d{1,3})?$/.test(String(value??'').trim())
+      && Number(value)>0;
+  }
+  
   function movement(batch,type,qty,reason,extra={}){
     const expiryDays=remainingDays(batch),expired=expiryDays!==null&&expiryDays<=0;
     if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type)){
@@ -290,9 +301,12 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       toast('Expired stock may only be transferred to a clearly labelled quarantine/hold location.');
       return false;
     }
-    const precisionError=quantityPrecisionError(qty,batch.unit,'Quantity',false);if(precisionError){toast(precisionError);return false}
     const before=Number(batch.currentQty||0);let after=before;
-    if(type==='received'||type==='returned'||type==='adjustment-in')after+=qty;
+    const incoming=['received','returned','adjustment-in'].includes(type);
+    const legacyFractional=!unitAllowsFractionalQuantity(batch.unit)&&Number.isFinite(before)&&before>0&&!Number.isInteger(before);
+    const precisionError=legacyFractionalRemovalAllowed(qty,batch,type)?'':quantityPrecisionError(qty,batch.unit,'Quantity',false);if(precisionError){toast(precisionError);return false}
+    if(legacyFractional&&incoming){toast('This older batch has a fractional countable balance. Record a documented stock-out to bring it to a whole number before receiving or returning more stock.');return false}
+    if(incoming)after+=qty;
     if(after>MAX_BATCH_QUANTITY&&['received','returned','adjustment-in'].includes(type)){toast('Maximum quantity per batch is 1,000,000. This transaction was not saved.');return false}
     if(['dispatched','discarded','damaged','adjustment-out'].includes(type))after-=qty;
     if(type==='transfer')after=before;
@@ -604,7 +618,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function submitStockAction(e){
     e.preventDefault();const form=e.target,b=state.batches.find(x=>x.id===form.dataset.id);if(!b)return;
     const f=new FormData(form),type=String(f.get('type')),qtyRaw=String(f.get('quantity')||'').trim(),qty=Number(qtyRaw),selectedReason=String(f.get('reason')||''),otherReason=String(f.get('reasonOther')||'').trim(),warehouse=String(f.get('warehouse')||'');let reason=selectedReason==='Other'?otherReason:selectedReason;
-    const quantityIssue=quantityPrecisionError(qtyRaw,b.unit,'Quantity',false);if(quantityIssue){toast(quantityIssue);return}
+    const quantityIssue=legacyFractionalRemovalAllowed(qtyRaw,b,type)?'':quantityPrecisionError(qtyRaw,b.unit,'Quantity',false);if(quantityIssue){toast(quantityIssue);return}
     const expiryDays=remainingDays(b),expired=expiryDays!==null&&expiryDays<=0;
     if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type)){toast('EXPIRED STOCK / EXPIRES TODAY: receiving, returning, dispatching or issuing this batch is blocked on or after its labelled expiry date. Quarantine or dispose of it through an approved workflow.');return}
     if(expired&&['discarded','damaged','adjustment-out'].includes(type)&&!reason){toast('A documented reason is required when removing expired stock.');return}
