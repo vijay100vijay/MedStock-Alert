@@ -48,6 +48,9 @@ jobs:
       - name: Install project dependencies
         run: npm ci
 
+      - name: Install pinned browser libraries
+        run: npm run install:browser-libraries && npm run build:vendor-libs
+
       - name: Install tour video generation tools
         run: |
           sudo apt-get update -qq
