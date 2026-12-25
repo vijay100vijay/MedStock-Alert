@@ -810,7 +810,9 @@ async function testAndroidBuildResources() {
 async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
   assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'Android permission must have a persistent banner and first-launch onboarding.');
-  assert.ok(html.includes('data-action="allow-notifications-onboarding"')&&html.includes('data-action="dismiss-notification-onboarding"'),'The first-launch permission screen must have Allow and Not now actions.');
+  assert.ok(html.includes('data-action="request-notifications"')&&html.includes('data-action="dismiss-notification-banner"'),'The single notification-off banner must provide Allow and dismiss actions.');
+  assert.ok(html.includes('permissionStatus')&&html.includes('request-notifications'),'Settings must retain a way to enable notifications after dismissing the banner.');
+  assert.ok(!html.includes('allow-notifications-onboarding')&&!html.includes('dismiss-notification-onboarding'),'The duplicate first-launch notification prompt must remain removed.');
   assert.ok(html.includes('scheduleNotificationSetupConfirmation')&&html.includes('NOTIFICATION_TEST_ID'),'Successful permission setup must schedule a visible test notification.');
   assert.ok(!html.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications"),'Android reminders must not be scheduled by a second startup timer.');
   assert.ok(html.includes("addListener?.('appStateChange'")&&html.includes('refreshExpiryStateOnResume();'),'Android resume must regenerate missed in-app alerts and refresh scheduled reminders.');
