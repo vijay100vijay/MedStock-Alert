@@ -47,10 +47,16 @@ const releaseBlockPattern = /buildTypes\s*\{[\s\S]*?release\s*\{/;
 const releaseBlock = gradle.match(releaseBlockPattern);
 if (!releaseBlock) throw new Error('Could not find the generated release build type.');
 const start = releaseBlock.index + releaseBlock[0].length;
-const following = gradle.slice(start, start + 250);
+let following = gradle.slice(start, start + 500);
 if (!/signingConfig\s+signingConfigs\.release/.test(following)) {
   gradle = gradle.slice(0, start) + '\n            signingConfig signingConfigs.release' + gradle.slice(start);
 }
+following = gradle.slice(start, start + 500);
+if (/debuggable\s+true/.test(following)) {
+  gradle = gradle.slice(0, start) + following.replace(/debuggable\s+true/, 'debuggable false') + gradle.slice(start + following.length);
+} else if (!/debuggable\s+false/.test(following)) {
+  gradle = gradle.slice(0, start) + '\n            debuggable false' + gradle.slice(start);
+}
 
 fs.writeFileSync(file, gradle, 'utf8');
-console.log('Configured Android release signing from CI-only environment variables.');
+console.log('Configured Android release signing from local process environment variables; release debuggable=false.');
