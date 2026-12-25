@@ -140,7 +140,7 @@ if (!appHtml.includes("client.auth.signInWithOAuth({provider:'google'")) {
 }
 if (!appHtml.includes('client.auth.signInWithPassword({email,password}')) errors.push('The existing email/password sign-in path must remain available.');
 if (!appHtml.includes('function lockApplication') || !appHtml.includes('appLockOverlay')) errors.push('The local app PIN lock is missing.');
-if (!appHtml.includes('function showNotificationOnboarding') || !appHtml.includes('notificationPermissionBanner') || !appHtml.includes('allow-notifications-onboarding')) errors.push('First-launch notification permission onboarding and its persistent allow banner are required.');
+if (!appHtml.includes('function showNotificationOnboarding') || !appHtml.includes('notificationPermissionBanner') || !appHtml.includes('data-action="request-notifications"') || appHtml.includes('allow-notifications-onboarding') || appHtml.includes('function openNotificationSetupPrompt')) errors.push('A single persistent notification permission banner and Settings enable action are required; duplicate first-launch permission modals must be absent.');
 
 if (!appHtml.includes('scheduleNotificationSetupConfirmation') || !appHtml.includes('NOTIFICATION_TEST_ID')) errors.push('A visible notification setup confirmation must be scheduled after permission is granted.');
 if (appHtml.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications")) errors.push('A duplicate startup timer must not race the app-resume reminder scheduler.');
