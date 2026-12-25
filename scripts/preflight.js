@@ -113,13 +113,14 @@ if (deletionPage && (!deletionPage.includes('DELETE ACCOUNT') || !deletionPage.i
 if (deletionFunction && (!deletionFunction.includes('admin.auth.getUser(token)') || !deletionFunction.includes('admin.auth.admin.deleteUser(user.id)') || !deletionFunction.includes('providers.length !== 1'))) errors.push('Account deletion service must authenticate and delete only a Google-only caller account.');
 if (deletionMigration && (!deletionMigration.includes('ownership_transferred') || !deletionMigration.includes('empty_organisations_deleted') || !deletionMigration.includes('to service_role'))) errors.push('Account deletion cleanup must preserve shared organisations and restrict execution to service_role.');
 
-const googleOnlyTokens = ['signInWithPassword','signInWithOtp','auth-signup','auth-magic-link','auth-email-otp','auth-forgot-password','OR CONTINUE WITH EMAIL'];
+const googleOnlyTokens = ['signInWithOtp','auth-magic-link','auth-email-otp','OR CONTINUE WITH EMAIL'];
 for (const token of googleOnlyTokens) {
   if (appHtml.includes(token)) errors.push(`Legacy email authentication reference remains in the client app: ${token}`);
 }
 if (!appHtml.includes("client.auth.signInWithOAuth({provider:'google'")) {
   errors.push('Google OAuth sign-in must remain available.');
 }
+if (!appHtml.includes('client.auth.signInWithPassword({email,password}')) errors.push('The existing email/password sign-in path must remain available.');
 if (!appHtml.includes('function lockApplication') || !appHtml.includes('appLockOverlay')) errors.push('The local app PIN lock is missing.');
 if (!appHtml.includes('function showNotificationOnboarding') || !appHtml.includes('notificationPermissionBanner') || !appHtml.includes('allow-notifications-onboarding')) errors.push('First-launch notification permission onboarding and its persistent allow banner are required.');
 
