@@ -476,6 +476,46 @@ async function testNotificationChannelConfig() {
   assert.equal(await ensure({}),false,'Unsupported channel APIs must safely retain the plugin default channel');
 }
 
+async function testAppPinSetupAndChangeGuards() {
+  const firstSource=extractFunction("async function submitFirstAppPin(e){","\n  function openGoogleMfaModal(");
+  const saveSource=extractFunction("async function saveAppLock(){","\n  async function disableAppLock(");
+  const slash=String.fromCharCode(92);
+  assert.ok(firstSource.includes('/^'+slash+'d{9}$/')&&!firstSource.includes('/^'+slash+slash+'d{9}$/'),'The real submitFirstAppPin() code must use a single-backslash nine-digit regex.');
+  assert.ok(saveSource.includes('/^'+slash+'d{9}$/'),'Changing a PIN must continue to require exactly nine digits.');
+  assert.ok(saveSource.includes("if(!authSession?.user||deviceApprovalStatus!=='approved')"),'Changing a PIN must require sign-in and device approval.');
+  assert.ok(saveSource.includes("prompt('Enter your current nine-digit device PIN to change it:')")&&saveSource.includes('if(!await verifyAppPin(currentPin))'),'Changing an existing PIN must require and verify the current PIN.');
+  class TestFormData { constructor(target){this.fields=target.fields||{}} get(name){return this.fields[name]} }
+  async function runFirst({pin,confirmPin,authenticated=true,approval='approved'}) {
+    const calls={stored:[],closed:0,cloud:0},status={textContent:''},settings={textContent:''},button={disabled:false,textContent:'Save PIN and continue'};
+    const elements={'#firstAppPinStatus':status,'#appLockSettingsStatus':settings,'#appLockOverlay':{classList:{remove(){calls.overlayRemoved=true}}}};
+    const factory=new Function('$','authSession','deviceApprovalStatus','FormData','storeAppPin','closeModal','toast','handleCloudAuthChange',
+      firstSource+'\nlet pinSetupModalActive=true,appLockLocked=true,appLockNeedsReauth=true;return {run:submitFirstAppPin,state:()=>({pinSetupModalActive,appLockLocked,appLockNeedsReauth})};')(
+      selector=>elements[selector]||null,authenticated?{user:{id:'pin-test-user'}}:null,approval,TestFormData,
+      async value=>calls.stored.push(value),()=>calls.closed++,()=>{},async()=>calls.cloud++);
+    const event={prevented:false,preventDefault(){this.prevented=true},target:{fields:{pin,confirmPin},querySelector(){return button}}};
+    await factory.run(event);return {calls,status:status.textContent,state:factory.state(),button,event};
+  }
+  const accepted=await runFirst({pin:'123456789',confirmPin:'123456789'});
+  assert.deepEqual(accepted.calls.stored,['123456789']);assert.equal(accepted.calls.closed,1);assert.equal(accepted.calls.cloud,1);
+  assert.deepEqual(accepted.state,{pinSetupModalActive:false,appLockLocked:false,appLockNeedsReauth:false});assert.equal(accepted.event.prevented,true);assert.equal(accepted.button.disabled,false);
+  for(const [label,pin] of [['8 digits','12345678'],['10 digits','1234567890'],['letters','12345abcd']]){const x=await runFirst({pin,confirmPin:pin});assert.deepEqual(x.calls.stored,[],label+' must not save');assert.equal(x.status,'Enter exactly nine digits.',label+' must be rejected');}
+  const mismatch=await runFirst({pin:'123456789',confirmPin:'987654321'});assert.deepEqual(mismatch.calls.stored,[]);assert.equal(mismatch.status,'The two PIN entries do not match.');
+  const noSignIn=await runFirst({pin:'123456789',confirmPin:'123456789',authenticated:false});assert.deepEqual(noSignIn.calls.stored,[]);assert.equal(noSignIn.status,'Your account session is not ready. Sign in again.');
+  const noApproval=await runFirst({pin:'123456789',confirmPin:'123456789',approval:'mfa_required'});assert.deepEqual(noApproval.calls.stored,[]);assert.equal(noApproval.status,'Your account session is not ready. Sign in again.');
+  async function runChange({authenticated=true,approval='approved',hasExistingPin=true,currentPin='111111111',currentPinValid=true}={}){
+    const calls={prompts:0,verified:[],stored:[],locked:0},messages=[],fields={'#appLockNewPin':{value:'222333444'},'#appLockConfirmPin':{value:'222333444'},'#appLockSettingsStatus':{textContent:''}};
+    const fn=new Function('$','authSession','deviceApprovalStatus','appLockConfig','prompt','verifyAppPin','storeAppPin','toast','lockApplication',saveSource+'\nreturn saveAppLock;')(
+      selector=>fields[selector]||null,authenticated?{user:{id:'pin-test-user'}}:null,approval,hasExistingPin?{salt:'old',hash:'old',length:9}:null,
+      ()=>{calls.prompts++;return currentPin},async value=>{calls.verified.push(value);return currentPinValid},async value=>calls.stored.push(value),
+      message=>messages.push(message),()=>calls.locked++);
+    await fn();return {calls,messages};
+  }
+  const noAuth=await runChange({authenticated:false});assert.deepEqual(noAuth.calls.stored,[]);assert.equal(noAuth.calls.prompts,0);assert.ok(noAuth.messages[0].includes('Sign in'));
+  const noDevice=await runChange({approval:'pending'});assert.deepEqual(noDevice.calls.stored,[]);assert.equal(noDevice.calls.prompts,0);assert.ok(noDevice.messages[0].includes('authenticator verification'));
+  const wrongCurrent=await runChange({currentPinValid:false});assert.equal(wrongCurrent.calls.prompts,1);assert.deepEqual(wrongCurrent.calls.verified,['111111111']);assert.deepEqual(wrongCurrent.calls.stored,[]);assert.ok(wrongCurrent.messages[0].includes('Incorrect current PIN'));
+  const changed=await runChange({currentPinValid:true});assert.equal(changed.calls.prompts,1);assert.deepEqual(changed.calls.verified,['111111111']);assert.deepEqual(changed.calls.stored,['222333444']);assert.equal(changed.calls.locked,1);
+}
+
 async function testNotificationOnboarding() {
   assert.ok(html.includes("initAuth().finally(()=>{render();if(authSession?.user&&cloudOrgId&&window.__MEDSTOCK_TOUR_PREVIEW__!==true)refreshTeamNotifications(true);if(!appLockLocked&&!googleMfaPromptActive)setTimeout(()=>showNotificationOnboarding({showPrompt:true})"),'The first app launch must run notification onboarding after account authentication has initialized, without interrupting the required authenticator or PIN setup.');
   assert.ok(html.includes('data-action="allow-notifications-onboarding"'),'First-launch permission explainer must provide an Allow button');
@@ -680,6 +720,7 @@ async function testSettingsAndMobileLayout() {
     ['Expired-stock dispatch block and history-preserving archive',testExpiredDispatchAndBatchArchive],
     ['Android Google PKCE callback exchange',testNativeGoogleAuthCallback],
     ['Android notification channel visibility',testNotificationChannelConfig],
+    ['Actual first-time nine-digit PIN and change-PIN security checks',testAppPinSetupAndChangeGuards],
     ['First-launch Android notification permission onboarding',testNotificationOnboarding],
     ['Play Store account deletion and privacy policy',testPlayStoreAccountDeletionAndPrivacy],
     ['Android manifest, OAuth deep-link and phone backup resources',testAndroidBuildResources],
