@@ -175,8 +175,8 @@ function main() {
   <foreground android:drawable="@drawable/medstock_launcher_foreground"/>
 </adaptive-icon>`, 'utf8');
   const colorsPath = path.join(valuesDir, 'colors.xml');
-  let colors = fs.existsSync(colorsPath) ? fs.readFileSync(colorsPath, 'utf8') : '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n';
-  if (!colors.includes('name="medstock_launcher_background"')) colors = colors.replace('</resources>', '    <color name="medstock_launcher_background">#102B3F</color>\\n</resources>');
+  let colors = fs.existsSync(colorsPath) ? fs.readFileSync(colorsPath, 'utf8') : `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n`;
+  if (!colors.includes('name="medstock_launcher_background"')) colors = colors.replace('</resources>', `    <color name="medstock_launcher_background">#102B3F</color>\n</resources>`);
   fs.writeFileSync(colorsPath, colors, 'utf8');
   const splashVector = `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
