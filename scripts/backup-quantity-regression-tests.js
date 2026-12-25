@@ -105,6 +105,19 @@ async function main(){
     assert.match(rejected.messages.at(-1),/TEST-LOT/,'Rejection must identify the affected batch.');
   }
   console.log('PASS -99, text, blank and null batch stock are rejected without changing current data; batch identifier is shown.');
+  const missingCurrent=goodBackup();
+  delete missingCurrent.data.batches[0].currentQty;
+  const missingRejected=performRestore(missingCurrent);
+  assert.equal(JSON.stringify(missingRejected.context.state),JSON.stringify(initialState),'A batch without its own currentQty must leave existing state unchanged.');
+  assert.match(missingRejected.messages.at(-1),/TEST-LOT/,'Missing currentQty rejection must identify the affected batch.');
+  const missingCloud=clone(missingCurrent.data);
+  const cloudMissing=performCloudApply(missingCloud);
+  assert.ok(cloudMissing.error,'Cloud restore must reject a batch without currentQty.');
+  assert.equal(JSON.stringify(cloudMissing.context.state),JSON.stringify(initialState));
+  assert.equal(cloudMissing.context.cloudApplying,false);
+  assert.equal(cloudMissing.storage.size,1);
+  console.log('PASS missing currentQty is rejected for backup and cloud restore; openingQty is not used as a substitute.');
+
 
   for(const invalid of [NaN,Infinity]){
     const bad=goodBackup();bad.data.batches[0].currentQty=invalid;
