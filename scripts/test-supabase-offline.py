@@ -27,7 +27,7 @@ try:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context()
         context.add_init_script("""
-          localStorage.setItem('medstock-privacy-accepted-version', 'test');
+          localStorage.setItem('medstock-privacy-accepted-version', '2026-12-24-v3');
         """)
         page = context.new_page()
         page.route("**/cdn.jsdelivr.net/**", lambda route: (cdn_requests.append(route.request.url), route.abort())[1])
