@@ -284,7 +284,7 @@ function testQuantityRoundingEveryPath(){
   const reports=extract('function reportsPage(){','function notificationDeliveryLabel');
   assert.ok(reports.includes('roundQuantity(n+roundQuantity(m.quantity||0))'));
   assert.ok(html.includes('roundQuantity(Math.max(0,MAX_BATCH_QUANTITY-available))'));
-  assert.ok(html.includes('qty=roundQuantity(Number(qtyRaw))'));
+  assert.ok(html.includes('qty=roundQuantity(normalizedQuantityNumber(qtyRaw))'));
   assert.ok(html.includes('quantity:actionQty,before,after:batch.currentQty'));
   const live=extract('function importLiveStock(e){','function excelDate');
   assert.ok(live.includes('Number.isFinite(n)?roundQuantity(n):0'));
