@@ -253,6 +253,22 @@ async function testCsvParser() {
   const numberSource=extractFunction("function parseImportMoney(value){","\n  function showImportSkippedRows"),parseNumber=new Function('roundQuantity',quantityValidationSource+numberSource+'; return parseImportNumber;')(quantityRules.roundQuantity),parseMoney=new Function('roundMoney',numberSource+'; return parseImportMoney;')(value=>Math.round(Number(value)*100)/100);
   assert.equal(parseNumber('1,250.5'),null,'CSV stock quantities reject decimals.');assert.equal(parseNumber('1,00,000'),100000,'Indian-grouped CSV quantities parse correctly.');assert.equal(parseNumber('10,00,000'),1000000,'Indian grouping must accept the exact one-million maximum.');assert.equal(parseNumber('1,000,000'),1000000);assert.equal(parseNumber(1000000),1000000,'Numeric Excel cells accept the exact maximum.');assert.equal(parseNumber(1000001),null,'Numeric Excel cells cannot bypass the one-million maximum.');assert.equal(parseNumber('1000001'),null,'Text quantities cannot exceed one million.');for(const bad of ['1,0,0','1,00,00','1,000,00','10,00,001','1,000,001'])assert.equal(parseNumber(bad),null,'Reject incorrectly grouped or oversized quantity '+bad);assert.equal(parseNumber('0'),0);assert.equal(parseNumber(''),null);assert.equal(parseNumber('twelve'),null);assert.equal(parseNumber('-1'),null);assert.equal(parseMoney('18.756'),18.76,'Import prices accept decimals but round to cents.');assert.equal(parseMoney('1,25,000.50'),125000.5,'Currency parser accepts Indian comma grouping.');assert.equal(parseMoney('1,0,0'),null,'Currency import also rejects malformed comma grouping.');assert.equal(parseMoney('-3'),null);
 }
+
+async function testCsvFormulaProtection() {
+  const source=extractFunction("function csvCell(v){","\\n  function canExportLiveStock"),csvCell=new Function(source+"; return csvCell;")();
+  for(const prefix of ["=","+","-","@"," =","  +","\\t="," \\t@","\\t  -"]) {
+    const encoded=csvCell(prefix+"SUM(1,2)");
+    assert.ok(encoded.startsWith('"\\'')&&encoded.endsWith('"'),"CSV formula-like text must be prefixed with an apostrophe: "+JSON.stringify(prefix));
+  }
+  assert.equal(csvCell("ordinary text"),'"ordinary text"',"Ordinary text must remain unchanged.");
+  assert.equal(csvCell("Medicine 123"),'"Medicine 123"',"Normal medicine names must remain unchanged.");
+  assert.equal(csvCell(123),'"123"',"Positive numeric cells must remain unchanged.");
+  assert.equal(csvCell(-123),'"-123"',"A real negative numeric value must not receive a formula-protection apostrophe.");
+  assert.equal(csvCell(0),'"0"',"Zero must remain unchanged.");
+  assert.equal(csvCell("1,00,000"),'"1,00,000"',"Indian-grouped quantities must remain unchanged.");
+  assert.equal(csvCell('He said "hello"'),'"He said ""hello"""',"CSV quote escaping must remain intact.");
+}
+
 async function testExcelBadRowsAreSkippedIndividually() {
   const helperSource=extractFunction("function collectExcelBatchReminderRows(","\n  function importExcel");
   const reminderStart=html.indexOf("const CUSTOM_REMINDER_MIN_DAYS=1,"),reminderEnd=html.indexOf("function movement(",reminderStart),reminderSource=html.slice(reminderStart,reminderEnd);
@@ -861,6 +877,7 @@ function testMenuNavigationAfterSignInEveryRole() {
     ['Add-stock validation, duplicate-batch and barcode guards',testAddStockGuards],
     ['Countable/fractional unit rules and one-million batch limit',testBatchQuantityRules],
     ['Offline CSV parsing and strict stock-number validation',testCsvParser],
+    ['CSV formula-injection protection preserves real numeric values',testCsvFormulaProtection],
     ['Settings Excel import skips malformed rows individually and reports row numbers',testExcelBadRowsAreSkippedIndividually],
     ['Live-stock import protects balances from blank or malformed quantities',testImportRejectsMissingOrInvalidQuantities],
     ['One-time expired reminder survives scheduler refresh',testNativeOneShotReminderSurvivesRefresh],
