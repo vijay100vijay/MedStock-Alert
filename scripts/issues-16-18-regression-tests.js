@@ -182,10 +182,11 @@ function createLiveCsvImporter(csv,state,sequence){
 function createXlsxImporter(buffer,state,sequence,xlsxOverride=XLSX){
   const messages=[],xlsx=xlsxOverride;
   class Reader{readAsArrayBuffer(){this.result=buffer;this.onload()}}
+  const reminderRowHelper=extract('function collectExcelBatchReminderRows(','function importExcel(e){');
   const source=extract('function importExcel(e){','let nativeNotificationTimer');
   const moneyParserSource=extract('function parseImportMoney(value){','function parseImportNumber(value){');
   const factory=new Function('FileReader','state','window','XLSX','confirm','excelDate','isSaneInventoryDate','uid','save','render','toast','console','$','defaultState',
-    "const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+moneyParserSource+quantityCore+reminderHelpers+"const importSkippedReports=[];function showImportSkippedRows(name,rows){importSkippedReports.push({name,rows})};"+source+';return {importExcel,importSkippedReports};')(
+    "const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+moneyParserSource+quantityCore+reminderHelpers+"const importSkippedReports=[];function showImportSkippedRows(name,rows){importSkippedReports.push({name,rows})};"+reminderRowHelper+source+';return {importExcel,importSkippedReports};')(
       Reader,state,{XLSX:xlsx},xlsx,()=>true,excelDate,isSaneInventoryDate,()=> 'xlsx-generated-'+(++sequence.value),
       ()=>true,()=>{},m=>messages.push(m),{error:error=>{throw error}},()=>null,defaultState
     );
