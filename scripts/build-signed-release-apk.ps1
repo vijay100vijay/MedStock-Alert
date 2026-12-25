@@ -81,6 +81,7 @@ try {
   node scripts/configure-android-release-signing.js
   if ($LASTEXITCODE -ne 0) { throw 'Release signing configuration failed.' }
 
+  $BuildStarted = Get-Date
   Push-Location (Join-Path $Root 'android')
   try {
     .\gradlew.bat assembleRelease
@@ -91,6 +92,7 @@ try {
 
   $Apk = Join-Path $Root 'android/app/build/outputs/apk/release/app-release.apk'
   if (-not (Test-Path $Apk -PathType Leaf)) { throw 'Release APK was not generated.' }
+  if ((Get-Item -LiteralPath $Apk).LastWriteTimeUtc -lt $BuildStarted.ToUniversalTime()) { throw 'The release APK is older than this build and may be a stale artifact.' }
 
   $Sdk = $env:ANDROID_SDK_ROOT
   if (-not $Sdk) { $Sdk = $env:ANDROID_HOME }
@@ -119,9 +121,56 @@ try {
     throw "Unexpected application ID: $ApplicationId"
   }
 
+  # Export only the public certificate from the local keystore and compare its
+  # SHA-256 fingerprint with the certificate embedded in the signed APK.
+  $env:KEYTOOL_STOREPASS = $StorePassword
+  $ExpectedCert = Join-Path $env:TEMP ('medstock-release-cert-' + [guid]::NewGuid().ToString('N') + '.der')
+  & keytool -exportcert -keystore $Keystore -alias $Alias -storepass:env KEYTOOL_STOREPASS -file $ExpectedCert
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ExpectedCert)) { throw 'Could not export the selected keystore certificate. Check the keystore password and alias.' }
+  $ExpectedFingerprint = (Get-FileHash -LiteralPath $ExpectedCert -Algorithm SHA256).Hash.ToLowerInvariant()
+
   $Signature = & $Signer verify --verbose --print-certs $Apk 2>&1
   if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed: $Signature" }
   if ("$Signature" -match 'CN=Android Debug') { throw 'APK is signed with the Android Debug certificate.' }
+  $SignerFingerprints = [regex]::Matches("$Signature", '(?im)^\\s*Signer #\\d+ certificate SHA-256 digest:\\s*([0-9a-f:]+)\\s*
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $Zip = [IO.Compression.ZipFile]::OpenRead($Apk)
+  try {
+    $Names = @($Zip.Entries | ForEach-Object { $_.FullName })
+    foreach ($Asset in @('assets/public/vendor/supabase.js','assets/public/vendor/xlsx.full.min.js')) {
+      if ($Names -notcontains $Asset) { throw "APK is missing bundled asset $Asset" }
+    }
+  } finally {
+    $Zip.Dispose()
+  }
+
+  Write-Host ''
+  Write-Host 'RELEASE APK VERIFIED'
+  Write-Host "APK: $Apk"
+  Write-Host "Application ID: $ApplicationId"
+  Write-Host "debuggable: $Debuggable"
+  Write-Host 'apksigner: verified; Android Debug certificate rejected'
+  Write-Host 'Bundled Supabase and SheetJS assets: present'
+} finally {
+  Remove-Item Env:MEDSTOCK_KEYSTORE_FILE -ErrorAction SilentlyContinue
+  Remove-Item Env:ANDROID_KEYSTORE_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Item Env:ANDROID_KEY_ALIAS -ErrorAction SilentlyContinue
+  Remove-Item Env:ANDROID_KEY_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Item Env:MEDSTOCK_VERSION_CODE -ErrorAction SilentlyContinue
+  Remove-Item Env:MEDSTOCK_VERSION_NAME -ErrorAction SilentlyContinue
+  Remove-Item Env:KEYTOOL_STOREPASS -ErrorAction SilentlyContinue
+  $StorePassword = $null
+  $KeyPassword = $null
+  $StoreSecure = $null
+  $KeySecure = $null
+  if ($ExpectedCert -and (Test-Path $ExpectedCert)) { Remove-Item -Force $ExpectedCert }
+}
+)
+  if ($SignerFingerprints.Count -ne 1) { throw 'Could not uniquely identify the APK signing certificate from apksigner output.' }
+  $ActualFingerprint = $SignerFingerprints[0].Groups[1].Value.Replace(':','').ToLowerInvariant()
+  if ($ActualFingerprint -ne $ExpectedFingerprint) {
+    throw 'The APK signing certificate does not match the keystore you selected.'
+  }
 
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $Zip = [IO.Compression.ZipFile]::OpenRead($Apk)
