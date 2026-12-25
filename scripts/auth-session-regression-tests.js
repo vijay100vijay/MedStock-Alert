@@ -120,7 +120,7 @@ async function testRealAuthenticatorSubmission(){
  }};
  class FD{constructor(form){this.form=form}get(k){return this.form.fields[k]}}
  let approved=false,modalClosed=0;
- const run=new Function('
+ const run=new Function('$','FormData','getSupabaseClient','closeModal','updateAuthButtons','toast','handleCloudAuthChange',source+';return submitGoogleMfa;')(
   s=>s==='#googleMfaStatus'?status:null,FD,async()=>client,()=>modalClosed++,()=>{},()=>{},async()=>{approved=true}
  );
  async function submit(code){
