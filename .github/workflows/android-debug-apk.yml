@@ -76,6 +76,9 @@ jobs:
       - name: Syntax-check release and SDK scripts
         run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js
 
+      - name: Syntax-check Android backup configuration and verification
+        run: node --check scripts/add-android-resources.js && node --check scripts/verify-android-backup.js
+
       - name: Build native plugin bridge
         run: npm run build:native-bridge
 
@@ -111,6 +114,9 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Verify source, merged manifest and built APK backup settings
+        run: node scripts/verify-android-backup.js --variant debug --apk android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
