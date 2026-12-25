@@ -176,7 +176,8 @@ function createXlsxImporter(buffer,state,sequence){
   class Reader{readAsArrayBuffer(){this.result=buffer;this.onload()}}
   const source=extract('function importExcel(e){','let nativeNotificationTimer');
   const moneyParserSource=extract('function parseImportMoney(value){','function parseImportNumber(value){');
-  const importer=new Function('FileReader','state','window','XLSX','confirm','excelDate','isSaneInventoryDate','uid','save','render','toast','console','
+  const importer=new Function('FileReader','state','window','XLSX','confirm','excelDate','isSaneInventoryDate','uid','save','render','toast','console','$','defaultState',
+    "const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+moneyParserSource+quantityCore+reminderHelpers+"function showImportSkippedRows(){};"+source+';return importExcel;')(
       Reader,state,{XLSX},XLSX,()=>true,excelDate,isSaneInventoryDate,()=> 'xlsx-generated-'+(++sequence.value),
       ()=>true,()=>{},m=>messages.push(m),{error:error=>{throw error}},()=>null,defaultState
     );
