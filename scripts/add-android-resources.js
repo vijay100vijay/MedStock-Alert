@@ -94,12 +94,12 @@ function main() {
   if (!mainActivity.includes(webViewDebugPolicy)) {
     const onCreateCall = 'super.onCreate(savedInstanceState);';
     if (mainActivity.includes(onCreateCall)) {
-      mainActivity = mainActivity.replace(onCreateCall, onCreateCall + '\\n        ' + webViewDebugPolicy);
+      mainActivity = mainActivity.replace(onCreateCall, onCreateCall + '\n        ' + webViewDebugPolicy);
     } else {
       const classStart = mainActivity.search(/public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{/);
       const classEnd = mainActivity.lastIndexOf('}');
       if (classStart < 0 || classEnd <= classStart) throw new Error('Could not safely add WebView debugging policy to MainActivity.');
-      mainActivity = mainActivity.slice(0, classEnd) + '\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        super.onCreate(savedInstanceState);\\n        ' + webViewDebugPolicy + '\\n    }\\n' + mainActivity.slice(classEnd);
+      mainActivity = mainActivity.slice(0, classEnd) + '\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        ' + webViewDebugPolicy + '\n    }\n' + mainActivity.slice(classEnd);
     }
     fs.writeFileSync(mainActivityPath, mainActivity, 'utf8');
   }
