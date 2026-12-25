@@ -219,6 +219,7 @@ function testExpiredImportAndRestoreWarnings() {
   assert.equal(liveConfirm.length, 2, 'CSV import must show the separate expired-stock confirmation.');
   assert.equal(liveState.products.length, 0);
   assert.equal(liveState.batches.length, 0);
+  assert.equal(liveApi.getCloudApplying(), false, 'Cancelling an expired import must restore the cloud-apply flag.');
 
   // XLSX import: expired-row confirmation occurs before replace/merge mutates state.
   const excelSource = extract('function importExcel(e){', 'let nativeNotificationTimer');
