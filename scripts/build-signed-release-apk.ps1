@@ -1,0 +1,133 @@
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path -Parent $PSScriptRoot
+Set-Location $Root
+
+function ConvertFrom-SecureInput([Security.SecureString]$Secure) {
+  $Ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
+  try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($Ptr) }
+  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($Ptr) }
+}
+
+Write-Host 'MedStock Alert - signed Android RELEASE APK'
+Write-Host 'Keystore and passwords are used locally only. They are never uploaded to GitHub.'
+$Keystore = Read-Host 'Full path to your existing .jks/.keystore file'
+if (-not (Test-Path -LiteralPath $Keystore -PathType Leaf)) {
+  Write-Host ''
+  Write-Host 'No keystore was found. Create one locally with:'
+  Write-Host 'keytool -genkeypair -v -keystore "$HOME\medstock-upload-key.jks" -alias medstock-upload -keyalg RSA -keysize 4096 -validity 10000'
+  Write-Host 'Safely back up the keystore and passwords offline. Never commit or upload them.'
+  exit 2
+}
+$Keystore = (Resolve-Path -LiteralPath $Keystore).Path
+$Alias = Read-Host 'Keystore key alias'
+$StoreSecure = Read-Host 'Keystore password' -AsSecureString
+$KeySecure = Read-Host 'Key password (may be the same)' -AsSecureString
+$StorePassword = ConvertFrom-SecureInput $StoreSecure
+$KeyPassword = ConvertFrom-SecureInput $KeySecure
+
+try {
+  npm ci
+  if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
+  npm run install:browser-libraries
+  if ($LASTEXITCODE -ne 0) { throw 'Pinned browser library installation failed.' }
+  npm run build:vendor-libs
+  if ($LASTEXITCODE -ne 0) { throw 'Bundled browser library generation failed.' }
+  npm run build:native-bridge
+  if ($LASTEXITCODE -ne 0) { throw 'Native bridge build failed.' }
+
+  if (-not (Test-Path (Join-Path $Root 'android/app/build.gradle'))) {
+    npx cap add android
+    if ($LASTEXITCODE -ne 0) { throw 'Capacitor Android project generation failed.' }
+  }
+  npx cap sync android
+  if ($LASTEXITCODE -ne 0) { throw 'Capacitor Android sync failed.' }
+  node scripts/add-android-resources.js
+  if ($LASTEXITCODE -ne 0) { throw 'Android resource generation failed.' }
+  node scripts/preflight.js
+  if ($LASTEXITCODE -ne 0) { throw 'Preflight checks failed.' }
+  npm run test:logic
+  if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed.' }
+
+  $env:MEDSTOCK_KEYSTORE_FILE = $Keystore
+  $env:ANDROID_KEYSTORE_PASSWORD = $StorePassword
+  $env:ANDROID_KEY_ALIAS = $Alias
+  $env:ANDROID_KEY_PASSWORD = $KeyPassword
+  $env:MEDSTOCK_VERSION_CODE = [string]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
+  $env:MEDSTOCK_VERSION_NAME = [string](node -p "require('./package.json').version")
+  if ($LASTEXITCODE -ne 0) { throw 'Could not read package version.' }
+
+  node scripts/configure-android-release-signing.js
+  if ($LASTEXITCODE -ne 0) { throw 'Release signing configuration failed.' }
+
+  Push-Location (Join-Path $Root 'android')
+  try {
+    .\gradlew.bat assembleRelease
+    if ($LASTEXITCODE -ne 0) { throw 'Gradle assembleRelease failed.' }
+  } finally {
+    Pop-Location
+  }
+
+  $Apk = Join-Path $Root 'android/app/build/outputs/apk/release/app-release.apk'
+  if (-not (Test-Path $Apk -PathType Leaf)) { throw 'Release APK was not generated.' }
+
+  $Sdk = $env:ANDROID_SDK_ROOT
+  if (-not $Sdk) { $Sdk = $env:ANDROID_HOME }
+  if (-not $Sdk) { throw 'Set ANDROID_SDK_ROOT or ANDROID_HOME to your Android SDK.' }
+
+  $Analyzer = (Get-Command apkanalyzer.bat -ErrorAction SilentlyContinue).Source
+  if (-not $Analyzer) {
+    $Candidate = Join-Path $Sdk 'cmdline-tools/latest/bin/apkanalyzer.bat'
+    if (Test-Path $Candidate) { $Analyzer = $Candidate }
+  }
+  if (-not $Analyzer) { throw 'apkanalyzer.bat not found. Install Android SDK Command-line Tools.' }
+
+  $Signer = (Get-Command apksigner.bat -ErrorAction SilentlyContinue).Source
+  if (-not $Signer) {
+    $Candidates = Get-ChildItem (Join-Path $Sdk 'build-tools') -Filter apksigner.bat -Recurse -ErrorAction SilentlyContinue | Sort-Object FullName -Descending
+    if ($Candidates.Count -gt 0) { $Signer = $Candidates[0].FullName }
+  }
+  if (-not $Signer) { throw 'apksigner.bat not found. Install Android SDK Build-Tools.' }
+
+  $Debuggable = & $Analyzer manifest debuggable $Apk
+  if ($LASTEXITCODE -ne 0 -or "$Debuggable".Trim().ToLowerInvariant() -ne 'false') {
+    throw "Release APK debuggable flag is not false: $Debuggable"
+  }
+  $ApplicationId = & $Analyzer manifest application-id $Apk
+  if ($LASTEXITCODE -ne 0 -or "$ApplicationId".Trim() -ne 'com.medstock.alert') {
+    throw "Unexpected application ID: $ApplicationId"
+  }
+
+  $Signature = & $Signer verify --verbose --print-certs $Apk 2>&1
+  if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed: $Signature" }
+  if ("$Signature" -match 'CN=Android Debug') { throw 'APK is signed with the Android Debug certificate.' }
+
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $Zip = [IO.Compression.ZipFile]::OpenRead($Apk)
+  try {
+    $Names = @($Zip.Entries | ForEach-Object { $_.FullName })
+    foreach ($Asset in @('assets/public/vendor/supabase.js','assets/public/vendor/xlsx.full.min.js')) {
+      if ($Names -notcontains $Asset) { throw "APK is missing bundled asset $Asset" }
+    }
+  } finally {
+    $Zip.Dispose()
+  }
+
+  Write-Host ''
+  Write-Host 'RELEASE APK VERIFIED'
+  Write-Host "APK: $Apk"
+  Write-Host "Application ID: $ApplicationId"
+  Write-Host "debuggable: $Debuggable"
+  Write-Host 'apksigner: verified; Android Debug certificate rejected'
+  Write-Host 'Bundled Supabase and SheetJS assets: present'
+} finally {
+  Remove-Item Env:MEDSTOCK_KEYSTORE_FILE -ErrorAction SilentlyContinue
+  Remove-Item Env:ANDROID_KEYSTORE_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Item Env:ANDROID_KEY_ALIAS -ErrorAction SilentlyContinue
+  Remove-Item Env:ANDROID_KEY_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Item Env:MEDSTOCK_VERSION_CODE -ErrorAction SilentlyContinue
+  Remove-Item Env:MEDSTOCK_VERSION_NAME -ErrorAction SilentlyContinue
+  $StorePassword = $null
+  $KeyPassword = $null
+  $StoreSecure = $null
+  $KeySecure = $null
+}
