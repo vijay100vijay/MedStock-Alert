@@ -4,8 +4,8 @@ const cp = require('node:child_process');
 const apk = process.argv[2];
 const variant = process.argv[3];
 if (!apk || !variant) throw new Error('Usage: node verify-android-apk-abis.js <apk> <debug|release>');
-const entries = cp.execFileSync('unzip', ['-Z1', apk], { encoding: 'utf8' }).split(/\\r?\\n/);
-const abis = [...new Set(entries.map(x => x.match(/^lib\\/([^/]+)\\//)?.[1]).filter(Boolean))].sort();
+const entries = cp.execFileSync('unzip', ['-Z1', apk], { encoding: 'utf8' }).split(/\r?\n/);
+const abis = [...new Set(entries.map(x => x.match(/^lib\/([^/]+)\//)?.[1]).filter(Boolean))].sort();
 const arm = ['arm64-v8a', 'armeabi-v7a'];
 for (const abi of arm) if (!abis.includes(abi)) throw new Error(variant + ' APK missing required ABI ' + abi + '; found: ' + abis.join(', '));
 if (variant === 'release') {
