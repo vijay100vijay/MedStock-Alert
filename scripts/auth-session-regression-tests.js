@@ -146,6 +146,76 @@ async function testBrowserLabelRegexes(){
  process.stdout.write('PASS browser label regexes: Edge, Chrome, Firefox and Safari.\\n');
 }
 testBrowserLabelRegexes();
+
+async function testEmailSignupSigninWithFakeDeviceApproval(){
+ const emailSource=extractFunction("async function submitAuthEmail(e){","\\n  async function resetEmailPassword()");
+ const authChangeSource=extractFunction("async function handleCloudAuthChange(session){","\\n  async function showFirstOrganisationSetup()");
+ const deviceSource=extractFunction("async function ensureDeviceApproved(){","\\n  function startAccountSessionHeartbeat()");
+ const pinScreenSource=extractFunction("function showFirstAppPinSetup(upgradeLegacy=false){","\\n  async function storeAppPin(");
+ class FD{constructor(form){this.form=form}get(k){return this.form.fields[k]}}
+ const calls={signup:[],signin:[],device:[]};let statusText='',modal='';
+ const emailSession={user:{id:'email-user',email:'vijay@example.test',app_metadata:{providers:['email']}}};
+ const client={auth:{
+  signUp:async args=>{calls.signup.push(args);return {data:{session:emailSession},error:null}},
+  signInWithPassword:async args=>{calls.signin.push(args);return {data:{session:emailSession},error:null}}
+ }};
+ const localStorage={getItem:()=>null,setItem:()=>{},removeItem:()=>{}};
+ const factory=new Function('FormData','getSupabaseClient','authEmailRedirectUrl','
+testRealAuthenticatorSubmission().catch(error=>{console.error(error);process.exitCode=1});
+
+process.stdout.write('PASS Google/email fallback, TOTP MFA, first-run 9-digit PIN, returning-device unlock, RLS enforcement and single-active-session regression checks.\\n');
+,'FormData','getSupabaseClient','closeModal','updateAuthButtons','toast','handleCloudAuthChange',source+';return submitGoogleMfa;')(
+  s=>s==='#googleMfaStatus'?status:null,FD,async()=>client,()=>modalClosed++,()=>{},()=>{},async()=>{approved=true}
+ );
+ async function submit(code){
+  const form={dataset:{factorId:'factor-1',mode:'challenge'},fields:{code},querySelector:()=>button};
+  await run({preventDefault(){},target:form});
+ }
+ const before=challengeCalls;
+ for(const code of ['12345','1234567','abcdef','']){status.textContent='';await submit(code);assert.equal(status.textContent,'Enter the six-digit code shown in your authenticator app.')}
+ assert.equal(challengeCalls,before,'Malformed codes must not reach the server.');
+ await submit('111111');assert.equal(status.textContent,'Invalid authenticator code');assert.equal(approved,false);
+ aal='aal2';await submit('654321');assert.equal(verifyCalls.at(-1).code,'654321');assert.equal(approved,true);assert.equal(modalClosed,1);
+ assert.ok(html.includes("if(a==='mfa-retry')retryGoogleMfa()")&&html.includes("if(a==='mfa-signout')signOutFromGoogleMfa()"));
+ process.stdout.write('PASS C/D: actual submitGoogleMfa() from index.html rejects malformed and wrong codes, and accepts valid six-digit fake-server code.\\n');
+}
+async function testBrowserLabelRegexes(){
+ const source=extractFunction("function medstockDeviceLabel(){","\\n  function accountRequiresGoogleMfa(");
+ const slash=String.fromCharCode(92);
+ for(const name of ['Edg','Chrome','Firefox','Safari'])assert.ok(source.includes('/'+name+slash+'/i'),'Broken browser detector: '+name);
+ const fn=new Function('navigator',source+';return medstockDeviceLabel;');
+ for(const item of [['Edg/125','Edge'],['Chrome/125','Chrome'],['Firefox/125','Firefox'],['Safari/605','Safari']]){
+  assert.ok(fn({userAgent:item[0]})().endsWith(item[1]),'Browser label failed: '+item[1]);
+ }
+ process.stdout.write('PASS browser label regexes: Edge, Chrome, Firefox and Safari.\\n');
+}
+testBrowserLabelRegexes();
+testRealAuthenticatorSubmission().catch(error=>{console.error(error);process.exitCode=1});
+
+process.stdout.write('PASS Google/email fallback, TOTP MFA, first-run 9-digit PIN, returning-device unlock, RLS enforcement and single-active-session regression checks.\\n');
+,'closeModal','updateAuthButtons','toast','openModal','isGoogleAuthSession','stopAccountSessionHeartbeat','clearRevokedCloudCache','setCloudStatus','accountRequiresGoogleMfa','ensureGoogleSecondFactor','showGoogleMfaError','callDeviceApproval','rejectSingleSession','localStorage','startAccountSessionHeartbeat','bootstrapCloudWorkspace',
+  "let authSession=null,deviceApprovalStatus='unknown',deviceApprovalCheckPromise=null,appLockConfig=null,pinSetupModalActive=false,cloudOrgId='',cloudOrgName='',cloudOrgRole='',cloudMemberships=[];"+
+  pinScreenSource+"\n"+deviceSource+"\n"+authChangeSource+"\n"+emailSource+
+  ";return {submitAuthEmail,state:()=>({deviceApprovalStatus,pinSetupModalActive,authSession})};"
+ )(
+  FD,async()=>client,()=>'https://example.test/callback',()=>({style:{}}),()=>{},()=>{},()=>{},value=>{modal=value},
+  ()=>true,()=>{},async()=>{},()=>{},()=>false,async()=>true,()=>{},
+  async action=>{calls.device.push(action);return {status:'approved'}},async()=>false,localStorage,()=>{},async()=>{}
+ );
+ const signup={dataset:{mode:'signup'},fields:{email:' Vijay@Example.test ',password:'long-password-123',fullName:'Vijay Test'},querySelector:()=>null};
+ await factory.submitAuthEmail({preventDefault(){},target:signup});
+ assert.equal(calls.signup.length,1);assert.equal(calls.signup[0].email,'vijay@example.test');
+ assert.equal(factory.state().deviceApprovalStatus,'approved');assert.equal(factory.state().pinSetupModalActive,true);
+ assert.match(modal,/Create your MedStock PIN/);
+ const signin={dataset:{mode:'signin'},fields:{email:'vijay@example.test',password:'long-password-123'},querySelector:()=>null};
+ modal='';await factory.submitAuthEmail({preventDefault(){},target:signin});
+ assert.equal(calls.signin.length,1);assert.equal(factory.state().deviceApprovalStatus,'approved');
+ assert.match(modal,/Create your MedStock PIN/);
+ assert.equal(calls.device.length,2,'Both email signup and sign-in must pass through fake server device approval.');
+ process.stdout.write('PASS A: real email signup/sign-in, device approval handler and first nine-digit PIN screen using fake Supabase/device-approval responses.\\n');
+}
+testEmailSignupSigninWithFakeDeviceApproval().catch(error=>{console.error(error);process.exitCode=1});
+
 testRealAuthenticatorSubmission().catch(error=>{console.error(error);process.exitCode=1});
 
 process.stdout.write('PASS Google/email fallback, TOTP MFA, first-run 9-digit PIN, returning-device unlock, RLS enforcement and single-active-session regression checks.\\n');
