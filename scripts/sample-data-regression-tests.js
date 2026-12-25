@@ -90,8 +90,9 @@ async function testSampleExpiryAlertsAndStockBlock(state) {
   assert.equal(expiryStatus(dueToday).key,'critical');
 
   const reminderSource=extractFunction("function reminderSettingsFor(batch){","\n  function getAlertStages");
-  const reminderSettingsFor=new Function('REMINDER_DEFAULTS',reminderSource+'; return reminderSettingsFor;')(
-    {'1d':true,'7d':true,'30d':true,'45d':true,'90d':true}
+  const sampleReminderDefaults={'1d':true,'7d':true,'30d':true,'45d':true,'90d':true};
+  const reminderSettingsFor=new Function('REMINDER_DEFAULTS','reminderSettingsDefaults',reminderSource+'; return reminderSettingsFor;')(
+    sampleReminderDefaults,()=>({...sampleReminderDefaults})
   );
   const stagesSource=extractFunction("function getAlertStages(batch){","\n  function generateAlerts");
   const getAlertStages=new Function('state','remainingDays','dateObj','todayISO','iso','reminderSettingsFor',
