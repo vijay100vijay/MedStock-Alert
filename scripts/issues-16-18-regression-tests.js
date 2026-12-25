@@ -167,7 +167,7 @@ async function exportSamples(state){
   const exportCSV=new Function('state','productOf','reminderSettingsFor','todayISO','download','toast',
     cellSource+csvSource+';return exportCSV;')(state,productOf,reminderSettingsFor,todayISO,download,()=>{});
   await exportCSV();
-  const excelSource=extract('function exportLiveStockExcel(){','function parseCsvRows');
+  const excelSource=extract('async function exportLiveStockExcel(){','function parseCsvRows');
   const exportExcel=new Function('state','productOf','reminderSettingsFor','todayISO','download','toast','window','XLSX',
     excelSource+';return exportLiveStockExcel;')(state,productOf,reminderSettingsFor,todayISO,download,()=>{},{XLSX},XLSX);
   await exportExcel();
