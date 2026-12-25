@@ -31,8 +31,7 @@ const fonts = [
         '<div class="settings-grid"><section class="settings-card"><h3>Settings card heading</h3>' +
         '<p>Supporting help text describes how this setting works and wraps when the screen is narrow.</p>' +
         '<div><label for="fontTestField">Medicine batch quantity</label><input id="fontTestField" class="field" value="100"></div>' +
-        '<p class="hint">Help text: enter the quantity printed on the medicine pack.</p>' +
-        '<button class="btn btn-primary" type="button">Save settings</button></section></div>';
+        '<button class="btn btn-primary" type="button">Save settings</button></section><p class="hint">Help text: enter the quantity printed on the medicine pack.</p></div>';
     });
 
     const expected = {
