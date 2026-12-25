@@ -991,10 +991,10 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       try{
         let rows;if(isCsv){rows=parseCsvRows(reader.result)}else{const wb=XLSX.read(reader.result,{type:'array',cellDates:true});const sheet=wb.Sheets['Live Stock']||wb.Sheets[wb.SheetNames[0]];if(!sheet)throw new Error('No worksheet found');rows=XLSX.utils.sheet_to_json(sheet,{defval:''})}
         if(!rows.length)throw new Error('No stock rows found');
-        if(!confirm(`Import ${rows.length} live-stock row(s) from ${file.name}? Matching batches will be updated, new batches added, and quantity changes recorded in stock history. Batches not included in the file will not be deleted.`))return;
+        if(!confirm(`Import ${rows.length} live-stock row(s) from ${file.name}? Matching batches will be updated, new batches added, and quantity changes recorded in stock history. Batches not included in the file will not be deleted.`)){cloudApplying=previousCloudApplying;return}
         const getImportValue=(raw,...keys)=>{for(const key of keys)if(raw[key]!==undefined&&raw[key]!==null&&raw[key]!=='')return raw[key];return ''};
         const expiredRows=rows.filter(raw=>{if(String(raw.Note||'').toLowerCase().includes('no batch stock'))return false;const value=excelDate(getImportValue(raw,'Expiry Date','expiryDate','expiry'));return !!value&&daysBetween(dateObj(todayISO()),dateObj(value))<=0});
-        if(expiredRows.length&&!confirm('WARNING: The import file contains '+expiredRows.length+' expired batch(es) or batch(es) expiring today. These records must be quarantined / handled under your organisation procedure and must not be dispensed. Continue importing them?'))return;
+        if(expiredRows.length&&!confirm('WARNING: The import file contains '+expiredRows.length+' expired batch(es) or batch(es) expiring today. These records must be quarantined / handled under your organisation procedure and must not be dispensed. Continue importing them?')){cloudApplying=previousCloudApplying;return}
         const seen=new Set();
         const val=(raw,...keys)=>{for(const k of keys){if(raw[k]!==undefined&&raw[k]!==null&&raw[k]!=='')return raw[k]}return ''};
         const num=v=>{const n=Number(String(v??'0').replace(/,/g,'').trim());return Number.isFinite(n)?roundQuantity(n):0};
