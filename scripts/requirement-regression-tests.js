@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const extract=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,'Missing '+a);return html.slice(i,j).trim()};
+const quantityValidationSource=extract('const MAX_BATCH_QUANTITY=1000000;','\n  function movement');
 const today=()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),v=k=>p.find(x=>x.type===k).value;return v('year')+'-'+v('month')+'-'+v('day')};
 const date=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)},iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),days=(a,b)=>Math.round((b-a)/86400000);
 
@@ -32,7 +33,7 @@ function testCsvSkipReportAndTransactionalRowValidation(){
  const state={settings:{userName:'Tester'},products:[{id:'p',name:'Existing',manufacturer:'Maker',form:'500 mg tablet',brand:'Original'}],batches:[],movements:[]};
  const csv=['Product Name,Manufacturer,Form / Model,Batch Number,Expiry Date,Current Quantity,Brand','Bad date,Maker,500 mg tablet,D1,31/02/2027,4,X','New medicine,Maker,500 mg tablet,N1,31/12/2027,bad,Y','Existing,Maker,500 mg tablet,E1,31/12/2027,bad,Changed'].join('\r\n');
  class Reader{readAsText(){this.result=csv;this.onload()}}
- const report=[],run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows',src+';return importLiveStock;')(
+ const report=[],run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows',quantityValidationSource+src+';return importLiveStock;')(
   Reader,state,false,{},()=>true,parser,number,excel,sane,()=> 'id',()=>true,()=>true,()=>{},m=>report.push(m),{error(){}},today,days,date,show
  );
  run({target:{files:[{name:'bad-rows.csv'}],value:'x'}});
@@ -74,7 +75,7 @@ function testExistingLocalDataAndPermanentSigningSetup(){
  );
  const state=load();assert.deepEqual(state.products,saved.products);assert.deepEqual(state.batches,saved.batches);assert.deepEqual(state.movements,saved.movements);
  assert.ok(extract('function load(){','\n  function save()').includes('localStorage.getItem(KEY)'));assert.ok(html.includes("const KEY='medstock-alert-v1'"));
- assert.ok(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('medstock-alert-v9'));
+ assert.ok(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('medstock-alert-v10'));
  const ignore=fs.readFileSync(path.join(root,'.gitignore'),'utf8').split(/\r?\n/);
  for(const x of ['*.jks','*.keystore','*.p12','*.pfx','key.properties'])assert.ok(ignore.includes(x));
  const wf=fs.readFileSync(path.join(root,'.github/workflows/android-release-aab.yml'),'utf8');
