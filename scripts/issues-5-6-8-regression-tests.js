@@ -123,7 +123,7 @@ function makeExpiredBatchState() {
 function createAddStockSubmit(confirmFn, state, saveCounter, messages) {
   const source = extract('function submitAddStock(e){', 'function stockActionModal(id)');
   class FormDataMock {
-    constructor(event) { this.fields = event.target.fields; }
+    constructor(form) { this.fields = form.fields; }
     get(key) { return this.fields[key] ?? ''; }
     has(key) { return Object.prototype.hasOwnProperty.call(this.fields, key) && this.fields[key] !== false; }
   }
