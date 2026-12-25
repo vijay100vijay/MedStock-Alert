@@ -159,6 +159,16 @@ function main() {
 </vector>`;
   fs.writeFileSync(path.join(mipmapDir, 'ic_launcher.xml'), launcherVector, 'utf8');
   fs.writeFileSync(path.join(mipmapDir, 'ic_launcher_round.xml'), launcherVector, 'utf8');
+  // Remove Capacitor's generated placeholder launcher PNGs so they cannot
+  // override the branded vector fallback on Android versions below API 26.
+  for (const density of ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi']) {
+    const densityDir = path.join(appMain, 'res', density);
+    fs.mkdirSync(densityDir, { recursive: true });
+    for (const file of ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']) {
+      const generated = path.join(densityDir, file);
+      if (fs.existsSync(generated)) fs.unlinkSync(generated);
+    }
+  }
   const foreground = `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
   <path android:fillColor="#FFFFFFFF" android:pathData="M43,18h22v25h25v22h-25v25h-22v-25h-25v-22h25z"/>
