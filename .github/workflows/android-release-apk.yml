@@ -170,10 +170,13 @@ jobs:
           grep -Eq 'shrinkResources[[:space:]]+false' android/app/build.gradle
           echo "PASS Release Gradle configuration disables debugging and keeps shrinking disabled."
 
+          MAIN_ACTIVITY="$(find android/app/src/main/java -type f -name MainActivity.java -print -quit)"
+          test -n "$MAIN_ACTIVITY"
+          grep -q 'ApplicationInfo.FLAG_DEBUGGABLE' "$MAIN_ACTIVITY"
+          grep -q 'WebView.setWebContentsDebuggingEnabled(false)' "$MAIN_ACTIVITY"
           "$APKANALYZER" dex code --class "$APP_ID.MainActivity" "$APK" > main-activity-dex.txt
           grep -q 'setWebContentsDebuggingEnabled' main-activity-dex.txt
-          grep -q 'FLAG_DEBUGGABLE' main-activity-dex.txt
-          echo "PASS Release MainActivity contains the non-debuggable guard and WebView debugging=false call."
+          echo "PASS App source applies the non-debuggable guard and the APK includes the WebView debugging=false call."
 
           sha256sum "$APK"
           ls -lh "$APK"
