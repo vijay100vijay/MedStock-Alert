@@ -106,7 +106,7 @@ gradle = gradle.slice(0, defaultConfig.open + 1) + defaults + gradle.slice(defau
 // No keystore or password is copied into the Gradle source file.
 android = findBlock(gradle, /\bandroid\s*\{/);
 let signingConfigs = findBlock(gradle, /\bsigningConfigs\s*\{/, android.open + 1, android.close);
-const signingReleaseBody = [
+const signingReleaseBlock = [
   '',
   '        release {',
   '            storeFile file(System.getenv("MEDSTOCK_KEYSTORE_FILE"))',
@@ -116,20 +116,28 @@ const signingReleaseBody = [
   '        }',
   '    '
 ].join('\n');
+const signingReleaseInner = [
+  '',
+  '            storeFile file(System.getenv("MEDSTOCK_KEYSTORE_FILE"))',
+  '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+  '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
+  '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+  '        '
+].join('\n');
 
 if (!signingConfigs) {
   const buildTypesBeforeInsert = findBlock(gradle, /\bbuildTypes\s*\{/, android.open + 1, android.close);
   if (!buildTypesBeforeInsert) throw new Error('Could not find the generated buildTypes block.');
-  const signingBlock = '    signingConfigs {' + signingReleaseBody + '\n    }\n\n';
+  const signingBlock = '    signingConfigs {' + signingReleaseBlock + '\n    }\n\n';
   gradle = gradle.slice(0, buildTypesBeforeInsert.start) + signingBlock + gradle.slice(buildTypesBeforeInsert.start);
 } else {
   const signingRelease = findBlock(gradle, /\brelease\s*\{/, signingConfigs.open + 1, signingConfigs.close);
   if (signingRelease) {
-    gradle = gradle.slice(0, signingRelease.open + 1) +
-      signingReleaseBody.replace(/^\n        release \{/, '') +
-      '\n        ' + gradle.slice(signingRelease.close);
+    // Replace only the body inside the existing release block, preserving both
+    // the release brace and the parent signingConfigs brace exactly once.
+    gradle = gradle.slice(0, signingRelease.open + 1) + signingReleaseInner + gradle.slice(signingRelease.close);
   } else {
-    gradle = gradle.slice(0, signingConfigs.close) + signingReleaseBody + '\n' + gradle.slice(signingConfigs.close);
+    gradle = gradle.slice(0, signingConfigs.close) + signingReleaseBlock + '\n' + gradle.slice(signingConfigs.close);
   }
 }
 
