@@ -100,6 +100,12 @@ for (const asset of ['vendor/supabase.js','vendor/xlsx.full.min.js']) {
 }
 
 
+if (!appHtml.includes("findIndex(record=>!record||typeof record!=='object'||Array.isArray(record))")) {
+  errors.push('Startup recovery must detect malformed records inside otherwise valid local-storage JSON.');
+}
+if (!appHtml.includes('.btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}')) {
+  errors.push('Export controls must be visibly disabled when live stock export is unavailable.');
+}
 const privacyPage = read('public/privacy.html');
 const deletionPage = read('public/delete-account.html');
 const deletionFunction = read('supabase/functions/delete-account/index.ts');
@@ -172,7 +178,7 @@ if (!appHtml.includes('src="media/medstock-app-tour.mp4"') || !appHtml.includes(
   errors.push('The offline MP4 player and its poster must use bundled local media.');
 }
 if (!appHtml.includes('callback.searchParams') || !appHtml.includes('exchangeCodeForSession(code)')) errors.push('Native Google OAuth must extract and exchange the PKCE code from the deep link.');
-if (!appHtml.includes("function authRedirectUrl(){return window.Capacitor?.getPlatform?.()==='android'?'com.medstock.alert://login-callback':location.origin}") ||
+if (!appHtml.includes("function authRedirectUrl(){return shouldUseNativeGoogleOAuth()?'com.medstock.alert://login-callback':window.location.origin}") ||
     !appHtml.includes('const nativeRedirectTo=authRedirectUrl()') ||
     !appHtml.includes("authorizeUrl.searchParams.get('redirect_to')") ||
     !appHtml.includes('requestedRedirect!==nativeRedirectTo')) {
@@ -188,7 +194,7 @@ if (!appHtml.includes('function canExportLiveStock()') || !appHtml.includes('fun
   errors.push('Live-stock export, returned-quantity and archived-batch restore guards are required.');
 }
 if (!appHtml.includes('nativeGoogleOAuthCloseTimer') ||
-    !appHtml.includes('closed before MedStock received its callback') ||
+    !appHtml.includes('Google sign-in ended before MedStock received its callback') ||
     appHtml.includes("toast('Google sign-in was cancelled. You can try again.')")) {
   errors.push('Android OAuth browser closure must not be reported as user cancellation before the native callback has had time to arrive.');
 }
