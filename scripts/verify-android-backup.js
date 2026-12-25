@@ -38,17 +38,20 @@ function attribute(tag, name, label) {
   return match[1];
 }
 
-function verifyManifest(manifest, label) {
+function verifyManifest(manifest, label, allowCompiledResourceIds = false) {
   const tag = applicationTag(manifest, label);
   const allowBackup = attribute(tag, 'allowBackup', label);
   const legacy = attribute(tag, 'fullBackupContent', label);
   const extraction = attribute(tag, 'dataExtractionRules', label);
 
   if (allowBackup !== 'false') fail(label + ': android:allowBackup must be false, found ' + allowBackup + '.');
-  if (!legacy.endsWith('backup_rules') && legacy !== '@xml/backup_rules') {
+  const compiledResource = /^@ref\\/0x[0-9a-f]+$/i;
+  if (legacy !== '@xml/backup_rules' && !legacy.endsWith('backup_rules') &&
+      !(allowCompiledResourceIds && compiledResource.test(legacy))) {
     fail(label + ': android:fullBackupContent must reference @xml/backup_rules, found ' + legacy + '.');
   }
-  if (!extraction.endsWith('data_extraction_rules') && extraction !== '@xml/data_extraction_rules') {
+  if (extraction !== '@xml/data_extraction_rules' && !extraction.endsWith('data_extraction_rules') &&
+      !(allowCompiledResourceIds && compiledResource.test(extraction))) {
     fail(label + ': android:dataExtractionRules must reference @xml/data_extraction_rules, found ' + extraction + '.');
   }
   console.log('PASS ' + label + ': allowBackup=false and both backup-rule resources are merged.');
@@ -153,7 +156,29 @@ function verifyApk(apk) {
   const aapt = findAapt(sdk);
 
   const printedManifest = run(analyzer, ['manifest', 'print', apk]);
-  verifyManifest(printedManifest, 'Built APK manifest');
+  verifyManifest(printedManifest, 'Built APK manifest', true);
+
+  const manifestTag = applicationTag(printedManifest, 'Built APK manifest');
+  const legacyReference = attribute(manifestTag, 'fullBackupContent', 'Built APK manifest');
+  const extractionReference = attribute(manifestTag, 'dataExtractionRules', 'Built APK manifest');
+  const resourceTable = run(aapt, ['dump', 'resources', apk]);
+  function verifyCompiledReference(reference, resourceName) {
+    const id = /^@ref\\/(0x[0-9a-f]+)$/i.exec(reference);
+    if (!id) {
+      if (reference === '@xml/' + resourceName) return;
+      fail('Built APK manifest has an unexpected resource reference for ' + resourceName + ': ' + reference);
+    }
+    const entries = resourceTable.split(/(?=resource 0x[0-9a-f]+)/i);
+    const matchingEntry = entries.find(entry =>
+      entry.toLowerCase().includes('resource ' + id[1].toLowerCase()) &&
+      entry.includes(':xml/' + resourceName)
+    );
+    if (!matchingEntry) {
+      fail('Built APK manifest resource ID ' + id[1] + ' does not resolve to @xml/' + resourceName + '.');
+    }
+  }
+  verifyCompiledReference(legacyReference, 'backup_rules');
+  verifyCompiledReference(extractionReference, 'data_extraction_rules');
 
   const legacy = run(aapt, ['dump', 'xmltree', apk, 'res/xml/backup_rules.xml']);
   const extraction = run(aapt, ['dump', 'xmltree', apk, 'res/xml/data_extraction_rules.xml']);
