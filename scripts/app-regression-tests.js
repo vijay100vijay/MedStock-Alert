@@ -623,7 +623,7 @@ async function testAndroidBuildResources() {
 }
 
 async function testSettingsAndMobileLayout() {
-  assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
+  assert.ok(html.includes('Device reminders are not enabled')&&html.includes('data-page-link="settings"'),'The dashboard must prompt users and direct them to the single notification settings action without duplicating the reminder-enable button');
   assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'Android permission must have a persistent banner and first-launch onboarding.');
   assert.ok(html.includes('data-action="allow-notifications-onboarding"')&&html.includes('data-action="dismiss-notification-onboarding"'),'The first-launch permission screen must have Allow and Not now actions.');
   assert.ok(html.includes('scheduleNotificationSetupConfirmation')&&html.includes('NOTIFICATION_TEST_ID'),'Successful permission setup must schedule a visible test notification.');
