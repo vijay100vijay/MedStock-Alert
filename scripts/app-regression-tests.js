@@ -821,7 +821,10 @@ async function testSettingsAndMobileLayout() {
   assert.ok(!/api\.brevo\.com|graph\.facebook\.com/i.test(desktopServer) && desktopServer.includes('removeLegacyProviderFiles'),'Desktop server must not send provider messages and must clear legacy provider credential files.');
 
 
-  assert.ok(html.includes('.notification-permission-banner{display:none;position:fixed')&&html.includes('z-index:45')&&html.includes('.modal-backdrop{position:fixed;inset:0;background:rgba(8,27,41,.52);z-index:50'),'The permission banner must remain below the first-launch permission dialog.');
+  assert.ok(html.includes('.notification-permission-banner{display:none;position:relative')&&html.includes('data-action="dismiss-notification-banner"')&&html.includes('data-action="request-notifications"'),'The notification permission notice must be in normal page flow, dismissible, and retain its Allow action.');
+  const bannerIndex=html.indexOf('id="notificationPermissionBanner"'),layoutIndex=html.indexOf('<div class="layout">');
+  assert.ok(bannerIndex>html.indexOf('</header>')&&bannerIndex<layoutIndex,'The permission notice must sit between the top bar and app layout, not overlay page controls.');
+  assert.ok(html.includes("if(a==='dismiss-notification-banner')updateNotificationPermissionBanner(false)"),'Dismissing the notice must hide it without changing the notification permission state.');
   assert.ok(!html.includes('Exact-alarm permission is not requested by this app'));
   assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications require an explicit user permission action');
   assert.ok(html.includes('isExactNotification:true')&&html.includes('allowWhileIdle:true'),'Android reminders must request exact and Doze-aware scheduling.');
