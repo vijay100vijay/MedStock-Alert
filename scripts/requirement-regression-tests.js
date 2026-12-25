@@ -74,7 +74,7 @@ function testExistingLocalDataAndPermanentSigningSetup(){
  );
  const state=load();assert.deepEqual(state.products,saved.products);assert.deepEqual(state.batches,saved.batches);assert.deepEqual(state.movements,saved.movements);
  assert.ok(extract('function load(){','\n  function save()').includes('localStorage.getItem(KEY)'));assert.ok(html.includes("const KEY='medstock-alert-v1'"));
- assert.ok(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('medstock-alert-v12'));
+ assert.ok(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('medstock-alert-v13'));
  assert.ok(html.includes("protected stock information")&&html.includes("Sign in before opening protected stock information.")&&html.includes("$('.nav-btn').forEach"),'Protected stock navigation must require account sign-in and update every navigation item safely.');
  assert.ok(html.includes("deviceApprovalStatus!=='approved'")&&html.includes('ensureDeviceApproved()'),'Dashboard and stock screens must wait until this signed-in device is approved.');
  assert.ok(html.includes('data-action="seed">＋ Load demo data')&&html.includes('stock and expiry tracking only'),'Signed-out demo data must be explicitly opt-in and the app must display its inventory-only disclaimer.');
