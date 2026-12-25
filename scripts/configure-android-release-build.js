@@ -107,12 +107,22 @@ const webViewGuard = [
 ].join('\n');
 
 if (!java.includes('WebView.setWebContentsDebuggingEnabled(false)')) {
+  const guardBody = [
+    '        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) {',
+    '            WebView.setWebContentsDebuggingEnabled(false);',
+    '        }'
+  ].join('\n');
   if (/\bonCreate\s*\(/.test(java)) {
-    throw new Error('MainActivity already defines onCreate; refusing to replace an existing lifecycle method automatically.');
+    const superOnCreate = /super\.onCreate\s*\(\s*savedInstanceState\s*\)\s*;/;
+    if (!superOnCreate.test(java)) {
+      throw new Error('Existing MainActivity onCreate method has no standard super.onCreate(savedInstanceState) call; refusing to overwrite custom lifecycle code.');
+    }
+    java = java.replace(superOnCreate, match => match + '\n' + guardBody);
+  } else {
+    const classClose = java.lastIndexOf('}');
+    if (classClose < 0) throw new Error('Could not locate MainActivity class closing brace.');
+    java = java.slice(0, classClose) + webViewGuard + '\n' + java.slice(classClose);
   }
-  const classClose = java.lastIndexOf('}');
-  if (classClose < 0) throw new Error('Could not locate MainActivity class closing brace.');
-  java = java.slice(0, classClose) + webViewGuard + '\n' + java.slice(classClose);
 } else if (!/FLAG_DEBUGGABLE[\s\S]*WebView\.setWebContentsDebuggingEnabled\(false\)/.test(java)) {
   throw new Error('Existing WebView debugging call is not guarded by the non-debuggable app flag.');
 }
