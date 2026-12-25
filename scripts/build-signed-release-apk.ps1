@@ -47,28 +47,46 @@ try {
   npm run build:native-bridge
   if ($LASTEXITCODE -ne 0) { throw 'Native bridge build failed.' }
 
-  # Restore the project's required offline tour media without copying any secrets.
-  $MediaDir = Join-Path $Root 'media'
-  New-Item -ItemType Directory -Force -Path $MediaDir | Out-Null
-  $TourVideo = Join-Path $MediaDir 'medstock-app-tour.mp4'
-  $TourPoster = Join-Path $MediaDir 'medstock-app-tour-poster.png'
-  if (-not (Test-Path $TourVideo) -or -not (Test-Path $TourPoster)) {
-    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-      throw 'The offline tour assets are absent. Install GitHub CLI, run gh auth login, then retry.'
-    }
-    gh release download medstock-tour-v3.9.9 --repo vijay100vijay/MedStock-Alert --dir $MediaDir --pattern medstock-app-tour.mp4 --pattern medstock-app-tour-poster.png
-    if ($LASTEXITCODE -ne 0) { throw 'Could not restore the offline tour assets. Check gh auth status.' }
+  # Restore the versioned source media to a temporary folder and compress it
+  # once, at the same 720p/AAC settings as CI. This avoids recompressing an
+  # already-compressed local copy and never removes the tour feature.
+  if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+    throw 'Install GitHub CLI and run gh auth login to restore the versioned offline tour assets.'
   }
-  foreach ($TourAsset in @($TourVideo,$TourPoster)) {
+  if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue) -or -not (Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+    throw 'Install FFmpeg (ffmpeg and ffprobe) and add its bin folder to PATH before building the signed APK.'
+  }
+  $TourWorkDir = Join-Path $env:TEMP ('medstock-release-media-' + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Force -Path $TourWorkDir | Out-Null
+  gh release download medstock-tour-v3.9.9 --repo vijay100vijay/MedStock-Alert --dir $TourWorkDir --pattern medstock-app-tour.mp4 --pattern medstock-app-tour-poster.png
+  if ($LASTEXITCODE -ne 0) { throw 'Could not restore the offline tour assets. Check gh auth status.' }
+  $TourVideoSource = Join-Path $TourWorkDir 'medstock-app-tour.mp4'
+  $TourPoster = Join-Path $TourWorkDir 'medstock-app-tour-poster.png'
+  $TourCompressed = Join-Path $TourWorkDir 'medstock-app-tour-compressed.mp4'
+  foreach ($TourAsset in @($TourVideoSource,$TourPoster)) {
     if (-not (Test-Path $TourAsset) -or (Get-Item $TourAsset).Length -lt 10000) {
       throw "Required offline tour asset is missing or incomplete: $TourAsset"
     }
   }
+  $TourOriginalBytes = (Get-Item $TourVideoSource).Length
+  & ffmpeg -hide_banner -loglevel error -y -i $TourVideoSource -map 0:v:0 -map '0:a?' -c:v libx264 -preset medium -crf 26 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart $TourCompressed
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path $TourCompressed)) { throw 'Tour video compression failed.' }
+  $TourCompressedBytes = (Get-Item $TourCompressed).Length
+  if ($TourCompressedBytes -ge $TourOriginalBytes) { throw 'Compressed tour video is not smaller than its versioned source.' }
+  $TourDimensions = (& ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 $TourCompressed).Trim()
+  $TourAudioCodec = (& ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 $TourCompressed).Trim()
+  if ($LASTEXITCODE -ne 0 -or $TourDimensions -ne '1280x720' -or $TourAudioCodec -ne 'aac') {
+    throw "Tour video integrity check failed. Dimensions=$TourDimensions, audio=$TourAudioCodec"
+  }
   foreach ($Destination in @('www/media','public/media')) {
     $Directory = Join-Path $Root $Destination
     New-Item -ItemType Directory -Force -Path $Directory | Out-Null
-    Copy-Item -Force $TourVideo,$TourPoster -Destination $Directory
+    Copy-Item -Force $TourCompressed -Destination (Join-Path $Directory 'medstock-app-tour.mp4')
+    Copy-Item -Force $TourPoster -Destination $Directory
   }
+  $TourSavedBytes = $TourOriginalBytes - $TourCompressedBytes
+  $TourSavedPercent = [math]::Round(($TourSavedBytes / $TourOriginalBytes) * 100, 1)
+  Write-Host ("Tour video: {0:N0} -> {1:N0} bytes (saved {2:N0} bytes / {3}%)" -f $TourOriginalBytes,$TourCompressedBytes,$TourSavedBytes,$TourSavedPercent)
 
   if (-not (Test-Path (Join-Path $Root 'android/app/build.gradle'))) {
     npx cap add android
@@ -76,12 +94,26 @@ try {
   }
   npx cap sync android
   if ($LASTEXITCODE -ne 0) { throw 'Capacitor Android sync failed.' }
+  node scripts/configure-android-abis.js
+  if ($LASTEXITCODE -ne 0) { throw 'Release-only ABI configuration failed.' }
+  node scripts/android-abi-regression-tests.js
+  if ($LASTEXITCODE -ne 0) { throw 'Android ABI regression tests failed.' }
+  node scripts/check-android-sdk.js
+  if ($LASTEXITCODE -ne 0) { throw 'Android SDK target verification failed.' }
   node scripts/add-android-resources.js
   if ($LASTEXITCODE -ne 0) { throw 'Android resource generation failed.' }
   node scripts/preflight.js
   if ($LASTEXITCODE -ne 0) { throw 'Preflight checks failed.' }
   npm run test:logic
   if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed.' }
+  node scripts/tour-asset-regression-tests.js
+  if ($LASTEXITCODE -ne 0) { throw 'Tour asset regression tests failed.' }
+  node scripts/issue-21-responsive-tests.js
+  if ($LASTEXITCODE -ne 0) { throw 'Responsive header tests failed.' }
+  node scripts/issue-37-font-size-tests.js
+  if ($LASTEXITCODE -ne 0) { throw 'Font-size scaling tests failed.' }
+  node scripts/issue-70-notification-banner-tests.js
+  if ($LASTEXITCODE -ne 0) { throw 'Notification banner tests failed.' }
 
   # Temporarily expose credentials only as process environment variables for Gradle.
   $env:MEDSTOCK_KEYSTORE_FILE = $Keystore
@@ -120,6 +152,8 @@ try {
   if ((Get-Item -LiteralPath $Apk).LastWriteTimeUtc -lt $BuildStarted.ToUniversalTime()) {
     throw 'The release APK is older than this build; refusing to report a stale artifact as successful.'
   }
+  node scripts/verify-android-apk-abis.js $Apk release
+  if ($LASTEXITCODE -ne 0) { throw 'Release APK ABI verification failed; emulator ABIs must not be present.' }
 
   $Sdk = $env:ANDROID_SDK_ROOT
   if (-not $Sdk) { $Sdk = $env:ANDROID_HOME }
@@ -167,8 +201,33 @@ try {
   $Zip = [IO.Compression.ZipFile]::OpenRead($Apk)
   try {
     $Names = @($Zip.Entries | ForEach-Object { $_.FullName })
-    foreach ($Asset in @('assets/public/vendor/supabase.js','assets/public/vendor/xlsx.full.min.js')) {
+    foreach ($Asset in @(
+      'assets/public/vendor/supabase.js',
+      'assets/public/vendor/xlsx.full.min.js',
+      'assets/public/media/medstock-app-tour.mp4',
+      'assets/public/media/medstock-app-tour-poster.png',
+      'assets/public/delete-account.html',
+      'assets/public/privacy.html'
+    )) {
       if ($Names -notcontains $Asset) { throw "APK is missing bundled asset $Asset" }
+    }
+    $IndexEntry = $Zip.GetEntry('assets/public/index.html')
+    if (-not $IndexEntry) { throw 'APK is missing the bundled application index.' }
+    $IndexPath = Join-Path $env:TEMP ('medstock-release-index-' + [guid]::NewGuid().ToString('N') + '.html')
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($IndexEntry,$IndexPath,$true)
+    try {
+      $IndexHtml = Get-Content -LiteralPath $IndexPath -Raw
+      foreach ($Marker in @('authGoogle','signInWithOAuth','importExcel','readAsArrayBuffer')) {
+        if (-not $IndexHtml.Contains($Marker)) { throw "APK is missing required Google sign-in or Excel import code: $Marker" }
+      }
+    } finally {
+      Remove-Item -Force -LiteralPath $IndexPath -ErrorAction SilentlyContinue
+    }
+    $LargestEntries = @($Zip.Entries | Where-Object { -not $_.FullName.EndsWith('/') } | Sort-Object Length -Descending | Select-Object -First 15)
+    Write-Host ''
+    Write-Host 'Largest signed APK entries (uncompressed bytes / compressed bytes):'
+    foreach ($Entry in $LargestEntries) {
+      Write-Host ('{0,12:N0} / {1,12:N0}  {2}' -f $Entry.Length,$Entry.CompressedLength,$Entry.FullName)
     }
   } finally {
     $Zip.Dispose()
@@ -196,5 +255,8 @@ try {
   $KeySecure = $null
   if ($ExpectedCert -and (Test-Path -LiteralPath $ExpectedCert)) {
     Remove-Item -Force -LiteralPath $ExpectedCert
+  }
+  if ($TourWorkDir -and (Test-Path -LiteralPath $TourWorkDir)) {
+    Remove-Item -Recurse -Force -LiteralPath $TourWorkDir
   }
 }
