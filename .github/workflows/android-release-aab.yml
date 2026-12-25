@@ -81,6 +81,9 @@ jobs:
       - name: Add MedStock Android resources
         run: node scripts/add-android-resources.js
 
+      - name: Enforce non-debuggable release and disable WebView debugging
+        run: node scripts/configure-android-release-build.js
+
       - name: Decode release upload key
         shell: bash
         run: |
