@@ -743,7 +743,7 @@ function testMenuNavigationAfterSignInEveryRole() {
     const app=factory('dashboard',false,$$,$,()=>renders++,()=>{closed++},document);
     for(const target of menuPages){const button=buttons.find(item=>item.dataset.page===target);delegated({target:{closest:selector=>selector==='.nav-btn[data-page]'?button:null},preventDefault(){}});assert.equal(app.page,target,role+' must open '+target+'.');assert.equal(buttons.filter(item=>item.active).length,1,role+' must have exactly one active menu item.');}
     assert.ok(renders>=menuPages.length,role+' menu clicks must render the selected page.');
-    app.nav('inventory');app.nav('alerts');assert.equal(app.goBack(),true);assert.equal(app.page,'inventory');assert.equal(app.goBack(),true);assert.equal(app.page,'dashboard');assert.equal(app.goBack(),false);
+    app.nav('dashboard',{replace:true});app.nav('inventory');app.nav('alerts');assert.equal(app.goBack(),true);assert.equal(app.page,'inventory');assert.equal(app.goBack(),true);assert.equal(app.page,'dashboard');assert.equal(app.goBack(),false);
     modalOpen=true;assert.equal(app.handleApplicationBack(),'modal','Back must close a modal before changing page.');assert.equal(closed,1);
     modalOpen=false;app.nav('inventory');assert.equal(app.handleApplicationBack(),'page');assert.equal(app.page,'dashboard');assert.equal(app.handleApplicationBack(),'exit');
   }
