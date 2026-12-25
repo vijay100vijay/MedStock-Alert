@@ -172,7 +172,13 @@ function createXlsxImporter(buffer,state,sequence){
   const messages=[];
   class Reader{readAsArrayBuffer(){this.result=buffer;this.onload()}}
   const source=extract('function importExcel(e){','let nativeNotificationTimer');
-  const importer=new Function('FileReader','state','window','XLSX','confirm','excelDate','isSaneInventoryDate','uid','save','render','toast','console','
+  const importer=new Function(
+    'FileReader','state','window','XLSX','confirm','excelDate','isSaneInventoryDate','uid','save','render','toast','console','$','defaultState','daysBetween','dateObj','todayISO',
+    quantityCore+reminderHelpers+source+';return importExcel;'
+  )(
+    Reader,state,{XLSX},XLSX,()=>true,excelDate,isSaneInventoryDate,()=> 'xlsx-generated-'+(++sequence.value),
+    ()=>true,()=>{},m=>messages.push(m),{error:error=>{throw error}},()=>null,defaultState,daysBetween,dateObj,todayISO
+  );
   importer({target:{files:[{name:'medstock-live-stock.xlsx',size:buffer.length}],value:''}});
   return {messages};
 }
