@@ -172,8 +172,10 @@ if (!appHtml.includes('src="media/medstock-app-tour.mp4"') || !appHtml.includes(
   errors.push('The offline MP4 player and its poster must use bundled local media.');
 }
 if (!appHtml.includes('callback.searchParams') || !appHtml.includes('exchangeCodeForSession(code)')) errors.push('Native Google OAuth must extract and exchange the PKCE code from the deep link.');
-if (!appHtml.includes('com.medstock.alert://login-callback')) {
-  errors.push('Native Google OAuth callback must be configured in the app.');
+if (!appHtml.includes("const nativeRedirectTo='com.medstock.alert://login-callback'") ||
+    !appHtml.includes("authorizeUrl.searchParams.get('redirect_to')") ||
+    !appHtml.includes('actualRedirect!==nativeRedirectTo')) {
+  errors.push('Android Google OAuth must verify that Supabase returned the registered native callback instead of opening a Site URL fallback.');
 }
 if (pkg) {
   for (const required of ['@capacitor/app','@capacitor/browser','@capacitor/filesystem','@capacitor/share','@capacitor/local-notifications','@capacitor-mlkit/barcode-scanning']) {
