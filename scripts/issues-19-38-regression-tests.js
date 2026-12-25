@@ -9,7 +9,7 @@ assert.ok(start>=0&&end>start,'quantity validation helpers must exist');
 const rules=new Function(html.slice(start,end)+';return {MAX_BATCH_QUANTITY,isValidBatchQuantity,batchQuantityError,normalizedQuantityNumber};')();
 for(const value of ['100000','100,000','1,00,000','10,00,000','1,000,000'])assert.equal(rules.isValidBatchQuantity(value,'units',false),true,'must accept '+value);
 assert.equal(rules.normalizedQuantityNumber('1,00,000'),100000);
-assert.equal(rules.batchQuantityError('1,00,000','units','Quantity',false'),'');
+assert.equal(rules.batchQuantityError('1,00,000','units','Quantity',false),'');
 assert.equal(rules.isValidBatchQuantity('10,00,001','units',false),false,'must reject above one million');
 assert.equal(rules.isValidBatchQuantity('1,00,000.5','units',false),false,'countable units cannot be fractional');
 assert.equal(rules.isValidBatchQuantity('1,00,000.125','ml',false),true,'fractional metric quantities remain supported');
