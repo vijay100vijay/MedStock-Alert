@@ -70,7 +70,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg espeak python3-pil
           python3 -m venv --system-site-packages .venv-tour
-          .venv-tour/bin/pip install playwright==1.66.1
+          .venv-tour/bin/pip install playwright==1.66.1 edge-tts==7.4.2
           .venv-tour/bin/python -m playwright install --with-deps chromium
           .venv-tour/bin/python scripts/build-tour-video.py
 
