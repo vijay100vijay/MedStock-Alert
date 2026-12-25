@@ -14,7 +14,7 @@ const realSource=[
   extract('function validateStoredQuantities(data,source=', '\n  function validateBackupPayload(root){'),
   extract('function validateBackupPayload(root){','\n  function restoreBackup(e){'),
   extract('function restoreBackup(e){','function csvCell(v)'),
-  extract('function validateCloudInventoryPayload(payload){','\n  function applyCloudPayload(payload){'),
+  extract('function validateCloudInventoryPayload(payload){','\n\n  function validateBackupPayload(root){'),
   extract('function applyCloudPayload(payload){','\n  async function pushCloudSnapshot(')
 ].join('\n\n');
 
