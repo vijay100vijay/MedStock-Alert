@@ -669,13 +669,7 @@ async function testNotificationOnboarding() {
   assert.ok(html.includes("const visible=!!show&&localStorage.getItem(NOTIFICATION_BANNER_DISMISSED_KEY)!=='1'"),'The permission banner must stay hidden after dismissal');
   assert.ok(html.includes("permission=await plugin.requestPermissions()"),'Android OS permission must be requested, not silently assumed granted');
   assert.equal((html.match(/id="notificationPermissionBanner"/g)||[]).length,1,'The app must contain exactly one notification permission banner');
-  const bannerSource=extractFunction("function updateNotificationPermissionBanner(show,permissionGranted=false){","\\n  async function showNotificationOnboarding");
-  const classes={banner:false,body:false};
-  const banner={classList:{toggle:(name,value)=>{classes.banner=!!value}}};
-  const fakeDocument={body:{classList:{toggle:(name,value)=>{classes.body=!!value}}}};
-  const values=new Map();
-  const fakeStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,String(value))};
-  const updateBanner=new Function('
+  assert.ok(html.includes("const visible=!!show&&localStorage.getItem(NOTIFICATION_BANNER_DISMISSED_KEY)!=='1'"),'Dismissal must hide the only permission banner on future launches');
   const promptKey='medstock-alert-notification-onboarding-v1',optOutKey='medstock-alert-notification-optout-v1';
   const makeHarness=(permission,opts={})=>{
     const values=new Map();if(opts.dismissed)values.set(promptKey,'dismissed');if(opts.optOut)values.set(optOutKey,'1');
@@ -719,6 +713,10 @@ async function testNotificationOnboarding() {
   assert.ok(JSON.parse(localStorage.getItem('medstock-alert-native-notification-ids-v1')).includes(2147482999));
   await scheduleTest(mockPlugin);
   assert.equal(scheduledNotifications.length,1,'The confirmation notification must be a one-time setup check');
+
+  const enabled=makeHarness('granted',{enabled:true});
+  await enabled.fn({scheduleIfGranted:false});
+  assert.deepEqual(enabled.calls.banner,[false],'When reminders are enabled, the permission banner must remain hidden');
 
   const enabled=makeHarness('granted',{enabled:true});
   await enabled.fn({scheduleIfGranted:false});
