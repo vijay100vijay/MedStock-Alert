@@ -968,9 +968,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
           const batchNo=String(raw.batchNumber||raw['Batch Number']||raw.batch||'').trim();
           const expiry=excelDate(raw.expiryDate||raw['Expiry Date']||raw.expiry,'expiry');
           const mfgDate=excelDate(raw.mfgDate||raw['MFG Date'],'start');
-          const openingRaw=raw.openingQty??raw.quantity??raw['Opening Quantity']??0,currentRaw=raw.currentQty??raw.quantity??raw['Current Quantity']??0,unit=String(raw.unit||raw.Unit||'units').trim();
-          const openingQty=Number(openingRaw),currentQty=Number(currentRaw);
-          if(!productName||!manufacturer||!form||!batchNo||!isSaneInventoryDate(expiry,mfgDate)||!isValidBatchQuantity(openingRaw,unit,true)||!isValidBatchQuantity(currentRaw,unit,true)){skippedBatchCount++;continue}
+          const openingRaw=raw.openingQty??raw.quantity??raw['Opening Quantity']??0,currentRaw=raw.currentQty??raw.quantity??raw['Current Quantity']??0,minStockRaw=raw.minStock??raw['Minimum Stock']??0,unit=String(raw.unit||raw.Unit||'units').trim();
+          const openingQty=Number(openingRaw),currentQty=Number(currentRaw),minStock=Number(minStockRaw);
+          if(!productName||!manufacturer||!form||!batchNo||!isSaneInventoryDate(expiry,mfgDate)||!isValidBatchQuantity(openingRaw,unit,true)||!isValidBatchQuantity(currentRaw,unit,true)||!isValidBatchQuantity(minStockRaw,unit,true)){skippedBatchCount++;continue}
           if(!product)product=state.products.find(p=>String(p.name||'').toLowerCase()===productName.toLowerCase()&&String(p.manufacturer||'').toLowerCase()===manufacturer.toLowerCase()&&String(p.form||'').toLowerCase()===form.toLowerCase())||null;
           if(!product){product={id:uid(),name:productName,category:raw.category||raw.Category||'Other',manufacturer,form,brand:raw.brand||raw.Brand||'',generic:raw.generic||raw['Generic Name']||'',createdAt:new Date().toISOString()};state.products.push(product);if(oldPid)productIdMap[oldPid]=product.id}
           const lotKey=product.id+'|'+batchNo.toLowerCase();if(importedLots.has(lotKey)){skippedBatchCount++;continue}importedLots.add(lotKey);
@@ -980,7 +980,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
           const rawId=String(raw.id||raw['Batch ID']||'');
           const candidateId=rawId&&/^[A-Za-z0-9_-]{1,80}$/.test(rawId)&&!state.batches.some(x=>x.id===rawId)?rawId:uid();
           const id=sameBatch?.id||candidateId;
-          const item={...raw,id,productId:product.id,batchNumber:batchNo,mfgDate,expiryDate:expiry,openingQty,currentQty,unit,purchasePrice:Number(raw.purchasePrice||raw['Purchase Price']||0),minStock:Number(raw.minStock||raw['Minimum Stock']||0),supplier:raw.supplier||raw.Supplier||'',warehouse:raw.warehouse||raw.Warehouse||'Main store',status:raw.status||raw['Batch Status']||'active'};
+          const item={...raw,id,productId:product.id,batchNumber:batchNo,mfgDate,expiryDate:expiry,openingQty,currentQty,unit,purchasePrice:Number(raw.purchasePrice||raw['Purchase Price']||0),minStock,supplier:raw.supplier||raw.Supplier||'',warehouse:raw.warehouse||raw.Warehouse||'Main store',status:raw.status||raw['Batch Status']||'active'};
           if(sameBatch)Object.assign(sameBatch,item);else state.batches.push(item);
           if(rawId)batchIdMap[rawId]=item.id;if(oldPid)productIdMap[oldPid]=product.id;validBatchCount++;
         }
