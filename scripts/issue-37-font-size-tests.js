@@ -53,6 +53,9 @@ const fonts = [
             document.documentElement.dataset.theme = themeName;
             document.documentElement.style.setProperty('--app-font-scale', String(scale));
           }, { themeName: theme, scale: font.scale });
+          // Buttons and navigation items have short CSS transitions; measure after
+          // those transitions finish so the test checks the settled font size.
+          await page.waitForTimeout(220);
 
           const result = await page.evaluate(selectors => {
             const sizes = {};
