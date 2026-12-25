@@ -243,7 +243,7 @@ html[data-theme="dark"] .note,html[data-theme="dark"] .warning-note{color:#e5edf
     if(pin!==confirmPin){toast('The two PIN entries do not match.');return}
     try{
       const salt=crypto.getRandomValues(new Uint8Array(16)),saltText=bytesToBase64(salt),iterations=180000,hash=await deriveAppPinHash(pin,saltText,iterations);
-      appLockConfig={salt:saltText,hash,iterations,pinLength:9,createdAt:new Date().toISOString()};localStorage.setItem(APP_LOCK_STORAGE_KEY,JSON.stringify(appLockConfig));
+      appLockConfig={salt:saltText,hash,iterations,pinLength:9,createdAt:new Date().toISOString()};localStorage.setItem(APP_LOCK_STORAGE_KEY,JSON.stringify(appLockConfig));appLockFailures=0;appLockBlockedUntil=0;persistAppLockAttemptState();
       $('#appLockNewPin').value='';$('#appLockConfirmPin').value='';
       const status=$('#appLockSettingsStatus');if(status)status.textContent='Nine-digit app lock is enabled on this device. It will lock when the app is reopened or sent to the background.';
       toast('Nine-digit app PIN saved as a salted, slow-to-verify hash.');lockApplication();
@@ -253,7 +253,7 @@ html[data-theme="dark"] .note,html[data-theme="dark"] .warning-note{color:#e5edf
     if(!appLockConfig){toast('App lock is already disabled.');return}
     const pin=prompt('Enter the current '+(Number(appLockConfig.pinLength)||6)+'-digit app PIN to remove the lock:');if(pin===null)return;
     try{if(!await verifyAppPin(pin)){toast('Incorrect app PIN. The lock remains enabled.');return}
-      localStorage.removeItem(APP_LOCK_STORAGE_KEY);appLockConfig=null;appLockLocked=false;$('#appLockOverlay')?.classList.remove('show');
+      localStorage.removeItem(APP_LOCK_STORAGE_KEY);localStorage.removeItem(APP_LOCK_ATTEMPTS_STORAGE_KEY);appLockConfig=null;appLockLocked=false;appLockFailures=0;appLockBlockedUntil=0;$('#appLockOverlay')?.classList.remove('show');
       const status=$('#appLockSettingsStatus');if(status)status.textContent='App lock is not enabled.';
       toast('App lock removed from this device.');
     }catch(error){toast('Could not remove app lock: '+(error.message||'verification failed.'))}
@@ -628,6 +628,7 @@ html[data-theme="dark"] .note,html[data-theme="dark"] .warning-note{color:#e5edf
     localStorage.removeItem(CLOUD_SYNC_META_KEY);
     localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY);
     localStorage.removeItem(APP_LOCK_STORAGE_KEY);
+    localStorage.removeItem(APP_LOCK_ATTEMPTS_STORAGE_KEY);
     localStorage.removeItem(NOTIFICATION_PROMPT_KEY);
     localStorage.removeItem(NOTIFICATION_OPTOUT_KEY);
     localStorage.removeItem(NOTIFICATION_TEST_KEY);
