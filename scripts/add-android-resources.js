@@ -19,6 +19,64 @@ const vector = `<?xml version="1.0" encoding="utf-8"?>
 </vector>
 `;
 
+const BACKUP_DOMAINS = [
+  'root',
+  'file',
+  'database',
+  'sharedpref',
+  'external',
+  'device_root',
+  'device_file',
+  'device_database',
+  'device_sharedpref'
+];
+
+function setAndroidApplicationAttribute(manifest, name, value) {
+  const applicationMatch = /<application\\b[^>]*>/s.exec(manifest);
+  if (!applicationMatch) throw new Error('Could not find Android application declaration.');
+  let applicationTag = applicationMatch[0];
+  const attribute = new RegExp('\\\\bandroid:' + name + '\\\\s*=\\\\s*(?:"[^"]*"|\\x27[^\\x27]*\\x27)');
+  const replacement = 'android:' + name + '="' + value + '"';
+  if (attribute.test(applicationTag)) {
+    applicationTag = applicationTag.replace(attribute, replacement);
+  } else {
+    applicationTag = applicationTag.replace(/\\s*\\/>$/, ' ' + replacement + ' />');
+    if (!applicationTag.includes(replacement)) {
+      applicationTag = applicationTag.replace(/>$/, ' ' + replacement + '>');
+    }
+  }
+  return manifest.slice(0, applicationMatch.index) +
+    applicationTag +
+    manifest.slice(applicationMatch.index + applicationMatch[0].length);
+}
+
+function createBackupRules(xmlDir) {
+  const legacyRules = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<full-backup-content>',
+    ...BACKUP_DOMAINS.map(domain => '    <exclude domain="' + domain + '" path="." />'),
+    '</full-backup-content>',
+    ''
+  ].join('\\n');
+
+  const extractionRules = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<data-extraction-rules>',
+    '    <cloud-backup>',
+    ...BACKUP_DOMAINS.map(domain => '        <exclude domain="' + domain + '" path="." />'),
+    '    </cloud-backup>',
+    '    <device-transfer>',
+    ...BACKUP_DOMAINS.map(domain => '        <exclude domain="' + domain + '" path="." />'),
+    '    </device-transfer>',
+    '</data-extraction-rules>',
+    ''
+  ].join('\\n');
+
+  fs.writeFileSync(path.join(xmlDir, 'backup_rules.xml'), legacyRules, 'utf8');
+  fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), extractionRules, 'utf8');
+}
+`;
+
 function main() {
   if (!fs.existsSync(path.join(projectRoot, 'android', 'app', 'src', 'main'))) {
     throw new Error('Android platform is missing. Run npx cap add android first.');
@@ -29,6 +87,9 @@ function main() {
   const appMain = path.join(projectRoot, 'android', 'app', 'src', 'main');
   const manifestPath = path.join(appMain, 'AndroidManifest.xml');
   let manifest = fs.readFileSync(manifestPath, 'utf8');
+  manifest = setAndroidApplicationAttribute(manifest, 'allowBackup', 'false');
+  manifest = setAndroidApplicationAttribute(manifest, 'fullBackupContent', '@xml/backup_rules');
+  manifest = setAndroidApplicationAttribute(manifest, 'dataExtractionRules', '@xml/data_extraction_rules');
   // ML Kit barcode scanning needs camera permission and the optional bundled
   // Google Play Services scanner model declaration on Android.
   for (const permission of [
@@ -79,6 +140,7 @@ function main() {
   const xmlDir = path.join(appMain, 'res', 'xml');
   const filePathsPath = path.join(xmlDir, 'file_paths.xml');
   fs.mkdirSync(xmlDir, { recursive: true });
+  createBackupRules(xmlDir);
   let filePaths = fs.existsSync(filePathsPath)
     ? fs.readFileSync(filePathsPath, 'utf8')
     : '<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\n</paths>\n';
