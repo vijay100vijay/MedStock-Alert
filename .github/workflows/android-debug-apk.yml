@@ -79,7 +79,7 @@ jobs:
         run: npm run preflight
 
       - name: Syntax-check regression tests
-        run: node --check scripts/app-regression-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js && node --check scripts/issues-5-6-8-regression-tests.js && node --check scripts/signin-regression-tests.js && node --check scripts/staff-access-regression-tests.js
+        run: node --check scripts/app-regression-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js && node --check scripts/issues-5-6-8-regression-tests.js && node --check scripts/signin-regression-tests.js && node --check scripts/staff-access-regression-tests.js && node --check scripts/issues-19-38-regression-tests.js && node --check scripts/add-android-resources.js
 
       - name: Run medicine expiry and data-safety regression tests
         run: npm run test:logic
