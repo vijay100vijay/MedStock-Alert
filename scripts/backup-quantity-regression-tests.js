@@ -30,6 +30,7 @@ function makeContext(){
   const context={
     state:JSON.parse(JSON.stringify(initialState)),
     cloudApplying:false,
+    KEY:'medstock-inventory-v3',
     defaultState:()=>({settings:{orgName:'My Organisation',userName:'Administrator',lowStockDefault:10},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[]}),
     isReusableEquipmentCategory:()=>false,
     isQuantityOnlyHealthcareSupplyCategory:()=>false,
