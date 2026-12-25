@@ -383,9 +383,10 @@ async function test200BatchNotificationCoverage() {
 async function testBackupAndOperationalGuards() {
   const saneSource=extractFunction("function isSaneInventoryDate(expiry,mfg='')","\n  const money=");
   const sane=new Function('todayISO',saneSource+'; return isSaneInventoryDate;')(()=>indiaTodayISO());
-  const validatorSource=extractFunction("function validateBackupPayload(root){","\n  function restoreBackup(e)");
+  const quantitySource=extractFunction("function validateStoredQuantities(data,source='Backup'){","\n  function validateBackupPayload(root){");
+  const validatorSource=quantitySource+'\\n'+extractFunction("function validateBackupPayload(root){","\\n  function restoreBackup(e)");
   const validate=new Function('isSaneInventoryDate','isReusableEquipmentCategory','isQuantityOnlyHealthcareSupplyCategory',validatorSource+'; return validateBackupPayload;')(sane,category=>['medical equipment','medical instrument'].includes(String(category||'').trim().toLowerCase()),category=>String(category||'').trim().toLowerCase()==='non-expiring healthcare supplies');
-  const good={products:[{id:'p1',name:'Paracetamol'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:''}]};
+  const good={products:[{id:'p1',name:'Paracetamol'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:'',openingQty:0,currentQty:0}]};
   assert.equal(validate(good).batches.length,1);
   const equipmentBackup={products:[{id:'eq1',name:'Digital BP monitor',category:'Medical equipment'}],batches:[{id:'eq-b1',productId:'eq1',batchNumber:'BP-SN-001',serialNumber:'BP-SN-001',expiryDate:'',mfgDate:'',currentQty:1,openingQty:1,warrantyExpiry:'2028-12-31',calibrationDue:'2027-02-01',maintenanceDue:'2027-03-01'}]};
   assert.equal(validate(equipmentBackup).batches[0].serialNumber,'BP-SN-001','Backups must restore non-expiring serialised equipment and its care dates.');
