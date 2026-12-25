@@ -29,16 +29,18 @@ function daysBetween(from,to) {
   return Math.round((to.getTime()-from.getTime())/86400000);
 }
 const dayLabel=n=>Math.abs(Number(n))+' '+(Math.abs(Number(n))===1?'day':'days');
+const quantityCore=extractFunction('const MAX_BATCH_QUANTITY=1000000;','\n  function movement');
+const roundQuantity=new Function(quantityCore+';return roundQuantity;')();
 
 async function testSeedGuardAndLoad() {
   const seedSource=extractFunction("function seed(){","\n  function deleteSampleData");
   const makeSeed=(state)=>{
     let id=0,saves=0;const messages=[];
-    const run=new Function('state','iso','addMonths','dateObj','todayISO','uid','REMINDER_DEFAULTS','save','render','toast',
+    const run=new Function('state','iso','addMonths','dateObj','todayISO','uid','REMINDER_DEFAULTS','roundQuantity','save','render','toast',
       seedSource+'; return seed;')(
       state,iso,(date,months)=>new Date(date.getFullYear(),date.getMonth()+months,date.getDate()),
       dateObj,indiaTodayISO,()=> 'demo-'+(++id),
-      {'1d':true,'7d':true,'30d':true,'45d':true,'90d':true},
+      {'1d':true,'7d':true,'30d':true,'45d':true,'90d':true},roundQuantity,
       ()=>{saves++;return true},()=>{},message=>messages.push(message)
     );
     return {run,messages,get saves(){return saves}};
