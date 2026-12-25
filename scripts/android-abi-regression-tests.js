@@ -14,8 +14,8 @@ const fixture = `android {
 }`;
 const result = configureAndroidAbis(fixture);
 const types = result.slice(result.indexOf('buildTypes'));
-assert.match(types, /release\\s*\\{[\\s\\S]*?abiFilters 'armeabi-v7a', 'arm64-v8a'/);
-const debugMatch = types.match(/debug\\s*\\{([\\s\\S]*?)\\n\\s*\\}/);
+assert.match(types, /release\s*\{[\s\S]*?abiFilters 'armeabi-v7a', 'arm64-v8a'/);
+const debugMatch = types.match(/debug\s*\{([\s\S]*?)\n\s*\}/);
 assert.ok(debugMatch, 'Debug build type must remain present');
 assert.doesNotMatch(debugMatch[1], /abiFilters/);
 assert.match(result, /applicationIdSuffix ".debug"/);
