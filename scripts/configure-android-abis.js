@@ -20,14 +20,14 @@ function configureAndroidAbis(source) {
   let block = source.slice(buildTypes.open + 1, buildTypes.close);
   const release = findBlock(block, 'release');
   let releaseBody = block.slice(release.open + 1, release.close);
-  const releaseNdk = /ndk\\s*\\{[^}]*\\}/s;
+  const releaseNdk = /ndk\s*\{[^}]*\}/s;
   const armFilter = "ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }";
   if (releaseNdk.test(releaseBody)) releaseBody = releaseBody.replace(releaseNdk, armFilter);
-  else releaseBody += '\\n            ' + armFilter + '\\n        ';
+  else releaseBody += '\n            ' + armFilter + '\n        ';
   block = block.slice(0, release.open + 1) + releaseBody + block.slice(release.close);
   const debug = findBlock(block, 'debug');
   let debugBody = block.slice(debug.open + 1, debug.close);
-  debugBody = debugBody.replace(/ndk\\s*\\{[^}]*abiFilters[^}]*\\}/gs, '');
+  debugBody = debugBody.replace(/ndk\s*\{[^}]*abiFilters[^}]*\}/gs, '');
   block = block.slice(0, debug.open + 1) + debugBody + block.slice(debug.close);
   const result = source.slice(0, buildTypes.open + 1) + block + source.slice(buildTypes.close);
   const configured = findBlock(result.slice(findBlock(result, 'buildTypes').open + 1, findBlock(result, 'buildTypes').close), 'release');
@@ -37,7 +37,7 @@ function configureAndroidAbis(source) {
   const finalDebug = findBlock(finalBlock, 'debug');
   const releaseText = finalBlock.slice(finalRelease.open + 1, finalRelease.close);
   const debugText = finalBlock.slice(finalDebug.open + 1, finalDebug.close);
-  if (!/abiFilters\\s+['"]armeabi-v7a['"]\\s*,\\s*['"]arm64-v8a['"]/.test(releaseText)) throw new Error('Release must include only armeabi-v7a and arm64-v8a.');
+  if (!/abiFilters\s+['"]armeabi-v7a['"]\s*,\s*['"]arm64-v8a['"]/.test(releaseText)) throw new Error('Release must include only armeabi-v7a and arm64-v8a.');
   if (/abiFilters/.test(debugText)) throw new Error('Debug must not restrict ABIs; emulator support must remain enabled.');
   return result;
 }
