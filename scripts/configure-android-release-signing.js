@@ -140,6 +140,8 @@ const buildTypes = findBlock(gradle, /\bbuildTypes\s*\{/, android.open + 1, andr
 if (!buildTypes) throw new Error('Could not find the generated buildTypes block.');
 const releaseBlock = findBlock(gradle, /\brelease\s*\{/, buildTypes.open + 1, buildTypes.close);
 if (!releaseBlock) throw new Error('Could not find the generated release build type.');
+const releaseCloseLineStart = gradle.lastIndexOf('\n', releaseBlock.close) + 1;
+const releaseCloseIndent = (gradle.slice(releaseCloseLineStart, releaseBlock.close).match(/^\s*/) || [''])[0];
 let releaseBody = gradle.slice(releaseBlock.open + 1, releaseBlock.close);
 releaseBody = releaseBody
   .replace(/^\s*signingConfig\s+[^\r\n]*;?\s*$/gm, '')
@@ -151,7 +153,7 @@ releaseBody += [
   '            debuggable false',
   ''
 ].join('\n');
-gradle = gradle.slice(0, releaseBlock.open + 1) + releaseBody + gradle.slice(releaseBlock.close);
+gradle = gradle.slice(0, releaseBlock.open + 1) + releaseBody + releaseCloseIndent + gradle.slice(releaseBlock.close);
 
 // Re-parse and fail closed if either release setting is not exactly present.
 android = findBlock(gradle, /\bandroid\s*\{/);
