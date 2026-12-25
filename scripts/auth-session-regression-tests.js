@@ -216,6 +216,68 @@ process.stdout.write('PASS Google/email fallback, TOTP MFA, first-run 9-digit PI
 }
 testEmailSignupSigninWithFakeDeviceApproval().catch(error=>{console.error(error);process.exitCode=1});
 
+async function testPersistentPinUnlockAfterReload(){
+ const readSource=extractFunction("function readAppLockConfig(){","\\n  function bytesToBase64(");
+ const bytesSource=extractFunction("function bytesToBase64(bytes){","\\n  async function deriveAppPinHash(");
+ const deriveSource=extractFunction("async function deriveAppPinHash(pin,saltText,iterations=180000){","\\n  async function verifyAppPin(");
+ const verifySource=extractFunction("async function verifyAppPin(pin){","\\n  function lockApplication(");
+ const lockSource=extractFunction("function lockApplication(focus=true){","\\n  async function unlockApp(");
+ const unlockSource=extractFunction("async function unlockApp(e){","\\n  async function saveAppLock(");
+ const storeSource=extractFunction("async function storeAppPin(pin){","\\n  async function submitFirstAppPin(");
+ const crypto=require('node:crypto').webcrypto,values=new Map();
+ const localStorage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
+ const input={value:'123456789',select(){}},message={textContent:''},overlay={classList:{add(){overlay.visible=true},remove(){overlay.visible=false}}};
+ const els={'#appUnlockPin':input,'#appLockMessage':message,'#appLockOverlay':overlay};
+ const factory=new Function('crypto','window','TextEncoder','btoa','atob','localStorage','
+
+testRealAuthenticatorSubmission().catch(error=>{console.error(error);process.exitCode=1});
+
+process.stdout.write('PASS Google/email fallback, TOTP MFA, first-run 9-digit PIN, returning-device unlock, RLS enforcement and single-active-session regression checks.\\n');
+,'FormData','getSupabaseClient','closeModal','updateAuthButtons','toast','handleCloudAuthChange',source+';return submitGoogleMfa;')(
+  s=>s==='#googleMfaStatus'?status:null,FD,async()=>client,()=>modalClosed++,()=>{},()=>{},async()=>{approved=true}
+ );
+ async function submit(code){
+  const form={dataset:{factorId:'factor-1',mode:'challenge'},fields:{code},querySelector:()=>button};
+  await run({preventDefault(){},target:form});
+ }
+ const before=challengeCalls;
+ for(const code of ['12345','1234567','abcdef','']){status.textContent='';await submit(code);assert.equal(status.textContent,'Enter the six-digit code shown in your authenticator app.')}
+ assert.equal(challengeCalls,before,'Malformed codes must not reach the server.');
+ await submit('111111');assert.equal(status.textContent,'Invalid authenticator code');assert.equal(approved,false);
+ aal='aal2';await submit('654321');assert.equal(verifyCalls.at(-1).code,'654321');assert.equal(approved,true);assert.equal(modalClosed,1);
+ assert.ok(html.includes("if(a==='mfa-retry')retryGoogleMfa()")&&html.includes("if(a==='mfa-signout')signOutFromGoogleMfa()"));
+ process.stdout.write('PASS C/D: actual submitGoogleMfa() from index.html rejects malformed and wrong codes, and accepts valid six-digit fake-server code.\\n');
+}
+async function testBrowserLabelRegexes(){
+ const source=extractFunction("function medstockDeviceLabel(){","\\n  function accountRequiresGoogleMfa(");
+ const slash=String.fromCharCode(92);
+ for(const name of ['Edg','Chrome','Firefox','Safari'])assert.ok(source.includes('/'+name+slash+'/i'),'Broken browser detector: '+name);
+ const fn=new Function('navigator',source+';return medstockDeviceLabel;');
+ for(const item of [['Edg/125','Edge'],['Chrome/125','Chrome'],['Firefox/125','Firefox'],['Safari/605','Safari']]){
+  assert.ok(fn({userAgent:item[0]})().endsWith(item[1]),'Browser label failed: '+item[1]);
+ }
+ process.stdout.write('PASS browser label regexes: Edge, Chrome, Firefox and Safari.\\n');
+}
+testBrowserLabelRegexes();
+testRealAuthenticatorSubmission().catch(error=>{console.error(error);process.exitCode=1});
+
+process.stdout.write('PASS Google/email fallback, TOTP MFA, first-run 9-digit PIN, returning-device unlock, RLS enforcement and single-active-session regression checks.\\n');
+,'toast','showNotificationOnboarding','console','setTimeout','addStockModal','setScannedBarcode',
+  "const APP_LOCK_STORAGE_KEY='medstock-alert-device-lock-v1';let appLockConfig=null,appLockLocked=false,appLockNeedsReauth=false,appLockFailures=0,appLockBlockedUntil=0,legacyPinVerifiedThisLaunch=false,authSession=null,deviceApprovalStatus='unknown',pendingRestoredBarcode='',page='dashboard';"+
+  readSource+"\n"+bytesSource+"\n"+deriveSource+"\n"+verifySource+"\n"+storeSource+"\n"+lockSource+"\n"+unlockSource+
+  ";return {storeAppPin,readAppLockConfig,lockApplication,unlockApp,state:()=>({appLockConfig,appLockLocked,appLockNeedsReauth}),setConfig:v=>appLockConfig=v};"
+ )(crypto,{crypto},TextEncoder,btoa,atob,localStorage,s=>els[s]||null,()=>{},async()=>{},console,()=>0,()=>{},()=>{});
+ await factory.storeAppPin('123456789');
+ const persisted=JSON.parse(localStorage.getItem('medstock-alert-device-lock-v1'));
+ assert.equal(persisted.length,9);assert.ok(persisted.hash&&persisted.salt&&!String(localStorage.getItem('medstock-alert-device-lock-v1')).includes('123456789'));
+ factory.setConfig(factory.readAppLockConfig());factory.lockApplication();assert.equal(overlay.visible,true);
+ input.value='123456789';await factory.unlockApp({preventDefault(){}});
+ assert.equal(factory.state().appLockLocked,false);assert.equal(overlay.visible,false);
+ process.stdout.write('PASS F: actual PBKDF2 PIN storage, reload from localStorage, lock and unlock using the saved nine-digit PIN.\\n');
+}
+testPersistentPinUnlockAfterReload().catch(error=>{console.error(error);process.exitCode=1});
+
+
 testRealAuthenticatorSubmission().catch(error=>{console.error(error);process.exitCode=1});
 
 process.stdout.write('PASS Google/email fallback, TOTP MFA, first-run 9-digit PIN, returning-device unlock, RLS enforcement and single-active-session regression checks.\\n');
