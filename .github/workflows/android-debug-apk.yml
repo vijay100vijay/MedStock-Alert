@@ -82,10 +82,13 @@ jobs:
         run: npm run preflight
 
       - name: Syntax-check regression tests
-        run: node --check scripts/app-regression-tests.js && node --check scripts/issue-21-responsive-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js
+        run: node --check scripts/app-regression-tests.js && node --check scripts/issue-21-responsive-tests.js && node --check scripts/issue-37-font-size-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js
 
       - name: Test mobile header at 320px and 360px
         run: node scripts/issue-21-responsive-tests.js
+
+      - name: Test app font-size scaling and text clipping
+        run: node scripts/issue-37-font-size-tests.js
 
       - name: Run medicine expiry and data-safety regression tests
         run: npm run test:logic
