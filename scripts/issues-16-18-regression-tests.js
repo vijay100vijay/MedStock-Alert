@@ -396,15 +396,17 @@ function testQuantityRoundingEveryPath(){
     quantityCore+movementSource+';return movement;')(
       ()=>30,m=>messages.push(m),state,()=> 'movement-'+state.movements.length,()=> 'Test',null,()=>true
     );
-  const batch={id:'liquid-batch',productId:'p1',batchNumber:'L-1',currentQty:1,unit:'mL',expiryDate:'2027-12-31'};
-  assert.equal(move(batch,'dispatched',0.1,'test'),true);
-  assert.equal(move(batch,'dispatched',0.1,'test'),true);
-  assert.equal(move(batch,'dispatched',0.1,'test'),true);
-  assert.equal(batch.currentQty,0.7,'1 minus 0.1 three times must equal exactly 0.7.');
-  assert.equal(move(batch,'returned',0.3,'return'),true);
-  assert.equal(batch.currentQty,1,'Returning 0.3 must bring the total to exactly 1.');
-  assert.equal(move(batch,'dispatched',1.001,'over-dispatch'),false,'Rounding must never allow negative stock.');
-  assert.equal(batch.currentQty,1);
+  const batch={id:'whole-unit-batch',productId:'p1',batchNumber:'L-1',currentQty:10,unit:'mL',expiryDate:'2027-12-31'};
+  assert.equal(move(batch,'dispatched',1,'test'),true);
+  assert.equal(move(batch,'dispatched',1,'test'),true);
+  assert.equal(move(batch,'dispatched',1,'test'),true);
+  assert.equal(batch.currentQty,7,'Whole-number stock deductions must preserve exact balances.');
+  assert.equal(move(batch,'returned',3,'return'),true);
+  assert.equal(batch.currentQty,10,'Returning the outstanding dispatched whole quantity restores the balance.');
+  assert.equal(move(batch,'returned',1,'excess-return'),false,'Returns beyond dispatched quantity are blocked.');
+  assert.equal(move(batch,'dispatched',11,'over-dispatch'),false,'An over-dispatch must never create negative stock.');
+  assert.equal(batch.currentQty,10,'Blocked movements must not mutate the stock balance.');
+  assert.equal(move(batch,'dispatched',0.5,'fractional'),false,'Stock actions reject decimal quantities for every unit.');
 
   const sumSource=extract('function qtySum(batches){','const REMINDER_DEFAULTS');
   const qtySum=new Function('roundQuantity',sumSource+';return qtySum;')(round);
