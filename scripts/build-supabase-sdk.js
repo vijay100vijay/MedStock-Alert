@@ -5,9 +5,18 @@ const path = require('node:path');
 const { build } = require('esbuild');
 
 const root = path.resolve(__dirname, '..');
-const packageJson = require('@supabase/supabase-js/package.json');
 const expectedVersion = '2.121.0';
-if (packageJson.version !== expectedVersion) {
+let packageDirectory = path.dirname(require.resolve('@supabase/supabase-js'));
+let packageJson;
+while (packageDirectory !== path.dirname(packageDirectory)) {
+  const candidate = path.join(packageDirectory, 'package.json');
+  if (fs.existsSync(candidate)) {
+    const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+    if (parsed.name === '@supabase/supabase-js') { packageJson = parsed; break; }
+  }
+  packageDirectory = path.dirname(packageDirectory);
+}
+if (!packageJson || packageJson.version !== expectedVersion) {
   throw new Error('Expected @supabase/supabase-js ' + expectedVersion + ', found ' + packageJson.version + '.');
 }
 
