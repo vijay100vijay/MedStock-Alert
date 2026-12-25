@@ -835,7 +835,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(topbar&&!/data-action="(?:watch-tour-video|start-quick-tour|open-notifications)"/.test(topbar),'Secondary topbar controls must not compete with the app title on narrow phones.');
   for(const action of ['watch-tour-video','start-quick-tour','open-notifications'])assert.ok(sidebar.includes('data-action="'+action+'"'),'The '+action+' shortcut must remain available inside the navigation drawer.');
   assert.ok(html.includes('aria-label="Sign in with Google"')&&html.includes('class="auth-label-full">Continue with Google</span><span class="auth-label-mobile">Sign in</span>'),'Sign-in must remain accessible with a compact mobile label.');
-  assert.ok(html.includes('.top-right{flex:0 0 auto;width:auto;min-width:0;gap:4px;flex-wrap:nowrap}')&&html.includes('#authSignInBtn{padding:7px 9px;font-size:10px;white-space:nowrap;flex:none}'),'The narrow-screen header actions must not squeeze the brand title.');
+  assert.ok(html.includes('.top-right{flex:0 0 auto;width:auto;min-width:0;gap:4px;flex-wrap:nowrap}')&&html.includes('#authSignInBtn{padding:7px 9px;font-size:calc(10px * var(--app-font-scale,1));white-space:nowrap;flex:none}'),'The narrow-screen header actions must not squeeze the brand title.');
 
 
   assert.ok(html.includes('.alert-row{display:flex'));
