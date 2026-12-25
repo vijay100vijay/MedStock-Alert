@@ -37,7 +37,7 @@ async function testSeedGuardAndLoad() {
   const makeSeed=(state)=>{
     let id=0,saves=0;const messages=[];
     const run=new Function('state','iso','addMonths','dateObj','todayISO','uid','REMINDER_DEFAULTS','roundQuantity','save','render','toast',
-      seedSource+'; return seed;')(
+      "const reminderSettingsDefaults=()=>({...REMINDER_DEFAULTS});"+seedSource+'; return seed;')(
       state,iso,(date,months)=>new Date(date.getFullYear(),date.getMonth()+months,date.getDate()),
       dateObj,indiaTodayISO,()=> 'demo-'+(++id),
       {'1d':true,'7d':true,'30d':true,'45d':true,'90d':true},roundQuantity,
