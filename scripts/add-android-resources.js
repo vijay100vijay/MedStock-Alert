@@ -74,6 +74,19 @@ function main() {
     fs.writeFileSync(manifestPath, manifest, 'utf8');
   }
 
+  const applicationMatch = manifest.match(/<application\\b[^>]*>/);
+  if (!applicationMatch) throw new Error('Could not find Android application element for backup policy.');
+  let applicationTag = applicationMatch[0];
+  const setApplicationAttribute = (name, value) => {
+    const pattern = new RegExp('\\\\bandroid:' + name + '=\"[^\"]*\"');
+    if (pattern.test(applicationTag)) applicationTag = applicationTag.replace(pattern, 'android:' + name + '=\"' + value + '\"');
+    else applicationTag = applicationTag.replace('<application', '<application android:' + name + '=\"' + value + '\"');
+  };
+  setApplicationAttribute('allowBackup', 'false');
+  setApplicationAttribute('fullBackupContent', '@xml/medstock_backup_rules');
+  setApplicationAttribute('dataExtractionRules', '@xml/medstock_data_extraction_rules');
+  manifest = manifest.replace(applicationMatch[0], applicationTag);
+
   fs.writeFileSync(manifestPath, manifest, 'utf8');
 
   const xmlDir = path.join(appMain, 'res', 'xml');
@@ -88,7 +101,40 @@ function main() {
   }
   fs.writeFileSync(filePathsPath, filePaths, 'utf8');
 
+  const backupRulesPath = path.join(xmlDir, 'medstock_backup_rules.xml');
+  const backupRules = `<?xml version=\"1.0\" encoding=\"utf-8\"?>
+<full-backup-content>
+    <exclude domain=\"root\" path=\".\" />
+    <exclude domain=\"file\" path=\".\" />
+    <exclude domain=\"database\" path=\".\" />
+    <exclude domain=\"sharedpref\" path=\".\" />
+    <exclude domain=\"external\" path=\".\" />
+</full-backup-content>
+`;
+  fs.writeFileSync(backupRulesPath, backupRules, 'utf8');
+  const dataExtractionRulesPath = path.join(xmlDir, 'medstock_data_extraction_rules.xml');
+  const dataExtractionRules = `<?xml version=\"1.0\" encoding=\"utf-8\"?>
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities=\"true\">
+        <exclude domain=\"root\" path=\".\" />
+        <exclude domain=\"file\" path=\".\" />
+        <exclude domain=\"database\" path=\".\" />
+        <exclude domain=\"sharedpref\" path=\".\" />
+        <exclude domain=\"external\" path=\".\" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain=\"root\" path=\".\" />
+        <exclude domain=\"file\" path=\".\" />
+        <exclude domain=\"database\" path=\".\" />
+        <exclude domain=\"sharedpref\" path=\".\" />
+        <exclude domain=\"external\" path=\".\" />
+    </device-transfer>
+</data-extraction-rules>
+`;
+  fs.writeFileSync(dataExtractionRulesPath, dataExtractionRules, 'utf8');
+
   const valuesDir = path.join(appMain, 'res', 'values');
+  
   const stringsPath = path.join(valuesDir, 'strings.xml');
   fs.mkdirSync(valuesDir, { recursive: true });
   let strings = fs.existsSync(stringsPath) ? fs.readFileSync(stringsPath, 'utf8') : '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n';
