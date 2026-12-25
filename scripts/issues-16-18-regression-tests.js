@@ -192,7 +192,7 @@ async function exportSamples(state){
   await exportCSV();
   const excelSource=extract('async function exportLiveStockExcel(){','function parseCsvRows');
   const exportExcel=new Function('state','productOf','reminderSettingsFor','todayISO','download','toast','window','XLSX','canExportLiveStock',
-    excelSource+';return exportLiveStockExcel;')(state,productOf,reminderSettingsFor,todayISO,download,()=>{},{XLSX},XLSX,()=>true);
+    "const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+excelSource+';return exportLiveStockExcel;')(state,productOf,reminderSettingsFor,todayISO,download,()=>{},{XLSX},XLSX,()=>true);
   await exportExcel();
   const csv=downloads.find(item=>item.name.endsWith('.csv')),xlsx=downloads.find(item=>item.name.endsWith('.xlsx'));
   assert.ok(csv&&xlsx,'CSV and XLSX exports must both be created.');
