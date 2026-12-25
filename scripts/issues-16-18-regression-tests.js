@@ -113,9 +113,9 @@ function testBackupRestoreUnlocksRecovery(){
     "restoreBackup({target:{files:[{size:backupText.length,name:'backup.json'}],value:'selected'}});",
     "return {state,dataRecoveryRequired,recoveryWriteAllowed,saved,closed,rendered,authStarted,notices,stored:store.get(KEY)};"
   ].join('\n');
-  const run=new Function('backupText','defaultState','validateBackupPayload',body);
+  const run=new Function('backupText','defaultState','validateBackupPayload','daysBetween','dateObj','todayISO',body);
   const valid=JSON.stringify({data:{products:[{id:'rescue1',name:'Recovered medicine'}],batches:[],movements:[],discarded:[],alerts:[],equipment:[],settings:{}}});
-  const result=run(valid,defaultState,validator);
+  const result=run(valid,defaultState,validator,daysBetween,dateObj,todayISO);
   assert.equal(result.saved,true,'Validated restore must be allowed to save during recovery.');
   assert.equal(result.dataRecoveryRequired,false);
   assert.equal(result.recoveryWriteAllowed,false);
@@ -136,18 +136,18 @@ function testBackupRestoreUnlocksRecovery(){
   ];
   for(const [label,mutate] of negativeCases){
     const bad=makeStockBackup();mutate(bad);
-    const rejected=run(JSON.stringify(bad),defaultState,validator);
+    const rejected=run(JSON.stringify(bad),defaultState,validator,daysBetween,dateObj,todayISO);
     assert.equal(rejected.saved,false,label+' must be rejected before saving');
     assert.equal(rejected.stored,'DAMAGED ORIGINAL',label+' must not replace saved data');
     assert.equal(rejected.state.products.length,0,label+' must not mutate the live state');
     assert.ok(rejected.notices.some(x=>x.includes('Backup rejected for safety')),label+' must show a rejection notice');
   }
-  const validStock=run(JSON.stringify(makeStockBackup()),defaultState,validator);
+  const validStock=run(JSON.stringify(makeStockBackup()),defaultState,validator,daysBetween,dateObj,todayISO);
   assert.equal(validStock.saved,true,'A valid backup with stock and history must still restore');
   assert.equal(validStock.state.batches[0].currentQty,5);
   assert.equal(validStock.state.movements[0].quantity,5);
   assert.equal(validStock.state.discarded[0].quantity,1);
-  const invalid=run('{"broken":',defaultState,validator);
+  const invalid=run('{"broken":',defaultState,validator,daysBetween,dateObj,todayISO);
   assert.equal(invalid.dataRecoveryRequired,true,'Invalid restore must leave recovery mode active.');
   assert.equal(invalid.saved,false,'Invalid restore must not save.');
   assert.equal(invalid.stored,'DAMAGED ORIGINAL','Invalid restore must leave the saved damaged data unchanged.');
