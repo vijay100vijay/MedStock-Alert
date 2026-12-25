@@ -875,7 +875,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }catch(error){recoveryWriteAllowed=false;console.error('Backup rejected:',error);toast('Backup rejected for safety: '+(error.message||'invalid file'))}
     finally{e.target.value=''}
     };reader.readAsText(file);
-  }function csvCell(v){let value=String(v??'');if(typeof v==='string'&&/^[\\s]*[=+@-]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"'}
+  }function csvCell(v){let value=String(v??'');if(typeof v==='string'&&/^[\s]*[=+@-]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"'}
   function canExportLiveStock(){if(!authSession?.user){toast('Sign in before exporting live stock.');return false}if(!state.batches.length){toast('No records to export.');return false}return true}
   async function exportLiveStockCSV(){if(!canExportLiveStock())return;return exportCSV()}
   async function exportCSV(){
