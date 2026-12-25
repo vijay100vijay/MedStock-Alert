@@ -31,15 +31,16 @@ function testImportRestore(){
  assert.ok(html.includes("'Custom Reminder Days'"));assert.ok(html.includes("parseCustomReminderDays(batch.customReminderDays??'')"));
 }
 function testEquipment(){
- const source=extract('function submitEquipment(e){','\n  function equipmentPage(){');
+ const dateHelper=extract('function isValidEquipmentCareDate(value){','\n  function submitEquipment(e){');const source=dateHelper+'\n'+extract('function submitEquipment(e){','\n  function equipmentPage(){');
  class FD{constructor(e){this.v=e.fields}get(k){return this.v[k]??''}}
- let stored='',saves=0;const state={equipment:[{id:'old',name:'Old meter'}],products:[{id:'p',name:'Medicine'}],batches:[{id:'b',productId:'p',currentQty:3}],movements:[{id:'m',quantity:3}]};
+ let stored='',saves=0,uid=0;const state={equipment:[{id:'old',name:'Old meter'}],products:[{id:'p',name:'Medicine'}],batches:[{id:'b',productId:'p',currentQty:3}],movements:[{id:'m',quantity:3}]};
  const before={products:JSON.stringify(state.products),batches:JSON.stringify(state.batches),movements:JSON.stringify(state.movements)};
- const submit=new Function('FormData','state','toast','uid','save','closeModal','render','authSession','isGoogleAuthSession','cloudOrgId','cloudOrgRole',source+';return submitEquipment;')(FD,state,()=>{},()=> 'eq2',()=>{saves++;stored=JSON.stringify(state);return true},()=>{},()=>{}, {user:{id:'u'}},()=>true,'org','owner');
+ const submit=new Function('FormData','state','toast','uid','save','closeModal','render','authSession','isGoogleAuthSession','cloudOrgId','cloudOrgRole',source+';return submitEquipment;')(FD,state,()=>{},()=>'eq'+(++uid),()=>{saves++;stored=JSON.stringify(state);return true},()=>{},()=>{}, {user:{id:'u'}},()=>true,'org','owner');
  submit({preventDefault(){},target:{fields:{name:'Digital balance',serialNumber:'SN-20',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04'},querySelector(){return {focus(){}}}}});
  assert.equal(saves,1);assert.equal(state.equipment.length,2);assert.deepEqual([state.equipment[1].name,state.equipment[1].serialNumber,state.equipment[1].warrantyExpiry,state.equipment[1].calibrationDue,state.equipment[1].maintenanceDue],['Digital balance','SN-20','2027-01-02','2027-02-03','2027-03-04']);
+ submit({preventDefault(){},target:{fields:{name:'Microscope'},querySelector(){return {focus(){}}}}});assert.equal(state.equipment.length,3);assert.deepEqual([state.equipment[2].serialNumber,state.equipment[2].warrantyExpiry,state.equipment[2].calibrationDue,state.equipment[2].maintenanceDue],['','','','']);assert.equal(saves,2);
  assert.equal(JSON.stringify(state.products),before.products);assert.equal(JSON.stringify(state.batches),before.batches);assert.equal(JSON.stringify(state.movements),before.movements);
- const loaded=new Function('localStorage','KEY','defaultState',extract('function load(){','\n  function save()')+';return load;')({getItem:k=>k==='medstock-alert-v1'?stored:null},'medstock-alert-v1',()=>({equipment:[],products:[],batches:[],movements:[],settings:{}}));assert.equal(loaded.equipment.length,2);
+ const loaded=new Function('localStorage','KEY','defaultState',extract('function load(){','\n  function save()')+';return load;')({getItem:k=>k==='medstock-alert-v1'?stored:null},'medstock-alert-v1',()=>({equipment:[],products:[],batches:[],movements:[],settings:{}}));assert.equal(loaded.equipment.length,3);
  const page=extract('function equipmentPage(){','\n  function unitBreakdown');assert.ok(page.includes('data-action="add-equipment"'));assert.ok(page.includes('dateText(item.warrantyExpiry)')&&page.includes('dateText(item.calibrationDue)')&&page.includes('dateText(item.maintenanceDue)'));assert.ok(page.includes('legacyBatches'));
  assert.ok(html.includes("equipment:Array.isArray(data.equipment)?data.equipment:[]"));assert.ok(html.includes("add('Equipment Care',state.equipment)"));assert.ok(html.includes("const equipmentRows=rows('Equipment Care')"));
 }
