@@ -1,4 +1,5 @@
 name: Validate expired-batch fix and build debug APK
+# Re-run after wiring the expired-import regression harness
 
 on:
   workflow_dispatch:
