@@ -15,11 +15,14 @@ The local server serves the desktop app only. Automated email and WhatsApp provi
 
 ## Android Google OAuth redirect setup
 
-For Android, the app requests the native callback URI `com.medstock.alert://login-callback`. Add that exact URI under **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs** before testing Google sign-in. If it is missing, Supabase can fall back to the project's Site URL (which may be a local development address); the Android app now detects that mismatch and shows the required setup instead of opening a broken localhost page.
+The current Android project uses the native callback URI `com.medstock.alert://login-callback` (matching `capacitor.config.json` appId `com.medstock.alert`). Add that exact URI under **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs** before testing Google sign-in. The APK shown in the December 26 audit requested the older URI `com.medstock.alert.audit://login-callback`; add that legacy URI temporarily only if that older APK still needs to be supported.
+
+The Supabase Auth logs for the audited phone sign-in show a Google login followed by a redirect to `http://localhost:4173/`. This means the requested native callback was not accepted as an allowed redirect and Supabase used its Site URL fallback. The app can verify the callback requested in its authorization URL, but only the Supabase dashboard allow-list controls whether the Auth server accepts it. A matching `redirect_to` in the request is not proof that the server allow-listed it.
+
+For production, the Site URL should be the real hosted HTTPS MedStock site, not `http://localhost:4173`. The native callback still needs its own exact Redirect URLs entry. Do not add the Android custom-scheme URI as Google's provider callback.
 
 In Google Cloud OAuth client settings, keep the authorised redirect URI as the Supabase callback:
 `https://xvsagsfuejuzfkkysdgv.supabase.co/auth/v1/callback`.
-Do not add the Android custom-scheme URI as Google's provider callback; it belongs in Supabase's allowed redirect URL list.
 
 ## Google-only account access
 
