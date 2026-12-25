@@ -13,6 +13,8 @@ function extractFunction(startMarker, endMarker) {
   assert.ok(start >= 0 && end > start, 'Could not find function block: ' + startMarker);
   return html.slice(start, end).trim();
 }
+const quantityValidationSource=extractFunction("const MAX_BATCH_QUANTITY=1000000;","\n  function movement");
+const quantityRules=new Function(quantityValidationSource+'; return {MAX_BATCH_QUANTITY,isValidBatchQuantity,batchQuantityError,quantityPrecisionError};')();
 function indiaTodayISO() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const get = name => parts.find(part => part.type === name).value;
@@ -139,7 +141,7 @@ async function testAddStockGuards() {
   const makeSubmit=(state,toastMessages,saved)=>{
     let counter=0;
     return new Function('FormData','state','excelDate','isSaneInventoryDate','toast','uid','save','closeModal','nav','currentOperator','authSession',
-      source+'; return submitAddStock;')(
+      quantityValidationSource+source+'; return submitAddStock;')(
       FakeFormData,state,(value,role)=>role==='expiry'?'2027-03-31':'',()=>true,
       message=>toastMessages.push(message),()=>('test-'+(++counter)),()=>{saved.count++;return true},()=>{},()=>{},()=> 'Test operator',null
     );
@@ -166,6 +168,49 @@ async function testAddStockGuards() {
   assert.equal(successState.batches[0].expiryDate,'2027-03-31','Month/year expiry must be stored as the last day of that month');
   assert.equal(successState.products[0].barcode,'890456');
   assert.equal(successSaved.count,1);
+
+  const fractionalStrips={settings:{customCategories:[]},products:[],batches:[],movements:[]},fractionalMessages=[],fractionalSaved={count:0};
+  makeSubmit(fractionalStrips,fractionalMessages,fractionalSaved)({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-FS',unit:'strips',quantity:'2.5'},querySelector(){return {focus(){}}}}});
+  assert.equal(fractionalStrips.batches.length,0,'Add-stock must reject 2.5 strips.');
+  assert.ok(fractionalMessages.some(x=>x.includes('whole number')));
+  const wholeStrips={settings:{customCategories:[]},products:[],batches:[],movements:[]};
+  makeSubmit(wholeStrips,[],{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-WS',unit:'strips',quantity:'2'},querySelector(){return {focus(){}}}}});
+  assert.equal(wholeStrips.batches[0].currentQty,2,'Add-stock must accept 2 whole strips.');
+  const fractionalMl={settings:{customCategories:[]},products:[],batches:[],movements:[]};
+  makeSubmit(fractionalMl,[],{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-ML',unit:'mL',quantity:'2.5'},querySelector(){return {focus(){}}}}});
+  assert.equal(fractionalMl.batches[0].currentQty,2.5,'Add-stock must accept 2.5 mL.');
+  const tooLarge={settings:{customCategories:[]},products:[],batches:[],movements:[]},largeMessages=[];
+  makeSubmit(tooLarge,largeMessages,{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-LARGE',unit:'strips',quantity:'1000001'},querySelector(){return {focus(){}}}}});
+  assert.equal(tooLarge.batches.length,0);
+  assert.ok(largeMessages.some(x=>x.includes('1,000,000')));
+}
+
+
+async function testBatchQuantityRules() {
+  assert.equal(quantityRules.isValidBatchQuantity('2.5','strips',false),false);
+  assert.equal(quantityRules.isValidBatchQuantity('2','strips',false),true);
+  assert.equal(quantityRules.isValidBatchQuantity('2.5','mL',false),true);
+  assert.equal(quantityRules.isValidBatchQuantity('2.1234','mL',false),false);
+  assert.equal(quantityRules.isValidBatchQuantity('1000000','boxes',false),true);
+  assert.equal(quantityRules.isValidBatchQuantity('1000001','boxes',false),false);
+  const source=extractFunction("function movement(batch,type,qty,reason,extra={}){","\n  const nav=");
+  const messages=[],state={movements:[]};
+  const move=new Function('remainingDays','toast','state','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',quantityValidationSource+source+';return movement;')(
+    ()=>30,m=>messages.push(m),state,()=> 'mv',()=> 'Tester',null,()=>true
+  );
+  const full={id:'full',productId:'p1',currentQty:1000000,unit:'strips',expiryDate:'2027-12-31'};
+  assert.equal(move(full,'received',1,'test'),false);
+  assert.equal(full.currentQty,1000000);
+  assert.ok(messages.some(x=>x.includes('1,000,000')));
+  const boundary={id:'boundary',productId:'p1',currentQty:999990,unit:'strips',expiryDate:'2027-12-31'};
+  assert.equal(move(boundary,'returned',10,'test'),true);
+  assert.equal(boundary.currentQty,1000000);
+  const above={id:'above',productId:'p1',currentQty:999990,unit:'strips',expiryDate:'2027-12-31'};
+  assert.equal(move(above,'adjustment-in',11,'test'),false);
+  assert.equal(above.currentQty,999990);
+  const legacy={id:'legacy',productId:'p1',currentQty:1000001,unit:'strips',expiryDate:'2027-12-31'};
+  assert.equal(move(legacy,'adjustment-out',1,'reduce legacy'),true);
+  assert.equal(legacy.currentQty,1000000);
 }
 
 async function testCsvParser() {
@@ -189,7 +234,7 @@ async function testImportRejectsMissingOrInvalidQuantities() {
     const state={settings:{userName:'Tester'},products:[product],batches:[batch],movements:[]},calls={movement:0,saved:0,messages:[]};
     class Reader{readAsText(){this.result=csv;this.onload()}}
     const movement=(target,type,quantity)=>{calls.movement++;target.currentQty+=type==='adjustment-in'?quantity:-quantity;return true};
-    const run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj',importSource+'; return importLiveStock;')(
+    const run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj',quantityValidationSource+importSource+'; return importLiveStock;')(
       Reader,state,false,{XLSX:null},()=>true,parseCsvRows,parseImportNumber,excelDate,()=>true,()=> 'test-id',movement,()=>{calls.saved++;return true},()=>{},message=>calls.messages.push(message),{error(){}},indiaTodayISO,daysBetween,dateObj
     );
     run({target:{files:[{name:'inventory.csv'}],value:''}});return {state,calls};
@@ -201,6 +246,18 @@ async function testImportRejectsMissingOrInvalidQuantities() {
   assert.equal(malformed.state.batches[0].currentQty,10);assert.equal(malformed.calls.movement,0);
   const zero=makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,0');
   assert.equal(zero.state.batches[0].currentQty,0,'Import failed: '+JSON.stringify(zero.calls.messages));assert.equal(zero.calls.movement,1);
+
+  const unitHeader='Product ID,Product Name,Manufacturer,Form / Model,Batch Number,Expiry Date,Current Quantity,Unit\r\n';
+  const countable=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,strips');
+  assert.equal(countable.state.batches[0].currentQty,10,'CSV import must reject fractional strips.');
+  assert.ok(countable.calls.messages.some(x=>x.includes('whole number')));
+  const validMl=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,mL');
+  assert.equal(validMl.state.batches[0].currentQty,2.5,'CSV import must accept 2.5 mL.');
+  const maxOk=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,1000000,strips');
+  assert.equal(maxOk.state.batches[0].currentQty,1000000,'CSV import must accept the exact maximum.');
+  const maxBad=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,1000001,strips');
+  assert.equal(maxBad.state.batches[0].currentQty,10,'CSV import must reject 1,000,001.');
+
 }
 
 
@@ -214,7 +271,7 @@ async function testExpiredDispatchAndBatchArchive() {
     const batch={id:'expired-'+blockedType,productId:'p1',batchNumber:'EXP-LOT',currentQty:10,unit:'strips',expiryDate:'2026-01-01',status:'active'};
     const state={batches:[batch],movements:[],discarded:[]},messages=[],counts={movement:0,saved:0};
     const dispatch=new Function('FormData','state','remainingDays','toast','movement','save','closeModal','render','productOf','confirm','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',
-      dispatchSource+'; return submitStockAction;')(
+      quantityValidationSource+dispatchSource+'; return submitStockAction;')(
         FakeFormData,state,()=>-1,message=>messages.push(message),()=>{counts.movement++},()=>{counts.saved++;return true},
         ()=>{},()=>{},()=>({name:'Paracetamol'}),()=>true,()=> 'new-id',()=> 'Tester',null,isExpiryQuarantineWarehouse
       );
@@ -228,7 +285,7 @@ async function testExpiredDispatchAndBatchArchive() {
   const movementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){", "\n  const nav=");
   const movementState={movements:[]},movementMessages=[];
   const directMovement=new Function('remainingDays','toast','state','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',
-    movementSource+'; return movement;')(
+    quantityValidationSource+movementSource+'; return movement;')(
       ()=>-1,message=>movementMessages.push(message),movementState,()=> 'mv-1',()=> 'tester',null,isExpiryQuarantineWarehouse
     );
   for(const blockedType of ['received','returned','adjustment-in','dispatched','issued']){
@@ -313,9 +370,17 @@ async function testBackupAndOperationalGuards() {
   const saneSource=extractFunction("function isSaneInventoryDate(expiry,mfg='')","\n  const money=");
   const sane=new Function('todayISO',saneSource+'; return isSaneInventoryDate;')(()=>indiaTodayISO());
   const validatorSource=extractFunction("function validateBackupPayload(root){","\n  function restoreBackup(e)");
-  const validate=new Function('isSaneInventoryDate',validatorSource+'; return validateBackupPayload;')(sane);
+  const validate=new Function('isSaneInventoryDate',quantityValidationSource+validatorSource+'; return validateBackupPayload;')(sane);
   const good={products:[{id:'p1',name:'Paracetamol'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:''}]};
   assert.equal(validate(good).batches.length,1);
+
+  const fractionalLiquid={products:[{id:'p1',name:'Fluid'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-ML',expiryDate:'2027-12-31',mfgDate:'',unit:'mL',openingQty:2.5,currentQty:2.5}]};
+  assert.equal(validate(fractionalLiquid).batches[0].currentQty,2.5);
+  const fractionalCount={products:[{id:'p1',name:'Tablet'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-S',expiryDate:'2027-12-31',mfgDate:'',unit:'strips',openingQty:2.5,currentQty:2.5}]};
+  assert.throws(()=>validate(fractionalCount),/whole number/);
+  const oversized={products:[{id:'p1',name:'Tablet'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-L',expiryDate:'2027-12-31',mfgDate:'',unit:'boxes',openingQty:1000001,currentQty:1000001}]};
+  assert.throws(()=>validate(oversized),/1,000,000/);
+
   const unsafeNested=JSON.parse('{"products":[{"id":"p1","name":"Paracetamol","extra":{"__proto__":{"admin":true}}}],"batches":[]}');
   assert.throws(()=>validate(unsafeNested),/Unsafe backup property/);
   assert.throws(()=>validate(JSON.parse('{"products":[],"batches":[],"__proto__":{"admin":true}}')),/Unsupported backup section/);
@@ -340,6 +405,9 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes("if(barcode&&state.products.some(p=>String(p.barcode||'').trim()===barcode&&p.id!==product?.id))"),'Live-stock import must reject duplicate product barcodes.');
   assert.ok(html.includes("form,barcode,createdAt:new Date().toISOString()"),'New stock-imported products must retain their barcode.');
   assert.ok(html.includes('Medicine name, manufacturer, strength / dosage form, batch / lot number and quantity are required.'));
+  assert.ok(html.includes('function importExcel(e)')&&html.includes('isValidBatchQuantity(openingRaw,unit,true)'),'Excel imports must validate unit precision and batch limits.');
+  assert.ok(html.includes('vendor/supabase.js')&&!html.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'),'Supabase must load locally.');
+  assert.ok(html.includes('vendor/xlsx.full.min.js')&&!html.includes('cdn.jsdelivr.net/npm/xlsx@'),'SheetJS must load locally.');
   assert.ok(!html.includes('Expiry date is the only required field'));
   assert.ok(html.includes("directory:fs.Directory.Data")&&html.includes("path:'MedStockExports/'+name"),'Android exports must use persistent app-private storage, not a public or temporary directory.');
   assert.ok(!html.includes('Excel tools are unavailable offline. Saving the inventory as CSV instead.'),'Offline Excel exports must create real XLSX workbooks, not fall back to CSV.');
@@ -486,7 +554,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(html.includes("client.functions.invoke('delete-account'") && html.includes("phrase!=='DELETE ACCOUNT'"),'In-app deletion must call the authenticated server function and require typed confirmation.');
   assert.ok(html.includes('href="./privacy.html"') && html.includes('href="./delete-account.html"'),'In-app settings must link to both privacy and deletion pages.');
   assert.ok(!html.includes('href="./privacy.html" target="_blank"')&&!html.includes('href="./delete-account.html" target="_blank"'),'Internal privacy and deletion pages must open in the app WebView rather than an unsupported blank window.');
-  assert.ok(html.includes('supabase-js@2.121.0')&&!html.includes('supabase-js@2\'')&&!html.includes('supabase-js@2\"'),'The main app must load an exact pinned Supabase SDK version.');
+  assert.ok(html.includes('vendor/supabase.js')&&!html.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'),'The main app uses the locally bundled Supabase SDK.');
   assert.ok(html.includes('async function verifyCloudAccountSession()')&&html.includes('supabaseClient.auth.getUser(authSession.access_token)'),'App startup must verify cloud account status before retaining account-bound offline data.');
   assert.ok(html.includes('if(cloudOrgId||localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)){await clearRevokedCloudCache()}'),'A signed-out or expired session must clear the previous cloud workspace instead of leaving another account’s inventory visible.');
   assert.ok(html.includes('async function clearRevokedCloudCache()')&&html.includes('localStorage.removeItem(KEY)'),'A server-confirmed revoked account must have its local cloud inventory cache removed.');
@@ -507,7 +575,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
     const content=fs.readFileSync(file,'utf8');
     assert.ok(content.includes('DELETE ACCOUNT')&&content.includes("functions.invoke('delete-account'"),'External deletion page must require confirmation and call the deletion service.');
     assert.ok(content.includes('signInWithOAuth')&&content.includes("provider: 'google'"),'External deletion must authenticate the same Google account.');
-    assert.ok(content.includes('supabase-js@2.121.0'),'External deletion must load the same exact pinned Supabase SDK version.');
+    assert.ok(content.includes('./vendor/supabase.js'),'The external deletion page uses the local Supabase SDK.');
   }
   const edge=fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
   assert.ok(edge.includes('admin.auth.getUser(token)')&&edge.includes('admin.auth.admin.deleteUser(user.id)'),'Deletion service must authenticate the bearer token and delete only that user.');
@@ -576,6 +644,7 @@ async function testSettingsAndMobileLayout() {
     ['500-batch Android reminder grouping',testNativeReminderGrouping],
     ['200-batch reminder coverage and Doze delivery',test200BatchNotificationCoverage],
     ['Add-stock validation, duplicate-batch and barcode guards',testAddStockGuards],
+    ['Countable/fractional unit rules and one-million batch limit',testBatchQuantityRules],
     ['Offline CSV parsing and strict stock-number validation',testCsvParser],
     ['Live-stock import protects balances from blank or malformed quantities',testImportRejectsMissingOrInvalidQuantities],
     ['One-time expired reminder survives scheduler refresh',testNativeOneShotReminderSurvivesRefresh],
