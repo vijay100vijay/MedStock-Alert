@@ -72,12 +72,14 @@ const fonts = [
             return {
               viewportWidth: window.innerWidth,
               documentWidth: document.documentElement.scrollWidth,
+              scaleValue: getComputedStyle(document.documentElement).getPropertyValue('--app-font-scale').trim(),
               sizes,
               clipping
             };
           }, Object.keys(expected));
 
           const context = width + 'px / ' + theme + ' / ' + font.name;
+          assert.equal(result.scaleValue, String(font.scale), context + ': browser must apply the selected scale before measuring text.');
           assert.ok(result.documentWidth <= width,
             context + ': page must not gain horizontal overflow.');
           for (const [selector, baseSize] of Object.entries(expected)) {
