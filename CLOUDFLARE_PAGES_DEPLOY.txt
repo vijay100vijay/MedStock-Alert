@@ -6,14 +6,14 @@ OPTION A – DIRECT UPLOAD
 1. Open https://dash.cloudflare.com/ and sign in.
 2. Go to Workers & Pages > Create > Pages > Upload assets.
 3. Create or select the project named medstock-alert.
-4. Upload the complete contents of public/, including index.html, privacy.html, delete-account.html, service-worker.js, manifest.webmanifest, icon.svg, and _headers.
+4. Before a manual upload, run `npm ci`, `npm run install:browser-libraries`, and `npm run build:vendor-libs` from the repository root. Then upload the complete contents of public/, including `vendor/`, index.html, privacy.html, delete-account.html, service-worker.js, manifest.webmanifest, icon.svg, and _headers.
 5. Deploy and record the assigned HTTPS URL. Do not guess or substitute a GitHub repository URL for this hosting URL.
 
 OPTION B – GIT INTEGRATION
 1. Connect the GitHub repository vijay100vijay/MedStock-Alert.
 2. Set the framework preset to None.
-3. Leave the build command empty.
-4. Set the build output directory to public.
+3. Set the build command to: `npm ci && npm run install:browser-libraries && npm run build:vendor-libs`.
+4. Set the build output directory to `public`. The build generates `public/vendor/supabase.js` and `public/vendor/xlsx.full.min.js`, which are required by the locally bundled app and account-deletion page.
 5. Deploy and record the assigned HTTPS URL.
 
 AFTER DEPLOYMENT – REQUIRED BEFORE PLAY SUBMISSION
