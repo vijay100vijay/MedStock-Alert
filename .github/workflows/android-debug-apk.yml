@@ -41,12 +41,10 @@ jobs:
       - name: Install project dependencies
         run: npm ci
 
-      - name: Install pinned browser libraries
-        run: npm run install:browser-libraries && npm run build:vendor-libs
-
-      - name: Install pinned responsive-test browser
+      - name: Install pinned browser libraries and responsive-test browser
         run: |
-          npm install --no-save --package-lock=false playwright@1.58.2
+          npm install --no-save --package-lock=false @supabase/supabase-js@2.121.0 https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz playwright@1.58.2
+          npm run build:vendor-libs
           npx playwright install --with-deps chromium
 
       - name: Generate and validate reproducible npm lockfile
