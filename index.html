@@ -631,8 +631,17 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(cap&&typeof cap.getPlatform==='function'&&cap.getPlatform()==='android'){
         if(!window.MedStockBrowser?.open)throw new Error('Android secure browser plugin is missing. Reinstall the latest MedStock APK.');
         await setupNativeDeepLinks();
-        const {data,error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:'com.medstock.alert://login-callback',skipBrowserRedirect:true}});
+        const nativeRedirectTo='com.medstock.alert://login-callback';
+        const {data,error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:nativeRedirectTo,skipBrowserRedirect:true}});
         if(error)throw error;if(!data?.url)throw new Error('Supabase did not return a Google authorisation URL.');
+        // Supabase falls back to its Site URL when the native callback is not in
+        // Authentication > URL Configuration > Redirect URLs. Never open that
+        // fallback in Chrome: on Android it can resolve to an unavailable localhost.
+        const authorizeUrl=new URL(data.url);
+        const actualRedirect=authorizeUrl.searchParams.get('redirect_to');
+        if(actualRedirect!==nativeRedirectTo){
+          throw new Error('Google sign-in is not configured for this Android app. In Supabase Dashboard > Authentication > URL Configuration > Redirect URLs, add exactly: '+nativeRedirectTo+'. Then rebuild and try again.');
+        }
         await openNativeGoogleOAuth(window.MedStockBrowser,data.url);return;
       }
       const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});if(error)throw error;
