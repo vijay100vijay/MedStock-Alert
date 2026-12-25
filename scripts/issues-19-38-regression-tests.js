@@ -48,7 +48,7 @@ assert.ok(html.includes("const APP_LOCK_ATTEMPTS_STORAGE_KEY='medstock-alert-pin
 assert.ok(html.includes('function readAppLockAttemptState()')&&html.includes('function persistAppLockAttemptState()'),'PIN lockout state must be loaded and saved');
 assert.ok(html.includes('persistAppLockAttemptState();')&&html.includes('appLockBlockedUntil=Date.now()+30000'),'Failed PIN attempts and the active block must persist across app restarts');
 assert.ok(html.includes('skipExcelBatch(rowIndex+2,')&&html.includes('showImportSkippedRows(file.name,skippedExcelRows)'),'Excel import must show row numbers and skip reasons instead of silently skipping');
-assert.ok(html.includes('Excel import complete: 4{validBatchCount} batch(es) imported; 4{skippedBatchCount} skipped.'),'Excel import summary must report imported and skipped counts');
+assert.ok(html.includes('Excel import complete: ${validBatchCount} batch(es) imported; ${skippedBatchCount} skipped.'),'Excel import summary must report imported and skipped counts');
 assert.ok(html.includes("button.textContent='Sending reset link…'")&&html.includes('button.disabled=false;button.textContent=original||\'Forgot password?\''),'Forgot-password action must show progress and restore the button while signed out');
 assert.ok(html.includes('If an account exists for this email, check your inbox and spam folder for password reset instructions.'),'Password reset confirmation must accurately describe the privacy-safe response');
 console.log('PASS Issues 62–66: Excel local calendar dates, visible skipped Excel rows, signed-out password reset feedback, persisted PIN lockout and accurate reset confirmation.');
