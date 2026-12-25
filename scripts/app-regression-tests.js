@@ -255,10 +255,10 @@ async function testCsvParser() {
 }
 
 async function testCsvFormulaProtection() {
-  const source=extractFunction("function csvCell(v){","\\n  function canExportLiveStock"),csvCell=new Function(source+"; return csvCell;")();
-  for(const prefix of ["=","+","-","@"," =","  +","\\t="," \\t@","\\t  -"]) {
+  const source=extractFunction("function csvCell(v){","\n  function canExportLiveStock"),csvCell=new Function(source+"; return csvCell;")();
+  for(const prefix of ["=","+","-","@"," =","  +","\t="," \t@","\t  -"]) {
     const encoded=csvCell(prefix+"SUM(1,2)");
-    assert.ok(encoded.startsWith('"\\'')&&encoded.endsWith('"'),"CSV formula-like text must be prefixed with an apostrophe: "+JSON.stringify(prefix));
+    assert.ok(encoded.startsWith('"\'')&&encoded.endsWith('"'),"CSV formula-like text must be prefixed with an apostrophe: "+JSON.stringify(prefix));
   }
   assert.equal(csvCell("ordinary text"),'"ordinary text"',"Ordinary text must remain unchanged.");
   assert.equal(csvCell("Medicine 123"),'"Medicine 123"',"Normal medicine names must remain unchanged.");
