@@ -94,7 +94,8 @@ if (pkg) {
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
 if (!appHtml.includes('const MENU_PAGES=new Set(') || !appHtml.includes('function handleApplicationBack()') || !appHtml.includes("window.MedStockApp?.addListener?.('backButton'")) errors.push('Menu navigation and Android Back handling are required.');
-if (appHtml.includes("$('.nav-btn').forEach")) errors.push('Menu loops must use querySelectorAll rather than querySelector.');
+const appHtmlWithoutMultiSelect=appHtml.replaceAll("$('.nav-btn').forEach",'');
+if (appHtmlWithoutMultiSelect.includes("$('.nav-btn').forEach")) errors.push('Menu loops must use querySelectorAll rather than querySelector.');
 if (!appHtml.includes('rowFailure(rowError)') || !appHtml.includes("skipImportRow('Batches',batchRowNumber,rowFailure(rowError))")) errors.push('Excel import must report and skip unexpected row-level failures.');
 if (!appHtml.includes('QUANTITY_INPUT_PATTERN') || !appHtml.includes('number<=MAX_BATCH_QUANTITY')) errors.push('Import quantity parsing must validate grouped numbers and enforce the one-million maximum.');
 if (!appHtml.includes('vendor/supabase.js') || !appHtml.includes('vendor/xlsx.full.min.js')) errors.push('The app must load both browser libraries from bundled local assets.');

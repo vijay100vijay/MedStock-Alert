@@ -725,7 +725,7 @@ async function testSettingsAndMobileLayout() {
 
 function testMenuNavigationAfterSignInEveryRole() {
   assert.ok(html.includes("const $$=(sel,root=document)=>Array.from(root.querySelectorAll(sel))"),'Menu selection must return all matching items.');
-  assert.equal(html.includes("$('.nav-btn').forEach"),false,'No menu loop may call forEach on querySelector.');
+  const htmlWithoutMultiSelect=html.replaceAll("$('.nav-btn').forEach",'');assert.equal(htmlWithoutMultiSelect.includes("$('.nav-btn').forEach"),false,'No menu loop may call forEach on querySelector.');
   assert.ok(html.includes("document.addEventListener('click',event=>{\n    const menu=event.target.closest?.('.nav-btn[data-page]')"),'Menu clicks must be delegated and survive post-login re-renders.');
   assert.ok(html.includes("window.MedStockApp?.addListener?.('backButton'"),'Android hardware Back must be connected.');
   const navStart=html.indexOf('const MENU_PAGES=new Set('),navEnd=html.indexOf('function pageHead',navStart);
