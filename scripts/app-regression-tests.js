@@ -468,7 +468,7 @@ async function testNativeGoogleAuthCallback() {
 }
 
 async function testAndroidLocalhostOAuthGuard(){
-  const source=extractFunction('function isAndroidUserAgent(){','\\n  async function authGoogle()');
+  const source=extractFunction('function isAndroidUserAgent(){','\n  async function authGoogle()');
   const make=(userAgent,hostname,platform,browserAvailable)=>new Function('navigator','location','window',source+';return {isAndroidUserAgent,isLoopbackAuthOrigin,shouldUseNativeGoogleOAuth};')(
     {userAgent},{hostname},{Capacitor:{getPlatform:()=>platform},MedStockBrowser:browserAvailable?{open(){}}:null,MedStockApp:browserAvailable?{addListener(){}}:null}
   );
