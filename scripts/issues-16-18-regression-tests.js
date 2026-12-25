@@ -191,8 +191,8 @@ async function exportSamples(state){
     cellSource+csvSource+';return exportCSV;')(state,productOf,reminderSettingsFor,todayISO,download,()=>{});
   await exportCSV();
   const excelSource=extract('async function exportLiveStockExcel(){','function parseCsvRows');
-  const exportExcel=new Function('state','productOf','reminderSettingsFor','todayISO','download','toast','window','XLSX',
-    excelSource+';return exportLiveStockExcel;')(state,productOf,reminderSettingsFor,todayISO,download,()=>{},{XLSX},XLSX);
+  const exportExcel=new Function('state','productOf','reminderSettingsFor','todayISO','download','toast','window','XLSX','canExportLiveStock',
+    excelSource+';return exportLiveStockExcel;')(state,productOf,reminderSettingsFor,todayISO,download,()=>{},{XLSX},XLSX,()=>true);
   await exportExcel();
   const csv=downloads.find(item=>item.name.endsWith('.csv')),xlsx=downloads.find(item=>item.name.endsWith('.xlsx'));
   assert.ok(csv&&xlsx,'CSV and XLSX exports must both be created.');
