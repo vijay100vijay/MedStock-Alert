@@ -1155,8 +1155,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         for(let batchIndex=0;batchIndex<batchesIn.length;batchIndex++){
           const raw=batchesIn[batchIndex],batchRowNumber=batchIndex+2;
           try{
-          if(String(raw.Note||'').toLowerCase()==='no records')continue;
           if(invalidReminderRows.has(raw)){skippedBatchCount++;continue}
+          if(String(raw.Note||'').toLowerCase()==='no records')continue
           const productName=String(raw.productName||raw['Product Name']||raw.Product||raw.name||'').trim();
           const oldPid=String(raw.productId||raw['Product ID']||'');
           const productId=productIdMap[oldPid]||oldPid;
