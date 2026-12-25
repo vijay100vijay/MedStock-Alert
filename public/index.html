@@ -363,7 +363,6 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     return true;
   }
   function movement(batch,type,qty,reason,extra={}){
-    if(type==='returned'&&!canRecordStockReturn(batch.id,qty))return false;
     const expiryDays=remainingDays(batch),expired=expiryDays!==null&&expiryDays<=0;
     if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type)){
       toast('EXPIRED STOCK / EXPIRES TODAY: this stock movement is blocked. Do not receive, return, issue or dispatch medicine after its labelled expiry date.');
@@ -377,6 +376,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       toast('Expired stock may only be transferred to a clearly labelled quarantine/hold location.');
       return false;
     }
+    if(type==='returned'&&!canRecordStockReturn(batch.id,qty))return false;
     const before=Number(batch.currentQty||0);let after=before;
     if(type==='received'||type==='adjustment-in')after+=qty;
     if(type==='returned')after=addReturnDecimalValues(before,qty);
@@ -1020,7 +1020,6 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     e.preventDefault();if(!canEditOrganisationInventory())return;const form=e.target,b=state.batches.find(x=>x.id===form.dataset.id);if(!b)return;
     const f=new FormData(form),type=String(f.get('type')),qty=Number(f.get('quantity')),selectedReason=String(f.get('reason')||''),otherReason=String(f.get('reasonOther')||'').trim(),warehouse=String(f.get('warehouse')||'');let reason=selectedReason==='Other'?otherReason:selectedReason;
     if(!Number.isFinite(qty)||qty<=0){toast('Enter a valid quantity.');return}
-    if(type==='returned'&&!canRecordStockReturn(b.id,qty))return;
     const expiryDays=remainingDays(b),expired=expiryDays!==null&&expiryDays<=0;
     if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type)){toast('EXPIRED STOCK / EXPIRES TODAY: receiving, returning, dispatching or issuing this batch is blocked on or after its labelled expiry date. Quarantine or dispose of it through an approved workflow.');return}
     if(expired&&['discarded','damaged','adjustment-out'].includes(type)&&!reason){toast('A documented reason is required when removing expired stock.');return}
