@@ -98,8 +98,11 @@ jobs:
       - name: Verify the supported Android API target for Google Play
         run: node scripts/check-android-sdk.js
 
-      - name: Add MedStock notification icon
+      - name: Add MedStock notification icon and backup exclusions
         run: node scripts/add-android-resources.js
+
+      - name: Verify Android backup is disabled before build
+        run: node scripts/verify-android-backup-settings.js
 
       - name: Build debug APK
         run: |
@@ -107,10 +110,21 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
+      - name: Verify backup policy in the built APK
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          AAPT="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$RUNNER_TEMP/medstock-apk-manifest.txt"
+          grep -Eq 'android:allowBackup.*(false|0x0)' "$RUNNER_TEMP/medstock-apk-manifest.txt"
+          grep -q 'android:fullBackupContent' "$RUNNER_TEMP/medstock-apk-manifest.txt"
+          grep -q 'android:dataExtractionRules' "$RUNNER_TEMP/medstock-apk-manifest.txt"
+          echo 'PASS Built APK manifest disables Android backup and contains both extraction-rule references.'
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MedStock-Alert-debug-APK
+          name: MedStock-Alert-17-Issues-Debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
