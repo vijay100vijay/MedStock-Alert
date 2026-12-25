@@ -121,6 +121,14 @@ jobs:
           grep -q 'android:dataExtractionRules' "$RUNNER_TEMP/medstock-apk-manifest.txt"
           echo 'PASS Built APK manifest disables Android backup and contains both extraction-rule references.'
 
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-17-Issues-Stage1-43-47-Debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Run built APK on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -142,10 +150,3 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MedStock-Alert-17-Issues-Stage1-43-47-Debug-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
