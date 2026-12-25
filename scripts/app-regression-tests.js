@@ -813,7 +813,8 @@ async function testSettingsAndMobileLayout() {
   assert.ok(!html.includes('data-action="seed">＋ Load sample data</button><button class="btn btn-primary" data-action="add-stock"'),'Sample-data loading must not clutter the dashboard toolbar.');
   const desktopSidebar = html.match(/\.sidebar\{[^}]*\}/);
   assert.ok(desktopSidebar && /position:fixed/.test(desktopSidebar[0]) && /top:60px/.test(desktopSidebar[0]) && /bottom:0/.test(desktopSidebar[0]) && /overflow-y:auto/.test(desktopSidebar[0]),'Desktop sidebar must stay pinned below the header and remain independently scrollable.');
-  assert.ok(html.includes('position:fixed;left:0;right:0;top:56px;bottom:auto;width:100%;z-index:35') && html.includes('overflow-x:auto') && html.includes('overflow-y:hidden'),'Mobile navigation must remain fixed below the header and swipe horizontally without scrolling away.');
+  assert.ok(html.includes('top:56px!important;left:0!important;right:auto!important;bottom:0!important')&&html.includes('width:min(86vw,320px)!important')&&html.includes('overflow-y:auto!important'),'Mobile navigation must open as a vertical off-canvas drawer below the header.');
+  assert.ok(html.includes('id="mobileMenuToggle"')&&html.includes('.sidebar.open{transform:translateX(0)!important')&&html.includes('.sidebar-scrim.open{display:block}'),'Mobile navigation must open from the hamburger and dismiss through the outside scrim.');
   assert.ok(html.includes('id="appSidebar" aria-label="Main navigation"'),'Sidebar must expose a labelled navigation landmark.');
   assert.ok(!/async function brevoApi|function saveBrevoConfig|function saveWhatsAppApiConfig|function loadBrevoStatus|function loadWhatsAppStatus|api\.brevo\.com|graph\.facebook\.com|id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"/i.test(html),'Automated provider APIs and credential inputs must be absent from the app.');
   const desktopServer = fs.readFileSync(path.join(root,'server.js'),'utf8');
