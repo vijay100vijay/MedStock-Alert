@@ -640,7 +640,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('.notification-card{display:block'));
   assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"'));
   assert.ok(html.includes('com.medstock.alert://login-callback'));
-  assert.ok(!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('));
+  assert.ok(html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'Keep existing email/password sign-in while leaving OTP sign-in unavailable.');
 }
 
 (async()=>{
