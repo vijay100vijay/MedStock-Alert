@@ -14,7 +14,7 @@ function extractFunction(startMarker, endMarker) {
   return html.slice(start, end).trim();
 }
 const quantityValidationSource=extractFunction("const MAX_BATCH_QUANTITY=1000000;","\n  function movement");
-const quantityRules=new Function(quantityValidationSource+'; return {MAX_BATCH_QUANTITY,isValidBatchQuantity,batchQuantityError,quantityPrecisionError,legacyFractionalRemovalAllowed};')();
+const quantityRules=new Function(quantityValidationSource+'; return {MAX_BATCH_QUANTITY,roundQuantity,isValidBatchQuantity,batchQuantityError,quantityPrecisionError,legacyFractionalRemovalAllowed};')();
 function indiaTodayISO() {
   const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
   const get = name => parts.find(part => part.type === name).value;
@@ -233,12 +233,12 @@ async function testCsvParser() {
   assert.throws(()=>parse('Name,Quantity\r\n"Broken,2'),/unterminated quoted field/);
   assert.throws(()=>parse('Name,Quantity\r\nA,2,extra'),/more values than the header/);
   assert.throws(()=>parse('Name,Quantity\r\nA,"2"x'),/after a quoted field/);
-  const numberSource=extractFunction("function parseImportNumber(value){","\n  function importLiveStock(e)"),parseNumber=new Function(numberSource+'; return parseImportNumber;')();
+  const numberSource=extractFunction("function parseImportNumber(value){","\n  function importLiveStock(e)"),parseNumber=new Function('roundQuantity',numberSource+'; return parseImportNumber;')(quantityRules.roundQuantity);
   assert.equal(parseNumber('1,250.5'),1250.5);assert.equal(parseNumber('0'),0);assert.equal(parseNumber(''),null);assert.equal(parseNumber('twelve'),null);assert.equal(parseNumber('-1'),null);
 }
 async function testImportRejectsMissingOrInvalidQuantities() {
   const importSource=extractFunction("function importLiveStock(e){","\n  function excelDate"),parserSource=extractFunction("function parseCsvRows(text){","\n  function parseImportNumber");
-  const parseCsvRows=new Function(parserSource+'; return parseCsvRows;')(),numberSource=extractFunction("function parseImportNumber(value){","\n  function importLiveStock(e)"),parseImportNumber=new Function(numberSource+'; return parseImportNumber;')(),excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function "),excelDate=new Function('iso','window',excelSource+'; return excelDate;')(iso,{XLSX:null});
+  const parseCsvRows=new Function(parserSource+'; return parseCsvRows;')(),numberSource=extractFunction("function parseImportNumber(value){","\n  function importLiveStock(e)"),parseImportNumber=new Function('roundQuantity',numberSource+'; return parseImportNumber;')(quantityRules.roundQuantity),excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function "),excelDate=new Function('iso','window',excelSource+'; return excelDate;')(iso,{XLSX:null});
   const makeRun=csv=>{
     const product={id:'p1',name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet',barcode:''},batch={id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:'',currentQty:10,openingQty:10,status:'active'};
     const state={settings:{userName:'Tester'},products:[product],batches:[batch],movements:[]},calls={movement:0,saved:0,messages:[]};
