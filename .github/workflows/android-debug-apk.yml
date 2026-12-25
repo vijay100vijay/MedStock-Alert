@@ -77,13 +77,16 @@ jobs:
         run: .venv-tour/bin/python scripts/build-tour-video.py
 
       - name: Syntax-check release and SDK scripts
-        run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/build-supabase-sdk.js
+        run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/build-supabase-sdk.js && python3 -m py_compile scripts/test-supabase-offline.py
 
       - name: Syntax-check Android backup configuration and verification
         run: node --check scripts/add-android-resources.js && node --check scripts/verify-android-backup.js
 
       - name: Bundle the pinned Supabase browser SDK locally
         run: npm run build:supabase-sdk
+
+      - name: Test local SDK with CDN blocked and offline sign-in retry
+        run: .venv-tour/bin/python scripts/test-supabase-offline.py
 
       - name: Build native plugin bridge
         run: npm run build:native-bridge
@@ -133,6 +136,12 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Verify the local Supabase SDK is packaged in the APK
+        run: |
+          unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep -q 'assets/public/vendor/supabase.min.js'
+          ! grep -q 'cdn.jsdelivr.net/npm/@supabase/supabase-js' android/app/src/main/assets/public/index.html
+          echo 'PASS APK contains the local Supabase SDK and the app HTML has no Supabase CDN loader.'
 
       - name: Verify source, merged manifest and built APK backup settings
         run: node scripts/verify-android-backup.js --variant debug --apk android/app/build/outputs/apk/debug/app-debug.apk
