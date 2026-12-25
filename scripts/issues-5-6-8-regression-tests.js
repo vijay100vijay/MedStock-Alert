@@ -240,8 +240,7 @@ function testExpiredImportAndRestoreWarnings() {
     readAsArrayBuffer() { this.result = new Uint8Array([1]).buffer; this.onload(); }
   }
   const excelFactory = new Function(
-    'FileReader', 'state', 'window', 'XLSX', 'confirm', 'excelDate',
-    'isSaneInventoryDate', 'uid', 'save', 'render', 'toast', 'console', '
+    'FileReader','state','window','XLSX','confirm','excelDate','isSaneInventoryDate','uid','save','render','toast','console','$','defaultState','daysBetween','dateObj','todayISO',
     quantityCore + reminderHelpers + excelSource + '; return importExcel;'
   );
   const importExcel = excelFactory(
