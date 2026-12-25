@@ -1,12 +1,13 @@
-name: Build MedStock Alert Android APK # v3.10.1 Step 1 safety verification
+name: Build MedStock Alert Android APK and browser-test the app
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, audit/clone-issues-1-18-except-7, feature/medstock-43-47-stage1]
+    branches: [main, audit/clone-issues-1-18-except-7, feature/medstock-43-47-stage1, audit/clone-app-full-test]
     paths:
-      - "www/**"
+      - "index.html"
       - "public/**"
+      - "www/**"
       - "scripts/**"
       - "media/**"
       - "package.json"
@@ -24,7 +25,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out project
+      - name: Check out isolated audit copy
         uses: actions/checkout@v7
 
       - name: Set up Node.js
@@ -43,6 +44,11 @@ jobs:
 
       - name: Install pinned browser libraries
         run: npm run install:browser-libraries && npm run build:vendor-libs
+
+      - name: Install headless browser for real app UI testing
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
 
       - name: Generate and validate reproducible npm lockfile
         run: |
@@ -79,10 +85,38 @@ jobs:
         run: npm run preflight
 
       - name: Syntax-check regression tests
-        run: node --check scripts/app-regression-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js && node --check scripts/issues-5-6-8-regression-tests.js && node --check scripts/signin-regression-tests.js && node --check scripts/staff-access-regression-tests.js && node --check scripts/issues-19-38-regression-tests.js && node --check scripts/add-android-resources.js && node --check scripts/verify-android-branding.js
+        run: |
+          node --check scripts/app-regression-tests.js
+          node --check scripts/sample-data-regression-tests.js
+          node --check scripts/requirement-regression-tests.js
+          node --check scripts/issues-13-15-regression-tests.js
+          node --check scripts/issues-16-18-regression-tests.js
+          node --check scripts/issues-5-6-8-regression-tests.js
+          node --check scripts/signin-regression-tests.js
+          node --check scripts/staff-access-regression-tests.js
+          node --check scripts/issues-19-38-regression-tests.js
+          node --check scripts/browser-app-smoke-tests.js
+          node --check scripts/add-android-resources.js
+          node --check scripts/verify-android-branding.js
 
       - name: Run medicine expiry and data-safety regression tests
         run: npm run test:logic
+
+      - name: Run cloned app UI, sample-data, mobile, desktop and five-minute soak tests
+        env:
+          MEDSTOCK_SOAK_MS: 300000
+        run: node scripts/browser-app-smoke-tests.js
+
+      - name: Upload browser screenshots and test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-Browser-Test-Report
+          path: |
+            medstock-browser-mobile-final.png
+            medstock-browser-test-report.json
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Audit dependencies and block high-risk vulnerabilities
         run: |
@@ -127,29 +161,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MedStock-Alert-17-Issues-Stage1-43-47-Debug-APK
+          name: MedStock-Alert-Audit-Branch-Debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-
-      - name: Run built APK on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: |
-            bash scripts/android-emulator-smoke.sh
-
-      - name: Upload emulator smoke-test screenshot
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: MedStock-Alert-Stage1-Emulator-Screenshot
-          path: medstock-stage1-emulator.png
-          if-no-files-found: warn
-          retention-days: 14
-
