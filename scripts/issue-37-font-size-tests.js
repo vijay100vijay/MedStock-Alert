@@ -30,7 +30,7 @@ const fonts = [
         '<div class="page-head"><div><div class="eyebrow">MedStock Alert / Font preview</div><h1>Inventory heading</h1><p>Heading description and supporting text remain readable.</p></div></div>' +
         '<div class="settings-grid"><section class="settings-card"><h3>Settings card heading</h3>' +
         '<p>Supporting help text describes how this setting works and wraps when the screen is narrow.</p>' +
-        '<div><label for="fontTestField">Medicine batch quantity</label><input id="fontTestField" class="field" value="100"></div>' +
+        '<div><label id="fontTestLabel" for="fontTestField">Medicine batch quantity</label><input id="fontTestField" class="field" value="100"></div>' +
         '<button class="btn btn-primary" type="button">Save settings</button></section><p class="hint">Help text: enter the quantity printed on the medicine pack.</p></div>';
     });
 
@@ -39,10 +39,10 @@ const fonts = [
       '.page-head p': 13,
       '.settings-card h3': 12,
       '.settings-card p': 10,
-      'label': 10,
+      '#fontTestLabel': 10,
       '.hint': 9,
-      '.btn': 12,
-      'input.field': 12
+      '.settings-card .btn': 12,
+      '#fontTestField': 12
     };
 
     for (const width of widths) {
