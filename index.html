@@ -391,7 +391,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     else if(restoreFocus&&mobile)toggle?.focus();
   }
   function setActiveNavigation(){
-    $('.nav-btn').forEach(button=>{
+    $( '.nav-btn').forEach(button=>{
       const active=button.dataset.page===page;
       button.classList.toggle('active',active);
       if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
