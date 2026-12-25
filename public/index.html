@@ -773,7 +773,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(hasLocal&&confirm('Download a JSON backup of the inventory currently saved on this device before deleting your account?')){
       try{const backupCreated=await backup();if(!backupCreated){toast('Backup could not be created. Account deletion was stopped so your inventory is not lost.');return}}catch(error){toast('Backup could not be created: '+(error.message||'unknown error'));return}
     }
-    const phrase=prompt('PERMANENT ACCOUNT DELETION\\nThis removes your MedStock Google account and its cloud membership. If you are the only organisation owner, that organisation and its shared inventory will also be deleted.\\n\\nType DELETE ACCOUNT to continue:');
+    const phrase=prompt('PERMANENT ACCOUNT DELETION\nThis removes your MedStock Google account and its cloud membership. If you are the only organisation owner, that organisation and its shared inventory will also be deleted.\n\nType DELETE ACCOUNT to continue:');
     if(phrase!=='DELETE ACCOUNT'){toast('Account deletion cancelled.');return}
     const button=document.querySelector('[data-action="delete-account"]');
     if(button){button.disabled=true;button.textContent='Deleting account…'}
