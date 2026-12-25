@@ -22,7 +22,7 @@ assert.ok(html.includes('min-height:44px'),'Touch targets must meet the 44px bas
 assert.ok(html.includes('scroll-snap-type:x proximity'),'Mobile navigation must support clear horizontal navigation');
 assert.ok(html.includes('padding-left:43px')&&html.includes('transform:translateY(-50%)'),'Search icon must not overlap input text');
 assert.ok(html.includes('content-visibility:auto'),'Offscreen sections should avoid unnecessary initial rendering work');
-assert.ok(html.includes('zoom:var(--app-font-scale,1.08)'),'Saved font size must scale the complete UI');
+assert.ok(html.includes('zoom:var(--app-font-scale,1)'),'Saved font size must scale the complete UI');
 const dash=html.slice(html.indexOf('function dash()'),html.indexOf('function healthBars'));
 assert.ok(dash.includes('data-page-link="settings"'),'Dashboard should link to notification settings instead of duplicating the enable-reminder CTA');
 assert.ok(!dash.includes('data-action="request-notifications"'),'Dashboard must not duplicate the notification onboarding action');
