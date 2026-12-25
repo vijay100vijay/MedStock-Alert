@@ -185,7 +185,7 @@ function main() {
 </vector>`;
   fs.writeFileSync(path.join(drawableValuesDir, 'medstock_splash.xml'), splashVector, 'utf8');
   // Point generated Capacitor launch themes at the branded splash drawable.
-  for (const styleName of ['styles.xml', 'styles.xml']) {
+  for (const styleName of ['styles.xml']) {
     for (const styleDir of [valuesDir, path.join(appMain, 'res', 'values-night')]) {
       const stylePath = path.join(styleDir, styleName);
       if (!fs.existsSync(stylePath)) continue;
