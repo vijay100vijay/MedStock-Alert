@@ -32,15 +32,15 @@ const BACKUP_DOMAINS = [
 ];
 
 function setAndroidApplicationAttribute(manifest, name, value) {
-  const applicationMatch = /<application\\b[^>]*>/s.exec(manifest);
+  const applicationMatch = /<application\b[^>]*>/s.exec(manifest);
   if (!applicationMatch) throw new Error('Could not find Android application declaration.');
   let applicationTag = applicationMatch[0];
-  const attribute = new RegExp('\\\\bandroid:' + name + '\\\\s*=\\\\s*(?:"[^"]*"|\\x27[^\\x27]*\\x27)');
+  const attribute = new RegExp('\\bandroid:' + name + '\\s*=\\s*(?:"[^"]*"|\\x27[^\\x27]*\\x27)');
   const replacement = 'android:' + name + '="' + value + '"';
   if (attribute.test(applicationTag)) {
     applicationTag = applicationTag.replace(attribute, replacement);
   } else {
-    applicationTag = applicationTag.replace(/\\s*\\/>$/, ' ' + replacement + ' />');
+    applicationTag = applicationTag.replace(/\s*\/>$/, ' ' + replacement + ' />');
     if (!applicationTag.includes(replacement)) {
       applicationTag = applicationTag.replace(/>$/, ' ' + replacement + '>');
     }
@@ -57,7 +57,7 @@ function createBackupRules(xmlDir) {
     ...BACKUP_DOMAINS.map(domain => '    <exclude domain="' + domain + '" path="." />'),
     '</full-backup-content>',
     ''
-  ].join('\\n');
+  ].join('\n');
 
   const extractionRules = [
     '<?xml version="1.0" encoding="utf-8"?>',
@@ -70,7 +70,7 @@ function createBackupRules(xmlDir) {
     '    </device-transfer>',
     '</data-extraction-rules>',
     ''
-  ].join('\\n');
+  ].join('\n');
 
   fs.writeFileSync(path.join(xmlDir, 'backup_rules.xml'), legacyRules, 'utf8');
   fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), extractionRules, 'utf8');
