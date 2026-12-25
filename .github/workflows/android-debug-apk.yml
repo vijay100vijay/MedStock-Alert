@@ -3,7 +3,7 @@ name: Build MedStock Alert Android APK # v3.10.1 Step 1 safety verification
 on:
   workflow_dispatch:
   push:
-    branches: [main, audit/clone-issues-1-18-except-7]
+    branches: [main, audit/clone-issues-1-18-except-7, feature/medstock-43-47-stage1]
     paths:
       - "www/**"
       - "public/**"
@@ -79,7 +79,7 @@ jobs:
         run: npm run preflight
 
       - name: Syntax-check regression tests
-        run: node --check scripts/app-regression-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js && node --check scripts/issues-5-6-8-regression-tests.js && node --check scripts/signin-regression-tests.js
+        run: node --check scripts/app-regression-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js && node --check scripts/issues-5-6-8-regression-tests.js && node --check scripts/signin-regression-tests.js && node --check scripts/staff-access-regression-tests.js
 
       - name: Run medicine expiry and data-safety regression tests
         run: npm run test:logic
@@ -124,7 +124,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MedStock-Alert-17-Issues-Debug-APK
+          name: MedStock-Alert-17-Issues-Stage1-43-47-Debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
