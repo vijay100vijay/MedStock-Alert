@@ -174,8 +174,13 @@ if (!appHtml.includes('src="media/medstock-app-tour.mp4"') || !appHtml.includes(
 if (!appHtml.includes('callback.searchParams') || !appHtml.includes('exchangeCodeForSession(code)')) errors.push('Native Google OAuth must extract and exchange the PKCE code from the deep link.');
 if (!appHtml.includes("const nativeRedirectTo='com.medstock.alert://login-callback'") ||
     !appHtml.includes("authorizeUrl.searchParams.get('redirect_to')") ||
-    !appHtml.includes('actualRedirect!==nativeRedirectTo')) {
-  errors.push('Android Google OAuth must verify that Supabase returned the registered native callback instead of opening a Site URL fallback.');
+    !appHtml.includes('requestedRedirect!==nativeRedirectTo')) {
+  errors.push('Android Google OAuth must build its authorize request with the registered native callback.');
+}
+if (!appHtml.includes('nativeGoogleOAuthCloseTimer') ||
+    !appHtml.includes('closed before MedStock received its callback') ||
+    appHtml.includes("toast('Google sign-in was cancelled. You can try again.')")) {
+  errors.push('Android OAuth browser closure must not be reported as user cancellation before the native callback has had time to arrive.');
 }
 if (pkg) {
   for (const required of ['@capacitor/app','@capacitor/browser','@capacitor/filesystem','@capacitor/share','@capacitor/local-notifications','@capacitor-mlkit/barcode-scanning']) {
