@@ -121,6 +121,12 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Configure release-only Android ABI filters
+        run: node scripts/configure-android-abis.js
+
+      - name: Test Android ABI configuration
+        run: node scripts/android-abi-regression-tests.js
+
       - name: Sync web app to Android
         run: npx cap sync android
 
@@ -134,12 +140,23 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease\n          cd ..\n          node scripts/verify-android-apk-abis.js android/app/build/outputs/apk/debug/app-debug.apk debug\n          node scripts/verify-android-apk-abis.js android/app/build/outputs/apk/release/app-release-unsigned.apk release
+          ./gradlew assembleDebug assembleRelease
+          cd ..
+          node scripts/verify-android-apk-abis.js android/app/build/outputs/apk/debug/app-debug.apk debug
+          node scripts/verify-android-apk-abis.js android/app/build/outputs/apk/release/app-release-unsigned.apk release
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: MedStock-Alert-debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload ARM-only release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-arm-release-APK-unsigned
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 14
