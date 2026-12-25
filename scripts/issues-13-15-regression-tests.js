@@ -8,6 +8,8 @@ function extract(start,end){const a=html.indexOf(start),b=html.indexOf(end,a+sta
 const validation=extract('const MAX_BATCH_QUANTITY=1000000;','\n  function movement');
 const today=()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),v=k=>p.find(x=>x.type===k).value;return v('year')+'-'+v('month')+'-'+v('day')};
 const sane=new Function('todayISO',extract("function isSaneInventoryDate(expiry,mfg='')","\n  const money=")+';return isSaneInventoryDate;')(today);
+const dateObj=value=>{const [year,month,day]=String(value).split('-').map(Number);return new Date(year,month-1,day)};
+const daysBetween=(from,to)=>Math.round((to.getTime()-from.getTime())/86400000);
 function testReminders(){
  const parser=new Function(validation+';return {parseCustomReminderDays,customReminderDaysError};')();
  assert.deepEqual(parser.parseCustomReminderDays('5, 12'),{valid:true,values:[5,12],invalid:[]});
@@ -16,7 +18,7 @@ function testReminders(){
  for(const bad of ['abc','500','-1','2.5']){const result=parser.parseCustomReminderDays(bad);assert.equal(result.valid,false);assert.ok(parser.customReminderDaysError(result).includes(bad));assert.ok(parser.customReminderDaysError(result).includes('1 to 365'))}
  const add=extract('function submitAddStock(e){','\n  function stockActionModal(id)');
  class FD{constructor(e){this.v=e.fields}get(k){return this.v[k]??''}has(k){return Object.prototype.hasOwnProperty.call(this.v,k)&&this.v[k]!==false}}
- const run=(value,state,messages,c)=>new Function('FormData','state','excelDate','isSaneInventoryDate','toast','uid','save','closeModal','nav','currentOperator','authSession',validation+add+';return submitAddStock;')(FD,state,(v,role)=>role==='expiry'?'2027-03-31':'',()=>true,m=>messages.push(m),()=> 'id-'+(++c.n),()=>{c.saved++;return true},()=>{},()=>{},()=> 'Tester',null)({preventDefault(){},target:{fields:{name:'Test medicine',manufacturer:'Maker',form:'500 mg tablet',batchNumber:'LOT-'+value,expiryDate:'2027-12-31',quantity:'10',unit:'strips',minStock:'0',customReminderDays:value},querySelector(){return {focus(){}}}}});
+ const run=(value,state,messages,c)=>new Function('FormData','state','excelDate','isSaneInventoryDate','toast','uid','save','closeModal','nav','currentOperator','authSession','confirm','daysBetween','dateObj','todayISO',validation+add+';return submitAddStock;')(FD,state,(v,role)=>role==='expiry'?'2027-03-31':'',()=>true,m=>messages.push(m),()=> 'id-'+(++c.n),()=>{c.saved++;return true},()=>{},()=>{},()=> 'Tester',null,()=>true,daysBetween,dateObj,today)({preventDefault(){},target:{fields:{name:'Test medicine',manufacturer:'Maker',form:'500 mg tablet',batchNumber:'LOT-'+value,expiryDate:'2027-12-31',quantity:'10',unit:'strips',minStock:'0',customReminderDays:value},querySelector(){return {focus(){}}}}});
  for(const bad of ['abc','500','-1','2.5']){const s={settings:{customCategories:[]},products:[],batches:[],movements:[]},m=[],c={n:0,saved:0};run(bad,s,m,c);assert.equal(s.batches.length,0);assert.equal(s.products.length,0);assert.equal(c.saved,0);assert.ok(m.some(x=>x.includes(bad)&&x.includes('1 to 365')))}
  const s={settings:{customCategories:[]},products:[],batches:[],movements:[]},m=[],c={n:0,saved:0};run('5, 12',s,m,c);assert.deepEqual(s.batches[0].customReminderDays,[5,12]);assert.equal(c.saved,1);
 }
