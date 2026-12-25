@@ -587,10 +587,22 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const email=String($('#authForm [name="email"]')?.value||'').trim().toLowerCase();if(!email){toast('Enter your email address first.');return}
     try{const client=await getSupabaseClient();const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)throw error;toast('Password reset instructions were sent when the address is registered.')}catch(error){toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error.message||'Could not send password reset email.'))}
   }
+  let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null;
+  function finishNativeGoogleOAuth(){nativeGoogleOAuthPending=false;const listener=nativeGoogleOAuthListener;nativeGoogleOAuthListener=null;if(listener?.remove)Promise.resolve(listener.remove()).catch(()=>{});}
+  async function openNativeGoogleOAuth(browser,url){
+    if(!browser||typeof browser.open!=='function')throw new Error('Android secure browser plugin is missing. Reinstall the latest MedStock APK.');
+    if(typeof browser.addListener!=='function')throw new Error('Android browser cancellation support is missing. Reinstall the latest MedStock APK.');
+    finishNativeGoogleOAuth();nativeGoogleOAuthPending=true;
+    try{
+      nativeGoogleOAuthListener=await browser.addListener('browserFinished',()=>{if(!nativeGoogleOAuthPending)return;finishNativeGoogleOAuth();toast('Google sign-in was cancelled. You can try again.');});
+      await browser.open({url});
+    }catch(error){finishNativeGoogleOAuth();throw error}
+  }
   async function handleNativeAuthCallback(url){
     if(!url)return false;
     let callback;try{callback=new URL(String(url))}catch{return false}
     if(callback.protocol!=='com.medstock.alert:'||callback.hostname!=='login-callback')return false;
+    finishNativeGoogleOAuth();
     const query=callback.searchParams,fragment=new URLSearchParams(callback.hash.replace(/^#/,''));
     const providerError=query.get('error_description')||fragment.get('error_description')||query.get('error')||fragment.get('error');
     if(providerError)throw new Error(providerError);
@@ -621,7 +633,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         await setupNativeDeepLinks();
         const {data,error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:'com.medstock.alert://login-callback',skipBrowserRedirect:true}});
         if(error)throw error;if(!data?.url)throw new Error('Supabase did not return a Google authorisation URL.');
-        await window.MedStockBrowser.open({url:data.url});return;
+        await openNativeGoogleOAuth(window.MedStockBrowser,data.url);return;
       }
       const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});if(error)throw error;
     }catch(e){toast(authNetworkError(e)?'No internet connection. Connect and try again.':(e.message||'Google sign-in failed. Check the Google OAuth provider and redirect URLs.'))}}
