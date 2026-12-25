@@ -284,8 +284,8 @@ async function testExcelBadRowsAreSkippedIndividually() {
   const settingsFullImportSource=extractFunction("function importExcel(e){","\n  let nativeNotificationTimer");
   const settingsNormalizerSource=extractFunction("function normalizedQuantityNumber(value){","\n  function hasValidQuantityPrecision");
   const settingsNormalizer=new Function(quantityValidationSource+settingsNormalizerSource+";return normalizedQuantityNumber;")();
-  const settingsExcelSource=extractFunction("function settingsExcelDate(v,role='expiry')","\n  function ");
-  const settingsExcelDate=new Function("iso","window",settingsExcelSource+";return settingsExcelDate;")(iso,{XLSX:null});
+  const settingsExcelSource=extractFunction("function excelDate(v,role='expiry')","\n  function ");
+  const settingsExcelDate=new Function("iso","window",settingsExcelSource+";return excelDate;")(iso,{XLSX:null});
   const settingsSkippedModalSource=extractFunction("function showImportSkippedRows(fileName,skippedRows){","\n  function importLiveStock(e){");
   const settingsImportModal=[],settingsImportMessages=[];
   const settingsShowSkipped=new Function("esc","openModal",settingsSkippedModalSource+";return showImportSkippedRows;")(
@@ -305,7 +305,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
     "settingsInitialState","window","FileReader","XLSX","$","confirm","defaultState","uid",
     "parseCustomReminderDays","customReminderDaysError","collectExcelBatchReminderRows",
     "roundQuantity","roundMoney","normalizedQuantityNumber","isValidBatchQuantity",
-    "settingsExcelDate","isSaneInventoryDate","save","render","toast","console","showImportSkippedRows",
+    "excelDate","isSaneInventoryDate","save","render","toast","console","showImportSkippedRows",
     "let state=settingsInitialState;let cloudApplying=false;"+settingsFullImportSource+
     ";return {run:importExcel,get state(){return state;}};"
   );
