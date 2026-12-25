@@ -79,7 +79,7 @@ async function main(){
  const store=extract('async function storeAppPin(pin){','\n  async function submitFirstAppPin(');
  const crypto=require('node:crypto').webcrypto,values=new Map();
  const localStorage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
- const input={value:'123456789',select(){}},message={textContent:''},overlay={classList:{add(){this.visible=true},remove(){this.visible=false}}};
+ const input={value:'123456789',select(){}},message={textContent:''},overlay={visible:false,classList:{add(){overlay.visible=true},remove(){overlay.visible=false}}};
  const elements={'#appUnlockPin':input,'#appLockMessage':message,'#appLockOverlay':overlay};
  const pinSandbox={crypto,window:{crypto},TextEncoder,btoa,atob,localStorage,APP_LOCK_STORAGE_KEY:'medstock-alert-device-lock-v1',
   appLockConfig:null,appLockLocked:false,appLockNeedsReauth:false,appLockFailures:0,appLockBlockedUntil:0,
