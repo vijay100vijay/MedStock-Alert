@@ -195,6 +195,17 @@ function main() {
       fs.writeFileSync(stylePath, styles, 'utf8');
     }
   }
+  // Android 12+ system splash screen uses the same branded MedStock mark.
+  const valuesV31Dir = path.join(appMain, 'res', 'values-v31');
+  fs.mkdirSync(valuesV31Dir, { recursive: true });
+  fs.writeFileSync(path.join(valuesV31Dir, 'styles.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="AppTheme.NoActionBarLaunch">
+    <item name="android:windowSplashScreenBackground">#102B3F</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/medstock_splash</item>
+  </style>
+</resources>
+`, 'utf8');
   const appTag = manifest.match(/<application[^>]*>/);
   if (appTag) {
     let tag = appTag[0];
