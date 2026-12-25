@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: medstock-release-apk-\${{ github.ref }}
+  group: medstock-release-apk-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -21,11 +21,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
-      ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
-      MEDSTOCK_KEYSTORE_FILE: \${{ github.workspace }}/android/app/medstock-upload-key.jks
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      MEDSTOCK_KEYSTORE_FILE: ${{ github.workspace }}/android/app/medstock-upload-key.jks
     steps:
       - name: Check out latest app source
         uses: actions/checkout@v4
@@ -35,7 +35,7 @@ jobs:
         run: |
           missing=0
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [ -z "\${!name:-}" ]; then
+            if [ -z "${!name:-}" ]; then
               echo "::error::Missing GitHub Actions repository secret: $name"
               missing=1
             fi
