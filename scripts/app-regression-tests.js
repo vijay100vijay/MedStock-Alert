@@ -436,11 +436,11 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes('vendor/supabase.js')&&!html.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'),'Supabase must load locally.');
   assert.ok(html.includes('vendor/xlsx.full.min.js')&&!html.includes('cdn.jsdelivr.net/npm/xlsx@'),'SheetJS must be bundled locally for offline import.');
   assert.ok(html.includes('skipImportRow(\'Batches\'')&&html.includes('skipImportRow(\'Products\'')&&html.includes('showImportSkippedRows(file.name,skippedRows)'),'The general workbook importer must report every invalid product/batch row and its reason.');
-  assert.ok(html.includes('const QUANTITY_INPUT_PATTERN=')&&html.includes("'1,00,000'"),'Quantity entry must support Indian comma grouping and whole-number validation.');
+  assert.ok(html.includes('const QUANTITY_INPUT_PATTERN=')&&html.includes('1,00,000'),'Quantity entry must support Indian comma grouping and whole-number validation.');
   assert.ok(html.includes('APP_LOCK_ATTEMPTS_STORAGE_KEY')&&html.includes('persistAppLockAttempts()'),'PIN failures and lockout time must persist across app restarts.');
   assert.ok(html.includes('data-action="restore-batch"')&&html.includes('function restoreBatch(id)'),'Archived batches must provide a restore action with balance validation.');
   assert.ok(html.includes('function canExportLiveStock()')&&html.includes('Sign in before exporting live stock.')&&html.includes('No records to export.'),'Live-stock export must require sign-in and non-empty inventory.');
-  assert.ok(html.includes('function roundMoney('),'Prices and totals must round to two decimal places.');
+  assert.ok(html.includes('const roundMoney='),'Prices and totals must round to two decimal places.');
   assert.ok(html.includes('data-action="save-reminder-settings"')&&html.includes('reminderSettingsDefaults()'),'Saved default reminder settings must feed the alert settings used for new batches.');
   assert.ok(html.includes('max-width:calc(100vw - 32px)')&&html.includes('left:50%')&&html.includes('word-wrap:break-word')&&html.includes('transform:translate(-50%,0)'),'Toasts must stay centered and wrap within mobile viewport width.');
   assert.ok(html.includes('vendor/xlsx.full.min.js')&&!html.includes('cdn.jsdelivr.net/npm/xlsx@'),'SheetJS must load locally.');
