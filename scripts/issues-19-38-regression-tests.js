@@ -35,4 +35,5 @@ assert.ok(android.includes('mipmap-anydpi-v26')&&android.includes('ic_launcher.x
 assert.ok(android.includes('medstock_splash.xml')&&android.includes('@drawable/medstock_splash'),'Branded splash drawable must be generated and referenced');
 assert.ok(android.includes('values-v31')&&android.includes('windowSplashScreenAnimatedIcon'),'Android 12+ must use the branded system splash icon');
 assert.ok(android.includes('android:icon="@mipmap/ic_launcher"'),'Android manifest must use the branded app icon');
+assert.ok(android.includes('fs.unlinkSync(generated)')&&android.includes("'ic_launcher.png'"),'Default generated launcher PNGs must not override the branded vector on older Android versions.');
 console.log('PASS Issues 19–38: Indian quantity grouping, responsive header, readability, touch targets, labels, navigation/back, keyboard, concise instructions, duplicate reminder CTA, privacy reading, app icon/splash, font scaling and search layout.');
