@@ -32,7 +32,7 @@ async function testPhaseOneSafetyRequirements() {
   assert.ok(html.includes("const dailySummaryBody='Daily stock summary: '+dailyBatches.length"),'Daily reminder must summarize every active batch');
   assert.ok(html.includes('group.items.slice(0,8)')&&html.includes("more+' more batch(es). Open MedStock to review all.'"),'Large grouped reminders must summarise excess batches and direct users to the complete in-app list.');
   assert.ok(html.includes("const expiryDays=remainingDays(b),expired=expiryDays!==null&&expiryDays<=0;")&&html.includes("if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type))"),'Expired batches and stock expiring today must block ordinary receive/return/dispatch/issue transactions');
-  assert.ok(html.includes("function excelDate(v,role='expiry')")&&html.includes('const day=+m[1],mo=+m[2],y=+m[3]')&&html.includes('v.getUTCFullYear()'),'Indian CSV day/month text and Excel date cells must retain the correct calendar day');
+  assert.ok(html.includes("function excelDate(v,role='expiry')")&&html.includes('const day=+m[1],mo=+m[2],y=+m[3]')&&html.includes('v.getFullYear()'),'Indian CSV day/month text and Excel date cells must retain the correct calendar day');
 }
 
 async function testDates() {
