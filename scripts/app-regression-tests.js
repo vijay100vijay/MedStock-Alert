@@ -279,59 +279,59 @@ async function testExcelBadRowsAreSkippedIndividually() {
   assert.ok(importSource.includes("collectExcelBatchReminderRows(batchesIn"),"Settings Excel import must use row-scoped prevalidation.");
   assert.ok(!importSource.includes("rowIndex"),"The Settings Excel import must not reference an out-of-scope rowIndex variable.");
 
-  // Exercise the actual Settings workbook importer, not only its validation helper.
+  // Exercise the actual Settings workbook settingsImporter, not only its validation helper.
   // This catches the historical ReferenceError and proves later good rows still import.
-  const fullImportSource=extractFunction("function importExcel(e){","\n  let nativeNotificationTimer");
-  const normalizerSource=extractFunction("function normalizedQuantityNumber(value){","\n  function hasValidQuantityPrecision");
-  const normalizer=new Function(quantityValidationSource+normalizerSource+";return normalizedQuantityNumber;")();
-  const excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function ");
-  const excelDate=new Function("iso","window",excelSource+";return excelDate;")(iso,{XLSX:null});
-  const skippedModalSource=extractFunction("function showImportSkippedRows(fileName,skippedRows){","\n  function importLiveStock(e){");
-  const modal=[],messages=[];
-  const showSkipped=new Function("esc","openModal",skippedModalSource+";return showImportSkippedRows;")(
+  const settingsFullImportSource=extractFunction("function importExcel(e){","\n  let nativeNotificationTimer");
+  const settingsNormalizerSource=extractFunction("function normalizedQuantityNumber(value){","\n  function hasValidQuantityPrecision");
+  const settingsNormalizer=new Function(quantityValidationSource+settingsNormalizerSource+";return normalizedQuantityNumber;")();
+  const settingsExcelSource=extractFunction("function settingsExcelDate(v,role='expiry')","\n  function ");
+  const settingsExcelDate=new Function("iso","window",settingsExcelSource+";return settingsExcelDate;")(iso,{XLSX:null});
+  const settingsSkippedModalSource=extractFunction("function showImportSkippedRows(fileName,skippedRows){","\n  function importLiveStock(e){");
+  const settingsImportModal=[],settingsImportMessages=[];
+  const settingsShowSkipped=new Function("esc","openModal",settingsSkippedModalSource+";return showImportSkippedRows;")(
     value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"),
-    html=>modal.push(html)
+    html=>settingsImportModal.push(html)
   );
-  const goodFirst={productName:"Paracetamol",manufacturer:"Acme Labs",form:"500 mg tablet",batchNumber:"LOT-A",expiryDate:"2030-12-31",openingQty:5,currentQty:5,minStock:0,unit:"tablets",purchasePrice:2,customReminderDays:"7,30"};
-  const badReminder={productName:"Bad reminder",manufacturer:"Acme Labs",form:"500 mg tablet",batchNumber:"LOT-BAD",expiryDate:"2030-12-31",openingQty:5,currentQty:5,minStock:0,unit:"tablets",purchasePrice:2,customReminderDays:"0,999"};
-  const malformedRecord=null;
-  const goodAfter={productName:"Cetirizine",manufacturer:"Acme Labs",form:"10 mg tablet",batchNumber:"LOT-C",expiryDate:"2030-12-31",openingQty:3,currentQty:3,minStock:0,unit:"tablets",purchasePrice:1,customReminderDays:"45"};
-  const sheets={"Products":[],"Batches":[goodFirst,badReminder,malformedRecord,goodAfter],"Stock Movements":[],"Discarded History":[],"Alerts":[],"Equipment Care":[],"Settings":[]};
-  const mockXlsx={read(){return {Sheets:sheets,SheetNames:Object.keys(sheets)};},utils:{sheet_to_json(sheet){return sheet;}}};
-  class WorkbookReader{readAsArrayBuffer(){this.result=new ArrayBuffer(8);this.onload();}}
-  const initialState={products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[],settings:{}};
-  let nextId=0,saved=0,rendered=0;
-  const importerFactory=new Function(
-    "initialState","window","FileReader","XLSX","$","confirm","defaultState","uid",
+  const settingsGoodFirst={productName:"Paracetamol",manufacturer:"Acme Labs",form:"500 mg tablet",batchNumber:"LOT-A",expiryDate:"2030-12-31",openingQty:5,currentQty:5,minStock:0,unit:"tablets",purchasePrice:2,customReminderDays:"7,30"};
+  const settingsBadReminder={productName:"Bad reminder",manufacturer:"Acme Labs",form:"500 mg tablet",batchNumber:"LOT-BAD",expiryDate:"2030-12-31",openingQty:5,currentQty:5,minStock:0,unit:"tablets",purchasePrice:2,customReminderDays:"0,999"};
+  const settingsMalformedRecord=null;
+  const settingsGoodAfter={productName:"Cetirizine",manufacturer:"Acme Labs",form:"10 mg tablet",batchNumber:"LOT-C",expiryDate:"2030-12-31",openingQty:3,currentQty:3,minStock:0,unit:"tablets",purchasePrice:1,customReminderDays:"45"};
+  const settingsImportSheets={"Products":[],"Batches":[settingsGoodFirst,settingsBadReminder,settingsMalformedRecord,settingsGoodAfter],"Stock Movements":[],"Discarded History":[],"Alerts":[],"Equipment Care":[],"Settings":[]};
+  const settingsMockXlsx={read(){return {Sheets:settingsImportSheets,SheetNames:Object.keys(settingsImportSheets)};},utils:{sheet_to_json(sheet){return sheet;}}};
+  class SettingsWorkbookReader{readAsArrayBuffer(){this.result=new ArrayBuffer(8);this.onload();}}
+  const settingsInitialState={products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[],settings:{}};
+  let settingsNextId=0,settingsSaved=0,settingsRendered=0;
+  const settingsImporterFactory=new Function(
+    "settingsInitialState","window","FileReader","XLSX","$","confirm","defaultState","uid",
     "parseCustomReminderDays","customReminderDaysError","collectExcelBatchReminderRows",
     "roundQuantity","roundMoney","normalizedQuantityNumber","isValidBatchQuantity",
-    "excelDate","isSaneInventoryDate","save","render","toast","console","showImportSkippedRows",
-    "let state=initialState;let cloudApplying=false;"+fullImportSource+
+    "settingsExcelDate","isSaneInventoryDate","save","render","toast","console","showImportSkippedRows",
+    "let state=settingsInitialState;let cloudApplying=false;"+settingsFullImportSource+
     ";return {run:importExcel,get state(){return state;}};"
   );
-  const importer=importerFactory(
-    initialState,{XLSX:mockXlsx},WorkbookReader,mockXlsx,
+  const settingsImporter=settingsImporterFactory(
+    settingsInitialState,{XLSX:settingsMockXlsx},SettingsWorkbookReader,settingsMockXlsx,
     selector=>selector==="#excelImportMode"?{value:"merge"}:null,
     ()=>true,()=>({products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[],settings:{}}),
-    ()=>"excel-test-"+(++nextId),
+    ()=>"excel-test-"+(++settingsNextId),
     reminderHelpers.parseCustomReminderDays,reminderHelpers.customReminderDaysError,collect,
-    quantityRules.roundQuantity,value=>Math.round(Number(value)*100)/100,normalizer,
-    quantityRules.isValidBatchQuantity,excelDate,()=>true,
-    ()=>{saved++;return true;},()=>{rendered++;},message=>messages.push(message),{error(error){throw error;}},showSkipped
+    quantityRules.roundQuantity,value=>Math.round(Number(value)*100)/100,settingsNormalizer,
+    quantityRules.isValidBatchQuantity,settingsExcelDate,()=>true,
+    ()=>{settingsSaved++;return true;},()=>{settingsRendered++;},message=>settingsImportMessages.push(message),{error(error){throw error;}},settingsShowSkipped
   );
-  const event={target:{files:[{name:"settings-import.xlsx"}],value:"settings-import.xlsx"}};
-  importer.run(event);
-  assert.equal(importer.state.batches.length,2,"Both valid rows, including the row after malformed data, must be imported.");
-  assert.deepEqual(importer.state.batches.map(batch=>batch.batchNumber),["LOT-A","LOT-C"]);
-  assert.deepEqual(importer.state.batches.map(batch=>batch.customReminderDays),[[7,30],[45]]);
-  assert.equal(importer.state.products.length,2,"Only products belonging to valid batch rows should be created.");
-  assert.equal(saved,1,"A workbook with valid rows must be saved once.");
-  assert.equal(rendered,1,"The app must render after importing valid rows.");
-  assert.equal(modal.length,1,"Skipped rows must be shown to the user.");
-  assert.ok(modal[0].includes("Batches row 3")&&modal[0].includes("Invalid custom reminder day"),"The invalid reminder row number and reason must be reported.");
-  assert.ok(modal[0].includes("Batches row 4")&&modal[0].includes("not a valid record"),"The malformed record row number and reason must be reported.");
-  assert.ok(messages.some(message=>message.includes("2 batch row(s) imported")&&message.includes("2 row(s) skipped")),"The completion message must distinguish imported and skipped rows.");
-  assert.equal(event.target.value,"","The file input must reset after import.");
+  const settingsImportEvent={target:{files:[{name:"settings-import.xlsx"}],value:"settings-import.xlsx"}};
+  settingsImporter.run(settingsImportEvent);
+  assert.equal(settingsImporter.state.batches.length,2,"Both valid rows, including the row after malformed data, must be imported.");
+  assert.deepEqual(settingsImporter.state.batches.map(batch=>batch.batchNumber),["LOT-A","LOT-C"]);
+  assert.deepEqual(settingsImporter.state.batches.map(batch=>batch.customReminderDays),[[7,30],[45]]);
+  assert.equal(settingsImporter.state.products.length,2,"Only products belonging to valid batch rows should be created.");
+  assert.equal(settingsSaved,1,"A workbook with valid rows must be settingsSaved once.");
+  assert.equal(settingsRendered,1,"The app must render after importing valid rows.");
+  assert.equal(settingsImportModal.length,1,"Skipped rows must be shown to the user.");
+  assert.ok(settingsImportModal[0].includes("Batches row 3")&&settingsImportModal[0].includes("Invalid custom reminder day"),"The invalid reminder row number and reason must be reported.");
+  assert.ok(settingsImportModal[0].includes("Batches row 4")&&settingsImportModal[0].includes("not a valid record"),"The malformed record row number and reason must be reported.");
+  assert.ok(settingsImportMessages.some(message=>message.includes("2 batch row(s) imported")&&message.includes("2 row(s) skipped")),"The completion message must distinguish imported and skipped rows.");
+  assert.equal(settingsImportEvent.target.value,"","The file input must reset after import.");
 }
 async function testImportRejectsMissingOrInvalidQuantities() {
   const importSource=extractFunction("function importLiveStock(e){","\n  function excelDate"),parserSource=extractFunction("function parseCsvRows(text){","\n  function parseImportNumber");
