@@ -874,6 +874,11 @@ function testFontSizePreference() {
     const expected=size==='invalid-size'?'medium':size;
     assert.equal(state.settings.fontSize,expected,size+' must be validated and saved.');
     assert.equal(saved.settings.fontSize,expected,size+' must be persisted by the existing Settings save operation.');
+    const loadSource=extractFunction('function load(){','\\n  function save(){');
+    const reloaded=new Function('KEY','localStorage','preserveDamagedData','defaultState',loadSource+';return load;')(
+      'medstock-test',{getItem:()=>JSON.stringify(saved)},()=>{},()=>({settings:{fontSize:'medium'},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[]})
+    )();
+    assert.equal(reloaded.settings.fontSize,expected,size+' must survive a fresh application load from saved local settings.');
     assert.equal(applied,1,'Saving Settings must immediately reapply the font-size preference.');
     assert.equal(themed,1,'Saving Settings must continue applying the selected theme.');
     assert.equal(rendered,1,'Saving Settings must rerender the interface with the new font size.');
