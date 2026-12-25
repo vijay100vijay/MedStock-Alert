@@ -864,7 +864,7 @@ function testFontSizePreference() {
   const saveSource=extractFunction('function saveSettings(e){','\n  async function download');
   class FakeFormData { constructor(form){this.values=form.values} get(name){return this.values[name]??''} }
   for(const size of ['small','medium','large','extra-large','invalid-size']){
-    const state={settings:{orgName:'My Organisation',userName:'Operator',lowStockDefault:10,fontSize:'medium',theme:'light'}};
+    const state={settings:{orgName:'My Organisation',userName:'Operator',lowStockDefault:10,fontSize:'medium',theme:'light'},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[]};
     let saved=null,applied=0,themed=0,rendered=0,notices=[];
     const save=()=>{saved=JSON.parse(JSON.stringify(state));return true};
     const saveSettings=new Function('FormData','state','save','applyFontSize','applyTheme','render','toast',saveSource+';return saveSettings;')(
