@@ -608,7 +608,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     if(out)out.classList.toggle('hide',!signed);
     if(label)label.textContent=signed?(authSession.user.app_metadata?.provider==='google'?'Google: ':'Email: ')+(authSession.user.email||'account'):'No account connected';
   }
-  function loadSupabaseSdk(){if(window.supabase?.createClient)return Promise.resolve();if(supabaseLoadPromise)return supabaseLoadPromise;supabaseLoadPromise=new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0';sc.onload=()=>window.supabase?.createClient?resolve():reject(new Error('Supabase library did not load'));sc.onerror=()=>reject(new Error('Could not load Supabase library. Check your internet connection.'));document.head.appendChild(sc)});return supabaseLoadPromise;}
+  function loadSupabaseSdk(){if(window.supabase?.createClient)return Promise.resolve();if(supabaseLoadPromise)return supabaseLoadPromise;supabaseLoadPromise=new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='./vendor/supabase.min.js';sc.onload=()=>window.supabase?.createClient?resolve():reject(new Error('Local Supabase library did not load.'));sc.onerror=()=>reject(new Error('Local Supabase library could not be loaded.'));document.head.appendChild(sc)});return supabaseLoadPromise;}
   async function clearRevokedCloudCache(){
     stopAccountSessionHeartbeat();
     try{await supabaseClient?.auth?.signOut({scope:'local'})}catch{}
@@ -681,6 +681,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     const status=$('#authEmailStatus'),submit=$('#authEmailSubmit');
     if(!email||password.length<10){if(status)status.textContent='Enter a valid email and a password of at least 10 characters.';return}
     if(form.dataset.mode==='signup'&&fullName.length<2){if(status)status.textContent='Enter your full name.';return}
+    if(!navigator.onLine){if(status)status.textContent='No internet connection. Connect and try again.';return}
     if(submit){submit.disabled=true;submit.textContent='Please wait…'}
     try{
       const client=await getSupabaseClient();
@@ -694,7 +695,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
         if(error)throw error;
         authSession=data.session;closeModal();updateAuthButtons();await handleCloudAuthChange(authSession);
       }
-    }catch(error){if(status)status.textContent=error.message||'Email authentication failed.'}
+    }catch(error){if(status)status.textContent=(!navigator.onLine||error instanceof TypeError||/failed to fetch|network request failed|load failed|networkerror/i.test(String(error?.message||'')))?'No internet connection. Connect and try again.':(error.message||'Email authentication failed.')}
     finally{if(submit){submit.disabled=false;submit.textContent=form.dataset.mode==='signup'?'Create email account':'Sign in with email'}}
   }
   async function resetEmailPassword(){
@@ -922,6 +923,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     finally{deviceApprovalCheckPromise=null;}
   }
   async function authGoogle(){
+    if(!navigator.onLine){toast('No internet connection. Connect and try again.');return}
     try{const client=await getSupabaseClient();const cap=window.Capacitor;
       if(cap&&typeof cap.getPlatform==='function'&&cap.getPlatform()==='android'){
         if(!window.MedStockBrowser?.open)throw new Error('Android secure browser plugin is missing. Reinstall the latest MedStock APK.');
