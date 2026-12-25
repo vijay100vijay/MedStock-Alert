@@ -37,7 +37,7 @@ jobs:
         with:
           name: MedStock-Alert-debug-APK
           path: .tour-source
-          github-token: \${{ github.token }}
+          github-token: ${{ github.token }}
           run-id: 51759324567
 
       - name: Extract bundled tour media for the standard preflight checks
