@@ -22,7 +22,7 @@ on:
       - ".github/workflows/android-debug-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: medstock-android-apk-${{ github.ref }}-${{ github.sha }}
@@ -45,6 +45,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+
+      - name: Regenerate exact npm lockfile for pinned dependencies
+        run: npm install --package-lock-only --ignore-scripts
 
       - name: Install project dependencies
         run: npm ci
@@ -74,13 +77,29 @@ jobs:
         run: .venv-tour/bin/python scripts/build-tour-video.py
 
       - name: Syntax-check release and SDK scripts
-        run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js
+        run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/build-supabase-sdk.js
 
       - name: Syntax-check Android backup configuration and verification
         run: node --check scripts/add-android-resources.js && node --check scripts/verify-android-backup.js
 
+      - name: Bundle the pinned Supabase browser SDK locally
+        run: npm run build:supabase-sdk
+
       - name: Build native plugin bridge
         run: npm run build:native-bridge
+
+      - name: Commit generated lockfile and local browser SDK
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package-lock.json vendor/supabase.min.js www/vendor/supabase.min.js public/vendor/supabase.min.js
+          if ! git diff --cached --quiet; then
+            git commit -m 'chore: commit pinned Supabase SDK bundle and lockfile [skip ci]'
+            git push
+          else
+            echo 'Lockfile and local Supabase SDK bundle are already current.'
+          fi
 
       - name: Validate app before Android build
         run: npm run preflight
