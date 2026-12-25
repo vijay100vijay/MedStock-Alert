@@ -251,7 +251,7 @@ async function testCsvParser() {
   assert.equal(parseNumber('1,250.5'),null,'CSV stock quantities reject decimals.');assert.equal(parseNumber('1,00,000'),100000,'Indian-grouped CSV quantities parse correctly.');assert.equal(parseNumber('1,000,000'),1000000);assert.equal(parseNumber('0'),0);assert.equal(parseNumber(''),null);assert.equal(parseNumber('twelve'),null);assert.equal(parseNumber('-1'),null);assert.equal(parseMoney('18.756'),18.76,'Import prices accept decimals but round to cents.');assert.equal(parseMoney('1,25,000.50'),125000.5,'Currency parser accepts Indian comma grouping.');assert.equal(parseMoney('-3'),null);
 }
 async function testExcelBadRowsAreSkippedIndividually() {
-  const helperSource=extractFunction("function collectExcelBatchReminderRows(","\\n  function importExcel");
+  const helperSource=extractFunction("function collectExcelBatchReminderRows(","\n  function importExcel");
   const reminderSource=extractFunction("const CUSTOM_REMINDER_MIN_DAYS=1,","\\n  function movement");
   const reminderHelpers=new Function(reminderSource+"; return {parseCustomReminderDays,customReminderDaysError};")();
   const collect=new Function(helperSource+"; return collectExcelBatchReminderRows;")();
@@ -271,7 +271,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
   assert.deepEqual(skipped.map(item=>item.rowNumber),["Batches row 3","Batches row 4"],"Skipped rows show their exact worksheet row numbers.");
   assert.match(skipped[0].reason,/Invalid custom reminder day/);
   assert.match(skipped[1].reason,/not a valid record/);
-  const importStart=html.indexOf("function importExcel(e){"),importEnd=html.indexOf("\\n  let nativeNotificationTimer",importStart);
+  const importStart=html.indexOf("function importExcel(e){"),importEnd=html.indexOf("\n  let nativeNotificationTimer",importStart);
   const importSource=html.slice(importStart,importEnd);
   assert.ok(importSource.includes("collectExcelBatchReminderRows(batchesIn"),"Settings Excel import must use row-scoped prevalidation.");
   assert.ok(!importSource.includes("rowIndex"),"The Settings Excel import must not reference an out-of-scope rowIndex variable.");
