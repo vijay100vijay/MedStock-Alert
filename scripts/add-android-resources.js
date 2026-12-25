@@ -190,8 +190,8 @@ function main() {
       const stylePath = path.join(styleDir, styleName);
       if (!fs.existsSync(stylePath)) continue;
       let styles = fs.readFileSync(stylePath, 'utf8');
-      styles = styles.replace(/@drawable\\/splash/g, '@drawable/medstock_splash');
-      styles = styles.replace(/<item name="android:windowSplashScreenAnimatedIcon">[^<]*<\\/item>/g, '<item name="android:windowSplashScreenAnimatedIcon">@drawable/medstock_splash</item>');
+      styles = styles.split('@drawable/splash').join('@drawable/medstock_splash');
+      styles = styles.replaceAll('<item name="android:windowSplashScreenAnimatedIcon">@drawable/splash</item>', '<item name="android:windowSplashScreenAnimatedIcon">@drawable/medstock_splash</item>');
       fs.writeFileSync(stylePath, styles, 'utf8');
     }
   }
