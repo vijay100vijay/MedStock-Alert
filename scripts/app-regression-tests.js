@@ -603,7 +603,14 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(html.includes("client.functions.invoke('delete-account'") && html.includes("phrase!=='DELETE ACCOUNT'"),'In-app deletion must call the authenticated server function and require typed confirmation.');
   assert.ok(html.includes('href="./privacy.html"') && html.includes('href="./delete-account.html"'),'In-app settings must link to both privacy and deletion pages.');
   assert.ok(!html.includes('href="./privacy.html" target="_blank"')&&!html.includes('href="./delete-account.html" target="_blank"'),'Internal privacy and deletion pages must open in the app WebView rather than an unsupported blank window.');
-  assert.ok(html.includes('supabase-js@2.121.0')&&!html.includes('supabase-js@2\'')&&!html.includes('supabase-js@2\"'),'The main app must load an exact pinned Supabase SDK version.');
+  const packageJson=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
+  assert.equal(packageJson.dependencies['@supabase/supabase-js'],'2.121.0','The app must pin @supabase/supabase-js to exact version 2.121.0.');
+  assert.ok(html.includes("sc.src='./vendor/supabase.min.js'")&&!html.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'),'The main app must load Supabase from its bundled local file, not a CDN.');
+  assert.ok(html.includes('No internet connection. Connect and try again.'),'Email and Google sign-in must display the required offline message.');
+  assert.ok(fs.existsSync(path.join(root,'vendor/supabase.min.js'))&&fs.statSync(path.join(root,'vendor/supabase.min.js')).size>10000,'The bundled Supabase browser SDK must be present.');
+  const serviceWorker=fs.readFileSync(path.join(root,'service-worker.js'),'utf8');
+  assert.ok(serviceWorker.includes("'./vendor/supabase.min.js'"),'The service worker must precache the bundled Supabase SDK.');
+  assert.ok(serviceWorker.includes('medstock-alert-v13'),'The service worker cache must be versioned for the newly added SDK asset.');
   assert.ok(html.includes('async function verifyCloudAccountSession()')&&html.includes('supabaseClient.auth.getUser(authSession.access_token)'),'App startup must verify cloud account status before retaining account-bound offline data.');
   assert.ok(html.includes('if(cloudOrgId||localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)){await clearRevokedCloudCache()}'),'A signed-out or expired session must clear the previous cloud workspace instead of leaving another account’s inventory visible.');
   assert.ok(html.includes('async function clearRevokedCloudCache()')&&html.includes('localStorage.removeItem(KEY)'),'A server-confirmed revoked account must have its local cloud inventory cache removed.');
@@ -624,7 +631,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
     const content=fs.readFileSync(file,'utf8');
     assert.ok(content.includes('DELETE ACCOUNT')&&content.includes("functions.invoke('delete-account'"),'External deletion page must require confirmation and call the deletion service.');
     assert.ok(content.includes('signInWithOAuth')&&content.includes("provider: 'google'")&&content.includes('signInWithPassword('),'External deletion must support Google and verified email/password accounts.');
-    assert.ok(content.includes('supabase-js@2.121.0'),'External deletion must load the same exact pinned Supabase SDK version.');
+    assert.ok(content.includes('src="./vendor/supabase.min.js"')&&!content.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'),'External deletion must load the local Supabase bundle.');
   }
   const edge=fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
   assert.ok(edge.includes('admin.auth.getUser(token)')&&edge.includes('admin.auth.admin.deleteUser(user.id)'),'Deletion service must authenticate the bearer token and delete only that user.');
