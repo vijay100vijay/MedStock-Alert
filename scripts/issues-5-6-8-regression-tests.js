@@ -294,7 +294,7 @@ function testExpiredImportAndRestoreWarnings() {
       'localStorage', 'confirm', 'defaultState', 'save', 'render', 'toast',
       'closeModal', 'initAuth', 'console', 'validateBackupPayload',
       'daysBetween', 'dateObj', 'todayISO',
-      'const KEY=\\'medstock-alert-v1\\';' + restoreSource + '; return restoreBackup;'
+      "const KEY='medstock-alert-v1';" + restoreSource + '; return restoreBackup;'
     );
     const stateBox = { value: state };
     const run = restore(
