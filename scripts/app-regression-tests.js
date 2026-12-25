@@ -718,10 +718,6 @@ async function testNotificationOnboarding() {
   await enabled.fn({scheduleIfGranted:false});
   assert.deepEqual(enabled.calls.banner,[false],'When reminders are enabled, the permission banner must remain hidden');
 
-  const enabled=makeHarness('granted',{enabled:true});
-  await enabled.fn({scheduleIfGranted:false});
-  assert.deepEqual(enabled.calls.banner,[false],'When reminders are enabled, the permission banner must remain hidden');
-
   const optedOut=makeHarness('granted',{optOut:true});
   await optedOut.fn();
   assert.equal(optedOut.state.settings.deviceNotificationsEnabled,false,'A deliberate user opt-out must be respected');
