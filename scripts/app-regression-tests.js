@@ -258,7 +258,7 @@ async function testImportRejectsMissingOrInvalidQuantities() {
     const state={settings:{userName:'Tester'},products:[product],batches:[batch],movements:[]},calls={movement:0,saved:0,messages:[]};
     class Reader{readAsText(){this.result=csv;this.onload()}}
     const movement=(target,type,quantity)=>{calls.movement++;target.currentQty+=type==='adjustment-in'?quantity:-quantity;return true};
-    const run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj',quantityValidationSource+numberSource+importSource+'; return importLiveStock;')(
+    const run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj',"const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+quantityValidationSource+numberSource+importSource+'; return importLiveStock;')(
       Reader,state,false,{XLSX:null},()=>true,parseCsvRows,parseImportNumber,excelDate,()=>true,()=> 'test-id',movement,()=>{calls.saved++;return true},()=>{},message=>calls.messages.push(message),{error(){}},indiaTodayISO,daysBetween,dateObj
     );
     run({target:{files:[{name:'inventory.csv'}],value:''}});return {state,calls};
@@ -442,7 +442,7 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes('function canExportLiveStock()')&&html.includes('Sign in before exporting live stock.')&&html.includes('No records to export.'),'Live-stock export must require sign-in and non-empty inventory.');
   assert.ok(html.includes('const roundMoney='),'Prices and totals must round to two decimal places.');
   assert.ok(html.includes('data-action="save-reminder-settings"')&&html.includes('reminderSettingsDefaults()'),'Saved default reminder settings must feed the alert settings used for new batches.');
-  assert.ok(html.includes('max-width:calc(100vw - 32px)')&&html.includes('left:50%')&&html.includes('word-wrap:break-word')&&html.includes('transform:translate(-50%,0)'),'Toasts must stay centered and wrap within mobile viewport width.');
+  assert.ok(html.includes('max-width:calc(100vw - 32px)')&&html.includes('left:50%')&&html.includes('word-wrap:break-word')&&html.includes('transform:translateX(-50%) translateY(0)'),'Toasts must stay centered and wrap within mobile viewport width.');
   assert.ok(html.includes('vendor/xlsx.full.min.js')&&!html.includes('cdn.jsdelivr.net/npm/xlsx@'),'SheetJS must load locally.');
   assert.ok(!html.includes('Expiry date is the only required field'));
   assert.ok(html.includes('expiryPastWarning')&&html.includes('Past expiry date.'),'New batches with past expiry dates must show a visible warning.');
