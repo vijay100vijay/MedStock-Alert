@@ -144,6 +144,68 @@ function main() {
     strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert.audit</string>\n</resources>');
   }
   fs.writeFileSync(stringsPath, strings, 'utf8');
+
+  // Branded launcher icon (legacy + Android adaptive icon).
+  const mipmapDir = path.join(appMain, 'res', 'mipmap');
+  const adaptiveDir = path.join(appMain, 'res', 'mipmap-anydpi-v26');
+  const drawableValuesDir = path.join(appMain, 'res', 'drawable');
+  fs.mkdirSync(mipmapDir, { recursive: true });
+  fs.mkdirSync(adaptiveDir, { recursive: true });
+  const launcherVector = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+  <path android:fillColor="#FF0F8B83" android:pathData="M0,0h48v48h-48z"/>
+  <path android:fillColor="#FFFFFFFF" android:pathData="M19,7h10v12h12v10h-12v12h-10v-12h-12v-10h12z"/>
+  <path android:fillColor="#FFBDF4EC" android:pathData="M8,8h5v5h-5zM35,35h5v5h-5z"/>
+</vector>`;
+  fs.writeFileSync(path.join(mipmapDir, 'ic_launcher.xml'), launcherVector, 'utf8');
+  fs.writeFileSync(path.join(mipmapDir, 'ic_launcher_round.xml'), launcherVector, 'utf8');
+  const foreground = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:fillColor="#FFFFFFFF" android:pathData="M43,18h22v25h25v22h-25v25h-22v-25h-25v-22h25z"/>
+</vector>`;
+  fs.writeFileSync(path.join(drawableValuesDir, 'medstock_launcher_foreground.xml'), foreground, 'utf8');
+  fs.writeFileSync(path.join(adaptiveDir, 'ic_launcher.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background android:drawable="@color/medstock_launcher_background"/>
+  <foreground android:drawable="@drawable/medstock_launcher_foreground"/>
+</adaptive-icon>`, 'utf8');
+  fs.writeFileSync(path.join(adaptiveDir, 'ic_launcher_round.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background android:drawable="@color/medstock_launcher_background"/>
+  <foreground android:drawable="@drawable/medstock_launcher_foreground"/>
+</adaptive-icon>`, 'utf8');
+  const colorsPath = path.join(valuesDir, 'colors.xml');
+  let colors = fs.existsSync(colorsPath) ? fs.readFileSync(colorsPath, 'utf8') : '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n';
+  if (!colors.includes('name="medstock_launcher_background"')) colors = colors.replace('</resources>', '    <color name="medstock_launcher_background">#102B3F</color>\\n</resources>');
+  fs.writeFileSync(colorsPath, colors, 'utf8');
+  const splashVector = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:fillColor="#FF0F8B83" android:pathData="M0,0h108v108h-108z"/>
+  <path android:fillColor="#FFFFFFFF" android:pathData="M43,18h22v25h25v22h-25v25h-22v-25h-25v-22h25z"/>
+</vector>`;
+  fs.writeFileSync(path.join(drawableValuesDir, 'medstock_splash.xml'), splashVector, 'utf8');
+  // Point generated Capacitor launch themes at the branded splash drawable.
+  for (const styleName of ['styles.xml', 'styles.xml']) {
+    for (const styleDir of [valuesDir, path.join(appMain, 'res', 'values-night')]) {
+      const stylePath = path.join(styleDir, styleName);
+      if (!fs.existsSync(stylePath)) continue;
+      let styles = fs.readFileSync(stylePath, 'utf8');
+      styles = styles.replace(/@drawable\\/splash/g, '@drawable/medstock_splash');
+      styles = styles.replace(/<item name="android:windowSplashScreenAnimatedIcon">[^<]*<\\/item>/g, '<item name="android:windowSplashScreenAnimatedIcon">@drawable/medstock_splash</item>');
+      fs.writeFileSync(stylePath, styles, 'utf8');
+    }
+  }
+  const appTag = manifest.match(/<application[^>]*>/);
+  if (appTag) {
+    let tag = appTag[0];
+    if (/android:icon="[^"]*"/.test(tag)) tag = tag.replace(/android:icon="[^"]*"/, 'android:icon="@mipmap/ic_launcher"');
+    else tag = tag.replace('<application', '<application android:icon="@mipmap/ic_launcher"');
+    if (/android:roundIcon="[^"]*"/.test(tag)) tag = tag.replace(/android:roundIcon="[^"]*"/, 'android:roundIcon="@mipmap/ic_launcher_round"');
+    else tag = tag.replace('<application', '<application android:roundIcon="@mipmap/ic_launcher_round"');
+    manifest = manifest.replace(appTag[0], tag);
+    fs.writeFileSync(manifestPath, manifest, 'utf8');
+  }
+
   console.log('MedStock Android notification icon, camera permission, ML Kit scanner metadata and Google OAuth deep link configured.');
 }
 
