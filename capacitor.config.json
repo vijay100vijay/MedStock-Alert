@@ -1,6 +1,6 @@
 {
-  "appId": "com.medstock.alert",
-  "appName": "MedStock Alert",
+  "appId": "com.medstock.alert.audit",
+  "appName": "MedStock Alert QA Clone",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {
