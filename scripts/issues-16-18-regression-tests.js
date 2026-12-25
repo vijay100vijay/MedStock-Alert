@@ -37,10 +37,10 @@ const sampleMigrationSource=extract('function repairSampleProductForms(){','func
 
 function makeSampleState(){
   const state=defaultState();let sequence=0;
-  const seed=new Function('state','iso','addMonths','dateObj','todayISO','uid','REMINDER_DEFAULTS','save','render','toast',
+  const seed=new Function('state','iso','addMonths','dateObj','todayISO','uid','REMINDER_DEFAULTS','roundQuantity','save','render','toast',
     seedSource+';return seed;')(
       state,iso,addMonths,dateObj,todayISO,()=> 'demo-'+(++sequence),
-      {'1d':true,'7d':true,'30d':true,'45d':true,'90d':true},()=>true,()=>{},()=>{}
+      {'1d':true,'7d':true,'30d':true,'45d':true,'90d':true},roundForImports,()=>true,()=>{},()=>{}
     );
   seed();
   return state;
