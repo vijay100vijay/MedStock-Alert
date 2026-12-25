@@ -8,8 +8,8 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const shell = source
-  .replace(/<script\\b[^>]*\\bsrc\\s*=[^>]*>[\\s\\S]*?<\\/script>/gi, '')
-  .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, '');
+  .replace(/<script\b[^>]*\bsrc\s*=[^>]*>[\s\S]*?<\/script>/gi, '')
+  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
