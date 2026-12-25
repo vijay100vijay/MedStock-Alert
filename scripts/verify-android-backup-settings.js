@@ -6,7 +6,7 @@ const path = require('node:path');
 
 const main = path.join(__dirname, '..', 'android', 'app', 'src', 'main');
 const manifest = fs.readFileSync(path.join(main, 'AndroidManifest.xml'), 'utf8');
-const application = manifest.match(/<application\\b[^>]*>/);
+const application = manifest.match(/<application[^>]*>/);
 assert.ok(application, 'AndroidManifest.xml must contain an application element.');
 
 function attribute(name) {
