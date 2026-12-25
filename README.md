@@ -53,7 +53,7 @@ A Play Store release requires a production-signed Android App Bundle (.aab), a p
 
 Capacitor 9 targets Android API 37. This is above the current Google Play target requirement of API 36 for new apps and updates from 31 August 2026. Keep Capacitor and Android SDK configuration aligned rather than manually lowering the target SDK.
 
-Do not commit a keystore, key password, or Supabase service-role key. MedStock does not require email-provider or WhatsApp-provider API credentials. GitHub Actions secrets are the appropriate location for release signing credentials once the developer creates and securely backs up the upload key.
+Do not commit a keystore, key password, or Supabase service-role key. MedStock does not require email-provider or WhatsApp-provider API credentials. This project signs release APKs locally with `npm run android:build:release`; signing keys and passwords are not stored in GitHub Actions or the repository.
 
 ## Notifications and manual message sharing
 
