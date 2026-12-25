@@ -31,6 +31,6 @@ const implicitDebugFixture = `android {
 }`;
 const implicitDebugResult = configureAndroidAbis(implicitDebugFixture);
 const implicitTypes = implicitDebugResult.slice(implicitDebugResult.indexOf('buildTypes'));
-assert.match(implicitTypes, /release\\s*\\{[\\s\\S]*?abiFilters 'armeabi-v7a', 'arm64-v8a'/);
-assert.doesNotMatch(implicitTypes, /debug\\s*\\{[\\s\\S]*?abiFilters/);
+assert.match(implicitTypes, /release\s*\{[\s\S]*?abiFilters 'armeabi-v7a', 'arm64-v8a'/);
+assert.doesNotMatch(implicitTypes, /debug\s*\{[\s\S]*?abiFilters/);
 console.log('PASS  Implicit debug build type remains unrestricted');
