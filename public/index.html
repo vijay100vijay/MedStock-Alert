@@ -587,14 +587,14 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const email=String($('#authForm [name="email"]')?.value||'').trim().toLowerCase();if(!email){toast('Enter your email address first.');return}
     try{const client=await getSupabaseClient();const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)throw error;toast('Password reset instructions were sent when the address is registered.')}catch(error){toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error.message||'Could not send password reset email.'))}
   }
-  let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null;
-  function finishNativeGoogleOAuth(){nativeGoogleOAuthPending=false;const listener=nativeGoogleOAuthListener;nativeGoogleOAuthListener=null;if(listener?.remove)Promise.resolve(listener.remove()).catch(()=>{});}
+  let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null,nativeGoogleOAuthCloseTimer=null;
+  function finishNativeGoogleOAuth(){nativeGoogleOAuthPending=false;if(nativeGoogleOAuthCloseTimer!==null){clearTimeout(nativeGoogleOAuthCloseTimer);nativeGoogleOAuthCloseTimer=null}const listener=nativeGoogleOAuthListener;nativeGoogleOAuthListener=null;if(listener?.remove)Promise.resolve(listener.remove()).catch(()=>{});}
   async function openNativeGoogleOAuth(browser,url){
     if(!browser||typeof browser.open!=='function')throw new Error('Android secure browser plugin is missing. Reinstall the latest MedStock APK.');
     if(typeof browser.addListener!=='function')throw new Error('Android browser cancellation support is missing. Reinstall the latest MedStock APK.');
     finishNativeGoogleOAuth();nativeGoogleOAuthPending=true;
     try{
-      nativeGoogleOAuthListener=await browser.addListener('browserFinished',()=>{if(!nativeGoogleOAuthPending)return;finishNativeGoogleOAuth();toast('Google sign-in was cancelled. You can try again.');});
+      nativeGoogleOAuthListener=await browser.addListener('browserFinished',()=>{if(!nativeGoogleOAuthPending)return;if(nativeGoogleOAuthCloseTimer!==null)clearTimeout(nativeGoogleOAuthCloseTimer);nativeGoogleOAuthCloseTimer=setTimeout(()=>{nativeGoogleOAuthCloseTimer=null;if(!nativeGoogleOAuthPending)return;finishNativeGoogleOAuth();toast('Google sign-in closed before MedStock received its callback. Check that Supabase Authentication > URL Configuration > Redirect URLs includes com.medstock.alert://login-callback.');},1800);});
       await browser.open({url});
     }catch(error){finishNativeGoogleOAuth();throw error}
   }
@@ -637,13 +637,14 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         const nativeRedirectTo='com.medstock.alert://login-callback';
         const {data,error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:nativeRedirectTo,skipBrowserRedirect:true}});
         if(error)throw error;if(!data?.url)throw new Error('Supabase did not return a Google authorisation URL.');
-        // Supabase falls back to its Site URL when the native callback is not in
-        // Authentication > URL Configuration > Redirect URLs. Never open that
-        // fallback in Chrome: on Android it can resolve to an unavailable localhost.
+        // Verify the authorize URL was built with the intended app callback.
+        // This does NOT prove the callback is allow-listed in Supabase. The server
+        // silently falls back to Site URL when it is missing, so the dashboard
+        // Redirect URLs entry is required as well.
         const authorizeUrl=new URL(data.url);
-        const actualRedirect=authorizeUrl.searchParams.get('redirect_to');
-        if(actualRedirect!==nativeRedirectTo){
-          throw new Error('Google sign-in is not configured for this Android app. In Supabase Dashboard > Authentication > URL Configuration > Redirect URLs, add exactly: '+nativeRedirectTo+'. Then rebuild and try again.');
+        const requestedRedirect=authorizeUrl.searchParams.get('redirect_to');
+        if(requestedRedirect!==nativeRedirectTo){
+          throw new Error('MedStock generated an unexpected Google sign-in redirect. Expected '+nativeRedirectTo+'.');
         }
         await openNativeGoogleOAuth(window.MedStockBrowser,data.url);return;
       }
