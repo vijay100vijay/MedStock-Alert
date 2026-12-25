@@ -241,7 +241,120 @@ function testExpiredImportAndRestoreWarnings() {
   }
   const excelFactory = new Function(
     'FileReader', 'state', 'window', 'XLSX', 'confirm', 'excelDate',
-    'isSaneInventoryDate', 'uid', 'save', 'render', 'toast', 'console', '$', 'defaultState',
+    'isSaneInventoryDate', 'uid', 'save', 'render', 'toast', 'console', '
+    quantityCore + reminderHelpers + excelSource + '; return importExcel;'
+  );
+  const importExcel = excelFactory(
+    XlsxReader, excelState, { XLSX }, XLSX, () => { excelPrompts++; return false; },
+    value => value, () => true, () => 'xlsx-batch',
+    () => { excelSaves++; return true; }, () => {}, () => {}, { error() {} },
+    () => ({ value: 'merge' }), () => ({ settings: {}, products: [], batches: [], movements: [], discarded: [], alerts: [], equipment: [] }), daysBetween, dateObj, todayISO
+  );
+  importExcel({ target: { files: [{ name: 'qa-expired.xlsx', size: 1 }], value: 'selected' } });
+  assert.equal(excelPrompts, 1, 'Excel import must ask about expired batches.');
+  assert.equal(excelSaves, 0, 'Cancelled Excel import must not save.');
+  assert.equal(excelState.products.length, 0);
+  assert.equal(excelState.batches.length, 0);
+
+  // JSON restore: warning must happen before the usual restore confirmation or mutation.
+  const validatorSource = extract('function validateBackupPayload(root){', 'function restoreBackup(e)');
+  const restoreSource = extract('function restoreBackup(e){', 'function csvCell(v)');
+  const saneSource = extract("function isSaneInventoryDate(expiry,mfg='')", 'const money=');
+  const sane = new Function('todayISO', saneSource + '; return isSaneInventoryDate;')(todayISO);
+  const validator = new Function(
+    'isSaneInventoryDate',
+    quantityCore + reminderHelpers + validatorSource + '; return validateBackupPayload;'
+  )(sane);
+  const backup = JSON.stringify({
+    data: {
+      products: [{ id: 'p1', name: 'QA expired medicine' }],
+      batches: [{
+        id: 'b1', productId: 'p1', batchNumber: 'JSON-EXPIRED',
+        expiryDate: expired, mfgDate: '', currentQty: 10, openingQty: 10,
+        minStock: 0, purchasePrice: 1, unit: 'strips'
+      }],
+      movements: [], discarded: [], alerts: [], equipment: [], settings: {}
+    }
+  });
+
+  function makeRestore(confirmResults) {
+    let dataRecoveryRequired = false;
+    let recoveryWriteAllowed = false;
+    let state = { settings: {}, products: [{ id: 'old', name: 'Keep this' }], batches: [], movements: [], discarded: [], alerts: [], equipment: [] };
+    let saves = 0;
+    const prompts = [];
+    const notices = [];
+    const store = new Map([['medstock-alert-v1', 'OLD DATA']]);
+    const localStorage = { setItem: (k, v) => store.set(k, String(v)), getItem: k => store.get(k) || null };
+    class RestoreReader {
+      readAsText() { this.result = backup; this.onload(); }
+    }
+    let confirmIndex = 0;
+    const restore = new Function(
+      'FileReader', 'state', 'dataRecoveryRequired', 'recoveryWriteAllowed',
+      'localStorage', 'confirm', 'defaultState', 'save', 'render', 'toast',
+      'closeModal', 'initAuth', 'console', 'validateBackupPayload',
+      'daysBetween', 'dateObj', 'todayISO',
+      "const KEY='medstock-alert-v1';" + restoreSource + '; return restoreBackup;'
+    );
+    const stateBox = { value: state };
+    const run = restore(
+      RestoreReader,
+      stateBox.value,
+      dataRecoveryRequired,
+      recoveryWriteAllowed,
+      localStorage,
+      message => {
+        prompts.push(message);
+        const value = confirmResults[confirmIndex++];
+        return value === undefined ? true : value;
+      },
+      () => ({ settings: {}, products: [], batches: [], movements: [], discarded: [], alerts: [], equipment: [] }),
+      () => { saves++; return true; },
+      () => {},
+      message => notices.push(message),
+      () => {},
+      () => {},
+      { error() {} },
+      validator,
+      daysBetween,
+      dateObj,
+      todayISO
+    );
+    run({ target: { files: [{ size: backup.length }], value: 'selected' } });
+    return { prompts, notices, saves, store };
+  }
+
+  const cancelled = makeRestore([false]);
+  assert.equal(cancelled.prompts.length, 1, 'Expired JSON backup must be identified before normal restore confirmation.');
+  assert.equal(cancelled.saves, 0, 'Cancelling expired restore must not save.');
+  assert.equal(cancelled.store.get('medstock-alert-v1'), 'OLD DATA');
+
+  process.stdout.write('PASS Issue 6: expired CSV, XLSX and JSON backup imports prompt and cancellation prevents saving.\n');
+}
+
+function testBackupGeneratorSource() {
+  const generator = fs.readFileSync(path.join(root, 'scripts', 'add-android-resources.js'), 'utf8');
+  const verifier = fs.readFileSync(path.join(root, 'scripts', 'verify-android-backup-settings.js'), 'utf8');
+  assert.ok(generator.includes("setApplicationAttribute('allowBackup', 'false')"));
+  assert.ok(generator.includes("setApplicationAttribute('fullBackupContent', '@xml/medstock_backup_rules')"));
+  assert.ok(generator.includes("setApplicationAttribute('dataExtractionRules', '@xml/medstock_data_extraction_rules')"));
+  assert.ok(generator.includes('<full-backup-content>'));
+  assert.ok(generator.includes('<cloud-backup') && generator.includes('<device-transfer>'));
+  assert.ok(verifier.includes("attribute('allowBackup'), 'false'"));
+  assert.ok(verifier.includes("attribute('dataExtractionRules'), '@xml/medstock_data_extraction_rules'"));
+  process.stdout.write('PASS Issue 8: Android generator forces allowBackup=false and generates cloud/device-transfer exclusions.\n');
+}
+
+function run() {
+  testReturnQuantityLimit();
+  testExpiredBatchSaveWarning();
+  testExpiredImportAndRestoreWarnings();
+  testBackupGeneratorSource();
+  process.stdout.write('All Issues 5, 6 and 8 QA regression tests passed.\n');
+}
+run();
+, 'defaultState', 'daysBetween', 'dateObj', 'todayISO',
     quantityCore + reminderHelpers + excelSource + '; return importExcel;'
   );
   const importExcel = excelFactory(
