@@ -62,7 +62,7 @@ async function main(){
  assert.match(sandbox.modal,/data-action="mfa-retry"/);
  assert.match(sandbox.modal,/data-action="mfa-signout"/);
  const retry=actualFunction(extract('async function retryGoogleMfa(){','\n  function stopAccountSessionHeartbeat()'),sandbox);
- const signOut=actualFunction(extract('async function signOutFromGoogleMfa(){','\n  async function retryGoogleMfa()'),sandbox);
+ const signOut=actualFunction(extract('async function signOutFromGoogleMfa(){','\n  async function signOutFromPinSetup()'),sandbox);
  let retryCount=0,signOutCount=0;sandbox.handleCloudAuthChange=async()=>{retryCount++};sandbox.signOut=async()=>{signOutCount++};
  await retry();await signOut();
  assert.equal(retryCount,1);assert.equal(signOutCount,1);
