@@ -80,6 +80,14 @@ function testRecoveryDetectionAndSaveLock(){
   const malformedShape=createLoader({'medstock-alert-v1':JSON.stringify({products:{},batches:[]})});
   malformedShape.harness.load();
   assert.equal(malformedShape.harness.required,true,'Structurally damaged state must also trigger recovery.');
+  const malformedRecordRaw=JSON.stringify({products:[null],batches:[]});
+  const malformedRecord=createLoader({'medstock-alert-v1':malformedRecordRaw});
+  malformedRecord.harness.load();
+  assert.equal(malformedRecord.harness.required,true,'A null product row inside valid JSON must be treated as damaged storage.');
+  assert.equal(malformedRecord.storage.getItem('medstock-alert-v1'),malformedRecordRaw,'Malformed row data must remain preserved for recovery.');
+  const malformedHistory=createLoader({'medstock-alert-v1':JSON.stringify({products:[],batches:[],movements:[null]})});
+  malformedHistory.harness.load();
+  assert.equal(malformedHistory.harness.required,true,'Malformed history rows must be detected before history views render.');
   const saveSource=extract('function save(){','function updateHeader()');
   const save=new Function('dataRecoveryRequired','recoveryWriteAllowed','authSession','cloudOrgId','cloudOrgRole','cloudApplying','localStorage','KEY','CLOUD_LOCAL_EDIT_KEY','updateHeader','toast','console','scheduleCloudSync','queueNativeNotificationRefresh',
     saveSource+';return save;')(
