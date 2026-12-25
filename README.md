@@ -1,6 +1,6 @@
 # MedStock Alert
 
-**Version:** 3.10.5
+**Version:** 3.10.6
 
 MedStock Alert is a batch-wise pharmacy inventory and expiry-management app. It tracks products, batches, stock movements, low-stock levels, expiry reminders, discarded stock, equipment care, reports and backups.
 
@@ -64,5 +64,7 @@ The Supabase project is in EU West (Ireland); choose a different regional archit
 ## Security notes
 
 - Local inventory uses browser/device storage. The optional six-digit app PIN is a screen lock, not encryption of the inventory database or exported backups.
-- Never put Supabase service-role/secret keys or signing keystores in browser code or a public repository.
+- Never put Supabase service-role/secret keys or signing keystores in browser code, source control, GitHub uploads, or chat.
+- To build a locally signed release APK without uploading signing material, run `npm run android:build:release` from Windows PowerShell. The script asks for your local keystore path, key alias, and passwords through interactive prompts, then passes credentials to Gradle only through temporary process environment variables. It verifies the final APK signature and certificate fingerprint, checks that x86/x86_64 are absent, and confirms the Google sign-in, Excel import, and offline tour assets are bundled.
+- If you do not yet have an upload key and the app has never been published, create one locally with `keytool -genkeypair -v -keystore "$HOME\medstock-upload-key.jks" -alias medstock-upload -keyalg RSA -keysize 4096 -validity 10000`. Back it up in secure offline storage. For an app already registered in Play Console, use its existing upload key or follow Play Console's upload-key reset process; do not create a replacement casually.
 - Manual message drafts are not sent by MedStock; review the recipient and content in your own email or messaging application before sending.
