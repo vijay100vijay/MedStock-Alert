@@ -180,20 +180,11 @@ function verifyApk(apk) {
   verifyCompiledReference(legacyReference, 'backup_rules');
   verifyCompiledReference(extractionReference, 'data_extraction_rules');
 
-  const legacy = run(aapt, ['dump', 'xmltree', apk, 'res/xml/backup_rules.xml']);
-  const extraction = run(aapt, ['dump', 'xmltree', apk, 'res/xml/data_extraction_rules.xml']);
+  const legacy = run(analyzer, ['resources', 'xml', '--file', '/res/xml/backup_rules.xml', apk]);
+  const extraction = run(analyzer, ['resources', 'xml', '--file', '/res/xml/data_extraction_rules.xml', apk]);
 
-  for (const domain of domains) {
-    const domainText = new RegExp('android:domain[^\\n]*["\\x27]' + domain + '["\\x27]');
-    if (!domainText.test(legacy)) fail('Built APK legacy backup resource does not contain ' + domain + '.');
-    const occurrences = (extraction.match(new RegExp('android:domain[^\\n]*["\\x27]' + domain + '["\\x27]', 'g')) || []).length;
-    if (occurrences < 2) fail('Built APK extraction resource must exclude ' + domain + ' in cloud-backup and device-transfer.');
-  }
-  if (!/data-extraction-rules/.test(extraction) ||
-      !/cloud-backup/.test(extraction) ||
-      !/device-transfer/.test(extraction)) {
-    fail('Built APK data extraction rules are incomplete.');
-  }
+  verifyLegacyRules(legacy);
+  verifyExtractionRules(extraction, 'Built APK data extraction rules');
   console.log('PASS Built APK contains compiled legacy and Android 12+ backup exclusion resources.');
 }
 
