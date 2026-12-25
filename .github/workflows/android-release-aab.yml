@@ -78,6 +78,9 @@ jobs:
       - name: Verify Google Play target SDK
         run: node scripts/check-android-sdk.js
 
+      - name: Syntax-check Android backup configuration and verification
+        run: node --check scripts/add-android-resources.js && node --check scripts/verify-android-backup.js
+
       - name: Add MedStock Android resources
         run: node scripts/add-android-resources.js
 
@@ -106,6 +109,9 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew bundleRelease
+
+      - name: Verify release merged manifest and backup rules
+        run: node scripts/verify-android-backup.js --variant release
 
       - name: Verify AAB signature and archive
         shell: bash
