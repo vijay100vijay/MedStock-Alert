@@ -747,6 +747,14 @@ async function testOfflineXlsxWriter() {
 
 async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(html.includes('data-action="delete-account"') && html.includes('function deleteMedStockAccount()'),'Settings must expose a real in-app account deletion action.');
+  const deletionPromptMatch=html.match(/const phrase=prompt\\('(PERMANENT ACCOUNT DELETION(?:\\\\.|[^'])*)'\\);/);
+  assert.ok(deletionPromptMatch,'Account deletion must retain its existing permanent-deletion confirmation prompt.');
+  const deletionPrompt=new Function("return '"+deletionPromptMatch[1]+"'")();
+  assert.equal(deletionPrompt.split('\\n')[0],'PERMANENT ACCOUNT DELETION','The confirmation heading must remain unchanged.');
+  assert.ok(deletionPrompt.includes('\\nThis removes your MedStock Google account and its cloud membership.'),'The account-deletion explanation must start on a real new line.');
+  assert.ok(deletionPrompt.includes('\\n\\nType DELETE ACCOUNT to continue:'),'The required typed confirmation must remain after a blank line.');
+  assert.ok(!deletionPrompt.includes('\\\\n'),'The prompt must not display literal backslash-n text.');
+  assert.ok(html.includes("if(phrase!=='DELETE ACCOUNT')"),'Account deletion must continue requiring the exact DELETE ACCOUNT confirmation.');
   assert.ok(html.includes("client.functions.invoke('delete-account'") && html.includes("phrase!=='DELETE ACCOUNT'"),'In-app deletion must call the authenticated server function and require typed confirmation.');
   assert.ok(html.includes('href="./privacy.html"') && html.includes('href="./delete-account.html"'),'In-app settings must link to both privacy and deletion pages.');
   assert.ok(!html.includes('href="./privacy.html" target="_blank"')&&!html.includes('href="./delete-account.html" target="_blank"'),'Internal privacy and deletion pages must open in the app WebView rather than an unsupported blank window.');
