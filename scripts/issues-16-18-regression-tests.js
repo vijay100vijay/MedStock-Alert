@@ -411,7 +411,7 @@ function testQuantityRoundingEveryPath(){
   const sumSource=extract('function qtySum(batches){','const REMINDER_DEFAULTS');
   const qtySum=new Function('roundQuantity',sumSource+';return qtySum;')(round);
   assert.equal(qtySum([{currentQty:0.1},{currentQty:0.2}]),0.3);
-  const parser=new Function('roundQuantity',numberParserSource+';return parseImportNumber;')(round);
+  const parser=new Function('roundQuantity',quantityCore+numberParserSource+';return parseImportNumber;')(round);
   assert.equal(parser(0.30000000000000004),null,'Quantity imports reject decimal numbers.');
   assert.equal(parser('0.3'),null,'Quantity imports reject decimal strings.');
   assert.equal(parser('1,00,000'),100000,'Quantity imports accept Indian comma grouping.');
