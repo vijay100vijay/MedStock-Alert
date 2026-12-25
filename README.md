@@ -13,6 +13,14 @@ MedStock Alert is a batch-wise pharmacy inventory and expiry-management app. It 
 
 The local server serves the desktop app only. Automated email and WhatsApp provider APIs and background message automation have been removed; manual sharing opens the user's installed apps.
 
+## Android Google OAuth redirect setup
+
+For Android, the app requests the native callback URI `com.medstock.alert://login-callback`. Add that exact URI under **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs** before testing Google sign-in. If it is missing, Supabase can fall back to the project's Site URL (which may be a local development address); the Android app now detects that mismatch and shows the required setup instead of opening a broken localhost page.
+
+In Google Cloud OAuth client settings, keep the authorised redirect URI as the Supabase callback:
+`https://xvsagsfuejuzfkkysdgv.supabase.co/auth/v1/callback`.
+Do not add the Android custom-scheme URI as Google's provider callback; it belongs in Supabase's allowed redirect URL list.
+
 ## Google-only account access
 
 - MedStock uses Google OAuth only.
