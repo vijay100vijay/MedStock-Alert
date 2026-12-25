@@ -27,9 +27,12 @@ const saneSource=extract("function isSaneInventoryDate(expiry,mfg='')","const mo
 const isSaneInventoryDate=new Function('todayISO',saneSource+';return isSaneInventoryDate;')(todayISO);
 const csvParserSource=extract('function parseCsvRows(text){','function parseImportNumber(value){');
 const parseCsvRows=new Function(csvParserSource+';return parseCsvRows;')();
+const moneyParserSource=extract('function parseImportMoney(value){','function parseImportNumber(value){');
 const numberParserSource=extract('function parseImportNumber(value){','function showImportSkippedRows');
 const roundForImports=new Function(quantityCore+';return roundQuantity;')();
-const parseImportNumber=new Function('roundQuantity',numberParserSource+';return parseImportNumber;')(roundForImports);
+const roundMoneyForImports=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};
+const parseImportMoney=new Function('roundMoney',moneyParserSource+';return parseImportMoney;')(roundMoneyForImports);
+const parseImportNumber=new Function('roundQuantity',quantityCore+numberParserSource+';return parseImportNumber;')(roundForImports);
 const excelDateSource=extract("function excelDate(v,role='expiry')","function importExcel(e)");
 const excelDate=new Function('iso','window',excelDateSource+';return excelDate;')(iso,{XLSX});
 const seedSource=extract('function seed(){','function repairSampleProductForms()');
@@ -158,9 +161,9 @@ function createLiveCsvImporter(csv,state,sequence){
   const skipped=[],messages=[];
   class Reader{readAsText(){this.result=csv;this.onload()}}
   const source=extract('function importLiveStock(e){','function excelDate');
-  const importer=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows','ensureXlsx',
+  const importer=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','parseImportMoney','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows','ensureXlsx',
     quantityCore+reminderHelpers+source+';return importLiveStock;')(
-      Reader,state,false,{XLSX:null},()=>true,parseCsvRows,parseImportNumber,excelDate,isSaneInventoryDate,
+      Reader,state,false,{XLSX:null},()=>true,parseCsvRows,parseImportNumber,parseImportMoney,excelDate,isSaneInventoryDate,
       ()=> 'csv-generated-'+(++sequence.value),()=>{throw Error('New batch import must not modify an existing batch.')},
       ()=>true,()=>{},m=>messages.push(m),{error:error=>{throw error}},todayISO,daysBetween,dateObj,
       (name,rows)=>skipped.push(...rows),()=>{}
