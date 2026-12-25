@@ -265,33 +265,36 @@ function testQuantityRoundingEveryPath(){
     quantityCore+movementSource+';return movement;')(
       ()=>30,m=>messages.push(m),state,()=> 'movement-'+state.movements.length,()=> 'Test',null,()=>true
     );
-  const batch={id:'liquid-batch',productId:'p1',batchNumber:'L-1',currentQty:1,unit:'mL',expiryDate:'2027-12-31'};
-  assert.equal(move(batch,'dispatched',0.1,'test'),true);
-  assert.equal(move(batch,'dispatched',0.1,'test'),true);
-  assert.equal(move(batch,'dispatched',0.1,'test'),true);
-  assert.equal(batch.currentQty,0.7,'1 minus 0.1 three times must equal exactly 0.7.');
-  assert.equal(move(batch,'returned',0.3,'return'),true);
-  assert.equal(batch.currentQty,1,'Returning 0.3 must bring the total to exactly 1.');
-  assert.equal(move(batch,'dispatched',1.001,'over-dispatch'),false,'Rounding must never allow negative stock.');
-  assert.equal(batch.currentQty,1);
+  const batch={id:'whole-unit-batch',productId:'p1',batchNumber:'L-1',currentQty:10,unit:'mL',expiryDate:'2027-12-31'};
+  assert.equal(move(batch,'dispatched',1,'test'),true);
+  assert.equal(move(batch,'dispatched',1,'test'),true);
+  assert.equal(move(batch,'dispatched',1,'test'),true);
+  assert.equal(batch.currentQty,7,'Whole-number stock deductions must preserve exact balances.');
+  assert.equal(move(batch,'returned',3,'return'),true);
+  assert.equal(batch.currentQty,10,'Returning the outstanding dispatched whole quantity restores the balance.');
+  assert.equal(move(batch,'returned',1,'excess-return'),false,'Returns beyond dispatched quantity are blocked.');
+  assert.equal(move(batch,'dispatched',11,'over-dispatch'),false,'An over-dispatch must never create negative stock.');
+  assert.equal(batch.currentQty,10,'Blocked movements must not mutate the stock balance.');
+  assert.equal(move(batch,'dispatched',0.5,'fractional'),false,'Stock actions reject decimal quantities for every unit.');
 
   const sumSource=extract('function qtySum(batches){','const REMINDER_DEFAULTS');
   const qtySum=new Function('roundQuantity',sumSource+';return qtySum;')(round);
   assert.equal(qtySum([{currentQty:0.1},{currentQty:0.2}]),0.3);
   const parser=new Function('roundQuantity',numberParserSource+';return parseImportNumber;')(round);
-  assert.equal(parser(0.30000000000000004),0.3);
-  assert.equal(parser('0.3'),0.3);
+  assert.equal(parser(0.30000000000000004),null,'CSV quantity import must reject fractional quantities.');
+  assert.equal(parser('0.3'),null,'String CSV quantities must also reject decimals.');
+  assert.equal(parser('1,00,000'),100000,'CSV quantity import must accept Indian comma-grouped whole numbers.');
   const unitSource=extract('function unitBreakdown(batches){','function reportsPage()');
   assert.ok(unitSource.includes('roundQuantity((by[u]||0)+roundQuantity(b.currentQty||0))'));
   const reports=extract('function reportsPage(){','function notificationDeliveryLabel');
   assert.ok(reports.includes('roundQuantity(n+roundQuantity(m.quantity||0))'));
-  assert.ok(html.includes('roundQuantity(Math.max(0,MAX_BATCH_QUANTITY-available))'));
-  assert.ok(html.includes('qty=roundQuantity(Number(qtyRaw))'));
+  assert.ok(html.includes('Math.min(returnable,Math.max(0,MAX_BATCH_QUANTITY-available))'));
+  assert.ok(html.includes('qty=normalizedQuantityNumber(qtyRaw)'));
   assert.ok(html.includes('quantity:actionQty,before,after:batch.currentQty'));
   const live=extract('function importLiveStock(e){','function excelDate');
-  assert.ok(live.includes('Number.isFinite(n)?roundQuantity(n):0'));
+  assert.ok(live.includes('parseImportNumber(purchaseRaw)')&&live.includes('Number.isSafeInteger(n)'));
   const excel=extract('function importExcel(e){','let nativeNotificationTimer');
-  assert.ok(excel.includes('openingQty=roundQuantity(Number(openingRaw)),currentQty=roundQuantity(Number(currentRaw)),minStock=roundQuantity(Number(minStockRaw))'));
+  assert.ok(excel.includes('Opening quantity must be a whole number')&&excel.includes('Current quantity is missing or is not a whole number'));
 }
 function testApplicationSyntaxAndRecoveryStartup(){
   const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
@@ -309,7 +312,7 @@ function testApplicationSyntaxAndRecoveryStartup(){
   testApplicationSyntaxAndRecoveryStartup();
   process.stdout.write('PASS Issue 16: damaged data warning, exact preservation, save/cloud lock and validated restore\n');
   process.stdout.write('PASS Issue 17: sample forms, actual SheetJS XLSX and CSV round-trips with zero skips and no duplicates\n');
-  process.stdout.write('PASS Issue 18: shared 3-decimal rounding for stock actions, totals, imports and return limits\n');
+  process.stdout.write('PASS Issue 18: integer stock actions, exact money rounding, strict imports and return limits\n');
   process.stdout.write('All Issues 16–18 regression tests passed.\n');
 })().catch(error=>{process.stderr.write('FAIL '+(error.stack||error.message||error)+'\n');process.exitCode=1});
 async function exportSamples(state){
