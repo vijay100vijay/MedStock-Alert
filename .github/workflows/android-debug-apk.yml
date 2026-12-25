@@ -88,9 +88,6 @@ jobs:
       - name: Test local SDK with CDN blocked and offline sign-in retry
         run: .venv-tour/bin/python scripts/test-supabase-offline.py
 
-      - name: Build native plugin bridge
-        run: npm run build:native-bridge
-
       - name: Commit generated lockfile and local browser SDK
         shell: bash
         run: |
@@ -109,6 +106,9 @@ jobs:
           else
             echo 'Lockfile and local Supabase SDK bundle are already current.'
           fi
+
+      - name: Build native plugin bridge
+        run: npm run build:native-bridge
 
       - name: Validate app before Android build
         run: npm run preflight
