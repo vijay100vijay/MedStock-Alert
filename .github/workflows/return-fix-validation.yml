@@ -1,0 +1,82 @@
+name: Validate MedStock return fix and build debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/medstock-auth-onboarding-ui]
+    paths:
+      - ".github/workflows/return-fix-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Build native plugin bridge
+        run: npm run build:native-bridge
+
+      - name: Validate app before Android build
+        run: npm run preflight
+
+      - name: Syntax-check all regression tests
+        run: |
+          node --check scripts/app-regression-tests.js
+          node --check scripts/sample-data-regression-tests.js
+          node --check scripts/requirement-regression-tests.js
+          node --check scripts/backup-quantity-regression-tests.js
+          node --check scripts/return-quantity-regression-tests.js
+          node --check scripts/signin-regression-tests.js
+          node --check scripts/auth-session-regression-tests.js
+
+      - name: Run all regression tests
+        run: npm run test:logic
+
+      - name: Audit dependencies and block high-risk vulnerabilities
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); const t=a.metadata?.vulnerabilities||{}; console.log('Dependency audit totals:',JSON.stringify(t)); if(Number(t.high||0)>0||Number(t.critical||0)>0) process.exit(1)"
+
+      - name: Add Android platform
+        run: npx cap add android
+
+      - name: Sync web app to Android
+        run: npx cap sync android
+
+      - name: Verify the supported Android API target
+        run: node scripts/check-android-sdk.js
+
+      - name: Add MedStock notification icon
+        run: node scripts/add-android-resources.js
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
