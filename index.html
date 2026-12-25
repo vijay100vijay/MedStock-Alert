@@ -353,34 +353,34 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     state.movements.unshift({id:uid(),batchId:batch.id,productId:batch.productId,type,quantity:actionQty,before,after:batch.currentQty,reason:reason||'',date:new Date().toISOString(),performedBy:currentOperator(),performedByUserId:authSession?.user?.id||'',performedByEmail:authSession?.user?.email||'',warehouse:extra.warehouse||batch.warehouse||'',reference:extra.reference||''});
     return true;
   }
-  const MENU_PAGES=new Set(['dashboard','inventory','movements','discarded','alerts','notifications','equipment','reports','settings']);
-const nav=(p,options={})=>{
-  if(dataRecoveryRequired||!MENU_PAGES.has(p))return false;
-  if(p!==page){if(options.replace)pageHistory=[];else{pageHistory.push(page);if(pageHistory.length>40)pageHistory.shift()}page=p}
-  $$('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
-  render();
-  return true;
-};
-const goBack=()=>{
-  if(dataRecoveryRequired)return false;
-  const previous=pageHistory.pop(),target=previous||(page!=='dashboard'?'dashboard':null);
-  if(!target)return false;
-  page=target;
-  $$('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
-  render();
-  return true;
-};
-function handleApplicationBack(){
-  if(dataRecoveryRequired)return 'blocked';
-  if($('#modalBackdrop')?.classList.contains('open')){closeModal();return 'modal'}
-  if(goBack())return 'page';
-  return 'exit';
-};
-document.addEventListener('click',event=>{
-  const menu=event.target.closest?.('.nav-btn[data-page]');
-  if(menu){event.preventDefault();nav(menu.dataset.page)}
-});
-  function pageHead(title,sub,actions=''){return `<div class="page-head"><div><div class="eyebrow">MedStock Alert / ${esc(title)}</div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><div class="head-actions">${actions}</div></div>`}
+    const MENU_PAGES=new Set(['dashboard','inventory','movements','discarded','alerts','notifications','equipment','reports','settings']);
+  const nav=(p,options={})=>{
+    if(dataRecoveryRequired||!MENU_PAGES.has(p))return false;
+    if(p!==page){if(options.replace)pageHistory=[];else{pageHistory.push(page);if(pageHistory.length>40)pageHistory.shift()}page=p}
+    $$('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===p));
+    render();
+    return true;
+  };
+  const goBack=()=>{
+    if(dataRecoveryRequired)return false;
+    const previous=pageHistory.pop(),target=previous||(page!=='dashboard'?'dashboard':null);
+    if(!target)return false;
+    page=target;
+    $$('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+    render();
+    return true;
+  };
+  function handleApplicationBack(){
+    if(dataRecoveryRequired)return 'blocked';
+    if($('#modalBackdrop')?.classList.contains('open')){closeModal();return 'modal'}
+    if(goBack())return 'page';
+    return 'exit';
+  };
+  document.addEventListener('click',event=>{
+    const menu=event.target.closest?.('.nav-btn[data-page]');
+    if(menu){event.preventDefault();nav(menu.dataset.page)}
+  });
+    function pageHead(title,sub,actions=''){return `<div class="page-head"><div><div class="eyebrow">MedStock Alert / ${esc(title)}</div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><div class="head-actions">${actions}</div></div>`}
   function metric(label,value,foot,icon,color=''){return `<div class="metric ${color}"><div class="metric-top"><span>${label}</span><span class="metric-icon">${icon}</span></div><div class="metric-value">${value}</div><div class="metric-foot">${foot}</div></div>`}
   function statusPill(s){return `<span class="status ${s.key}">${esc(s.label)}</span>`}
   function alertRows(items,limit=5){if(!items.length)return `<div class="empty"><div class="empty-icon">✓</div><strong>No unreviewed reminder events</strong><p>The expiry watchlist still shows every batch with stock approaching or past its expiry date.</p></div>`;return `<div class="alert-list">${items.slice(0,limit).map(a=>{const b=state.batches.find(x=>x.id===a.batchId);const p=b?productOf(b):{name:'Removed batch'};const c=a.stage==='expired'||a.stage==='1d'?'red':a.stage==='7d'?'amber':'blue';return `<div class="alert-row"><span class="alert-dot ${c}"></span><div class="alert-content"><strong>${esc(p.name)} · ${esc(a.title)}</strong><p>${esc(a.message)}</p></div><span class="alert-date">${new Date(a.createdAt).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}</span></div>`}).join('')}</div>`}
