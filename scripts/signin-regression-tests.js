@@ -71,7 +71,7 @@ async function main(){
 
  
  const read=extract('function readAppLockConfig(){','\n  function bytesToBase64(');
- const bytes=extract('function bytesToBase64(bytes){','\n  async function deriveAppPinHash(');
+ const bytes=extract('function bytesToBase64(bytes){','\n  function base64ToBytes(');
  const derive=extract('async function deriveAppPinHash(pin,saltText,iterations=180000){','\n  async function verifyAppPin(');
  const verify=extract('async function verifyAppPin(pin){','\n  function lockApplication(');
  const lock=extract('function lockApplication(focus=true){','\n  async function unlockApp(');
