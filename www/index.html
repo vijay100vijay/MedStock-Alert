@@ -917,7 +917,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         for(let rowIndex=0;rowIndex<rows.length;rowIndex++){
           const raw=rows[rowIndex],rowNumber=rowIndex+2;
           if(String(raw.Note||'').toLowerCase().includes('no batch stock')){continue}
-          const customReminderResult=parseCustomReminderDays(val(raw,'Custom Reminder Days','customReminderDays','Additional custom reminder days'));if(!customReminderResult.valid){skipRow(rowNumber,customReminderDaysError(customReminderResult)+' Nothing from this row was imported.');continue}
+          const customReminderResult=parseCustomReminderDays(val(raw,'Custom Reminder Days','customReminderDays','Additional custom reminder days'));if(!customReminderResult.valid){throw new Error('Row '+rowNumber+': '+customReminderDaysError(customReminderResult)+' Import cancelled.')}
           const expiry=excelDate(val(raw,'Expiry Date','expiryDate','expiry'));
           if(!expiry){skipRow(rowNumber,'Expiry date is missing or invalid. Use DD/MM/YYYY or YYYY-MM-DD.');continue}
           const productName=String(val(raw,'Product Name','productName','Product','name')||'Unnamed item').trim();
