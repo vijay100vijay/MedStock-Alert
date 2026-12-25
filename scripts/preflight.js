@@ -172,10 +172,20 @@ if (!appHtml.includes('src="media/medstock-app-tour.mp4"') || !appHtml.includes(
   errors.push('The offline MP4 player and its poster must use bundled local media.');
 }
 if (!appHtml.includes('callback.searchParams') || !appHtml.includes('exchangeCodeForSession(code)')) errors.push('Native Google OAuth must extract and exchange the PKCE code from the deep link.');
-if (!appHtml.includes("const nativeRedirectTo='com.medstock.alert://login-callback'") ||
+if (!appHtml.includes("function authRedirectUrl(){return window.Capacitor?.getPlatform?.()==='android'?'com.medstock.alert://login-callback':location.origin}") ||
+    !appHtml.includes('const nativeRedirectTo=authRedirectUrl()') ||
     !appHtml.includes("authorizeUrl.searchParams.get('redirect_to')") ||
     !appHtml.includes('requestedRedirect!==nativeRedirectTo')) {
-  errors.push('Android Google OAuth must build its authorize request with the registered native callback.');
+  errors.push('Android Google OAuth must select the app deep link dynamically and build its authorize request with the registered native callback.');
+}
+if (!appHtml.includes('APP_LOCK_ATTEMPTS_STORAGE_KEY') || !appHtml.includes('persistAppLockAttempts()')) {
+  errors.push('PIN failed-attempt and lockout state must persist across restarts.');
+}
+if (!appHtml.includes('max-width:calc(100vw - 32px)') || !appHtml.includes('word-wrap:break-word') || !appHtml.includes('left:50%')) {
+  errors.push('Toast notifications must remain within the mobile viewport.');
+}
+if (!appHtml.includes('function canExportLiveStock()') || !appHtml.includes('function returnableQuantityForBatch(batch)') || !appHtml.includes('function restoreBatch(id)')) {
+  errors.push('Live-stock export, returned-quantity and archived-batch restore guards are required.');
 }
 if (!appHtml.includes('nativeGoogleOAuthCloseTimer') ||
     !appHtml.includes('closed before MedStock received its callback') ||
