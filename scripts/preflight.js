@@ -100,8 +100,13 @@ const deletionFunction = read('supabase/functions/delete-account/index.ts');
 const deletionMigration = read('supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql');
 if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local storage available to the Application') || !privacyPage.includes('Supabase') || !privacyPage.includes('pre-filled draft') || !privacyPage.includes('MedStock Alert does not sell personal information'))) errors.push('Public privacy policy must accurately disclose local storage, cloud hosting, user-directed sharing and the no-sale policy.');
 if (privacyPage && !privacyPage.includes('delete-account.html')) errors.push('Privacy policy must link to the external account deletion page.');
-if (appHtml && (!appHtml.includes('supabase-js@2.121.0') || appHtml.includes('supabase-js@2\\\'') || appHtml.includes('supabase-js@2\\\"'))) errors.push('Main app Supabase SDK URL must be exactly pinned.');
-if (deletionPage && !deletionPage.includes('supabase-js@2.121.0')) errors.push('External deletion page Supabase SDK URL must be exactly pinned.');
+if (pkg?.dependencies?.['@supabase/supabase-js'] !== '2.121.0') errors.push('The bundled @supabase/supabase-js dependency must be pinned exactly to 2.121.0.');
+if (appHtml && (!appHtml.includes("sc.src='./vendor/supabase.min.js'") || appHtml.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'))) errors.push('The main app must load the local Supabase bundle and must not request it from a CDN.');
+if (deletionPage && (!deletionPage.includes('src="./vendor/supabase.min.js"') || deletionPage.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'))) errors.push('The external deletion page must load the local Supabase bundle.');
+for (const relative of ['vendor/supabase.min.js','www/vendor/supabase.min.js','public/vendor/supabase.min.js']) {
+  const file = path.join(root, relative);
+  if (!fs.existsSync(file) || fs.statSync(file).size < 10000) errors.push('Missing bundled Supabase browser SDK asset: ' + relative);
+}
 if (deletionPage && (!deletionPage.includes('DELETE ACCOUNT') || !deletionPage.includes("functions.invoke('delete-account'") || !deletionPage.includes('signInWithOAuth') || !deletionPage.includes('signInWithPassword'))) errors.push('External account deletion page must support Google and email/password sign-in, typed confirmation and invoke the deletion service.');
 if (deletionFunction && (!deletionFunction.includes('admin.auth.getUser(token)') || !deletionFunction.includes('admin.auth.admin.deleteUser(user.id)') || !deletionFunction.includes("providers.some((item: unknown) => !['google', 'email'].includes(String(item)))"))) errors.push('Account deletion service must authenticate and delete only a supported Google or verified-email caller account, including linked Google/email identities.');
 if (deletionMigration && (!deletionMigration.includes('ownership_transferred') || !deletionMigration.includes('empty_organisations_deleted') || !deletionMigration.includes('to service_role'))) errors.push('Account deletion cleanup must preserve shared organisations and restrict execution to service_role.');
