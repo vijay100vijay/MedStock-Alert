@@ -131,8 +131,9 @@ async function main(){
     assert.equal(rejected.context.cloudApplying,false);
     assert.equal(rejected.storage.size,1,'Rejected cloud payload must not write inventory storage.');
   }
-  for(const [section,field,value] of [['movements','quantity',-1],['discarded','before','']]){
-    const cloud=clone(goodBackup().data);cloud[section][0][field]=value;
+  for(const [section,field,value] of [['movements','quantity',-1],['discarded','before',''],['batches',null,null],['movements',null,null]]){
+    const cloud=clone(goodBackup().data);
+    if(field===null)cloud[section][0]=null;else cloud[section][0][field]=value;
     const rejected=performCloudApply(cloud);
     assert.ok(rejected.error);
     assert.equal(JSON.stringify(rejected.context.state),JSON.stringify(initialState));

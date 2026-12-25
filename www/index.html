@@ -1019,7 +1019,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     };
     const batches=Array.isArray(data.batches)?data.batches:[];
     batches.forEach((batch,index)=>{
-      if(!batch||typeof batch!=='object'||Array.isArray(batch))return;
+      if(!batch||typeof batch!=='object'||Array.isArray(batch))throw new Error(source+' has an invalid batch record at index '+(index+1)+'.');
       const product=Array.isArray(data.products)?data.products.find(item=>item&&item.id===batch.productId):null;
       const batchLabel=String(batch.batchNumber||batch.id||('#'+(index+1)))+(product&&product.name?' ('+product.name+')':'');
       if(!own(batch,'currentQty')&&!own(batch,'openingQty'))throw new Error(source+' batch '+batchLabel+' is missing its current stock quantity.');
@@ -1031,7 +1031,8 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
       if(Array.isArray(value)){
         value.forEach((row,index)=>{
           const kind=section==='movements'?'stock movement':section==='discarded'?'discard record':section==='alerts'?'alert':section==='equipment'?'equipment record':'product';
-          const label=row&&row.id?String(row.id):('#'+(index+1));
+          if(!row||typeof row!=='object'||Array.isArray(row))throw new Error(source+' has an invalid '+kind+' at index '+(index+1)+'.');
+          const label=row.id?String(row.id):('#'+(index+1));
           inspect(row,source+' '+kind+' '+label);
         });
       }else inspect(value,source+' '+section);
