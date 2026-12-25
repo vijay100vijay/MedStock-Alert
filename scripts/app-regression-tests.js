@@ -193,6 +193,8 @@ async function testBatchQuantityRules() {
   assert.equal(quantityRules.isValidBatchQuantity('2.1234','mL',false),false);
   assert.equal(quantityRules.isValidBatchQuantity('1000000','boxes',false),true);
   assert.equal(quantityRules.isValidBatchQuantity('1000001','boxes',false),false);
+  const legacyTransfer={currentQty:2.5,unit:'strips'};
+  assert.equal(quantityRules.legacyFractionalRemovalAllowed('2.5',legacyTransfer,'transfer'),true,'A whole-batch transfer leaves its fractional balance intact.');
   assert.equal(quantityRules.isValidBatchQuantity('1,000,000','boxes',false),true,'Comma-grouped quantities remain valid in CSV imports.');
   const oldFractionCheck={currentQty:2.5,unit:'strips'};
   assert.equal(quantityRules.legacyFractionalRemovalAllowed('0.5',oldFractionCheck,'dispatched'),true,'An old fractional countable batch can be reduced without rounding.');
