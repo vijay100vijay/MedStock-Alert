@@ -250,6 +250,32 @@ async function testCsvParser() {
   const numberSource=extractFunction("function parseImportMoney(value){","\n  function showImportSkippedRows"),parseNumber=new Function('roundQuantity',quantityValidationSource+numberSource+'; return parseImportNumber;')(quantityRules.roundQuantity),parseMoney=new Function('roundMoney',numberSource+'; return parseImportMoney;')(value=>Math.round(Number(value)*100)/100);
   assert.equal(parseNumber('1,250.5'),null,'CSV stock quantities reject decimals.');assert.equal(parseNumber('1,00,000'),100000,'Indian-grouped CSV quantities parse correctly.');assert.equal(parseNumber('1,000,000'),1000000);assert.equal(parseNumber('0'),0);assert.equal(parseNumber(''),null);assert.equal(parseNumber('twelve'),null);assert.equal(parseNumber('-1'),null);assert.equal(parseMoney('18.756'),18.76,'Import prices accept decimals but round to cents.');assert.equal(parseMoney('1,25,000.50'),125000.5,'Currency parser accepts Indian comma grouping.');assert.equal(parseMoney('-3'),null);
 }
+async function testExcelBadRowsAreSkippedIndividually() {
+  const helperSource=extractFunction("function collectExcelBatchReminderRows(","\\n  function importExcel");
+  const reminderSource=extractFunction("const CUSTOM_REMINDER_MIN_DAYS=1,","\\n  function movement");
+  const reminderHelpers=new Function(reminderSource+"; return {parseCustomReminderDays,customReminderDaysError};")();
+  const collect=new Function(helperSource+"; return collectExcelBatchReminderRows;")();
+  const validA={Product:"Paracetamol",customReminderDays:"7,30"};
+  const badReminder={Product:"Bad reminder row",customReminderDays:"0,999"};
+  const malformed=null;
+  const validB={Product:"Cetirizine",customReminderDays:"45"};
+  const rows=[validA,badReminder,malformed,validB],skipped=[];
+  const result=collect(rows,reminderHelpers.parseCustomReminderDays,reminderHelpers.customReminderDaysError,
+    (sheet,rowNumber,reason)=>skipped.push({rowNumber:sheet+" row "+rowNumber,reason}),
+    error=>"Row could not be imported: "+String(error?.message||error||"Unknown row error").replace(/[\\r\\n]+/g," ").slice(0,180));
+  assert.deepEqual(result.customReminderValues.get(validA),[7,30],"First valid row remains eligible for import.");
+  assert.deepEqual(result.customReminderValues.get(validB),[45],"Valid row after a bad record remains eligible for import.");
+  assert.equal(result.invalidReminderRows.has(badReminder),true,"Only the malformed reminder row is excluded.");
+  assert.equal(result.invalidReminderRows.has(malformed),true,"A malformed worksheet record is isolated.");
+  assert.equal(skipped.length,2,"Both invalid rows are reported without aborting the workbook.");
+  assert.deepEqual(skipped.map(item=>item.rowNumber),["Batches row 3","Batches row 4"],"Skipped rows show their exact worksheet row numbers.");
+  assert.match(skipped[0].reason,/Invalid custom reminder day/);
+  assert.match(skipped[1].reason,/not a valid record/);
+  const importStart=html.indexOf("function importExcel(e){"),importEnd=html.indexOf("\\n  let nativeNotificationTimer",importStart);
+  const importSource=html.slice(importStart,importEnd);
+  assert.ok(importSource.includes("collectExcelBatchReminderRows(batchesIn"),"Settings Excel import must use row-scoped prevalidation.");
+  assert.ok(!importSource.includes("rowIndex"),"The Settings Excel import must not reference an out-of-scope rowIndex variable.");
+}
 async function testImportRejectsMissingOrInvalidQuantities() {
   const importSource=extractFunction("function importLiveStock(e){","\n  function excelDate"),parserSource=extractFunction("function parseCsvRows(text){","\n  function parseImportNumber");
   const parseCsvRows=new Function(parserSource+'; return parseCsvRows;')(),numberSource=extractFunction("function parseImportMoney(value){","\n  function showImportSkippedRows"),parseImportNumber=new Function('roundQuantity',quantityValidationSource+numberSource+'; return parseImportNumber;')(quantityRules.roundQuantity),excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function "),excelDate=new Function('iso','window',excelSource+'; return excelDate;')(iso,{XLSX:null});
@@ -765,6 +791,7 @@ function testMenuNavigationAfterSignInEveryRole() {
     ['Add-stock validation, duplicate-batch and barcode guards',testAddStockGuards],
     ['Countable/fractional unit rules and one-million batch limit',testBatchQuantityRules],
     ['Offline CSV parsing and strict stock-number validation',testCsvParser],
+    ['Settings Excel import skips malformed rows individually and reports row numbers',testExcelBadRowsAreSkippedIndividually],
     ['Live-stock import protects balances from blank or malformed quantities',testImportRejectsMissingOrInvalidQuantities],
     ['One-time expired reminder survives scheduler refresh',testNativeOneShotReminderSurvivesRefresh],
     ['Offline XLSX workbook generation',testOfflineXlsxWriter],
