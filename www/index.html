@@ -707,7 +707,7 @@ body.barcode-scanner-active{background:transparent!important}body.barcode-scanne
     e.preventDefault();
     if(!authSession?.user||deviceApprovalStatus!=='approved'){const status=$('#firstAppPinStatus');if(status)status.textContent='Your account session is not ready. Sign in again.';return;}
     const fd=new FormData(e.target),pin=String(fd.get('pin')||''),confirmPin=String(fd.get('confirmPin')||''),status=$('#firstAppPinStatus'),button=e.target.querySelector('button[type="submit"]');
-    if(!/^\\d{9}$/.test(pin)){if(status)status.textContent='Enter exactly nine digits.';return;}
+    if(!/^\d{9}$/.test(pin)){if(status)status.textContent='Enter exactly nine digits.';return;}
     if(pin!==confirmPin){if(status)status.textContent='The two PIN entries do not match.';return;}
     if(button){button.disabled=true;button.textContent='Securing this device…'}
     try{
