@@ -26,7 +26,7 @@ function testMissedCatchupShowsEveryStage(){
 
 function testCsvSkipReportAndTransactionalRowValidation(){
  const parser=new Function(extract('function parseCsvRows(text){','\n  function parseImportNumber')+';return parseCsvRows;')();
- const number=new Function(quantityValidationSource+extract('function parseImportNumber(value){','\n  function showImportSkippedRows')+';return parseImportNumber;')();
+ const number=new Function(quantityValidationSource+extract("function parseImportNumber(value,unit='units'){",'\n  function showImportSkippedRows')+';return parseImportNumber;')();
  const excel=new Function('iso','window',extract("function excelDate(v,role='expiry')",'\n  function ')+';return excelDate;')(iso,{XLSX:null});
  const sane=new Function('todayISO',extract("function isSaneInventoryDate(expiry,mfg='')",'\n  const money=')+';return isSaneInventoryDate;')(today);
  const modal=[],esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
