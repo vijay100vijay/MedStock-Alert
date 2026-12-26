@@ -7,6 +7,7 @@ const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const edge=fs.readFileSync(path.join(root,'supabase/functions/device-approval/index.ts'),'utf8');
 const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261224160027_require_totp_for_google_linked_accounts.sql'),'utf8');
+const verifiedTotpMigration=fs.readFileSync(path.join(root,'supabase/migrations/20261226101654_require_verified_totp_for_google_database_access.sql'),'utf8');
 function extract(start,end){const a=html.indexOf(start),b=html.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,'Missing source '+start);return html.slice(a,b).trim();}
 function actual(source,sandbox){return vm.runInNewContext('('+source+')',sandbox);}
 async function run(){
@@ -33,6 +34,7 @@ async function run(){
   const activateIndex=edge.indexOf('await activateSession(admin, user.id, sessionId, deviceLabel)');
   assert.ok(totpGateIndex>=0&&activateIndex>totpGateIndex,'TOTP verification must run before device activation.');
   assert.ok(migration.includes("auth.jwt()->>'aal'")&&migration.includes("'aal2'")&&migration.includes('private.is_device_session_approved()'));
+  assert.ok(verifiedTotpMigration.includes('from auth.mfa_factors')&&verifiedTotpMigration.includes("f.factor_type = 'totp'")&&verifiedTotpMigration.includes("f.status = 'verified'"),'Database authorization must require an enrolled, verified TOTP factor as well as AAL2.');
   assert.ok(html.includes("client.functions.invoke('device-approval'"));
   const deleteEdge = fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
   const sessionGrant = fs.readFileSync(path.join(root,'supabase/migrations/20261226101620_grant_trusted_device_session_read_update_to_service_role.sql'),'utf8');
