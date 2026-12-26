@@ -1606,6 +1606,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
           let product=sourceProductId?state.products.find(p=>p.id===sourceProductId):null;
           if(product&&(String(product.name||'').toLowerCase()!==productName.toLowerCase()||String(product.manufacturer||'').toLowerCase()!==manufacturer.toLowerCase()||String(product.form||'').toLowerCase()!==form.toLowerCase())){skipRow(rowNumber,'Product ID does not match the supplied name, manufacturer or strength/form.');continue}
           if(!product&&productName!=='Unnamed item')product=state.products.find(p=>String(p.name||'').toLowerCase()===productName.toLowerCase()&&String(p.manufacturer||'').toLowerCase()===manufacturer.toLowerCase()&&String(p.form||'').toLowerCase()===form.toLowerCase());
+          if(rowIsSample&&product&&!isSampleDataRecord(product))product=null;
           if(product)product={...product};
           if(barcode&&state.products.some(p=>String(p.barcode||'').trim()===barcode&&p.id!==product?.id)){skipRow(rowNumber,'Barcode is already assigned to a different product.');continue}
           let isNewProduct=false;
@@ -1629,6 +1630,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
           if(seen.has(rowKey)){skipRow(rowNumber,'Duplicate row in this import file.');continue}
           seen.add(rowKey);
           let batch=sourceBatchId?state.batches.find(b=>b.id===sourceBatchId):null;
+          if(rowIsSample&&batch&&!isSampleDataRecord(batch))batch=null;
           if(batch&&(batch.productId!==product.id||String(batch.batchNumber||'').trim().toLowerCase()!==batchNumber.toLowerCase()||String(batch.expiryDate||'')!==expiry)){skipRow(rowNumber,'Batch ID does not match this product, batch number and expiry date.');continue}
           if(!batch&&batchNumber){const sameLot=state.batches.filter(b=>b.productId===product.id&&String(b.batchNumber||'').trim().toLowerCase()===batchNumber.toLowerCase());batch=sameLot.find(b=>String(b.expiryDate||'')===expiry)||null;if(!batch&&sameLot.length){skipRow(rowNumber,'This batch number already exists with a different expiry date.');continue}}
           const batchIsSample=productIsSample||isSampleDataRecord(batch);
