@@ -30,7 +30,7 @@ async function run() {
   assert.ok(back.includes('activeModal?.querySelector') && back.includes('auth-google'));
   assert.ok(back.indexOf("return 'sidebar'") < back.indexOf("return 'modal'"));
   assert.ok(back.includes("page='dashboard';pageHistory=[]"));
-  assert.ok(back.indexOf("return 'dashboard'") < back.indexOf("return 'exit'"));
+  assert.ok(back.indexOf("return 'page'") < back.indexOf("return 'exit'"));
 
   // Issue 31: summary and all nine full legal sections remain present.
   assert.ok(policy.includes('Privacy at a glance'));
