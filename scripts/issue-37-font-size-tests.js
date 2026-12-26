@@ -87,7 +87,8 @@ const fonts = [
             context + ': page must not gain horizontal overflow.');
           for (const [selector, baseSize] of Object.entries(expected)) {
             const actual = result.sizes[selector];
-            const target = baseSize * font.scale;
+            const minimumTwelvePixelText = ['.settings-card p', '#fontTestLabel', '.hint'].includes(selector);
+            const target = minimumTwelvePixelText ? Math.max(12, baseSize * font.scale) : baseSize * font.scale;
             assert.ok(Math.abs(actual - target) < 0.6,
               context + ': ' + selector + ' should scale from ' + baseSize + 'px to ' + target + 'px, received ' + actual + 'px.');
             assert.ok(result.clipping[selector].visible,

@@ -235,9 +235,12 @@ async function readUiAudit(page, viewport, fontName) {
 
       const themeModes = process.argv.includes('--issue-22') ? ['light', 'dark'] : ['light'];
       for (const theme of themeModes) {
-        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
         for (const font of [{ name: 'normal', scale: 1 }, { name: 'extra-large', scale: 1.25 }]) {
-        await page.evaluate(scale => document.documentElement.style.setProperty('--app-font-scale', String(scale)), font.scale);
+          const applyAuditPreferences = () => page.evaluate(({ themeName, scale }) => {
+            document.documentElement.dataset.theme = themeName;
+            document.documentElement.style.setProperty('--app-font-scale', String(scale));
+          }, { themeName: theme, scale: font.scale });
+          await applyAuditPreferences();
         const dashboardAudit = await readUiAudit(page, width, font.name);
         dashboardAudit.page = 'dashboard';
         audits.push(dashboardAudit);
@@ -246,7 +249,7 @@ async function readUiAudit(page, viewport, fontName) {
           await page.locator('#mobileMenuToggle').click();
           await page.locator('.nav-btn[data-page="' + pageName + '"]').click();
           await page.waitForTimeout(30);
-          await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+          await applyAuditPreferences();
           const audit = await readUiAudit(page, width, font.name);
           audit.page = pageName;
           audits.push(audit);
@@ -254,7 +257,7 @@ async function readUiAudit(page, viewport, fontName) {
 
         if (font.name === 'normal') {
           await page.locator('#authSignInBtn').click();
-          await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+          await applyAuditPreferences();
           const authAudit = await readUiAudit(page, width, font.name);
           authAudit.page = 'sign-in modal';
           audits.push(authAudit);
@@ -262,7 +265,7 @@ async function readUiAudit(page, viewport, fontName) {
           await page.locator('#mobileMenuToggle').click();
           await page.locator('.nav-btn[data-page="equipment"]').click();
           await page.locator('[data-action="add-equipment"]').click();
-          await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+          await applyAuditPreferences();
           const equipmentAudit = await readUiAudit(page, width, font.name);
           equipmentAudit.page = 'add-equipment modal';
           audits.push(equipmentAudit);
