@@ -228,9 +228,12 @@ if (!appHtml.includes('function canExportLiveStock()') || !appHtml.includes('fun
   errors.push('Live-stock export, returned-quantity and archived-batch restore guards are required.');
 }
 if (!appHtml.includes('nativeGoogleOAuthCloseTimer') ||
-    !appHtml.includes('Google sign-in ended before MedStock received its callback') ||
+    !appHtml.includes('Google sign-in did not return to MedStock') ||
+    !appHtml.includes('Add com.medstock.alert://login-callback') ||
+    !appHtml.includes('https://xvsagsfuejuzfkkysdgv.supabase.co/auth/v1/callback') ||
+    !appHtml.includes('},8000);') ||
     appHtml.includes("toast('Google sign-in was cancelled. You can try again.')")) {
-  errors.push('Android OAuth browser closure must not be reported as user cancellation before the native callback has had time to arrive.');
+  errors.push('Android OAuth must allow time for the native callback and give the exact Supabase redirect configuration when it does not arrive.');
 }
 if (pkg) {
   for (const required of ['@capacitor/app','@capacitor/browser','@capacitor/filesystem','@capacitor/share','@capacitor/local-notifications','@capacitor-mlkit/barcode-scanning']) {
