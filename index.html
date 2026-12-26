@@ -1414,7 +1414,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(key==='movements'||key==='discarded'){
         const recordLabel=(key==='movements'?'Movement':'Discard record')+' '+String(row.id||row.batchId||'in backup'),linkedBatch=backupBatchById.get(row.batchId),unit=String(row.unit||linkedBatch?.unit||'units');
         if(Object.prototype.hasOwnProperty.call(row,'quantity')&&!validNonNegativeRecordNumber(row.quantity))throw new Error(recordLabel+' has an invalid or negative quantity.');
-        for(const field of ['quantity','before','after'])if(Object.prototype.hasOwnProperty.call(row,field)&&!isValidBatchQuantity(row[field],unit,true))throw new Error(recordLabel+' has an invalid '+field+' for '+unit+'. '+batchQuantityError(row[field],unit,field,true));
+        for(const field of ['quantity','before','after'])if(Object.prototype.hasOwnProperty.call(row,field)&&row[field]!==null&&row[field]!==''&&!hasValidQuantityPrecision(row[field],unit,true))throw new Error(recordLabel+' has an invalid '+field+' for '+unit+'. '+quantityPrecisionError(row[field],unit,field,true));
       }
     }
     if(data.settings!==undefined&&(!data.settings||typeof data.settings!=='object'||Array.isArray(data.settings)))throw new Error('Settings section must be an object.');
