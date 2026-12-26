@@ -39,6 +39,27 @@ function validUuid(value: unknown): value is string {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
+function hasVerifiedTotp(factors: unknown): boolean {
+  if (!factors || typeof factors !== 'object') return false;
+  const totp = (factors as { totp?: unknown[] }).totp;
+  return Array.isArray(totp) && totp.some((factor: unknown) =>
+    !!factor && typeof factor === 'object' && (factor as { status?: unknown }).status === 'verified'
+  );
+}
+
+async function hasVerifiedTotpForSession(url: string, token: string): Promise<boolean> {
+  const publicKey = Deno.env.get('SUPABASE_ANON_KEY') || Deno.env.get('SUPABASE_PUBLISHABLE_KEY');
+  if (!publicKey) throw new Error('Supabase public Auth key is not configured.');
+  const userClient = createClient(url, publicKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await userClient.auth.mfa.listFactors();
+  if (error) throw error;
+  return hasVerifiedTotp(data);
+}
+
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers });
   if (req.method !== 'POST') return respond({ error: 'Use POST for account deletion.' }, 405);
@@ -105,7 +126,8 @@ Deno.serve(async (req: Request) => {
     if (providers.includes('google')) {
       const { data: assuranceData, error: assuranceError } =
         await admin.auth.mfa.getAuthenticatorAssuranceLevel(token);
-      if (assuranceError || assuranceData?.currentLevel !== 'aal2') {
+      if (assuranceError || assuranceData?.currentLevel !== 'aal2' ||
+          !(await hasVerifiedTotpForSession(url, token))) {
         return respond({ error: 'Complete the six-digit authenticator verification before deleting your MedStock account.' }, 403);
       }
     }
