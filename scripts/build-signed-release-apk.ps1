@@ -98,6 +98,8 @@ try {
   }
   npx cap sync android
   if ($LASTEXITCODE -ne 0) { throw 'Capacitor Android sync failed.' }
+  node scripts/configure-android-version.js
+  if ($LASTEXITCODE -ne 0) { throw 'Android versionCode/versionName configuration failed.' }
   node scripts/configure-android-abis.js
   if ($LASTEXITCODE -ne 0) { throw 'Release-only ABI configuration failed.' }
   node scripts/android-abi-regression-tests.js
