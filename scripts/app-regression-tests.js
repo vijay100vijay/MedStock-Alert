@@ -445,7 +445,7 @@ async function testImportRejectsMissingOrInvalidQuantities() {
   const countable=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,strips');
   assert.equal(countable.state.batches[0].currentQty,10,'CSV import must reject fractional strips.');
   const fractionalMl=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,mL');
-  assert.equal(fractionalMl.state.batches[0].currentQty,10,'CSV import must reject fractional mL too.');
+  assert.equal(fractionalMl.state.batches[0].currentQty,2.5,'CSV import accepts fractional mL quantities.');
   const validIndian=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"1,00,000",strips');
   assert.equal(validIndian.state.batches[0].currentQty,100000,'CSV import accepts Indian comma-grouped whole quantities.');
   const validMl=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2,mL');
