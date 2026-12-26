@@ -599,7 +599,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const activeModal=$('#modalBackdrop.open #modal');
     if(activeModal?.querySelector('#authForm,[data-action="auth-google"]'))return 'blocked';
     if($('#modalBackdrop')?.classList.contains('open')){closeModal();return 'modal'}
-    if(page!=='dashboard'){page='dashboard';pageHistory=[];setActiveNavigation();render();setMobileSidebarOpen(false);return 'dashboard'}
+    if(page!=='dashboard'){page='dashboard';pageHistory=[];setActiveNavigation();render();setMobileSidebarOpen(false);return 'page'}
     return 'exit';
   };
   document.addEventListener('click',event=>{
