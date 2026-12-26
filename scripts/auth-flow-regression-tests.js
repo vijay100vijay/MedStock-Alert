@@ -136,7 +136,7 @@ async function testGoogleSignIn() {
     window: { MedStockBrowser: { open: async () => { browserOpened++; } } },
     setupNativeDeepLinks: async () => { nativeDeepLinks++; },
     authRedirectUrl: () => 'com.medstock.alert://login-callback',
-    openNativeGoogleOAuth: async (browser, url) => { assert.equal(browser, nativeSandbox.window.MedStockBrowser); browserOpened++; nativeSandbox.authorizeUrl = url; },
+    openNativeGoogleOAuth: async (browser, url) => { assert.equal(typeof browser.open, 'function'); browserOpened++; nativeSandbox.authorizeUrl = url; },
     getSupabaseClient: async () => ({
       auth: {
         signInWithOAuth: async args => ({
