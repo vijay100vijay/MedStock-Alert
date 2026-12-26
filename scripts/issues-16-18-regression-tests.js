@@ -327,6 +327,26 @@ async function testSampleFormsExportImportRoundTrip(){
   assert.ok(allDataResult.messages.some(m=>m.includes('7 batch row(s) imported; 0 row(s) skipped')),'All-data workbook summary must report seven rows imported.');
   deleteSamplesAndKeepRealInventory(allDataState,'AllData');
 
+  const collisionState=makeImportState();
+  const sampleProduct=sample.products[0],sampleBatch=sample.batches[0];
+  collisionState.products.push({...sampleProduct,id:'real-collision-product',isSample:false,sampleTag:''});
+  collisionState.batches.push({...sampleBatch,id:'real-collision-batch',productId:'real-collision-product',isSample:false,sampleTag:''});
+  collisionState.movements.push({id:'real-collision-movement',batchId:'real-collision-batch',productId:'real-collision-product',type:'received',quantity:8});
+  createXlsxImporter(allDataBuffer,collisionState,{value:0});
+  assert.equal(collisionState.products.length,8,'Sample import must keep a same-named real product separate.');
+  assert.equal(collisionState.batches.length,8,'Sample import must keep the real batch separate from the sample lot.');
+  assert.equal(collisionState.products.find(p=>p.id==='real-collision-product').isSample,false,'Import must not reclassify real product as sample.');
+  assert.equal(collisionState.batches.find(b=>b.id==='real-collision-batch').isSample,false,'Import must not reclassify real batch as sample.');
+  assert.equal(collisionState.products.filter(p=>p.isSample===true&&p.sampleTag==='medstock-demo').length,7,'All seven imported samples must retain their tags beside duplicate real inventory.');
+  assert.equal(collisionState.batches.filter(b=>b.isSample===true&&b.sampleTag==='medstock-demo').length,7,'All seven imported sample batches must remain independently tagged.');
+  const collisionDelete=extract('function deleteSampleData(){','const tourSteps');
+  const removeCollisions=new Function('state','prompt','toast','save','render',collisionDelete+';return deleteSampleData;')(collisionState,()=> 'DELETE SAMPLES',()=>{},()=>true,()=>{});
+  removeCollisions();
+  assert.deepEqual(collisionState.products.map(p=>p.id),['real-collision-product'],'Deleting imported samples must preserve the same-named real product.');
+  assert.deepEqual(collisionState.batches.map(b=>b.id),['real-collision-batch'],'Deleting imported samples must preserve the real batch.');
+  assert.deepEqual(collisionState.movements.map(m=>m.id),['real-collision-movement'],'Deleting imported samples must preserve real stock history.');
+
+
   const wrongFileState=makeImportState();
   wrongFileState.products.push({id:'keep-product',name:'Existing real medicine'});
   wrongFileState.batches.push({id:'keep-batch',productId:'keep-product',batchNumber:'KEEP-01',currentQty:9});
@@ -531,6 +551,26 @@ async function testSampleFormsExportImportRoundTrip(){
   assertSevenSampleRecords(allDataState,'All-data workbook importer');
   assert.ok(allDataResult.messages.some(m=>m.includes('7 batch row(s) imported; 0 row(s) skipped')),'All-data workbook summary must report seven rows imported.');
   deleteSamplesAndKeepRealInventory(allDataState,'AllData');
+
+  const collisionState=makeImportState();
+  const sampleProduct=sample.products[0],sampleBatch=sample.batches[0];
+  collisionState.products.push({...sampleProduct,id:'real-collision-product',isSample:false,sampleTag:''});
+  collisionState.batches.push({...sampleBatch,id:'real-collision-batch',productId:'real-collision-product',isSample:false,sampleTag:''});
+  collisionState.movements.push({id:'real-collision-movement',batchId:'real-collision-batch',productId:'real-collision-product',type:'received',quantity:8});
+  createXlsxImporter(allDataBuffer,collisionState,{value:0});
+  assert.equal(collisionState.products.length,8,'Sample import must keep a same-named real product separate.');
+  assert.equal(collisionState.batches.length,8,'Sample import must keep the real batch separate from the sample lot.');
+  assert.equal(collisionState.products.find(p=>p.id==='real-collision-product').isSample,false,'Import must not reclassify real product as sample.');
+  assert.equal(collisionState.batches.find(b=>b.id==='real-collision-batch').isSample,false,'Import must not reclassify real batch as sample.');
+  assert.equal(collisionState.products.filter(p=>p.isSample===true&&p.sampleTag==='medstock-demo').length,7,'All seven imported samples must retain their tags beside duplicate real inventory.');
+  assert.equal(collisionState.batches.filter(b=>b.isSample===true&&b.sampleTag==='medstock-demo').length,7,'All seven imported sample batches must remain independently tagged.');
+  const collisionDelete=extract('function deleteSampleData(){','const tourSteps');
+  const removeCollisions=new Function('state','prompt','toast','save','render',collisionDelete+';return deleteSampleData;')(collisionState,()=> 'DELETE SAMPLES',()=>{},()=>true,()=>{});
+  removeCollisions();
+  assert.deepEqual(collisionState.products.map(p=>p.id),['real-collision-product'],'Deleting imported samples must preserve the same-named real product.');
+  assert.deepEqual(collisionState.batches.map(b=>b.id),['real-collision-batch'],'Deleting imported samples must preserve the real batch.');
+  assert.deepEqual(collisionState.movements.map(m=>m.id),['real-collision-movement'],'Deleting imported samples must preserve real stock history.');
+
 
   const wrongFileState=makeImportState();
   wrongFileState.products.push({id:'keep-product',name:'Existing real medicine'});
