@@ -231,7 +231,9 @@ if (!appHtml.includes('nativeGoogleOAuthCloseTimer') ||
     !appHtml.includes('Google sign-in did not return to MedStock') ||
     !appHtml.includes('Add com.medstock.alert://login-callback') ||
     !appHtml.includes('https://xvsagsfuejuzfkkysdgv.supabase.co/auth/v1/callback') ||
-    !appHtml.includes('},8000);') ||
+    !appHtml.includes('},1800);') ||
+     !appHtml.includes('if(googleOAuthStarting)return') ||
+     !appHtml.includes("button.disabled=true;button.setAttribute('aria-busy','true')") ||
     appHtml.includes("toast('Google sign-in was cancelled. You can try again.')")) {
   errors.push('Android OAuth must allow time for the native callback and give the exact Supabase redirect configuration when it does not arrive.');
 }
