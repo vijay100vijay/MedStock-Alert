@@ -188,7 +188,17 @@ function testBackupRestoreUnlocksRecovery(){
     assert.equal(restoredDecimals.state.batches[0].minStock,0.125);
     assert.equal(restoredDecimals.state.movements[0].quantity,0.3);
     assert.equal(restoredDecimals.state.discarded[0].quantity,0.125);
+    const unwrappedLegacyBackup=JSON.parse(JSON.stringify(decimalBackup.data));
+    assert.equal(unwrappedLegacyBackup.version,undefined,'Legacy unwrapped backup must remain versionless.');
+    const restoredLegacy=run(JSON.stringify(unwrappedLegacyBackup),defaultState,validator);
+    assert.equal(restoredLegacy.saved,true,'Legacy unwrapped backup must restore valid fractional '+fractionalUnit+' stock.');
+    assert.equal(restoredLegacy.state.batches[0].currentQty,2.5);
+    assert.equal(restoredLegacy.state.movements[0].quantity,0.3);
   }
+  const negativeLegacy=makeStockBackup().data;negativeLegacy.batches[0].unit='mL';negativeLegacy.batches[0].currentQty=-0.1;
+  const rejectedNegativeLegacy=run(JSON.stringify(negativeLegacy),defaultState,validator);
+  assert.equal(rejectedNegativeLegacy.saved,false,'Legacy unwrapped backup must still reject negative fractional stock.');
+  assert.equal(rejectedNegativeLegacy.stored,'DAMAGED ORIGINAL','Rejected legacy restore must not overwrite the saved data.');
   for(const invalidDecimal of [d=>{d.data.batches[0].unit='mL';d.data.batches[0].currentQty=1.2345},d=>{d.data.batches[0].unit='units';d.data.batches[0].currentQty=2.5},d=>{d.data.batches[0].unit='L';d.data.movements[0].quantity=1.2345}]){
     const invalid=makeStockBackup();invalidDecimal(invalid);
     const rejected=run(JSON.stringify(invalid),defaultState,validator);
