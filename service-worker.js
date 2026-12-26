@@ -1,5 +1,5 @@
-const CACHE='medstock-alert-v12';
-const FILES=['./','./index.html','./manifest.webmanifest','./icon.svg','./native-bridge.js','./vendor/supabase.js','./vendor/xlsx.full.min.js','./media/medstock-app-tour.mp4','./media/medstock-app-tour-poster.png'];
+const CACHE='medstock-alert-v13';
+const FILES=['./','./index.html','./manifest.webmanifest','./icon.svg','./native-bridge.js','./media/medstock-app-tour.mp4','./media/medstock-app-tour-poster.png'];
 
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)));

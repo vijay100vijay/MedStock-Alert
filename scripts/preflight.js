@@ -216,6 +216,16 @@ if (pkg) {
   }
 }
 
+if (appHtml.includes('<script src="vendor/supabase.js"></script>') ||
+    appHtml.includes('<script src="vendor/xlsx.full.min.js"></script>')) {
+  errors.push('Supabase and Excel vendor bundles must not block initial HTML parsing.');
+}
+if (!appHtml.includes("loadVendorScript('vendor/supabase.js','supabase')") ||
+    !appHtml.includes("loadVendorScript('vendor/xlsx.full.min.js','XLSX')") ||
+    !appHtml.includes('function hasPersistedSupabaseSession()')) {
+  errors.push('Supabase and Excel libraries must load on demand with persisted-session detection at startup.');
+}
+
 const webFiles = ['www/index.html', 'www/service-worker.js', 'www/manifest.webmanifest', 'public/index.html', 'public/service-worker.js', 'public/manifest.webmanifest'];
 for (const relative of webFiles) {
   const content = fs.existsSync(path.join(root, relative)) ? fs.readFileSync(path.join(root, relative), 'utf8') : '';

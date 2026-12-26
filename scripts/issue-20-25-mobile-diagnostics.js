@@ -185,6 +185,11 @@ async function readUiAudit(page, viewport, fontName) {
           serviceWorkers: 'block'
         });
         const page = await context.newPage();
+        const vendorScriptRequests = [];
+        page.on('request', request => {
+          const pathname = new URL(request.url()).pathname;
+          if (/^\/vendor\/(?:supabase\.js|xlsx\.full\.min\.js)$/i.test(pathname)) vendorScriptRequests.push(pathname);
+        });
         await page.route('https://xvsagsfuejuzfkkysdgv.supabase.co/**', route =>
           route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
         await page.addInitScript(() => {
@@ -211,10 +216,12 @@ async function readUiAudit(page, viewport, fontName) {
             domContentLoadedMs: navigation ? navigation.domContentLoadedEventEnd : null,
             loadEventEndMs: navigation ? navigation.loadEventEnd : null,
             firstContentfulPaintMs: paints.find(item => item.name === 'first-contentful-paint')?.startTime ?? null,
-            blockingVendorScripts: [...document.scripts].filter(script => script.src && !script.async && !script.defer).map(script => new URL(script.src).pathname)
+            blockingVendorScripts: [...document.scripts].filter(script => script.src && !script.async && !script.defer).map(script => new URL(script.src).pathname),
+            vendorScriptTags: [...document.scripts].filter(script => script.src && /\/vendor\/(?:supabase\.js|xlsx\.full\.min\.js)$/i.test(new URL(script.src).pathname)).map(script => new URL(script.src).pathname)
           };
         });
         measured.elapsedFromNavigationMs = Date.now() - started;
+        measured.vendorScriptRequests = [...vendorScriptRequests];
         measured.width = width;
         timings.push(measured);
         await context.close();
@@ -290,7 +297,8 @@ async function readUiAudit(page, viewport, fontName) {
             firstContentfulPaintMs: Math.round(values('firstContentfulPaintMs')),
             domContentLoadedMs: Math.round(values('domContentLoadedMs')),
             loadEventEndMs: Math.round(values('loadEventEndMs')),
-            blockingVendorScripts: group[0].blockingVendorScripts
+            blockingVendorScripts: group[0].blockingVendorScripts,
+            vendorScriptRequests: [...new Set(group.flatMap(item => item.vendorScriptRequests || []))]
           };
         }),
         rawRuns: timings
@@ -320,6 +328,17 @@ async function readUiAudit(page, viewport, fontName) {
     const selectedIssues = new Set(issueSelection.map(argument => argument.slice('--issue-'.length)));
     if (!process.argv.includes('--baseline')) {
       const failures = [];
+      if (selectedIssues.has('20')) {
+        const appSource = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+        assert.ok(!appSource.includes('<script src="vendor/supabase.js"></script>'), 'Supabase must not block initial HTML parsing.');
+        assert.ok(!appSource.includes('<script src="vendor/xlsx.full.min.js"></script>'), 'XLSX must not block initial HTML parsing.');
+        assert.ok(appSource.includes("loadVendorScript('vendor/supabase.js','supabase')"), 'Supabase must load on demand.');
+        assert.ok(appSource.includes("loadVendorScript('vendor/xlsx.full.min.js','XLSX')"), 'XLSX must load on demand.');
+        for (const measurement of timings) {
+          assert.ok(!measurement.vendorScriptRequests?.length, 'Cold startup at ' + measurement.width + 'px must not request a heavy vendor bundle.');
+          assert.ok(!measurement.blockingVendorScripts.some(source => /\/vendor\/(?:supabase|xlsx)/i.test(source)), 'Cold startup at ' + measurement.width + 'px must not block on a heavy vendor bundle.');
+        }
+      }
       for (const audit of audits) {
         if (!selectedIssues.size || selectedIssues.has('25')) {
           if (audit.missingFields.length) failures.push(audit.page + ' has controls without accessible labels at ' + audit.width);

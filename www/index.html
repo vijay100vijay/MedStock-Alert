@@ -258,8 +258,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
 <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true"><div class="modal" id="modal"></div></div>
 <div id="appLockOverlay" class="app-lock-overlay" aria-modal="true" role="dialog" aria-labelledby="appLockTitle"><div class="app-lock-panel"><div class="brand-mark" style="margin:0 auto 14px">M</div><h2 id="appLockTitle">MedStock is locked</h2><p>Enter your app PIN to unlock this device.</p><form id="appUnlockForm"><input id="appUnlockPin" class="field" type="password" inputmode="numeric" pattern="[0-9]{6,9}" minlength="6" maxlength="9" autocomplete="current-password" aria-label="Nine-digit app PIN" required><button class="btn btn-primary" type="submit">Unlock MedStock</button></form><div id="appLockMessage" class="app-lock-message" role="status"></div></div></div><div id="barcodeScanHud" class="barcode-scan-hud"><span>Point the camera at a product barcode.</span><button type="button" data-action="cancel-barcode-scan">Cancel scan</button></div><div class="toast" id="toast" role="status"></div>
 <script src="native-bridge.js"></script>
-<script src="vendor/supabase.js"></script>
-<script src="vendor/xlsx.full.min.js"></script>
+
+
 <script>
 (() => {
   const KEY='medstock-alert-v1';
@@ -755,7 +755,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(out)out.classList.toggle('hide',!signed);
     if(label)label.textContent=signed?((authSession.user.app_metadata?.provider==='google'?'Google: ':'Email: ')+(authSession.user.email||'account')):'No account connected';
   }
-  function loadSupabaseSdk(){if(window.supabase?.createClient)return Promise.resolve();return Promise.reject(new Error('The bundled Supabase library is missing. Rebuild or reinstall this app.'))}
+  function loadSupabaseSdk(){if(window.supabase?.createClient)return Promise.resolve(window.supabase);if(!supabaseLoadPromise)supabaseLoadPromise=loadVendorScript('vendor/supabase.js','supabase').catch(error=>{supabaseLoadPromise=null;throw error});return supabaseLoadPromise}
   function authOffline(){return typeof navigator!=='undefined'&&navigator.onLine===false}
   function authNetworkError(error){return authOffline()||/failed to fetch|networkerror|network request failed|load failed|internet connection|connection timed out/i.test(String(error?.message||''))}
   function requireAuthNetwork(){if(authOffline()){toast('No internet connection. Connect and try again.');return false}return true}
@@ -803,7 +803,41 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }
   }
   async function getSupabaseClient(){const cfg=readAuthConfig();if(!cfg.url||!cfg.anonKey)throw new Error('First connect your Supabase project in Settings & backup.');if(supabaseClient)return supabaseClient;await loadSupabaseSdk();supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){authSession=session;setTimeout(showPasswordUpdateModal,0)}if(session?.user&&!isGoogleAuthSession(session)){authSession=null;updateAuthButtons();supabaseClient.auth.signOut().catch(()=>{});setTimeout(()=>toast('Access denied. Sign in with Google to use MedStock cloud services.'),0);setTimeout(()=>handleCloudAuthChange(null),0);return}authSession=session;updateAuthButtons();setTimeout(()=>handleCloudAuthChange(session),0)});const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;authSession=data.session;if(authSession?.user&&!isGoogleAuthSession(authSession)){authSession=null;await supabaseClient.auth.signOut().catch(()=>{});toast('This account is not authorised. Continue with Google to access MedStock cloud services.')}if(authSession?.user)await verifyCloudAccountSession();else if(localStorage.getItem(CLOUD_ACTIVE_ORG_KEY))await clearRevokedCloudCache();updateAuthButtons();if(authSession?.user)setTimeout(()=>handleCloudAuthChange(authSession),0);return supabaseClient;}
-  async function initAuth(){try{if(readAuthConfig().url&&readAuthConfig().anonKey){await getSupabaseClient();await setupNativeDeepLinks()}else updateAuthButtons()}catch(e){updateAuthButtons();console.warn('Supabase auth is not ready:',e.message)}}
+  function hasPersistedSupabaseSession(){
+    try{
+      const config=readAuthConfig();
+      if(!config.url)return false;
+      const projectRef=new URL(config.url).hostname.split('.')[0];
+      const stored=localStorage.getItem('sb-'+projectRef+'-auth-token');
+      if(!stored)return false;
+      const parsed=JSON.parse(stored);
+      const sessions=[parsed,parsed?.currentSession,parsed?.session,parsed?.data?.session].filter(Boolean);
+      return sessions.some(session=>Boolean(session.access_token||session.refresh_token));
+    }catch{return false}
+  }
+  function hasAuthCallbackPending(){
+    try{
+      const query=new URLSearchParams(location.search);
+      return query.has('code')||query.has('error')||query.has('type')||
+        /(?:^|[&#])(?:access_token|refresh_token)=/.test(location.hash||'');
+    }catch{return false}
+  }
+  async function initAuth(){
+    try{
+      const config=readAuthConfig();
+      if(!config.url||!config.anonKey){updateAuthButtons();return}
+      await setupNativeDeepLinks();
+      const hasSavedCloudWorkspace=Boolean(localStorage.getItem(CLOUD_ACTIVE_ORG_KEY));
+      if(hasPersistedSupabaseSession()||hasAuthCallbackPending()||hasSavedCloudWorkspace){
+        await getSupabaseClient();
+      }else{
+        updateAuthButtons();
+      }
+    }catch(error){
+      updateAuthButtons();
+      console.warn('Supabase auth is not ready:',error.message);
+    }
+  }
   function authRedirectUrl(){return shouldUseNativeGoogleOAuth()?'com.medstock.alert://login-callback':window.location.origin}
   function showPasswordUpdateModal(){openModal('<div class="modal-head"><div><h2>Set a new password</h2><p>Enter and confirm your new account password.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><form id="passwordUpdateForm" style="display:grid;gap:12px"><div><label>New password *</label><input class="field" name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></div><div><label>Confirm new password *</label><input class="field" name="confirmPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Repeat new password"></div><button class="btn btn-primary" type="submit">Update password</button></form></div>',true)}
   async function submitPasswordUpdate(e){e.preventDefault();if(!authSession?.user){toast('You are signed out. Sign in again or request another password reset email.');return}const f=new FormData(e.target),password=String(f.get('password')||''),confirmPassword=String(f.get('confirmPassword')||'');if(password.length<8){toast('Choose a password with at least 8 characters.');return}if(password!==confirmPassword){toast('The new password entries do not match.');return}try{const client=await getSupabaseClient();const {error}=await client.auth.updateUser({password});if(error)throw error;closeModal();toast('Your password was updated successfully.')}catch(error){toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error.message||'Could not update your password.'))}}
@@ -1068,7 +1102,38 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);return true;
     }catch(error){const message=String(error?.message||error||'');if(error?.name==='AbortError'||/share\s+(?:was\s+)?cancel(?:led|ed)|export\s+cancel(?:led|ed)/i.test(message)){toast('Export cancelled.');return false}console.error('Export save failed:',error);toast('Could not save '+name+': '+(message||'Check device storage and permissions.'));return false}
   }
-  function ensureXlsx(onReady){if(window.XLSX){onReady();return}toast('The bundled Excel library is missing. Reinstall or update MedStock Alert.');}
+  function loadVendorScript(source,globalName){
+    if(window[globalName])return Promise.resolve(window[globalName]);
+    return new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=source;
+      script.async=true;
+      script.onload=()=>{
+        if(window[globalName])resolve(window[globalName]);
+        else reject(new Error('The '+globalName+' library loaded without exposing its expected API.'));
+      };
+      script.onerror=()=>reject(new Error('Could not load the '+globalName+' library.'));
+      document.head.appendChild(script);
+    });
+  }
+  let xlsxLoadPromise=null;
+  function loadXlsxSdk(){
+    if(window.XLSX?.utils?.book_new)return Promise.resolve(window.XLSX);
+    if(!xlsxLoadPromise){
+      xlsxLoadPromise=loadVendorScript('vendor/xlsx.full.min.js','XLSX').catch(error=>{
+        xlsxLoadPromise=null;
+        throw error;
+      });
+    }
+    return xlsxLoadPromise;
+  }
+  function ensureXlsx(onReady){
+    if(window.XLSX?.utils?.book_new){onReady();return}
+    loadXlsxSdk().then(()=>onReady()).catch(error=>{
+      console.warn('MedStock Excel library:',error.message);
+      toast('Excel support could not be loaded. Check your internet connection and try again.');
+    });
+  }
 
   function xlsxXmlEscape(value){return String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;')}
   function xlsxColumnName(index){let name='';let n=index+1;while(n){const r=(n-1)%26;name=String.fromCharCode(65+r)+name;n=Math.floor((n-1)/26)}return name}
