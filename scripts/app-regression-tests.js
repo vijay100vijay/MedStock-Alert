@@ -189,6 +189,15 @@ async function testAddStockGuards() {
   const fractionalUnits={settings:{customCategories:[]},products:[],batches:[],movements:[]},fractionalUnitMessages=[];
   makeSubmit(fractionalUnits,fractionalUnitMessages,{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-UNIT',unit:'units',quantity:'2.5'},querySelector(){return {focus(){}}}}});
   assert.equal(fractionalUnits.batches.length,0,'Add-stock must reject 2.5 generic units.');
+  const decimalMinimum={settings:{customCategories:[]},products:[],batches:[],movements:[]};
+  makeSubmit(decimalMinimum,[],{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-MIN-L',unit:'L',quantity:'2.5',minStock:'0.125'},querySelector(){return {focus(){}}}}});
+  assert.equal(decimalMinimum.batches[0].minStock,0.125,'Add-stock must accept up to three decimals for minimum stock on L.');
+  const invalidMinimum={settings:{customCategories:[]},products:[],batches:[],movements:[]},invalidMinimumMessages=[];
+  makeSubmit(invalidMinimum,invalidMinimumMessages,{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-MIN-ML',unit:'mL',quantity:'2.5',minStock:'1.2345'},querySelector(){return {focus(){}}}}});
+  assert.equal(invalidMinimum.batches.length,0,'Add-stock must reject minimum stock values with more than three decimals.');
+  assert.ok(invalidMinimumMessages.some(message=>message.includes('Minimum stock')&&message.includes('up to 3 decimal places')));
+  assert.ok(html.includes('name="quantity" type="text" inputmode="decimal"'),'Add-stock quantity field must expose the decimal keypad.');
+  assert.ok(html.includes('name="minStock" type="text" inputmode="decimal"'),'Add-stock minimum-stock field must expose the decimal keypad.');
   const tooLarge={settings:{customCategories:[]},products:[],batches:[],movements:[]},largeMessages=[];
   makeSubmit(tooLarge,largeMessages,{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-LARGE',unit:'strips',quantity:'1000001'},querySelector(){return {focus(){}}}}});
   assert.equal(tooLarge.batches.length,0);
@@ -259,6 +268,7 @@ async function testBatchQuantityRules() {
   }
 
   const stockActionSource=extractFunction("function submitStockAction(e){","\n  function deleteBatch(id)");
+  assert.ok(stockActionSource.includes('inputmode="decimal"'),'Stock-action quantity field must expose the decimal keypad.');
   class StockActionFormData{constructor(form){this.values=form.fields}get(key){return this.values[key]??''}}
   const runStockAction=(unit,currentQty,quantity)=>{
     const actionMessages=[],actionState={batches:[{id:'stock-action-'+unit,productId:'p1',batchNumber:'STOCK-'+unit,currentQty,unit,expiryDate:'2027-12-31',status:'active',warehouse:'Main store'}],movements:[],discarded:[]};
