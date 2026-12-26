@@ -135,7 +135,7 @@ async function testGoogleSignIn() {
     shouldUseNativeGoogleOAuth: () => true,
     window: { MedStockBrowser: { open: async () => { browserOpened++; } } },
     setupNativeDeepLinks: async () => { nativeDeepLinks++; },
-    authRedirectUrl: () => 'com.medstock.alert://login-callback',
+    authRedirectUrl: () => 'com.medstock.alert.test://login-callback',
     URL,
     openNativeGoogleOAuth: async (browser, url) => { assert.equal(typeof browser.open, 'function'); browserOpened++; nativeSandbox.authorizeUrl = url; },
     getSupabaseClient: async () => ({
@@ -151,7 +151,7 @@ async function testGoogleSignIn() {
   await nativeFn();
   assert.equal(nativeDeepLinks, 1);
   assert.equal(browserOpened, 1);
-  assert.equal(new URL(nativeSandbox.authorizeUrl).searchParams.get('redirect_to'), 'com.medstock.alert://login-callback');
+  assert.equal(new URL(nativeSandbox.authorizeUrl).searchParams.get('redirect_to'), 'com.medstock.alert.test://login-callback');
   console.log('PASS Android Google sign-in: secure browser flow requests and checks the native callback URL.');
 
   const cancelledSandbox = {
@@ -162,7 +162,7 @@ async function testGoogleSignIn() {
   const callbackFn = compile(extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()'), cancelledSandbox);
   let cancelMessage = '';
   try {
-    await callbackFn('com.medstock.alert://login-callback?error=access_denied&error_description=User%20cancelled');
+    await callbackFn('com.medstock.alert.test://login-callback?error=access_denied&error_description=User%20cancelled');
   } catch (error) {
     cancelMessage = error.message;
   }
@@ -256,7 +256,7 @@ async function testEmailSignUpVerificationAndDuplicateGuard() {
         assert.equal(args.email, 'student@example.com');
         assert.equal(args.password, 'CorrectPassword123');
         assert.equal(args.options.data.full_name, 'Student Example');
-        assert.equal(args.options.emailRedirectTo, 'com.medstock.alert://login-callback');
+        assert.equal(args.options.emailRedirectTo, 'com.medstock.alert.test://login-callback');
         return signupResponse;
       },
     },
@@ -267,7 +267,7 @@ async function testEmailSignUpVerificationAndDuplicateGuard() {
     authSession: null,
     requireAuthNetwork: () => true,
     getSupabaseClient: async () => client,
-    authRedirectUrl: () => 'com.medstock.alert://login-callback',
+    authRedirectUrl: () => 'com.medstock.alert.test://login-callback',
     authNetworkError: () => false,
     closeModal: () => {},
     updateAuthButtons: () => {},
@@ -308,7 +308,7 @@ async function testEmailSignUpVerificationAndDuplicateGuard() {
     toast: () => {},
   };
   const callbackFn = compile(extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()'), callbackSandbox);
-  const handled = await callbackFn('com.medstock.alert://login-callback?code=email-verification-code');
+  const handled = await callbackFn('com.medstock.alert.test://login-callback?code=email-verification-code');
   assert.equal(handled, true);
   assert.equal(verifiedCallbackCode, 'email-verification-code');
   console.log('PASS email verification callback: Android app-link authorization code is exchanged for a Supabase session.');
