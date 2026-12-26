@@ -18,7 +18,17 @@ async function run(){
   const factorHelperEnd=edge.indexOf('async function hasVerifiedTotpForSession',factorHelperStart);
   assert.ok(factorHelperStart>=0&&factorHelperEnd>factorHelperStart,'The server must expose a testable verified-TOTP factor guard.');
   const factorHelperSource=edge.slice(factorHelperStart,factorHelperEnd);
-  assert.ok(factorHelperSource.includes('Array.isArray(totp)')&&factorHelperSource.includes('status?: unknown }).status === "verified"'),'Only a verified TOTP factor may satisfy the authenticator requirement.');
+  const factorHelperJs=factorHelperSource
+    .replace('factors: unknown','factors')
+    .replace(': boolean {',' {')
+    .replace('(factors as { totp?: unknown[] })','factors')
+    .replace('(factor: unknown)','factor')
+    .replace('(factor as { status?: unknown })','factor');
+  const hasVerifiedTotp=new Function(factorHelperJs+';return hasVerifiedTotp;')();
+  assert.equal(hasVerifiedTotp({totp:[{status:'verified'}]}),true);
+  assert.equal(hasVerifiedTotp({totp:[{status:'unverified'}]}),false);
+  assert.equal(hasVerifiedTotp({totp:[]}),false);
+  assert.equal(hasVerifiedTotp({phone:[{status:'verified'}]}),false,'Phone factors must not satisfy the TOTP-only requirement.');
   const totpGateIndex=edge.indexOf('hasVerifiedTotpForSession(url, jwt)');
   const activateIndex=edge.indexOf('await activateSession(admin, user.id, sessionId, deviceLabel)');
   assert.ok(totpGateIndex>=0&&activateIndex>totpGateIndex,'TOTP verification must run before device activation.');
