@@ -323,11 +323,22 @@ async function testEmailSignUpVerificationAndDuplicateGuard() {
   console.log('PASS email verification callback: Android app-link authorization code is exchanged for a Supabase session.');
 }
 
+async function testAuthHandlersDoNotLogSecrets() {
+  const emailHandler = extract('async function submitEmailAuth(e){', 'async function sendPasswordReset()');
+  const callbackHandler = extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()');
+  for (const [name, source] of [['email authentication', emailHandler], ['native verification callback', callbackHandler]]) {
+    assert.doesNotMatch(source, /console\\.(?:log|info|warn|error)\\s*\\(/i, name + ' must not write credentials, verification codes or callback tokens to logs.');
+    assert.doesNotMatch(source, /(?:password|access_token|refresh_token|authorization.?code|totp|authenticator).{0,80}(?:console\\.|JSON\\.stringify)/i, name + ' must not serialize authentication secrets into logs.');
+  }
+  console.log('PASS auth logging: email credentials, verification codes and callback tokens are not logged by auth handlers.');
+}
+
 async function run() {
   assert.ok(html.includes('async function submitEmailAuth(e)') && html.includes('signInWithPassword'));
   assert.ok(html.includes('async function authGoogle()') && html.includes('signInWithOAuth'));
   assert.ok(html.includes('function authOffline()') && html.includes('function requireAuthNetwork()'));
   assert.ok(html.includes('async function signOut()') && html.includes('localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY)'));
+  await testAuthHandlersDoNotLogSecrets();
   await testEmailSignUpVerificationAndDuplicateGuard();
   await testEmailPasswordSignIn();
   await testGoogleSignIn();
