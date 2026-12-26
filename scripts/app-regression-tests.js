@@ -177,13 +177,18 @@ async function testAddStockGuards() {
   const wholeStrips={settings:{customCategories:[]},products:[],batches:[],movements:[]};
   makeSubmit(wholeStrips,[],{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-WS',unit:'strips',quantity:'2'},querySelector(){return {focus(){}}}}});
   assert.equal(wholeStrips.batches[0].currentQty,2,'Add-stock must accept 2 whole strips.');
-  const fractionalMl={settings:{customCategories:[]},products:[],batches:[],movements:[]},fractionalMlMessages=[];
-  makeSubmit(fractionalMl,fractionalMlMessages,{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-ML',unit:'mL',quantity:'2.5'},querySelector(){return {focus(){}}}}});
-  assert.equal(fractionalMl.batches.length,0,'Add-stock rejects decimals for mL.');
-  assert.ok(fractionalMlMessages.some(x=>x.includes('whole number')));
-  const wholeMl={settings:{customCategories:[]},products:[],batches:[],movements:[]};
-  makeSubmit(wholeMl,[],{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-ML-2',unit:'mL',quantity:'2'},querySelector(){return {focus(){}}}}});
-  assert.equal(wholeMl.batches[0].currentQty,2,'Add-stock accepts whole mL quantities.');
+  const fractionalLitres={settings:{customCategories:[]},products:[],batches:[],movements:[]};
+  makeSubmit(fractionalLitres,[],{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-L',unit:'L',quantity:'2.5'},querySelector(){return {focus(){}}}}});
+  assert.equal(fractionalLitres.batches[0].currentQty,2.5,'Add-stock must accept 2.5 L.');
+  const fractionalMl={settings:{customCategories:[]},products:[],batches:[],movements:[]};
+  makeSubmit(fractionalMl,[],{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-ML',unit:'mL',quantity:'2.5'},querySelector(){return {focus(){}}}}});
+  assert.equal(fractionalMl.batches[0].currentQty,2.5,'Add-stock must accept fractional mL values up to three decimals.');
+  const tooPreciseMl={settings:{customCategories:[]},products:[],batches:[],movements:[]},tooPreciseMessages=[];
+  makeSubmit(tooPreciseMl,tooPreciseMessages,{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-ML-4',unit:'mL',quantity:'1.2345'},querySelector(){return {focus(){}}}}});
+  assert.equal(tooPreciseMl.batches.length,0,'Add-stock must reject more than three decimal places for mL.');
+  const fractionalUnits={settings:{customCategories:[]},products:[],batches:[],movements:[]},fractionalUnitMessages=[];
+  makeSubmit(fractionalUnits,fractionalUnitMessages,{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-UNIT',unit:'units',quantity:'2.5'},querySelector(){return {focus(){}}}}});
+  assert.equal(fractionalUnits.batches.length,0,'Add-stock must reject 2.5 generic units.');
   const tooLarge={settings:{customCategories:[]},products:[],batches:[],movements:[]},largeMessages=[];
   makeSubmit(tooLarge,largeMessages,{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-LARGE',unit:'strips',quantity:'1000001'},querySelector(){return {focus(){}}}}});
   assert.equal(tooLarge.batches.length,0);
@@ -194,8 +199,11 @@ async function testAddStockGuards() {
 async function testBatchQuantityRules() {
   assert.equal(quantityRules.isValidBatchQuantity('2.5','strips',false),false);
   assert.equal(quantityRules.isValidBatchQuantity('2','strips',false),true);
-  assert.equal(quantityRules.isValidBatchQuantity('2.5','mL',false),false,'Decimal quantities are rejected for liquids as well as countable stock.');
-  assert.equal(quantityRules.isValidBatchQuantity('2.1234','mL',false),false);
+  assert.equal(quantityRules.isValidBatchQuantity('2.5','mL',false),true,'mL accepts up to three decimal places.');
+  assert.equal(quantityRules.isValidBatchQuantity('2.5','L',false),true,'L accepts up to three decimal places.');
+  assert.equal(quantityRules.isValidBatchQuantity('2.5','g',false),true,'g accepts up to three decimal places.');
+  assert.equal(quantityRules.isValidBatchQuantity('2.5','kg',false),true,'kg accepts up to three decimal places.');
+  assert.equal(quantityRules.isValidBatchQuantity('1.2345','mL',false),false,'mL rejects more than three decimal places.');
   assert.equal(quantityRules.isValidBatchQuantity('1000000','boxes',false),true);
   assert.equal(quantityRules.isValidBatchQuantity('1000001','boxes',false),false);
   const legacyTransfer={currentQty:2.5,unit:'strips'};
@@ -238,6 +246,13 @@ async function testBatchQuantityRules() {
   assert.equal(oldFraction.currentQty,2,'Legacy countable balance is reduced accurately, not rounded.');
   assert.equal(move(oldFraction,'received',1,'new whole unit'),true,'New stock can be received once the legacy balance is whole.');
   assert.equal(oldFraction.currentQty,3);
+  const fractionalBalance={id:'fractional-balance',productId:'p1',currentQty:0,unit:'L',expiryDate:'2027-12-31'};
+  assert.equal(move(fractionalBalance,'received',0.1,'first decimal receipt'),true);
+  assert.equal(move(fractionalBalance,'received',0.2,'second decimal receipt'),true);
+  assert.equal(fractionalBalance.currentQty,0.3,'0.1 + 0.2 must be rounded to exactly 0.3.');
+  assert.equal(move(fractionalBalance,'dispatched',0.3,'exact decimal dispatch'),true);
+  assert.equal(fractionalBalance.currentQty,0,'0.1 + 0.2 - 0.3 must leave exactly zero, not negative zero.');
+  assert.equal(Object.is(fractionalBalance.currentQty,-0),false);
 }
 
 async function testCsvParser() {
@@ -251,7 +266,7 @@ async function testCsvParser() {
   assert.throws(()=>parse('Name,Quantity\r\nA,2,extra'),/more values than the header/);
   assert.throws(()=>parse('Name,Quantity\r\nA,"2"x'),/after a quoted field/);
   const numberSource=extractFunction("function parseImportMoney(value){","\n  function showImportSkippedRows"),parseNumber=new Function('roundQuantity',quantityValidationSource+numberSource+'; return parseImportNumber;')(quantityRules.roundQuantity),parseMoney=new Function('roundMoney',numberSource+'; return parseImportMoney;')(value=>Math.round(Number(value)*100)/100);
-  assert.equal(parseNumber('1,250.5'),null,'CSV stock quantities reject decimals.');assert.equal(parseNumber('1,00,000'),100000,'Indian-grouped CSV quantities parse correctly.');assert.equal(parseNumber('10,00,000'),1000000,'Indian grouping must accept the exact one-million maximum.');assert.equal(parseNumber('1,000,000'),1000000);assert.equal(parseNumber(1000000),1000000,'Numeric Excel cells accept the exact maximum.');assert.equal(parseNumber(1000001),null,'Numeric Excel cells cannot bypass the one-million maximum.');assert.equal(parseNumber('1000001'),null,'Text quantities cannot exceed one million.');for(const bad of ['1,0,0','1,00,00','1,000,00','10,00,001','1,000,001'])assert.equal(parseNumber(bad),null,'Reject incorrectly grouped or oversized quantity '+bad);assert.equal(parseNumber('0'),0);assert.equal(parseNumber(''),null);assert.equal(parseNumber('twelve'),null);assert.equal(parseNumber('-1'),null);assert.equal(parseMoney('18.756'),18.76,'Import prices accept decimals but round to cents.');assert.equal(parseMoney('1,25,000.50'),125000.5,'Currency parser accepts Indian comma grouping.');assert.equal(parseMoney('1,0,0'),null,'Currency import also rejects malformed comma grouping.');assert.equal(parseMoney('-3'),null);
+  assert.equal(parseNumber('1,250.5'),null,'Default countable CSV stock quantities reject decimals.');assert.equal(parseNumber('2.5','L'),2.5,'CSV parser accepts 2.5 L.');assert.equal(parseNumber('2.5','units'),null,'CSV parser rejects 2.5 generic units.');assert.equal(parseNumber('1.2345','mL'),null,'CSV parser rejects more than three mL decimals.');assert.equal(parseNumber('1,00,000'),100000,'Indian-grouped CSV quantities parse correctly.');assert.equal(parseNumber('10,00,000'),1000000,'Indian grouping must accept the exact one-million maximum.');assert.equal(parseNumber('1,000,000'),1000000);assert.equal(parseNumber(1000000),1000000,'Numeric Excel cells accept the exact maximum.');assert.equal(parseNumber(1000001),null,'Numeric Excel cells cannot bypass the one-million maximum.');assert.equal(parseNumber('1000001'),null,'Text quantities cannot exceed one million.');for(const bad of ['1,0,0','1,00,00','1,000,00','10,00,001','1,000,001'])assert.equal(parseNumber(bad),null,'Reject incorrectly grouped or oversized quantity '+bad);assert.equal(parseNumber('0'),0);assert.equal(parseNumber(''),null);assert.equal(parseNumber('twelve'),null);assert.equal(parseNumber('-1'),null);assert.equal(parseMoney('18.756'),18.76,'Import prices accept decimals but round to cents.');assert.equal(parseMoney('1,25,000.50'),125000.5,'Currency parser accepts Indian comma grouping.');assert.equal(parseMoney('1,0,0'),null,'Currency import also rejects malformed comma grouping.');assert.equal(parseMoney('-3'),null);
 }
 
 async function testCsvFormulaProtection() {
