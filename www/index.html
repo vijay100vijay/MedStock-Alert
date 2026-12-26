@@ -93,6 +93,76 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       .top-right{flex:0 0 auto;min-width:max-content}
     }
 
+ 
+    /* Issue 22: readable labels/help at every font setting, with WCAG AA
+       foreground colours for light and dark surfaces. */
+    label,.hint,.note,.panel-sub,.metric-top,.metric-foot,.nav-label,.tab,
+    .link-btn,.alert-date,th,.status,.footer-note,.modal-head p,
+    .notification-permission-copy span,.notification-setup-note,
+    .notification-setup-point,.settings-card p,.empty p,.section-label,
+    .reminder-option small,.product-cell small{
+      font-size:max(12px,calc(12px * var(--app-font-scale,1))) !important;
+      color:#43596a !important;
+    }
+    .tab.active,.link-btn{color:#08736d !important}
+    .status.safe{color:#17633f !important}
+    .status.upcoming{color:#24578b !important}
+    .status.warning{color:#754700 !important}
+    .status.critical,.status.expired{color:#9c2d2d !important}
+    .status.neutral{color:#43596a !important}
+    .btn{color:#43596a}
+    .btn-primary{background:#08766f;border-color:#08766f;color:#fff !important}
+    .btn-primary:hover{background:#06635f;border-color:#06635f;color:#fff !important}
+    .btn-dark{color:#fff !important}
+    .btn-danger{color:#9c2d2d !important}
+
+    html[data-theme="dark"] label,
+    html[data-theme="dark"] .hint,
+    html[data-theme="dark"] .note,
+    html[data-theme="dark"] .panel-sub,
+    html[data-theme="dark"] .metric-top,
+    html[data-theme="dark"] .metric-foot,
+    html[data-theme="dark"] .nav-label,
+    html[data-theme="dark"] .tab,
+    html[data-theme="dark"] .link-btn,
+    html[data-theme="dark"] .alert-date,
+    html[data-theme="dark"] th,
+    html[data-theme="dark"] .status,
+    html[data-theme="dark"] .footer-note,
+    html[data-theme="dark"] .modal-head p,
+    html[data-theme="dark"] .notification-permission-copy span,
+    html[data-theme="dark"] .notification-setup-note,
+    html[data-theme="dark"] .notification-setup-point,
+    html[data-theme="dark"] .settings-card p,
+    html[data-theme="dark"] .empty p,
+    html[data-theme="dark"] .section-label,
+    html[data-theme="dark"] .reminder-option small,
+    html[data-theme="dark"] .product-cell small{
+      color:#c1cdd6 !important;
+    }
+    html[data-theme="dark"] .tab.active,
+    html[data-theme="dark"] .link-btn,
+    html[data-theme="dark"] .notification-setup-point b{
+      color:#9ce3da !important;
+    }
+    html[data-theme="dark"] .status.safe{background:#17392e;color:#a1e5c2 !important}
+    html[data-theme="dark"] .status.upcoming{background:#1c3550;color:#b7d5fa !important}
+    html[data-theme="dark"] .status.warning{background:#42341d;color:#ffdc98 !important}
+    html[data-theme="dark"] .status.critical,
+    html[data-theme="dark"] .status.expired{background:#452a2a;color:#ffbdb8 !important}
+    html[data-theme="dark"] .status.neutral{background:#344958;color:#edf4f7 !important}
+    html[data-theme="dark"] .notification-permission-banner{
+      background:#182633;border-color:#66572f;color:#c1cdd6;
+    }
+    html[data-theme="dark"] .notification-permission-copy strong{color:#e6eef4}
+    html[data-theme="dark"] .notification-permission-dismiss{color:#c1cdd6}
+    html[data-theme="dark"] .notification-setup-point{
+      background:#1b2c38;border-color:#344958;
+    }
+    html[data-theme="dark"] .btn{background:#243746;color:#e6eef4 !important;border-color:#405666}
+    html[data-theme="dark"] .btn-primary{background:#087d75;color:#fff !important;border-color:#087d75}
+    html[data-theme="dark"] .btn-danger{background:#452a2a;color:#ffbdb8 !important;border-color:#80504d}
+
     /* Issue 24: expose a consistent 48dp minimum interactive area without
        changing the visual styling of existing controls. */
     button:not(.sidebar-scrim),.btn,.link-btn,.nav-btn,.sidebar-action-btn,.tab,.x-btn,.notification-permission-dismiss,.mobile-menu-toggle{

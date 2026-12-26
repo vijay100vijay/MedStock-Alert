@@ -104,6 +104,9 @@ jobs:
       - name: Test issue 24 48dp touch targets on real app pages
         run: node scripts/issue-20-25-mobile-diagnostics.js --issue-24
 
+      - name: Test issue 22 readable text and WCAG AA contrast in both themes
+        run: node scripts/issue-20-25-mobile-diagnostics.js --issue-22
+
       - name: Syntax-check regression tests
         run: node --check scripts/issue-20-25-mobile-diagnostics.js && node --check scripts/app-regression-tests.js && node --check scripts/tour-asset-regression-tests.js && node --check scripts/issue-21-responsive-tests.js && node --check scripts/issue-37-font-size-tests.js && node --check scripts/issue-70-notification-banner-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js
 

@@ -79,7 +79,8 @@ async function readUiAudit(page, viewport, fontName) {
       'label', '.hint', '.note', '.panel-sub', '.metric-top', '.metric-foot',
       '.nav-label', '.tab', '.link-btn', '.alert-date', 'th', '.status',
       '.footer-note', '.modal-head p', '.notification-permission-copy span',
-      '.notification-setup-note', '.settings-card p', '.empty p'
+      '.notification-setup-note', '.notification-setup-point', '.settings-card p', '.empty p',
+      '.section-label', '.reminder-option small', '.product-cell small'
     ];
     const smallText = [];
     for (const selector of textSelectors) {
@@ -93,7 +94,8 @@ async function readUiAudit(page, viewport, fontName) {
       'label', '.hint', '.note', '.panel-sub', '.metric-top', '.metric-foot',
       '.nav-label', '.tab', '.link-btn', '.alert-date', 'th', '.status',
       '.footer-note', '.modal-head p', '.notification-permission-copy span',
-      '.notification-setup-note', '.settings-card p', '.empty p', '.nav-btn',
+      '.notification-setup-note', '.notification-setup-point', '.settings-card p', '.empty p',
+      '.section-label', '.reminder-option small', '.product-cell small', '.nav-btn',
       '.sidebar-action-btn', '.btn'
     ];
     const parseColor = value => {
@@ -153,7 +155,7 @@ async function readUiAudit(page, viewport, fontName) {
       }
     }
     return {
-      width, font,
+      width, font, theme: document.documentElement.dataset.theme || 'light',
       documentWidth: document.documentElement.scrollWidth,
       missingFields,
       missingButtons,
@@ -231,7 +233,10 @@ async function readUiAudit(page, viewport, fontName) {
       await page.goto(url, { waitUntil: 'load', timeout: 30000 });
       await page.waitForSelector('#main .page-head h1', { state: 'visible', timeout: 15000 });
 
-      for (const font of [{ name: 'normal', scale: 1 }, { name: 'extra-large', scale: 1.25 }]) {
+      const themeModes = process.argv.includes('--issue-22') ? ['light', 'dark'] : ['light'];
+      for (const theme of themeModes) {
+        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        for (const font of [{ name: 'normal', scale: 1 }, { name: 'extra-large', scale: 1.25 }]) {
         await page.evaluate(scale => document.documentElement.style.setProperty('--app-font-scale', String(scale)), font.scale);
         const dashboardAudit = await readUiAudit(page, width, font.name);
         dashboardAudit.page = 'dashboard';
@@ -241,6 +246,7 @@ async function readUiAudit(page, viewport, fontName) {
           await page.locator('#mobileMenuToggle').click();
           await page.locator('.nav-btn[data-page="' + pageName + '"]').click();
           await page.waitForTimeout(30);
+          await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
           const audit = await readUiAudit(page, width, font.name);
           audit.page = pageName;
           audits.push(audit);
@@ -248,6 +254,7 @@ async function readUiAudit(page, viewport, fontName) {
 
         if (font.name === 'normal') {
           await page.locator('#authSignInBtn').click();
+          await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
           const authAudit = await readUiAudit(page, width, font.name);
           authAudit.page = 'sign-in modal';
           audits.push(authAudit);
@@ -255,10 +262,12 @@ async function readUiAudit(page, viewport, fontName) {
           await page.locator('#mobileMenuToggle').click();
           await page.locator('.nav-btn[data-page="equipment"]').click();
           await page.locator('[data-action="add-equipment"]').click();
+          await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
           const equipmentAudit = await readUiAudit(page, width, font.name);
           equipmentAudit.page = 'add-equipment modal';
           audits.push(equipmentAudit);
           await page.locator('.modal-backdrop.open [data-close]').first().click();
+        }
         }
       }
       await context.close();
