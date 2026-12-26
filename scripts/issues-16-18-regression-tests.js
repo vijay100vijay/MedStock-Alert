@@ -154,6 +154,23 @@ function testBackupRestoreUnlocksRecovery(){
     assert.equal(rejected.state.products.length,0,label+' must not mutate the live state');
     assert.ok(rejected.notices.some(x=>x.includes('Backup rejected for safety')),label+' must show a rejection notice');
   }
+  const negativeDecimalCases=[
+    ['negative fractional current stock',d=>{d.data.batches[0].unit='mL';d.data.batches[0].currentQty=-0.1}],
+    ['negative fractional opening stock',d=>{d.data.batches[0].unit='L';d.data.batches[0].openingQty=-0.001}],
+    ['negative fractional minimum stock',d=>{d.data.batches[0].unit='g';d.data.batches[0].minStock=-0.125}],
+    ['negative fractional movement quantity',d=>{d.data.batches[0].unit='kg';d.data.movements[0].quantity=-0.001}],
+    ['negative fractional movement before balance',d=>{d.data.batches[0].unit='mL';d.data.movements[0].before=-0.1}],
+    ['negative fractional movement after balance',d=>{d.data.batches[0].unit='L';d.data.movements[0].after=-0.1}],
+    ['negative fractional discarded quantity',d=>{d.data.batches[0].unit='g';d.data.discarded[0].quantity=-0.125}]
+  ];
+  for(const [label,mutate] of negativeDecimalCases){
+    const bad=makeStockBackup();mutate(bad);
+    const rejected=run(JSON.stringify(bad),defaultState,validator);
+    assert.equal(rejected.saved,false,label+' in an older backup must be rejected before saving');
+    assert.equal(rejected.stored,'DAMAGED ORIGINAL',label+' must not replace saved data');
+    assert.equal(rejected.state.products.length,0,label+' must not mutate live data');
+    assert.ok(rejected.notices.some(x=>x.includes('Backup rejected for safety')),label+' must show a rejection notice');
+  }
   const validStock=run(JSON.stringify(makeStockBackup()),defaultState,validator);
   assert.equal(validStock.saved,true,'A valid backup with stock and history must still restore');
   assert.equal(validStock.state.batches[0].currentQty,5);
