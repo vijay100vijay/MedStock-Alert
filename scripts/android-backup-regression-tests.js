@@ -10,21 +10,21 @@ try {
   fs.mkdirSync(appMain, { recursive: true });
   const original = '<?xml version="1.0"?><manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:allowBackup="true" android:label="MedStock"></application></manifest>';
   let configured = configureBackupProtection(original, appMain);
-  assert.match(configured, /android:allowBackup="false"/);
-  assert.match(configured, /android:fullBackupContent="@xml\\/backup_rules"/);
-  assert.match(configured, /android:dataExtractionRules="@xml\\/data_extraction_rules"/);
+  assert.ok(configured.includes('android:allowBackup="false"'));
+  assert.ok(configured.includes('android:fullBackupContent="@xml/backup_rules"'));
+  assert.ok(configured.includes('android:dataExtractionRules="@xml/data_extraction_rules"'));
   const xmlDir = path.join(appMain, 'res', 'xml');
   const legacy = fs.readFileSync(path.join(xmlDir, 'backup_rules.xml'), 'utf8');
   const extraction = fs.readFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), 'utf8');
-  for (const domain of ['root','file','database','sharedpref','external']) {
+  for (const domain of ['root', 'file', 'database', 'sharedpref', 'external']) {
     assert.ok(legacy.includes('<exclude domain="' + domain + '" path="." />'));
     assert.ok(extraction.includes('<exclude domain="' + domain + '" path="." />'));
   }
-  assert.match(extraction, /<cloud-backup>[\\s\\S]*<\\/cloud-backup>/);
-  assert.match(extraction, /<device-transfer>[\\s\\S]*<\\/device-transfer>/);
+  assert.ok(extraction.includes('<cloud-backup>') && extraction.includes('</cloud-backup>'));
+  assert.ok(extraction.includes('<device-transfer>') && extraction.includes('</device-transfer>'));
   configured = configureBackupProtection(configured, appMain);
-  assert.equal((configured.match(/android:allowBackup=/g) || []).length, 1);
-  assert.equal((configured.match(/android:dataExtractionRules=/g) || []).length, 1);
+  assert.equal(configured.split('android:allowBackup=').length - 1, 1);
+  assert.equal(configured.split('android:dataExtractionRules=').length - 1, 1);
   assert.equal(fs.readFileSync(path.join(xmlDir, 'backup_rules.xml'), 'utf8'), legacy);
   assert.equal(fs.readFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), 'utf8'), extraction);
   console.log('PASS  Android backup disabled, extraction exclusions applied, generator idempotent');

@@ -20,12 +20,33 @@ const vector = `<?xml version="1.0" encoding="utf-8"?>
 `;
 
 function configureBackupProtection(manifest, appMain) {
-  const applicationMatch = manifest.match(/<application\\b[^>]*>/);
-  if (!applicationMatch) throw new Error('Could not find Android application declaration for backup protection.');
-  let applicationTag = applicationMatch[0];
+  const applicationStart = manifest.indexOf('<application');
+  const applicationEnd = applicationStart < 0 ? -1 : manifest.indexOf('>', applicationStart);
+  if (applicationEnd < 0) throw new Error('Could not find Android application declaration for backup protection.');
+  let applicationTag = manifest.slice(applicationStart, applicationEnd + 1);
   const requiredAttributes = { 'android:allowBackup': 'false', 'android:fullBackupContent': '@xml/backup_rules', 'android:dataExtractionRules': '@xml/data_extraction_rules' };
   for (const [name, value] of Object.entries(requiredAttributes)) {
-    const escapedName = name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\function main() {');
+    const key = name + '=';
+    const attributeStart = applicationTag.indexOf(key);
+    if (attributeStart >= 0) {
+      const valueStart = applicationTag.indexOf('"', attributeStart + key.length);
+      const valueEnd = valueStart < 0 ? -1 : applicationTag.indexOf('"', valueStart + 1);
+      if (valueStart < 0 || valueEnd < 0) throw new Error('Malformed Android application attribute: ' + name);
+      applicationTag = applicationTag.slice(0, valueStart + 1) + value + applicationTag.slice(valueEnd);
+    } else applicationTag = applicationTag.slice(0, -1) + ' ' + name + '="' + value + '">';
+  }
+  manifest = manifest.slice(0, applicationStart) + applicationTag + manifest.slice(applicationEnd + 1);
+  const xmlDir = path.join(appMain, 'res', 'xml');
+  fs.mkdirSync(xmlDir, { recursive: true });
+  const domains = ['root', 'file', 'database', 'sharedpref', 'external'];
+  const backupRules = ['<?xml version="1.0" encoding="utf-8"?>', '<full-backup-content>', ...domains.map(domain => '    <exclude domain="' + domain + '" path="." />'), '</full-backup-content>', ''].join('\n');
+  const exclusionLines = domains.map(domain => '        <exclude domain="' + domain + '" path="." />');
+  const extractionRules = ['<?xml version="1.0" encoding="utf-8"?>', '<data-extraction-rules>', '    <cloud-backup>', ...exclusionLines, '    </cloud-backup>', '    <device-transfer>', ...exclusionLines, '    </device-transfer>', '</data-extraction-rules>', ''].join('\n');
+  fs.writeFileSync(path.join(xmlDir, 'backup_rules.xml'), backupRules, 'utf8');
+  fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), extractionRules, 'utf8');
+  return manifest;
+}
+function main() {');
     const attribute = new RegExp('\\\\b' + escapedName + '\\\\s*=\\\\s*"[^"]*"');
     if (attribute.test(applicationTag)) applicationTag = applicationTag.replace(attribute, name + '="' + value + '"');
     else applicationTag = applicationTag.slice(0, -1) + ' ' + name + '="' + value + '">';
