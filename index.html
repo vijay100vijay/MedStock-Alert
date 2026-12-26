@@ -1016,7 +1016,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       console.warn('Supabase auth is not ready:',error.message);
     }
   }
-  function authRedirectUrl(){return shouldUseNativeGoogleOAuth()?'com.medstock.alert://login-callback':window.location.origin}
+  function authRedirectUrl(){return shouldUseNativeGoogleOAuth()?'com.medstock.alert.test://login-callback':window.location.origin}
   function showPasswordUpdateModal(){openModal('<div class="modal-head"><div><h2>Set a new password</h2><p>Enter and confirm your new account password.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><form id="passwordUpdateForm" style="display:grid;gap:12px"><div><label>New password *</label><input class="field" name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></div><div><label>Confirm new password *</label><input class="field" name="confirmPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Repeat new password"></div><button class="btn btn-primary" type="submit">Update password</button></form></div>',true)}
   async function submitPasswordUpdate(e){e.preventDefault();if(!authSession?.user){toast('You are signed out. Sign in again or request another password reset email.');return}const f=new FormData(e.target),password=String(f.get('password')||''),confirmPassword=String(f.get('confirmPassword')||'');if(password.length<8){toast('Choose a password with at least 8 characters.');return}if(password!==confirmPassword){toast('The new password entries do not match.');return}try{const client=await getSupabaseClient();const {error}=await client.auth.updateUser({password});if(error)throw error;closeModal();toast('Your password was updated successfully.')}catch(error){toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error.message||'Could not update your password.'))}}
   function changePassword(){if(!authSession?.user){toast('You are signed out. Sign in first, or choose Forgot password and enter your account email address.');authModal('signin');return}showPasswordUpdateModal()}
@@ -1071,14 +1071,14 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(typeof browser.addListener!=='function')throw new Error('Android browser cancellation support is missing. Reinstall the latest MedStock APK.');
     finishNativeGoogleOAuth();nativeGoogleOAuthPending=true;
     try{
-      nativeGoogleOAuthListener=await browser.addListener('browserFinished',()=>{if(!nativeGoogleOAuthPending)return;if(nativeGoogleOAuthCloseTimer!==null)clearTimeout(nativeGoogleOAuthCloseTimer);nativeGoogleOAuthCloseTimer=setTimeout(()=>{nativeGoogleOAuthCloseTimer=null;if(!nativeGoogleOAuthPending)return;finishNativeGoogleOAuth();toast('Google sign-in ended before MedStock received its callback. If you closed the sign-in window, try again. Otherwise, check your internet connection and confirm Supabase Authentication > URL Configuration > Redirect URLs includes com.medstock.alert://login-callback.');},1800);});
+      nativeGoogleOAuthListener=await browser.addListener('browserFinished',()=>{if(!nativeGoogleOAuthPending)return;if(nativeGoogleOAuthCloseTimer!==null)clearTimeout(nativeGoogleOAuthCloseTimer);nativeGoogleOAuthCloseTimer=setTimeout(()=>{nativeGoogleOAuthCloseTimer=null;if(!nativeGoogleOAuthPending)return;finishNativeGoogleOAuth();toast('Google sign-in ended before MedStock received its callback. If you closed the sign-in window, try again. Otherwise, check your internet connection and confirm Supabase Authentication > URL Configuration > Redirect URLs includes com.medstock.alert.test://login-callback.');},1800);});
       await browser.open({url});
     }catch(error){finishNativeGoogleOAuth();throw error}
   }
   async function handleNativeAuthCallback(url){
     if(!url)return false;
     let callback;try{callback=new URL(String(url))}catch{return false}
-    if(callback.protocol!=='com.medstock.alert:'||callback.hostname!=='login-callback')return false;
+    if(callback.protocol!=='com.medstock.alert.test:'||callback.hostname!=='login-callback')return false;
     finishNativeGoogleOAuth();
     const query=callback.searchParams,fragment=new URLSearchParams(callback.hash.replace(/^#/,''));
     const providerError=query.get('error_description')||fragment.get('error_description')||query.get('error')||fragment.get('error');
