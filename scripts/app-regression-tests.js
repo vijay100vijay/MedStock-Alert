@@ -267,8 +267,9 @@ async function testBatchQuantityRules() {
     assert.equal(fractionalBalance.currentQty,0);
   }
 
+  const stockActionModalSource=extractFunction("function stockActionModal(id){","function submitStockAction(e){");
+  assert.ok(stockActionModalSource.includes('inputmode="decimal"'),'Stock-action quantity field must expose the decimal keypad.');
   const stockActionSource=extractFunction("function submitStockAction(e){","\n  function deleteBatch(id)");
-  assert.ok(stockActionSource.includes('inputmode="decimal"'),'Stock-action quantity field must expose the decimal keypad.');
   class StockActionFormData{constructor(form){this.values=form.fields}get(key){return this.values[key]??''}}
   const runStockAction=(unit,currentQty,quantity)=>{
     const actionMessages=[],actionState={batches:[{id:'stock-action-'+unit,productId:'p1',batchNumber:'STOCK-'+unit,currentQty,unit,expiryDate:'2027-12-31',status:'active',warehouse:'Main store'}],movements:[],discarded:[]};
