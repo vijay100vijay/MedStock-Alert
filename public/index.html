@@ -92,7 +92,67 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       .brand-name{display:block;width:max-content;max-width:none;overflow:visible;text-overflow:clip;white-space:nowrap}
       .top-right{flex:0 0 auto;min-width:max-content}
     }
-</style>
+
+    /* Issue 24: expose a consistent 48dp minimum interactive area without
+       changing the visual styling of existing controls. */
+    button:not(.sidebar-scrim),.btn,.link-btn,.nav-btn,.sidebar-action-btn,.tab,.x-btn,.notification-permission-dismiss,.mobile-menu-toggle{
+      min-height:48px;
+    }
+    .x-btn,.notification-permission-dismiss{min-width:48px}
+    .mobile-menu-toggle{min-width:48px;flex-basis:48px}
+    .field,.search input,input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),select,textarea{
+      min-height:48px;
+    }
+    input[type="checkbox"],input[type="radio"]{
+      min-width:48px;
+      min-height:48px;
+      flex:0 0 48px;
+      margin:0;
+    }
+    .reminder-option input[type="checkbox"]{
+      appearance:none;
+      width:48px;
+      height:48px;
+      min-width:48px;
+      min-height:48px;
+      flex:0 0 48px;
+      margin:0;
+      padding:0;
+      border:0;
+      border-radius:0;
+      position:relative;
+      background:transparent;
+      cursor:pointer;
+    }
+    .reminder-option input[type="checkbox"]::before{
+      content:"";
+      position:absolute;
+      width:35px;
+      height:20px;
+      left:6.5px;
+      top:14px;
+      border-radius:20px;
+      background:#cbd5dd;
+      transition:.15s;
+    }
+    .reminder-option input[type="checkbox"]::after{
+      content:"";
+      position:absolute;
+      width:14px;
+      height:14px;
+      left:9.5px;
+      top:17px;
+      border-radius:50%;
+      background:#fff;
+      box-shadow:0 1px 3px rgba(0,0,0,.18);
+      transition:.15s;
+    }
+    .reminder-option input[type="checkbox"]:checked::before{background:var(--teal)}
+    .reminder-option input[type="checkbox"]:checked::after{transform:translateX(15px)}
+    .switch-row input.switch{width:48px;height:48px;min-width:48px;min-height:48px;flex:0 0 48px}
+    .mobile-menu-toggle{width:48px;height:48px;flex:0 0 48px}
+
+  </style>
 </head>
 <body>
 <div class="app">
