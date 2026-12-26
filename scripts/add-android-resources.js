@@ -19,6 +19,26 @@ const vector = `<?xml version="1.0" encoding="utf-8"?>
 </vector>
 `;
 
+function configureBackupProtection(manifest, appMain) {
+  const applicationMatch = manifest.match(/<application\\b[^>]*>/);
+  if (!applicationMatch) throw new Error('Could not find Android application declaration for backup protection.');
+  let applicationTag = applicationMatch[0];
+  const requiredAttributes = { 'android:allowBackup': 'false', 'android:fullBackupContent': '@xml/backup_rules', 'android:dataExtractionRules': '@xml/data_extraction_rules' };
+  for (const [name, value] of Object.entries(requiredAttributes)) {
+    const escapedName = name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\function main() {');
+    const attribute = new RegExp('\\\\b' + escapedName + '\\\\s*=\\\\s*"[^"]*"');
+    if (attribute.test(applicationTag)) applicationTag = applicationTag.replace(attribute, name + '="' + value + '"');
+    else applicationTag = applicationTag.slice(0, -1) + ' ' + name + '="' + value + '">';
+  }
+  manifest = manifest.replace(applicationMatch[0], applicationTag);
+  const xmlDir = path.join(appMain, 'res', 'xml');
+  fs.mkdirSync(xmlDir, { recursive: true });
+  const backupRules = '<?xml version="1.0" encoding="utf-8"?>\\n<full-backup-content>\\n' + ['root','file','database','sharedpref','external'].map(domain => '    <exclude domain="' + domain + '" path="." />').join('\\n') + '\\n</full-backup-content>\\n';
+  const extractionRules = '<?xml version="1.0" encoding="utf-8"?>\\n<data-extraction-rules>\\n    <cloud-backup>\\n' + ['root','file','database','sharedpref','external'].map(domain => '        <exclude domain="' + domain + '" path="." />').join('\\n') + '\\n    </cloud-backup>\\n    <device-transfer>\\n' + ['root','file','database','sharedpref','external'].map(domain => '        <exclude domain="' + domain + '" path="." />').join('\\n') + '\\n    </device-transfer>\\n</data-extraction-rules>\\n';
+  fs.writeFileSync(path.join(xmlDir, 'backup_rules.xml'), backupRules, 'utf8');
+  fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), extractionRules, 'utf8');
+  return manifest;
+}
 function main() {
   if (!fs.existsSync(path.join(projectRoot, 'android', 'app', 'src', 'main'))) {
     throw new Error('Android platform is missing. Run npx cap add android first.');
@@ -29,6 +49,7 @@ function main() {
   const appMain = path.join(projectRoot, 'android', 'app', 'src', 'main');
   const manifestPath = path.join(appMain, 'AndroidManifest.xml');
   let manifest = fs.readFileSync(manifestPath, 'utf8');
+  manifest = configureBackupProtection(manifest, appMain);
   // ML Kit barcode scanning needs camera permission and the optional bundled
   // Google Play Services scanner model declaration on Android.
   for (const permission of [
@@ -129,9 +150,8 @@ function main() {
   console.log('MedStock Android resources, Google OAuth deep link and build-type WebView debugging policy configured.');
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(error.message || error);
-  process.exitCode = 1;
+if (require.main === module) {
+  try { main(); } catch (error) { console.error(error.message || error); process.exitCode = 1; }
 }
+
+module.exports = { configureBackupProtection };

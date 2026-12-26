@@ -157,6 +157,9 @@ jobs:
       - name: Add MedStock notification icon
         run: node scripts/add-android-resources.js
 
+      - name: Test Android backup and data-extraction protection
+        run: node scripts/android-backup-regression-tests.js
+
       - name: Build debug APK
         run: |
           cd android
