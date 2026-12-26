@@ -87,7 +87,7 @@ jobs:
           cp media/medstock-app-tour.mp4 media/medstock-app-tour-poster.png public/media/
 
       - name: Syntax-check release and SDK scripts
-        run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js
+        run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/configure-android-version.js && node --check scripts/android-version-config-tests.js
 
       - name: Build native plugin bridge
         run: npm run build:native-bridge
@@ -153,6 +153,9 @@ jobs:
 
       - name: Sync web app to Android
         run: npx cap sync android
+
+      - name: Configure Android versionCode and versionName
+        run: node scripts/configure-android-version.js
 
       - name: Verify the supported Android API target for Google Play
         run: node scripts/check-android-sdk.js
