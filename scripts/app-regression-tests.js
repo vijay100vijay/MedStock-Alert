@@ -413,7 +413,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
   assert.equal(settingsRendered,1,"The app must render after importing valid rows.");
   assert.equal(settingsImportModal.length,1,"Skipped rows must be shown to the user.");
   assert.ok(settingsImportModal[0].includes("Batches row 3")&&settingsImportModal[0].includes("Invalid custom reminder day"),"The invalid reminder row number and reason must be reported.");
-  assert.ok(settingsImportModal[0].includes("Batches row 4")&&settingsImportModal[0].includes("Current quantity for tablets must be a whole number"),"Malformed grouping 1,0,0 must be skipped with its row number and reason.");
+  assert.ok(settingsImportModal[0].includes("Batches row 4")&&settingsImportModal[0].includes("Current quantity for tablets must be a whole number zero or greater"),"Malformed grouping 1,0,0 must be skipped with its row number and reason.");
   assert.ok(settingsImportModal[0].includes("Batches row 5")&&settingsImportModal[0].includes("not a valid record"),"The malformed record row number and reason must be reported.");
   assert.ok(settingsImportModal[0].includes("Batches row 7")&&settingsImportModal[0].includes("Opening quantity cannot exceed 1,000,000 per batch.") , "Values above one million must be skipped with their row number and reason.");
   assert.ok(settingsImportMessages.some(message=>message.includes("2 batch row(s) imported")&&message.includes("4 row(s) skipped")),"The completion message must distinguish imported and skipped rows.");
