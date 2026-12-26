@@ -246,13 +246,17 @@ async function testBatchQuantityRules() {
   assert.equal(oldFraction.currentQty,2,'Legacy countable balance is reduced accurately, not rounded.');
   assert.equal(move(oldFraction,'received',1,'new whole unit'),true,'New stock can be received once the legacy balance is whole.');
   assert.equal(oldFraction.currentQty,3);
-  const fractionalBalance={id:'fractional-balance',productId:'p1',currentQty:0,unit:'L',expiryDate:'2027-12-31'};
-  assert.equal(move(fractionalBalance,'received',0.1,'first decimal receipt'),true);
-  assert.equal(move(fractionalBalance,'received',0.2,'second decimal receipt'),true);
-  assert.equal(fractionalBalance.currentQty,0.3,'0.1 + 0.2 must be rounded to exactly 0.3.');
-  assert.equal(move(fractionalBalance,'dispatched',0.3,'exact decimal dispatch'),true);
-  assert.equal(fractionalBalance.currentQty,0,'0.1 + 0.2 - 0.3 must leave exactly zero, not negative zero.');
-  assert.equal(Object.is(fractionalBalance.currentQty,-0),false);
+  for(const unit of ['mL','L','g','kg']){
+    const fractionalBalance={id:'fractional-balance-'+unit,productId:'p1',currentQty:0,unit,expiryDate:'2027-12-31'};
+    assert.equal(move(fractionalBalance,'received',0.1,'first decimal receipt'),true,unit+' accepts a 0.1 receipt.');
+    assert.equal(move(fractionalBalance,'received',0.2,'second decimal receipt'),true,unit+' accepts a 0.2 receipt.');
+    assert.equal(fractionalBalance.currentQty,0.3,unit+': 0.1 + 0.2 must be rounded to exactly 0.3.');
+    assert.equal(move(fractionalBalance,'dispatched',0.3,'exact decimal dispatch'),true,unit+' accepts a 0.3 stock-out.');
+    assert.equal(fractionalBalance.currentQty,0,unit+': 0.1 + 0.2 - 0.3 must leave exactly zero, not negative zero.');
+    assert.equal(Object.is(fractionalBalance.currentQty,-0),false);
+    assert.equal(move(fractionalBalance,'received',1.2345,'excess precision'),false,unit+' rejects more than three decimal places.');
+    assert.equal(fractionalBalance.currentQty,0);
+  }
 }
 
 async function testCsvParser() {
