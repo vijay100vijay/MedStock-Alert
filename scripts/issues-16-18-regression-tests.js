@@ -159,6 +159,23 @@ function testBackupRestoreUnlocksRecovery(){
   assert.equal(validStock.state.batches[0].currentQty,5);
   assert.equal(validStock.state.movements[0].quantity,5);
   assert.equal(validStock.state.discarded[0].quantity,1);
+  const decimalBackup=makeStockBackup();
+  decimalBackup.data.batches[0].unit='L';decimalBackup.data.batches[0].currentQty=2.5;decimalBackup.data.batches[0].openingQty=2.5;decimalBackup.data.batches[0].minStock=0.125;
+  decimalBackup.data.movements[0].quantity=0.3;decimalBackup.data.movements[0].before=2.8;decimalBackup.data.movements[0].after=2.5;
+  decimalBackup.data.discarded[0].quantity=0.125;
+  const restoredDecimals=run(JSON.stringify(decimalBackup),defaultState,validator);
+  assert.equal(restoredDecimals.saved,true,'Older backups with valid fractional L stock and history must restore.');
+  assert.equal(restoredDecimals.state.batches[0].currentQty,2.5);
+  assert.equal(restoredDecimals.state.batches[0].openingQty,2.5);
+  assert.equal(restoredDecimals.state.batches[0].minStock,0.125);
+  assert.equal(restoredDecimals.state.movements[0].quantity,0.3);
+  assert.equal(restoredDecimals.state.discarded[0].quantity,0.125);
+  for(const invalidDecimal of [d=>{d.data.batches[0].unit='mL';d.data.batches[0].currentQty=1.2345},d=>{d.data.batches[0].unit='units';d.data.batches[0].currentQty=2.5},d=>{d.data.batches[0].unit='L';d.data.movements[0].quantity=1.2345}]){
+    const invalid=makeStockBackup();invalidDecimal(invalid);
+    const rejected=run(JSON.stringify(invalid),defaultState,validator);
+    assert.equal(rejected.saved,false,'Restore must reject excess decimal precision or fractional countable stock.');
+    assert.equal(rejected.stored,'DAMAGED ORIGINAL','Invalid fractional backup must not overwrite saved data.');
+  }
   const invalid=run('{"broken":',defaultState,validator);
   assert.equal(invalid.dataRecoveryRequired,true,'Invalid restore must leave recovery mode active.');
   assert.equal(invalid.saved,false,'Invalid restore must not save.');
@@ -397,7 +414,7 @@ function testQuantityRoundingEveryPath(){
     quantityCore+movementSource+';return movement;')(
       ()=>30,m=>messages.push(m),state,()=> 'movement-'+state.movements.length,()=> 'Test',null,()=>true
     );
-  const batch={id:'whole-unit-batch',productId:'p1',batchNumber:'L-1',currentQty:10,unit:'mL',expiryDate:'2027-12-31'};
+  const batch={id:'whole-unit-batch',productId:'p1',batchNumber:'L-1',currentQty:10,unit:'strips',expiryDate:'2027-12-31'};
   assert.equal(move(batch,'dispatched',1,'test'),true);
   assert.equal(move(batch,'dispatched',1,'test'),true);
   assert.equal(move(batch,'dispatched',1,'test'),true);
@@ -407,14 +424,25 @@ function testQuantityRoundingEveryPath(){
   assert.equal(move(batch,'returned',1,'excess-return'),false,'Returns beyond dispatched quantity are blocked.');
   assert.equal(move(batch,'dispatched',11,'over-dispatch'),false,'An over-dispatch must never create negative stock.');
   assert.equal(batch.currentQty,10,'Blocked movements must not mutate the stock balance.');
-  assert.equal(move(batch,'dispatched',0.5,'fractional'),false,'Stock actions reject decimal quantities for every unit.');
+  const fractionalBatch={id:'fractional-L',productId:'p1',batchNumber:'L-FRACTION',currentQty:0,unit:'L',expiryDate:'2027-12-31'};
+  assert.equal(move(fractionalBatch,'received',0.1,'fractional receipt'),true,'A 0.1 L stock receipt is accepted.');
+  assert.equal(move(fractionalBatch,'received',0.2,'fractional receipt'),true,'A 0.2 L stock receipt is accepted.');
+  assert.equal(fractionalBatch.currentQty,0.3,'0.1 + 0.2 is stored as exactly 0.3.');
+  assert.equal(move(fractionalBatch,'dispatched',0.3,'fractional dispatch'),true,'The exact 0.3 L balance can be dispatched.');
+  assert.equal(fractionalBatch.currentQty,0,'0.1 + 0.2 - 0.3 must leave exactly 0.');
+  assert.equal(Object.is(fractionalBatch.currentQty,-0),false,'Zero balances must never be negative zero.');
+  assert.equal(move(batch,'dispatched',0.5,'fractional'),false,'Stock actions reject decimal quantities for countable units.');
 
   const sumSource=extract('function qtySum(batches){','const REMINDER_DEFAULTS');
   const qtySum=new Function('roundQuantity',sumSource+';return qtySum;')(round);
   assert.equal(qtySum([{currentQty:0.1},{currentQty:0.2}]),0.3);
   const parser=new Function('roundQuantity',quantityCore+numberParserSource+';return parseImportNumber;')(round);
-  assert.equal(parser(0.30000000000000004),null,'CSV quantity import must reject fractional quantities.');
-  assert.equal(parser('0.3'),null,'String CSV quantities must also reject decimals.');
+  assert.equal(parser(0.30000000000000004),null,'Default countable CSV quantity import must reject fractional quantities.');
+  assert.equal(parser('0.3'),null,'Default countable string CSV quantities must also reject decimals.');
+  assert.equal(parser('2.5','L'),2.5,'CSV numeric parser accepts 2.5 L.');
+  assert.equal(parser('2.5','mL'),2.5,'CSV numeric parser accepts 2.5 mL.');
+  assert.equal(parser('2.5','units'),null,'CSV numeric parser rejects 2.5 generic units.');
+  assert.equal(parser('1.2345','mL'),null,'CSV numeric parser rejects more than three decimal places.');
   assert.equal(parser('1,00,000'),100000,'Indian grouping remains valid.');
   assert.equal(parser('10,00,000'),1000000,'Indian grouping accepts the maximum.');
   assert.equal(parser('1,000,000'),1000000,'International grouping remains valid.');
@@ -593,7 +621,7 @@ function testQuantityRoundingEveryPath(){
     quantityCore+movementSource+';return movement;')(
       ()=>30,m=>messages.push(m),state,()=> 'movement-'+state.movements.length,()=> 'Test',null,()=>true
     );
-  const batch={id:'whole-unit-batch',productId:'p1',batchNumber:'L-1',currentQty:10,unit:'mL',expiryDate:'2027-12-31'};
+  const batch={id:'whole-unit-batch',productId:'p1',batchNumber:'L-1',currentQty:10,unit:'strips',expiryDate:'2027-12-31'};
   assert.equal(move(batch,'dispatched',1,'test'),true);
   assert.equal(move(batch,'dispatched',1,'test'),true);
   assert.equal(move(batch,'dispatched',1,'test'),true);
@@ -603,7 +631,14 @@ function testQuantityRoundingEveryPath(){
   assert.equal(move(batch,'returned',1,'excess-return'),false,'Returns beyond dispatched quantity are blocked.');
   assert.equal(move(batch,'dispatched',11,'over-dispatch'),false,'An over-dispatch must never create negative stock.');
   assert.equal(batch.currentQty,10,'Blocked movements must not mutate the stock balance.');
-  assert.equal(move(batch,'dispatched',0.5,'fractional'),false,'Stock actions reject decimal quantities for every unit.');
+  const fractionalBatch={id:'fractional-L',productId:'p1',batchNumber:'L-FRACTION',currentQty:0,unit:'L',expiryDate:'2027-12-31'};
+  assert.equal(move(fractionalBatch,'received',0.1,'fractional receipt'),true,'A 0.1 L stock receipt is accepted.');
+  assert.equal(move(fractionalBatch,'received',0.2,'fractional receipt'),true,'A 0.2 L stock receipt is accepted.');
+  assert.equal(fractionalBatch.currentQty,0.3,'0.1 + 0.2 is stored as exactly 0.3.');
+  assert.equal(move(fractionalBatch,'dispatched',0.3,'fractional dispatch'),true,'The exact 0.3 L balance can be dispatched.');
+  assert.equal(fractionalBatch.currentQty,0,'0.1 + 0.2 - 0.3 must leave exactly 0.');
+  assert.equal(Object.is(fractionalBatch.currentQty,-0),false,'Zero balances must never be negative zero.');
+  assert.equal(move(batch,'dispatched',0.5,'fractional'),false,'Stock actions reject decimal quantities for countable units.');
 
   const sumSource=extract('function qtySum(batches){','const REMINDER_DEFAULTS');
   const qtySum=new Function('roundQuantity',sumSource+';return qtySum;')(round);
