@@ -1070,7 +1070,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!browser||typeof browser.open!=='function')throw new Error('Android secure browser plugin is missing. Reinstall the latest MedStock APK.');
     if(typeof browser.addListener!=='function')throw new Error('Android browser cancellation support is missing. Reinstall the latest MedStock APK.');
     finishNativeGoogleOAuth();nativeGoogleOAuthPending=true;googleOAuthStarting=true;
-    const button=document.querySelector('[data-action="auth-google"]');
+    const button=typeof document!=='undefined'?document.querySelector('[data-action="auth-google"]'):null;
     if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Connecting to Google…'}
     try{
       nativeGoogleOAuthListener=await browser.addListener('browserFinished',()=>{
@@ -1125,7 +1125,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(googleOAuthStarting)return;
     if(!requireAuthNetwork())return;
     googleOAuthStarting=true;
-    const button=document.querySelector('[data-action="auth-google"]');
+    const button=typeof document!=='undefined'?document.querySelector('[data-action="auth-google"]'):null;
     if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Connecting to Google…'}
     try{
       const client=await getSupabaseClient();
