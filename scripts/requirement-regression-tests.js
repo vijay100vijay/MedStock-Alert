@@ -75,7 +75,9 @@ function testExistingLocalDataAndPermanentSigningSetup(){
  );
  const state=load();assert.deepEqual(state.products,saved.products);assert.deepEqual(state.batches,saved.batches);assert.deepEqual(state.movements,saved.movements);
  assert.ok(extract('function load(){','\n  function save()').includes('localStorage.getItem(KEY)'));assert.ok(html.includes("const KEY='medstock-alert-v1'"));
- assert.ok(fs.readFileSync(path.join(root,'service-worker.js'),'utf8').includes('medstock-alert-v12'));
+ const serviceWorker=fs.readFileSync(path.join(root,'service-worker.js'),'utf8');
+ assert.ok(serviceWorker.includes("const CACHE='medstock-alert-v13'"),'The lazy-vendor startup release must invalidate older offline caches.');
+ assert.ok(!serviceWorker.includes("'./vendor/supabase.js'")&&!serviceWorker.includes("'./vendor/xlsx.full.min.js'"),'Large vendor bundles must not be precached before a user requests authentication or Excel.');
  const ignore=fs.readFileSync(path.join(root,'.gitignore'),'utf8').split(/\r?\n/);
  for(const x of ['*.jks','*.keystore','*.p12','*.pfx','key.properties'])assert.ok(ignore.includes(x));
  const wf=fs.readFileSync(path.join(root,'.github/workflows/android-release-aab.yml'),'utf8');
