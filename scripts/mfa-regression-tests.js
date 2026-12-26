@@ -17,7 +17,7 @@ async function run(){
   assert.ok(html.includes("client.functions.invoke('device-approval'"));
   const deleteEdge = fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
   const sessionGrant = fs.readFileSync(path.join(root,'supabase/migrations/20261226101620_grant_trusted_device_session_read_update_to_service_role.sql'),'utf8');
-  const sessionGrantStatements=sessionGrant.split('\\n').map(line=>line.trim()).filter(line=>/^grant /i.test(line));
+  const sessionGrantStatements=sessionGrant.split('\n').map(line=>line.trim()).filter(line=>/^grant /i.test(line));
   assert.deepEqual(sessionGrantStatements,['grant select, update on table public.trusted_device_sessions to service_role;'],'Only service_role may inspect and revoke trusted device sessions.');
   assert.ok(deleteEdge.includes('admin.auth.mfa.getAuthenticatorAssuranceLevel(token)')&&deleteEdge.includes("assuranceData?.currentLevel !== 'aal2'"),'Privileged account deletion must require verified MFA for Google-linked accounts.');
   assert.ok(deleteEdge.includes('claims.session_id')&&deleteEdge.includes(".from('trusted_device_sessions')")&&deleteEdge.includes(".from('medstock_active_sessions')"),'Account deletion must verify the calling device is approved and is the current single-device session.');
