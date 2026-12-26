@@ -373,6 +373,49 @@ async function testSampleFormsExportImportRoundTrip(){
   assert.equal(wrongFileState.batches.length,1,'Wrong-file detection must not add or remove batches.');
 }
 
+function fractionalImportRows(){
+  const common={manufacturer:'Test Labs',form:'5 mL vial',expiryDate:'2030-12-31',mfgDate:'',purchasePrice:1.5};
+  return [
+    {...common,productId:'frac-L',productName:'Fractional litre stock',batchId:'frac-L-batch',batchNumber:'LOT-L',openingQty:2.5,currentQty:2.5,unit:'L',minStock:0.5},
+    {...common,productId:'frac-units',productName:'Fractional countable stock',batchId:'frac-units-batch',batchNumber:'LOT-UNITS',openingQty:2.5,currentQty:2.5,unit:'units',minStock:0},
+    {...common,productId:'frac-precision',productName:'Excess decimal stock',batchId:'frac-precision-batch',batchNumber:'LOT-PRECISION',openingQty:1.2345,currentQty:1.2345,unit:'mL',minStock:0}
+  ];
+}
+async function testFractionalStockImports(){
+  const rows=fractionalImportRows();
+  const csvHeader='Product ID,Product Name,Manufacturer,Form / Model,Batch ID,Batch Number,MFG Date,Expiry Date,Opening Quantity,Current Quantity,Unit,Purchase Price,Minimum Stock';
+  const csv=[csvHeader,...rows.map(row=>[row.productId,row.productName,row.manufacturer,row.form,row.batchId,row.batchNumber,row.mfgDate,row.expiryDate,row.openingQty,row.currentQty,row.unit,row.purchasePrice,row.minStock].join(','))].join('\r\n');
+  const csvState=makeImportState(),csvResult=createLiveCsvImporter(csv,csvState,{value:0});
+  assert.equal(csvState.batches.length,1,'Live-stock CSV must import the valid fractional L row only.');
+  assert.equal(csvState.batches[0].unit,'L');
+  assert.equal(csvState.batches[0].currentQty,2.5);
+  assert.equal(csvState.batches[0].openingQty,2.5);
+  assert.equal(csvState.batches[0].minStock,0.5);
+  assert.equal(csvResult.skipped.length,2,'Live-stock CSV must skip 2.5 units and 1.2345 mL.');
+
+  const workbook=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook,XLSX.utils.json_to_sheet(rows.map(row=>({
+    'Product ID':row.productId,'Product Name':row.productName,'Manufacturer':row.manufacturer,'Form / Model':row.form,
+    'Batch ID':row.batchId,'Batch Number':row.batchNumber,'MFG Date':row.mfgDate,'Expiry Date':row.expiryDate,
+    'Opening Quantity':row.openingQty,'Current Quantity':row.currentQty,'Unit':row.unit,
+    'Purchase Price':row.purchasePrice,'Minimum Stock':row.minStock
+  }))), 'Live Stock');
+  const liveExcelBuffer=XLSX.write(workbook,{bookType:'xlsx',type:'array'});
+  const liveExcelState=makeImportState(),liveExcelResult=createLiveStockExcelImporter(liveExcelBuffer,liveExcelState,{value:0});
+  assert.equal(liveExcelState.batches.length,1,'Live-stock Excel must import the valid fractional L row only.');
+  assert.equal(liveExcelState.batches[0].currentQty,2.5);
+  assert.equal(liveExcelState.batches[0].openingQty,2.5);
+  assert.equal(liveExcelResult.skipped.length,2,'Live-stock Excel must reject fractional countable and over-precision rows.');
+
+  const mockSheets={Batches:{rows:rows.map(row=>({...row}))}};
+  const mockXlsx={read:()=>({Sheets:mockSheets,SheetNames:['Batches']}),utils:{sheet_to_json:sheet=>sheet.rows}};
+  const fullState=makeImportState(),fullResult=createXlsxImporter(new Uint8Array([1]),fullState,{value:0},mockXlsx);
+  assert.equal(fullState.batches.length,1,'Settings all-data Excel import must import valid fractional L stock.');
+  assert.equal(fullState.batches[0].currentQty,2.5);
+  assert.equal(fullState.batches[0].openingQty,2.5);
+  assert.equal(fullState.batches[0].minStock,0.5);
+  assert.ok(fullResult.messages.some(message=>message.includes('1 batch row(s) imported; 2 row(s) skipped')),'Settings all-data Excel import reports both invalid fractional rows.');
+}
 function testExcelQuantityGroupingAndMaximum(){
   const valid={productName:'Indian maximum',manufacturer:'Test Labs',form:'500 mg tablet',batchNumber:'MAX-INDIA',expiryDate:'2027-12-31',openingQty:'10,00,000',currentQty:'10,00,000',minStock:'1,00,000',unit:'strips',purchasePrice:12.5};
   const malformed={productName:'Malformed grouping',manufacturer:'Test Labs',form:'500 mg tablet',batchNumber:'BAD-GROUP',expiryDate:'2027-12-31',openingQty:'1,0,0',currentQty:'1,0,0',minStock:0,unit:'strips',purchasePrice:12.5};
@@ -481,6 +524,7 @@ function testApplicationSyntaxAndRecoveryStartup(){
   testRecoveryDetectionAndSaveLock();
   testBackupRestoreUnlocksRecovery();
   await testSampleFormsExportImportRoundTrip();
+  await testFractionalStockImports();
   testExcelQuantityGroupingAndMaximum();
   testExcelImportSkipsOnlyTheBadRow();
   testQuantityRoundingEveryPath();
@@ -671,6 +715,7 @@ function testApplicationSyntaxAndRecoveryStartup(){
   testRecoveryDetectionAndSaveLock();
   testBackupRestoreUnlocksRecovery();
   await testSampleFormsExportImportRoundTrip();
+  await testFractionalStockImports();
   testQuantityRoundingEveryPath();
   testApplicationSyntaxAndRecoveryStartup();
   process.stdout.write('PASS Issue 16: damaged data warning, exact preservation, save/cloud lock and validated restore\n');
