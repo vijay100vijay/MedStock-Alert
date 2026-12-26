@@ -707,9 +707,9 @@ function testQuantityRoundingEveryPath(){
   assert.ok(html.includes('qty=normalizedQuantityNumber(qtyRaw)'));
   assert.ok(html.includes('quantity:actionQty,before,after:batch.currentQty'));
   const live=extract('function importLiveStock(e){','function excelDate');
-  assert.ok(live.includes('desiredQty=parseImportNumber(desiredRaw)')&&live.includes('parseImportMoney(purchaseRaw)'));
+  assert.ok(live.includes('desiredQty=parseImportNumber(desiredRaw,unit)')&&live.includes('parseImportMoney(purchaseRaw)'));
   const excel=extract('function importExcel(e){','let nativeNotificationTimer');
-  assert.ok(excel.includes('Opening quantity must be a whole number')&&excel.includes('Current quantity is missing or is not a whole number'));
+  assert.ok(excel.includes("batchQuantityError(openingRaw,unit,'Opening quantity',true)")&&excel.includes("batchQuantityError(currentRaw,unit,'Current quantity',true)"));
 }
 function testApplicationSyntaxAndRecoveryStartup(){
   const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
