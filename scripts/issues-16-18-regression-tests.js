@@ -159,17 +159,19 @@ function testBackupRestoreUnlocksRecovery(){
   assert.equal(validStock.state.batches[0].currentQty,5);
   assert.equal(validStock.state.movements[0].quantity,5);
   assert.equal(validStock.state.discarded[0].quantity,1);
-  const decimalBackup=makeStockBackup();
-  decimalBackup.data.batches[0].unit='L';decimalBackup.data.batches[0].currentQty=2.5;decimalBackup.data.batches[0].openingQty=2.5;decimalBackup.data.batches[0].minStock=0.125;
-  decimalBackup.data.movements[0].quantity=0.3;decimalBackup.data.movements[0].before=2.8;decimalBackup.data.movements[0].after=2.5;
-  decimalBackup.data.discarded[0].quantity=0.125;
-  const restoredDecimals=run(JSON.stringify(decimalBackup),defaultState,validator);
-  assert.equal(restoredDecimals.saved,true,'Older backups with valid fractional L stock and history must restore.');
-  assert.equal(restoredDecimals.state.batches[0].currentQty,2.5);
-  assert.equal(restoredDecimals.state.batches[0].openingQty,2.5);
-  assert.equal(restoredDecimals.state.batches[0].minStock,0.125);
-  assert.equal(restoredDecimals.state.movements[0].quantity,0.3);
-  assert.equal(restoredDecimals.state.discarded[0].quantity,0.125);
+  for(const fractionalUnit of ['mL','L','g','kg']){
+    const decimalBackup=makeStockBackup();
+    decimalBackup.data.batches[0].unit=fractionalUnit;decimalBackup.data.batches[0].currentQty=2.5;decimalBackup.data.batches[0].openingQty=2.5;decimalBackup.data.batches[0].minStock=0.125;
+    decimalBackup.data.movements[0].quantity=0.3;decimalBackup.data.movements[0].before=2.8;decimalBackup.data.movements[0].after=2.5;
+    decimalBackup.data.discarded[0].quantity=0.125;
+    const restoredDecimals=run(JSON.stringify(decimalBackup),defaultState,validator);
+    assert.equal(restoredDecimals.saved,true,'Older backups with valid fractional '+fractionalUnit+' stock and history must restore.');
+    assert.equal(restoredDecimals.state.batches[0].currentQty,2.5);
+    assert.equal(restoredDecimals.state.batches[0].openingQty,2.5);
+    assert.equal(restoredDecimals.state.batches[0].minStock,0.125);
+    assert.equal(restoredDecimals.state.movements[0].quantity,0.3);
+    assert.equal(restoredDecimals.state.discarded[0].quantity,0.125);
+  }
   for(const invalidDecimal of [d=>{d.data.batches[0].unit='mL';d.data.batches[0].currentQty=1.2345},d=>{d.data.batches[0].unit='units';d.data.batches[0].currentQty=2.5},d=>{d.data.batches[0].unit='L';d.data.movements[0].quantity=1.2345}]){
     const invalid=makeStockBackup();invalidDecimal(invalid);
     const rejected=run(JSON.stringify(invalid),defaultState,validator);
@@ -377,6 +379,9 @@ function fractionalImportRows(){
   const common={manufacturer:'Test Labs',form:'5 mL vial',expiryDate:'2030-12-31',mfgDate:'',purchasePrice:1.5};
   return [
     {...common,productId:'frac-L',productName:'Fractional litre stock',batchId:'frac-L-batch',batchNumber:'LOT-L',openingQty:2.5,currentQty:2.5,unit:'L',minStock:0.5},
+    {...common,productId:'frac-mL',productName:'Fractional millilitre stock',batchId:'frac-mL-batch',batchNumber:'LOT-ML',openingQty:2.5,currentQty:2.5,unit:'mL',minStock:0.5},
+    {...common,productId:'frac-g',productName:'Fractional gram stock',batchId:'frac-g-batch',batchNumber:'LOT-G',openingQty:2.5,currentQty:2.5,unit:'g',minStock:0.5},
+    {...common,productId:'frac-kg',productName:'Fractional kilogram stock',batchId:'frac-kg-batch',batchNumber:'LOT-KG',openingQty:2.5,currentQty:2.5,unit:'kg',minStock:0.5},
     {...common,productId:'frac-units',productName:'Fractional countable stock',batchId:'frac-units-batch',batchNumber:'LOT-UNITS',openingQty:2.5,currentQty:2.5,unit:'units',minStock:0},
     {...common,productId:'frac-precision',productName:'Excess decimal stock',batchId:'frac-precision-batch',batchNumber:'LOT-PRECISION',openingQty:1.2345,currentQty:1.2345,unit:'mL',minStock:0}
   ];
@@ -386,12 +391,13 @@ async function testFractionalStockImports(){
   const csvHeader='Product ID,Product Name,Manufacturer,Form / Model,Batch ID,Batch Number,MFG Date,Expiry Date,Opening Quantity,Current Quantity,Unit,Purchase Price,Minimum Stock';
   const csv=[csvHeader,...rows.map(row=>[row.productId,row.productName,row.manufacturer,row.form,row.batchId,row.batchNumber,row.mfgDate,row.expiryDate,row.openingQty,row.currentQty,row.unit,row.purchasePrice,row.minStock].join(','))].join('\r\n');
   const csvState=makeImportState(),csvResult=createLiveCsvImporter(csv,csvState,{value:0});
-  assert.equal(csvState.batches.length,1,'Live-stock CSV must import the valid fractional L row only.');
+  assert.equal(csvState.batches.length,4,'Live-stock CSV must import valid fractional mL, L, g and kg rows.');
   assert.equal(csvState.batches[0].unit,'L');
   assert.equal(csvState.batches[0].currentQty,2.5);
   assert.equal(csvState.batches[0].openingQty,2.5);
   assert.equal(csvState.batches[0].minStock,0.5);
   assert.equal(csvResult.skipped.length,2,'Live-stock CSV must skip 2.5 units and 1.2345 mL.');
+  assert.deepEqual(csvState.batches.map(batch=>batch.unit).sort(),['L','g','kg','mL'].sort());
 
   const workbook=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook,XLSX.utils.json_to_sheet(rows.map(row=>({
@@ -402,19 +408,21 @@ async function testFractionalStockImports(){
   }))), 'Live Stock');
   const liveExcelBuffer=XLSX.write(workbook,{bookType:'xlsx',type:'array'});
   const liveExcelState=makeImportState(),liveExcelResult=createLiveStockExcelImporter(liveExcelBuffer,liveExcelState,{value:0});
-  assert.equal(liveExcelState.batches.length,1,'Live-stock Excel must import the valid fractional L row only.');
+  assert.equal(liveExcelState.batches.length,4,'Live-stock Excel must import valid fractional mL, L, g and kg rows.');
   assert.equal(liveExcelState.batches[0].currentQty,2.5);
   assert.equal(liveExcelState.batches[0].openingQty,2.5);
   assert.equal(liveExcelResult.skipped.length,2,'Live-stock Excel must reject fractional countable and over-precision rows.');
+  assert.deepEqual(liveExcelState.batches.map(batch=>batch.unit).sort(),['L','g','kg','mL'].sort());
 
   const mockSheets={Batches:{rows:rows.map(row=>({...row}))}};
   const mockXlsx={read:()=>({Sheets:mockSheets,SheetNames:['Batches']}),utils:{sheet_to_json:sheet=>sheet.rows}};
   const fullState=makeImportState(),fullResult=createXlsxImporter(new Uint8Array([1]),fullState,{value:0},mockXlsx);
-  assert.equal(fullState.batches.length,1,'Settings all-data Excel import must import valid fractional L stock.');
+  assert.equal(fullState.batches.length,4,'Settings all-data Excel import must import valid fractional mL, L, g and kg stock.');
   assert.equal(fullState.batches[0].currentQty,2.5);
   assert.equal(fullState.batches[0].openingQty,2.5);
   assert.equal(fullState.batches[0].minStock,0.5);
-  assert.ok(fullResult.messages.some(message=>message.includes('1 batch row(s) imported; 2 row(s) skipped')),'Settings all-data Excel import reports both invalid fractional rows.');
+  assert.deepEqual(fullState.batches.map(batch=>batch.unit).sort(),['L','g','kg','mL'].sort());
+  assert.ok(fullResult.messages.some(message=>message.includes('4 batch row(s) imported; 2 row(s) skipped')),'Settings all-data Excel import reports both invalid fractional rows.');
 }
 function testExcelQuantityGroupingAndMaximum(){
   const valid={productName:'Indian maximum',manufacturer:'Test Labs',form:'500 mg tablet',batchNumber:'MAX-INDIA',expiryDate:'2027-12-31',openingQty:'10,00,000',currentQty:'10,00,000',minStock:'1,00,000',unit:'strips',purchasePrice:12.5};
