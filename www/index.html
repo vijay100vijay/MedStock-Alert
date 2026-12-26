@@ -868,10 +868,35 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(button){button.disabled=true;button.textContent='Verifying…'}
     try{
       const client=await getSupabaseClient();
-      const {data:challenge,error:challengeError}=await client.auth.mfa.challenge({factorId});
-      if(challengeError)throw challengeError;
-      const {error:verifyError}=await client.auth.mfa.verify({factorId,challengeId:challenge.id,code});
-      if(verifyError)throw verifyError;
+      // Keep one server-issued challenge for this sign-in prompt. Supabase
+      // marks a successfully verified challenge as used, so repeated submissions
+      // cannot silently obtain a second challenge and replay the same prompt.
+      let challengeId=String(form.dataset.challengeId||'');
+      let challengeExpiresAt=Number(form.dataset.challengeExpiresAt||0);
+      if(!challengeId||!Number.isFinite(challengeExpiresAt)||challengeExpiresAt<=Math.floor(Date.now()/1000)){
+        delete form.dataset.challengeId;
+        delete form.dataset.challengeExpiresAt;
+        const {data:challenge,error:challengeError}=await client.auth.mfa.challenge({factorId});
+        if(challengeError)throw challengeError;
+        challengeId=String(challenge?.id||'');
+        challengeExpiresAt=Number(challenge?.expires_at||0);
+        if(!challengeId||!Number.isFinite(challengeExpiresAt)||challengeExpiresAt<=Math.floor(Date.now()/1000)){
+          throw new Error('The authenticator challenge is missing or expired. Try again with a current six-digit code.');
+        }
+        form.dataset.challengeId=challengeId;
+        form.dataset.challengeExpiresAt=String(challengeExpiresAt);
+      }
+      const {error:verifyError}=await client.auth.mfa.verify({factorId,challengeId,code});
+      if(verifyError){
+        const verifyMessage=String(verifyError.message||'');
+        if(/challenge.*(expired|already verified|already used|not found)|already.*(verified|used)/i.test(verifyMessage)){
+          delete form.dataset.challengeId;
+          delete form.dataset.challengeExpiresAt;
+          throw new Error('This authenticator challenge expired or was already used. Try again with a current six-digit code.');
+        }
+        throw verifyError;
+      }
+      form.dataset.challengeConsumed='true';
       const {data:assurance,error:assuranceError}=await client.auth.mfa.getAuthenticatorAssuranceLevel();
       if(assuranceError)throw assuranceError;
       if(assurance?.currentLevel!=='aal2')throw new Error('The authenticator code was accepted, but the session has not reached the required security level. Try a new code.');
