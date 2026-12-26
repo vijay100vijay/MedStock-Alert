@@ -257,6 +257,37 @@ async function testBatchQuantityRules() {
     assert.equal(move(fractionalBalance,'received',1.2345,'excess precision'),false,unit+' rejects more than three decimal places.');
     assert.equal(fractionalBalance.currentQty,0);
   }
+
+  const stockActionSource=extractFunction("function submitStockAction(e){","\n  function deleteBatch(id)");
+  class StockActionFormData{constructor(form){this.values=form.fields}get(key){return this.values[key]??''}}
+  const runStockAction=(unit,currentQty,quantity)=>{
+    const actionMessages=[],actionState={batches:[{id:'stock-action-'+unit,productId:'p1',batchNumber:'STOCK-'+unit,currentQty,unit,expiryDate:'2027-12-31',status:'active',warehouse:'Main store'}],movements:[],discarded:[]};
+    let actionSaves=0,actionId=0;
+    const actionMovementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){","\n  const nav=");
+    const actionMovement=new Function('remainingDays','toast','state','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',quantityValidationSource+actionMovementSource+';return movement;')(
+      ()=>30,message=>actionMessages.push(message),actionState,()=> 'stock-action-movement-'+(++actionId),()=> 'Tester',null,()=>true
+    );
+    const handler=new Function('FormData','state','toast','remainingDays','isExpiryQuarantineWarehouse','returnableQuantityForBatch','roundQuantity','movement','save','closeModal','render','uid','currentOperator','authSession','confirm',
+      stockActionSource+';return submitStockAction;')(
+        StockActionFormData,actionState,message=>actionMessages.push(message),()=>30,()=>true,()=>0,quantityRules.roundQuantity,
+        actionMovement,()=>{actionSaves++;return true},()=>{},()=>{},()=> 'discard-'+(++actionId),()=> 'Tester',null,()=>true
+      );
+    handler({preventDefault(){},target:{dataset:{id:actionState.batches[0].id},fields:{type:'dispatched',quantity,reason:'',reasonOther:'',warehouse:'',reference:''}}});
+    return {state:actionState,messages:actionMessages,saves:actionSaves};
+  };
+  const fractionalAction=runStockAction('L',0.3,'0.3');
+  assert.equal(fractionalAction.state.batches[0].currentQty,0,'Stock-action form must accept dispatching exactly 0.3 L.');
+  assert.equal(fractionalAction.state.movements[0].quantity,0.3);
+  assert.equal(fractionalAction.saves,1);
+  const countableAction=runStockAction('units',5,'2.5');
+  assert.equal(countableAction.state.batches[0].currentQty,5,'Stock-action form must reject 2.5 generic units.');
+  assert.equal(countableAction.saves,0);
+  assert.ok(countableAction.messages.some(message=>message.includes('whole number')));
+  const precisionAction=runStockAction('mL',5,'1.2345');
+  assert.equal(precisionAction.state.batches[0].currentQty,5,'Stock-action form must reject 1.2345 mL.');
+  assert.equal(precisionAction.saves,0);
+  assert.ok(precisionAction.messages.some(message=>message.includes('up to 3 decimal places')));
+
 }
 
 async function testCsvParser() {
