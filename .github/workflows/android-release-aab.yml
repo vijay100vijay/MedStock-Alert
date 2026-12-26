@@ -1,7 +1,14 @@
-name: Build MedStock Alert signed Play Store AAB
+name: Build MedStock Alert signed release APK and Play Store AAB
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-release-aab.yml"
+      - "scripts/configure-android-release-signing.js"
+      - "scripts/add-android-resources.js"
+      - "scripts/release-signing-config-tests.js"
 
 permissions:
   contents: read
@@ -101,11 +108,47 @@ jobs:
           echo "MEDSTOCK_VERSION_NAME=$MEDSTOCK_VERSION_NAME" >> "$GITHUB_ENV"
           node scripts/configure-android-release-signing.js
 
-      - name: Build signed Android App Bundle
+      - name: Build signed Android release APK and App Bundle
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew bundleRelease
+          ./gradlew assembleRelease bundleRelease
+
+      - name: Verify signed APK, release debuggable flag and WebView inspection policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$SDK"
+          APKANALYZER="$(find "$SDK/cmdline-tools" -type f -name apkanalyzer -print | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$SDK/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          test -x "$APKANALYZER"
+          test -x "$APKSIGNER"
+          DEBUGGABLE="$("$APKANALYZER" manifest debuggable "$APK" | tr -d '\r')"
+          test "$DEBUGGABLE" = "false"
+          APP_ID="$("$APKANALYZER" manifest application-id "$APK" | tr -d '\r')"
+          test "$APP_ID" = "com.medstock.alert"
+          MAIN_ACTIVITY="$(find android/app/src/main/java -type f -name MainActivity.java -print -quit)"
+          test -n "$MAIN_ACTIVITY"
+          grep -Fq 'android.webkit.WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);' "$MAIN_ACTIVITY"
+          keytool -exportcert -keystore "$MEDSTOCK_KEYSTORE_FILE" -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD -file release-upload-cert.der
+          EXPECTED_CERT="$(sha256sum release-upload-cert.der | awk '{print $1}')"
+          SIGNATURE="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
+          printf '%s\n' "$SIGNATURE"
+          if printf '%s\n' "$SIGNATURE" | grep -qi 'CN=Android Debug'; then
+            echo 'APK must not be signed with the Android debug certificate.' >&2
+            exit 1
+          fi
+          ACTUAL_CERT="$(printf '%s\n' "$SIGNATURE" | sed -nE 's/^[[:space:]]*Signer #1 certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+)[[:space:]]*$/\1/p' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test -n "$ACTUAL_CERT"
+          test "$ACTUAL_CERT" = "$EXPECTED_CERT"
+          unzip -t "$APK" >/dev/null
+          unzip -l "$APK" | grep -q 'assets/public/vendor/supabase.js'
+          unzip -l "$APK" | grep -q 'assets/public/vendor/xlsx.full.min.js'
+          rm -f release-upload-cert.der
+          echo "Signed release APK verified: applicationId=$APP_ID debuggable=$DEBUGGABLE signerSha256=$ACTUAL_CERT"
 
       - name: Verify AAB signature and archive
         shell: bash
@@ -115,6 +158,14 @@ jobs:
           unzip -t "$AAB"
           jarsigner -verify -verbose -certs "$AAB" > aab-signature-check.txt
           grep -E "jar verified|jar is signed" aab-signature-check.txt
+
+      - name: Upload signed Android release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-signed-release-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload signed Android App Bundle
         uses: actions/upload-artifact@v4
