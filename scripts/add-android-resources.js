@@ -149,9 +149,9 @@ function main() {
   fs.mkdirSync(valuesDir, { recursive: true });
   let strings = fs.existsSync(stringsPath) ? fs.readFileSync(stringsPath, 'utf8') : '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n';
   if (/<string name="custom_url_scheme">[^<]*<\/string>/.test(strings)) {
-    strings = strings.replace(/<string name="custom_url_scheme">[^<]*<\/string>/, '<string name="custom_url_scheme">com.medstock.alert</string>');
+    strings = strings.replace(/<string name="custom_url_scheme">[^<]*<\/string>/, '<string name="custom_url_scheme">com.medstock.alert.test</string>');
   } else {
-    strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert</string>\n</resources>');
+    strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert.test</string>\n</resources>');
   }
   fs.writeFileSync(stringsPath, strings, 'utf8');
   console.log('MedStock Android resources, Google OAuth deep link and build-type WebView debugging policy configured.');
