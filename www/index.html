@@ -1080,7 +1080,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
           nativeGoogleOAuthCloseTimer=null;
           if(!nativeGoogleOAuthPending)return;
           finishNativeGoogleOAuth();
-          toast('Google sign-in was cancelled or did not return to MedStock. Check that com.medstock.alert://login-callback is allow-listed in Supabase Authentication > URL Configuration > Redirect URLs.');
+          toast('Google sign-in did not return to MedStock. Add com.medstock.alert://login-callback to Supabase Authentication > URL Configuration > Redirect URLs, then try again.');
         },1800);
       });
       await browser.open({url});
