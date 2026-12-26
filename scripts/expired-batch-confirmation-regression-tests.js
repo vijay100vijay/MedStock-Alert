@@ -159,13 +159,13 @@ function createLiveImport(expiry){
   const importer=new Function(
     'state','FileReader','ensureXlsx','window','cloudApplying','parseCsvRows','XLSX','confirm','uid',
     'isReusableEquipmentCategory','isQuantityOnlyHealthcareSupplyCategory','excelDate','isSaneInventoryDate',
-    'parseImportNumber','parseImportMoney','isValidBatchQuantity','batchQuantityError','roundQuantity',
+    'parseCustomReminderDays','customReminderDaysError','parseImportNumber','parseImportMoney','isValidBatchQuantity','batchQuantityError','roundQuantity',
     'roundMoney','movement','save','render','toast','console','confirmExpiredBatchesInApp',
     'showImportSkippedRows','isBatchExpiredOnDeviceDate','todayISO','dateObj','daysBetween',
     source+';return {run:importLiveStock,getState:()=>state};'
   )(
     state,Reader,()=>{},{},false,()=>[row],null,()=>true,()=>('live-'+(++uid)),()=>false,()=>false,
-    value=>value,()=>true,value=>Number(value),value=>Number(value),()=>true,()=>'',value=>Number(value),
+    value=>value,()=>true,()=>({valid:true,values:[]}),()=>'',value=>Number(value),value=>Number(value),()=>true,()=>'',value=>Number(value),
     value=>Number(value),()=>{throw new Error('Unexpected stock movement')},
     ()=>{saves++;return true},()=>{},message=>toasts.push(message),console,
     (items,onConfirm,onCancel)=>{pending={items,onConfirm,onCancel};return false},()=>{},
