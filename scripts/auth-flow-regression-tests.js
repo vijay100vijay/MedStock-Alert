@@ -155,6 +155,7 @@ async function testGoogleSignIn() {
   console.log('PASS Android Google sign-in: secure browser flow requests and checks the native callback URL.');
 
   const cancelledSandbox = {
+    URL,
     finishNativeGoogleOAuth: () => { cancelledSandbox.finished = true; },
   };
   const callbackFn = compile(extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()'), cancelledSandbox);
