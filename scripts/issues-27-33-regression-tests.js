@@ -21,7 +21,7 @@ async function run() {
   assert.ok(html.includes('function keepFocusedControlVisible(target)'));
   assert.ok(html.includes("document.addEventListener('focusin',event=>keepFocusedControlVisible(event.target))"));
   assert.ok(html.includes('window.visualViewport?.addEventListener'));
-  assert.ok(html.includes("save.scrollIntoView({block:'end'"));
+  assert.ok(html.includes('scrollBox.scrollTop+=rect.bottom-(visibleBottom-12)'));
   assert.ok(html.includes('--medstock-vv-height'));
 
   // Issue 27: Back closes overlays first, protects PIN/auth screens, then Dashboard, then exit.
