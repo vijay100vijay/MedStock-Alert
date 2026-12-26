@@ -3,7 +3,7 @@ name: MedStock Alert quantity and logic regression
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, medstock-auth-test-clone]
     paths:
       - "index.html"
       - "public/index.html"
