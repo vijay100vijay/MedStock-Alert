@@ -594,7 +594,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return true;
   };
   function handleApplicationBack(){
-    if(dataRecoveryRequired||appLockLocked||appLockNeedsReauth||$('#appLockOverlay')?.classList.contains('show'))return 'blocked';
+    if(dataRecoveryRequired||(typeof appLockLocked!=='undefined'&&appLockLocked)||(typeof appLockNeedsReauth!=='undefined'&&appLockNeedsReauth)||$('#appLockOverlay')?.classList.contains('show'))return 'blocked';
     if(mobileSidebarOpen){setMobileSidebarOpen(false);return 'sidebar'}
     const activeModal=$('#modalBackdrop.open #modal');
     if(activeModal?.querySelector('#authForm,[data-action="auth-google"]'))return 'blocked';
