@@ -7,6 +7,8 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const appId = JSON.parse(fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8')).appId;
+const nativeCallbackUrl = appId + '://login-callback';
 
 function extractFunction(startMarker, endMarker) {
   const start = html.indexOf(startMarker);
@@ -632,7 +634,7 @@ async function testBackupAndOperationalGuards() {
   assert.ok(!html.includes('Excel tools are unavailable offline. Saving the inventory as CSV instead.'),'Offline Excel exports must create real XLSX workbooks, not fall back to CSV.');
   assert.ok(html.includes('function buildOfflineXlsx(')&&html.includes('buildOfflineXlsx(sheets)'),'Full inventory export must use the built-in offline XLSX writer.');
   assert.ok(html.includes("directory:fs.Directory.Data")&&html.includes("path:'MedStockExports/'+name")&&html.includes("share.share({title:name")&&html.includes("reader.readAsText(file)"),'Android backup must save in persistent app-private storage, share the export, and support restore from the Android file picker.');
-  assert.ok(html.includes("signInWithOAuth({provider:'google'")&&html.includes("function authRedirectUrl(){return shouldUseNativeGoogleOAuth()?'com.medstock.alert://login-callback':window.location.origin}")&&html.includes('const nativeRedirectTo=authRedirectUrl()')&&html.includes("authorizeUrl.searchParams.get('redirect_to')")&&html.includes("requestedRedirect!==nativeRedirectTo")&&html.includes("openNativeGoogleOAuth(window.MedStockBrowser,data.url)")&&html.includes("browser.addListener('browserFinished'")&&html.includes("Google sign-in ended before MedStock received its callback"),'Android Google sign-in must use the secure browser, request the native callback and diagnose a missing callback without claiming user cancellation.');
+  assert.ok(html.includes("signInWithOAuth({provider:'google'")&&html.includes("function authRedirectUrl(){return shouldUseNativeGoogleOAuth()?'" + nativeCallbackUrl + "':window.location.origin}")&&html.includes('const nativeRedirectTo=authRedirectUrl()')&&html.includes("authorizeUrl.searchParams.get('redirect_to')")&&html.includes("requestedRedirect!==nativeRedirectTo")&&html.includes("openNativeGoogleOAuth(window.MedStockBrowser,data.url)")&&html.includes("browser.addListener('browserFinished'")&&html.includes("Google sign-in ended before MedStock received its callback"),'Android Google sign-in must use the secure browser, request the native callback and diagnose a missing callback without claiming user cancellation.');
   assert.ok(html.includes('function refreshExpiryStateOnResume()'),'Expiry sweep must be available independently of page navigation.');
   assert.ok(html.includes('localBusinessISO(d.date)'),'Discard-date filtering must use India local date, not UTC date');
   assert.ok(html.includes('1 day')&&html.includes("'day':'days'"));
@@ -671,20 +673,20 @@ async function testNativeGoogleAuthCallback() {
   await api.openNativeGoogleOAuth(browser,'https://accounts.google.test/oauth');
   listeners.browserFinished();
   const callbackTimerId=api.getCloseTimer();
-  assert.equal(await api.handleNativeAuthCallback('com.medstock.alert://login-callback?code=pkce-code-123'),true);
+  assert.equal(await api.handleNativeAuthCallback(nativeCallbackUrl + "?code=pkce-code-123"),true);
   assert.equal(timers.has(callbackTimerId),false,'A received callback must cancel the delayed browser-close diagnostic');
   assert.equal(api.isPending(),false,'Successful callback must clear pending OAuth state');
   assert.deepEqual(exchanged,['pkce-code-123'],'Supabase must receive the PKCE code, not the complete callback URL');
   assert.equal(closed.value,1,'The browser tab must close after successful session exchange');
   assert.ok(!messages.some(x=>x.includes('cancelled')),'A successful callback must not be reported as a cancellation');
   assert.equal(removals.value,2,'Successful callback must remove its browser listener');
-  await assert.rejects(()=>api.handleNativeAuthCallback('com.medstock.alert://login-callback?error=access_denied&error_description=User%20cancelled'),/User cancelled/);
+  await assert.rejects(()=>api.handleNativeAuthCallback(nativeCallbackUrl + "?error=access_denied&error_description=User%20cancelled"),/User cancelled/);
   assert.equal(await api.handleNativeAuthCallback('https://example.com/?code=ignored'),false,'Unrelated deep links must not be accepted');
-  await assert.rejects(()=>api.handleNativeAuthCallback('com.medstock.alert://login-callback'),/without an authorisation code/);
+  await assert.rejects(()=>api.handleNativeAuthCallback(nativeCallbackUrl),/without an authorisation code/);
   const tokenApi=new Function('getSupabaseClient','window','toast','URL','URLSearchParams','setTimeout','clearTimeout',source+';return {handleNativeAuthCallback};')(
     async()=>client,{MedStockBrowser:{close:async()=>{}}},()=>{},URL,URLSearchParams,fakeSetTimeout,fakeClearTimeout
   );
-  assert.equal(await tokenApi.handleNativeAuthCallback('com.medstock.alert://login-callback#access_token=access&refresh_token=refresh'),true);
+  assert.equal(await tokenApi.handleNativeAuthCallback(nativeCallbackUrl + "#access_token=access&refresh_token=refresh"),true);
   assert.deepEqual(shown[shown.length-1],{access_token:'access',refresh_token:'refresh'});
 }
 
@@ -707,7 +709,7 @@ async function testAndroidLocalhostOAuthGuard(){
   assert.equal(hostedAndroid.isLoopbackAuthOrigin(),false,'Hosted Android web apps may use their HTTPS callback.');
   assert.ok(html.includes('if(isAndroidUserAgent()&&isLoopbackAuthOrigin())throw new Error('),'Android localhost OAuth must stop before an unreachable callback.');
   assert.ok(html.includes("redirectTo:nativeRedirectTo"),'Native sign-in must keep the app deep-link callback.');
-  assert.ok(html.includes('com.medstock.alert://login-callback')&&!html.includes('redirectTo:\'http://localhost:4173'),'OAuth redirects must use the configured native scheme on Android and a dynamic origin on web.');
+  assert.ok(html.includes(nativeCallbackUrl)&&!html.includes('redirectTo:\'http://localhost:4173'),'OAuth redirects must use the configured native scheme on Android and a dynamic origin on web.');
 }
 
 async function testNotificationChannelConfig() {
@@ -927,7 +929,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('.alert-row{display:flex'));
   assert.ok(html.includes('.notification-card{display:block'));
   assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"'));
-  assert.ok(html.includes('com.medstock.alert://login-callback'));
+  assert.ok(html.includes(nativeCallbackUrl));
   assert.ok(html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'Keep existing email/password sign-in while leaving OTP sign-in unavailable.');
 }
 
