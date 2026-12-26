@@ -594,9 +594,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   };
   function handleApplicationBack(){
     if(dataRecoveryRequired||appLockLocked||appLockNeedsReauth||$('#appLockOverlay')?.classList.contains('show'))return 'blocked';
+    if(mobileSidebarOpen){setMobileSidebarOpen(false);return 'sidebar'}
     const activeModal=$('#modalBackdrop.open #modal');
     if(activeModal?.querySelector('#authForm,[data-action="auth-google"]'))return 'blocked';
-    if(mobileSidebarOpen){setMobileSidebarOpen(false);return 'sidebar'}
     if($('#modalBackdrop')?.classList.contains('open')){closeModal();return 'modal'}
     if(page!=='dashboard'){page='dashboard';pageHistory=[];setActiveNavigation();render();setMobileSidebarOpen(false);return 'dashboard'}
     return 'exit';
