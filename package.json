@@ -8,9 +8,9 @@
     "android:add": "cap add android",
     "android:sync": "npm run install:browser-libraries && npm run build:vendor-libs && npm run build:native-bridge && npx cap sync android && node scripts/add-android-resources.js",
     "android:open": "cap open android",
-    "android:build:debug": "npm run install:browser-libraries && npm run build:vendor-libs && npm run build:native-bridge && npx cap sync android && node scripts/add-android-resources.js && cd android && gradlew.bat assembleDebug",
+    "android:build:debug": "npm run test:logic && npm run install:browser-libraries && npm run build:vendor-libs && npm run build:native-bridge && npx cap sync android && node scripts/add-android-resources.js && cd android && gradlew.bat assembleDebug",
     "build:native-bridge": "node scripts/build-native-bridge.js",
-    "test:logic": "node scripts/app-regression-tests.js && node scripts/expired-batch-confirmation-regression-tests.js && node scripts/sample-data-regression-tests.js && node scripts/requirement-regression-tests.js && node scripts/release-signing-config-tests.js && node scripts/issues-13-15-regression-tests.js && node scripts/issues-16-18-regression-tests.js",
+    "test:logic": "node scripts/app-regression-tests.js && node scripts/expired-batch-confirmation-regression-tests.js && node scripts/sample-data-regression-tests.js && node scripts/requirement-regression-tests.js && node scripts/release-signing-config-tests.js && node scripts/issues-13-15-regression-tests.js && node scripts/issues-16-18-regression-tests.js && node scripts/mfa-regression-tests.js",
     "install:browser-libraries": "npm install --no-save --package-lock=false @supabase/supabase-js@2.121.0 https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "build:vendor-libs": "node scripts/build-vendor-libs.js",
     "android:build:release": "powershell -ExecutionPolicy Bypass -File scripts/build-signed-release-apk.ps1"

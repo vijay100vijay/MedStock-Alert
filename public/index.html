@@ -716,6 +716,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const CLOUD_LOCAL_EDIT_KEY='medstock-cloud-local-edit-v1';
   let cloudOrgId=localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)||'', cloudOrgName='', cloudOrgRole='', cloudVersion=0, cloudMemberships=[], cloudSyncTimer=null, cloudSyncBusy=false, cloudApplying=false, cloudBootstrapPromise=null;
   let supabaseClient=null, supabaseLoadPromise=null, authSession=null, authMode='signin', nativeDeepLinkInitialized=false;
+  let deviceApprovalStatus='unknown',deviceApprovalCheckPromise=null;
+  let googleMfaGatePromise=null,googleMfaPromptActive=false,googleMfaPendingFactorId='',googleMfaPendingSecret='';
+  const DEVICE_ID_KEY='medstock-device-id-v1';
   function cloudHasLocalRecords(){return ['products','batches','movements','discarded','alerts','equipment'].some(k=>Array.isArray(state[k])&&state[k].length>0)}
   function cloudPayload(){return {schemaVersion:1,products:state.products||[],batches:state.batches||[],movements:state.movements||[],discarded:state.discarded||[],alerts:state.alerts||[],equipment:state.equipment||[],settings:{orgName:state.settings.orgName||'My Organisation',lowStockDefault:Number(state.settings.lowStockDefault||10),reminderDays:reminderSettingsDefaults()}}}
   function readCloudMeta(){try{return JSON.parse(localStorage.getItem(CLOUD_SYNC_META_KEY)||'{}')}catch{return {}}}
@@ -749,7 +752,26 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }catch(error){toast('Could not complete organisation setup: '+(error.message||'Please try again.'));if(button){button.disabled=false;button.textContent='Create organisation and continue'}}
   }
   async function bootstrapCloudWorkspace(forcePrompt=false){if(dataRecoveryRequired){setCloudStatus('Cloud sync paused until damaged local data is recovered.');return false}if(cloudBootstrapPromise)return cloudBootstrapPromise;cloudBootstrapPromise=(async()=>{if(!authSession?.user){cloudOrgId='';cloudOrgName='';cloudOrgRole='';setCloudStatus('Sign in to use cloud inventory.');return}try{const memberships=await loadCloudMemberships();const saved=localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)||cloudOrgId;let selected=memberships.find(x=>x.id===saved)||memberships[0];if(!selected){cloudOrgId='';cloudOrgName='';cloudOrgRole='';cloudVersion=0;setCloudStatus('Complete your first-time organisation setup to use MedStock.');renderCloudControls();setTimeout(showFirstRunOrganisationSetup,0);return}cloudOrgId=selected.id;cloudOrgName=selected.name;cloudOrgRole=selected.role;localStorage.setItem(CLOUD_ACTIVE_ORG_KEY,cloudOrgId);const snapshot=await pullCloudSnapshot(cloudOrgId);await resolveCloudSnapshot(snapshot,forcePrompt);renderCloudControls();}catch(e){setCloudStatus(`Cloud workspace unavailable: ${e.message}`)}finally{renderCloudControls()}})();try{return await cloudBootstrapPromise}finally{cloudBootstrapPromise=null}}
-  async function handleCloudAuthChange(session){if(dataRecoveryRequired){setCloudStatus('Cloud sync paused until damaged local data is recovered.');return}if(session?.user&&!isGoogleAuthSession(session)){authSession=null;await clearRevokedCloudCache();setCloudStatus('Access denied. Use Google or email/password sign-in to use MedStock cloud inventory.');return}if(session?.user){await bootstrapCloudWorkspace(false)}else{if(cloudOrgId||localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)){await clearRevokedCloudCache()}else{cloudOrgId='';cloudOrgName='';cloudOrgRole='';cloudMemberships=[];}setCloudStatus('Sign in to use cloud inventory.')}}
+  async function handleCloudAuthChange(session){
+    if(dataRecoveryRequired){setCloudStatus('Cloud sync paused until damaged local data is recovered.');return}
+    if(session?.user&&!isGoogleAuthSession(session)){authSession=null;await clearRevokedCloudCache();setCloudStatus('Access denied. Use Google or a verified linked email/password account.');return}
+    if(session?.user){
+      if(accountRequiresGoogleMfa(session)){
+        let secondFactorReady=false;
+        try{secondFactorReady=await ensureGoogleSecondFactor()}catch(error){showGoogleMfaError(error.message||'Could not start authenticator verification.');return}
+        if(!secondFactorReady)return;
+      }
+      let approved=false;
+      try{approved=await ensureDeviceApproved()}catch(error){showGoogleMfaError(error.message||'Could not activate this device.');return}
+      if(!approved)return;
+      await bootstrapCloudWorkspace(false);
+    }else{
+      deviceApprovalStatus='unknown';
+      if(cloudOrgId||localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)){await clearRevokedCloudCache()}
+      else{cloudOrgId='';cloudOrgName='';cloudOrgRole='';cloudMemberships=[];}
+      setCloudStatus('Sign in to use cloud inventory.');
+    }
+  }
   function renderCloudControls(){const select=$('#cloudOrgSelect');if(select){select.innerHTML='<option value="">No organisation selected</option>'+cloudMemberships.map(m=>`<option value="${esc(m.id)}" ${m.id===cloudOrgId?'selected':''}>${esc(m.name)} · ${esc(m.role)}</option>`).join('')}const n=$('#cloudOrgName');if(n&&!n.value&&cloudOrgName)n.value=cloudOrgName;const invite=$('#cloudInviteResult');if(invite&&!cloudOrgId)invite.textContent='Create or join an organisation to enable cloud sync.'}
   async function createCloudOrganisation(){const name=String($('#cloudOrgName')?.value||'').trim();if(!name){toast('Enter an organisation name.');return}try{const client=await getSupabaseClient();const {data,error}=await client.rpc('create_organisation',{p_name:name});if(error)throw error;const r=cloudResponseValue(data);cloudOrgId=r.org_id||r.id;cloudOrgName=r.name||name;cloudOrgRole='owner';state.settings.orgName=cloudOrgName;localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(CLOUD_ACTIVE_ORG_KEY,cloudOrgId);cloudVersion=0;cloudMemberships=await loadCloudMemberships();const uploaded=await pushCloudSnapshot();renderCloudControls();if(uploaded)toast('Organisation created and current local inventory uploaded to its cloud workspace.');else toast('Organisation created, but initial cloud upload did not complete. Check the cloud status and retry Sync now.')}catch(e){toast(`Could not create organisation: ${e.message}`)}}
   async function joinCloudOrganisation(){const code=String($('#cloudInviteCode')?.value||'').trim();if(!code){toast('Paste the invitation code first.');return}try{const client=await getSupabaseClient();const {data,error}=await client.rpc('accept_organisation_invite',{p_invite_code:code});if(error)throw error;const r=cloudResponseValue(data);cloudOrgId=r.org_id;cloudOrgName=r.name||'Organisation';cloudOrgRole=r.role||'staff';localStorage.setItem(CLOUD_ACTIVE_ORG_KEY,cloudOrgId);cloudMemberships=await loadCloudMemberships();const snap=await pullCloudSnapshot(cloudOrgId);if(snap){if(cloudHasLocalRecords()&&!confirm('This device already has local stock records. Replace them with the organisation cloud inventory? Download a JSON backup first.')){setCloudStatus('Joined the organisation. Sync is paused until you resolve local/cloud data.');return}applyCloudPayload(snap.payload);cloudVersion=Number(snap.version||0);writeCloudMeta(cloudOrgId,cloudVersion,snap.updated_at)}else{cloudVersion=0;if(cloudHasLocalRecords()){const choice=(prompt('This organisation has no cloud inventory yet. Type UPLOAD to copy this device inventory into the new organisation, or EMPTY to start with an empty organisation. Type CANCEL to stop.','EMPTY')||'CANCEL').toUpperCase();if(choice==='UPLOAD')await pushCloudSnapshot();else if(choice==='EMPTY'){applyCloudPayload({products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[],settings:{orgName:cloudOrgName,lowStockDefault:10}});localStorage.removeItem(CLOUD_LOCAL_EDIT_KEY);await pushCloudSnapshot()}else{setCloudStatus('Joined, but no inventory was transferred. Sync is paused.');return}}else{applyCloudPayload({products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[],settings:{orgName:cloudOrgName,lowStockDefault:10}});await pushCloudSnapshot()}}renderCloudControls();toast(`Joined ${cloudOrgName} as ${cloudOrgRole}.`)}catch(e){toast(`Could not join organisation: ${e.message}`)}}
@@ -759,13 +781,119 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   async function checkCloudUpdates(){if(dataRecoveryRequired||!authSession?.user||!cloudOrgId||cloudSyncBusy||cloudApplying)return;try{const snap=await pullCloudSnapshot(cloudOrgId);if(!snap)return;const meta=readCloudMeta()[cloudOrgId];if(meta&&snap.updated_at>meta.updatedAt){const localEdit=localStorage.getItem(CLOUD_LOCAL_EDIT_KEY)||'';if(localEdit>meta.updatedAt){setCloudStatus('Another device has changed cloud stock. Open Settings and choose Sync now to resolve the conflict.');return}applyCloudPayload(snap.payload);cloudVersion=Number(snap.version||0);writeCloudMeta(cloudOrgId,cloudVersion,snap.updated_at);setCloudStatus(`Updated from another device · version ${cloudVersion}`,true);if(page!=='settings')render()}}catch(e){console.warn('Cloud update check:',e.message)}}
   
   function readAuthConfig(){try{return JSON.parse(localStorage.getItem(AUTH_CONFIG_KEY)||'{}')}catch{return {}}}
-  function isGoogleAuthSession(session){const meta=session?.user?.app_metadata||{};const providers=Array.isArray(meta.providers)?meta.providers:[];const provider=meta.provider||'';return ['google','email'].includes(provider)&&(!providers.length||(providers.length===1&&providers[0]===provider))}
+  function isGoogleAuthSession(session){const meta=session?.user?.app_metadata||{};const providers=Array.isArray(meta.providers)?meta.providers:[];return ['google','email'].includes(meta.provider)&&providers.every(provider=>['google','email'].includes(provider))}
   function updateAuthButtons(){
     const signed=isGoogleAuthSession(authSession);
     const inBtn=$('#authSignInBtn'),out=$('#authSignOutBtn'),label=$('#authAccountLabel');
     if(inBtn)inBtn.classList.toggle('hide',signed);
     if(out)out.classList.toggle('hide',!signed);
     if(label)label.textContent=signed?((authSession.user.app_metadata?.provider==='google'?'Google: ':'Email: ')+(authSession.user.email||'account')):'No account connected';
+  }
+  function medstockDeviceId(){let id=localStorage.getItem(DEVICE_ID_KEY);if(!id){id=crypto.randomUUID();localStorage.setItem(DEVICE_ID_KEY,id)}return id}
+  function medstockDeviceLabel(){const ua=navigator.userAgent||'';const os=/Android/i.test(ua)?'Android':/iPhone|iPad/i.test(ua)?'iOS':/Windows/i.test(ua)?'Windows':/Macintosh/i.test(ua)?'Mac':'Browser';const browser=/Edg\//i.test(ua)?'Edge':/Chrome\//i.test(ua)?'Chrome':/Firefox\//i.test(ua)?'Firefox':/Safari\//i.test(ua)?'Safari':'Web';return os+' · '+browser}
+  function accountRequiresGoogleMfa(session=authSession){
+    const providers=session?.user?.app_metadata?.providers;
+    return Array.isArray(providers)&&providers.includes('google');
+  }
+  async function callDeviceApproval(action){
+    const client=await getSupabaseClient();
+    const {data,error}=await client.functions.invoke('device-approval',{body:{action,device_id:medstockDeviceId(),device_label:medstockDeviceLabel()}});
+    if(error){let detail=null;try{detail=await error.context?.json?.()}catch{};throw new Error(detail?.error||error.message||'Device session service is unavailable.')}
+    if(data?.error)throw new Error(data.error);return data||{status:'unknown'};
+  }
+  function openGoogleMfaModal(html){const backdrop=$('#modalBackdrop');if(backdrop)backdrop.style.zIndex='1100';openModal(html,true);}
+  function showGoogleMfaSignOutButton(){return '<button class="btn" type="button" data-action="mfa-signout">Sign out</button>'}
+  function showGoogleMfaError(message){
+    googleMfaPromptActive=true;
+    openGoogleMfaModal('<div class="modal-head"><div><div class="eyebrow">GOOGLE ACCOUNT SECURITY</div><h2>Authenticator verification required</h2><p>Cloud inventory is locked until this check is complete.</p></div></div><div class="modal-body"><div class="note warning-note" id="googleMfaStatus">'+esc(message||'The authenticator could not be started. Check your connection and try again.')+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" type="button" data-action="mfa-retry">Try again</button>'+showGoogleMfaSignOutButton()+'</div></div>',true);
+  }
+  function showGoogleMfaEnrollment(data){
+    const qr=String(data?.totp?.qr_code||''),secret=String(data?.totp?.secret||'');
+    if(!qr||!secret)throw new Error('Supabase did not return the authenticator QR code and setup key.');
+    googleMfaPendingFactorId=String(data.id||'');
+    googleMfaPendingSecret=secret;
+    if(!googleMfaPendingFactorId)throw new Error('The authenticator factor ID is missing.');
+    openGoogleMfaModal('<div class="modal-head"><div><div class="eyebrow">GOOGLE ACCOUNT · TWO-FACTOR SETUP</div><h2>Set up your authenticator</h2><p>One-time setup. No approval email or SMS is sent.</p></div></div><div class="modal-body"><div class="note">1. Open Google Authenticator, Microsoft Authenticator, or another TOTP app on your phone. 2. Scan this QR code. 3. Enter the current six-digit code below.</div><div style="display:grid;place-items:center;margin:16px 0;padding:12px;background:#fff;border:1px solid #e3e9ed;border-radius:12px"><img src="'+esc(qr)+'" alt="MedStock authenticator setup QR code" style="width:min(230px,70vw);height:auto;max-width:100%"></div><div style="margin-bottom:12px"><label>Manual setup key</label><code id="googleMfaSecret" style="display:block;word-break:break-all;padding:10px;background:#f3f6f8;border-radius:8px;font-size:12px">'+esc(secret)+'</code><button class="link-btn" type="button" data-action="copy-mfa-secret" style="margin-top:6px">Copy setup key</button></div><form id="googleMfaForm" data-mode="enroll" data-factor-id="'+esc(googleMfaPendingFactorId)+'"><label>Six-digit authenticator code</label><input class="field" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code" required placeholder="000000"><div id="googleMfaStatus" class="hint" role="status" style="margin:10px 0"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="submit">Enable two-factor authentication</button>'+showGoogleMfaSignOutButton()+'</div></form></div>',true);
+  }
+  function showGoogleMfaChallenge(factor){
+    googleMfaPendingFactorId=String(factor?.id||'');
+    if(!googleMfaPendingFactorId)throw new Error('The verified authenticator factor ID is missing.');
+    openGoogleMfaModal('<div class="modal-head"><div><div class="eyebrow">GOOGLE ACCOUNT · TWO-FACTOR AUTHENTICATION</div><h2>Enter your authenticator code</h2><p>Google sign-in is complete. Verify the second factor to open MedStock.</p></div></div><div class="modal-body"><div class="note">Open your authenticator app and enter the current six-digit MedStock code. This code is generated on your device; no email or SMS is sent.</div><form id="googleMfaForm" data-mode="challenge" data-factor-id="'+esc(googleMfaPendingFactorId)+'" style="margin-top:14px"><label>Six-digit authenticator code</label><input class="field" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code" required placeholder="000000"><div id="googleMfaStatus" class="hint" role="status" style="margin:10px 0"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="submit">Verify and continue</button>'+showGoogleMfaSignOutButton()+'</div></form></div>',true);
+  }
+  async function ensureGoogleSecondFactor(){
+    if(!authSession?.user||!accountRequiresGoogleMfa(authSession))return true;
+    if(googleMfaGatePromise)return googleMfaGatePromise;
+    googleMfaGatePromise=(async()=>{
+      const client=await getSupabaseClient();
+      const {data:assurance,error:assuranceError}=await client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if(assuranceError)throw assuranceError;
+      if(assurance?.currentLevel==='aal2'){
+        googleMfaPromptActive=false;googleMfaPendingFactorId='';googleMfaPendingSecret='';
+        return true;
+      }
+      if(googleMfaPromptActive)return false;
+      googleMfaPromptActive=true;
+      const {data:factorsData,error:factorsError}=await client.auth.mfa.listFactors();
+      if(factorsError)throw factorsError;
+      const factors=Array.isArray(factorsData?.totp)?factorsData.totp:[];
+      const verified=factors.find(factor=>factor.status==='verified');
+      if(verified){showGoogleMfaChallenge(verified);return false;}
+      const unfinished=factors.filter(factor=>factor.status!=='verified');
+      for(const factor of unfinished){
+        const {error}=await client.auth.mfa.unenroll({factorId:factor.id});
+        if(error)throw new Error('A previous authenticator setup was not completed. '+error.message);
+      }
+      const {data:enrollment,error:enrollError}=await client.auth.mfa.enroll({
+        factorType:'totp',
+        friendlyName:'MedStock Alert authenticator'
+      });
+      if(enrollError)throw enrollError;
+      showGoogleMfaEnrollment(enrollment);
+      return false;
+    })();
+    try{return await googleMfaGatePromise}
+    finally{googleMfaGatePromise=null;}
+  }
+  async function submitGoogleMfa(e){
+    e.preventDefault();
+    const form=e.target,button=form.querySelector('button[type="submit"]'),status=$('#googleMfaStatus');
+    const factorId=String(form.dataset.factorId||''),code=String(new FormData(form).get('code')||'').trim();
+    if(!factorId||!/^\d{6}$/.test(code)){if(status)status.textContent='Enter the six-digit code shown in your authenticator app.';return}
+    if(button){button.disabled=true;button.textContent='Verifying…'}
+    try{
+      const client=await getSupabaseClient();
+      const {data:challenge,error:challengeError}=await client.auth.mfa.challenge({factorId});
+      if(challengeError)throw challengeError;
+      const {error:verifyError}=await client.auth.mfa.verify({factorId,challengeId:challenge.id,code});
+      if(verifyError)throw verifyError;
+      const {data:assurance,error:assuranceError}=await client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if(assuranceError)throw assuranceError;
+      if(assurance?.currentLevel!=='aal2')throw new Error('The authenticator code was accepted, but the session has not reached the required security level. Try a new code.');
+      const {data:sessionData,error:sessionError}=await client.auth.getSession();
+      if(sessionError)throw sessionError;
+      if(sessionData?.session)authSession=sessionData.session;
+      googleMfaPromptActive=false;googleMfaPendingFactorId='';googleMfaPendingSecret='';
+      closeModal();updateAuthButtons();
+      toast('Two-factor authentication verified. Your MedStock session is protected.');
+      await handleCloudAuthChange(authSession);
+    }catch(error){if(status)status.textContent=error.message||'The authenticator code could not be verified.'}
+    finally{if(button){button.disabled=false;button.textContent=form.dataset.mode==='enroll'?'Enable two-factor authentication':'Verify and continue'}}
+  }
+  async function signOutFromGoogleMfa(){googleMfaPromptActive=false;googleMfaGatePromise=null;googleMfaPendingFactorId='';googleMfaPendingSecret='';closeModal();await signOut();}
+  async function retryGoogleMfa(){googleMfaPromptActive=false;googleMfaGatePromise=null;await handleCloudAuthChange(authSession);}
+  async function ensureDeviceApproved(){
+    if(!authSession?.user)return false;
+    if(deviceApprovalCheckPromise)return deviceApprovalCheckPromise;
+    deviceApprovalCheckPromise=(async()=>{
+      const result=await callDeviceApproval('status');deviceApprovalStatus=result.status||'unknown';
+      if(deviceApprovalStatus==='session_replaced'){await rejectSingleSession();return false;}
+      if(deviceApprovalStatus==='mfa_required'){showGoogleMfaError('Complete authenticator verification before opening organisation inventory.');return false;}
+      if(deviceApprovalStatus==='approved')return true;
+      throw new Error('The signed-in device could not be activated. Please sign in again.');
+    })();
+    try{return await deviceApprovalCheckPromise}
+    catch(error){showGoogleMfaError(error.message||'The signed-in device could not be activated.');return false}
+    finally{deviceApprovalCheckPromise=null;}
   }
   function loadSupabaseSdk(){if(window.supabase?.createClient)return Promise.resolve(window.supabase);if(!supabaseLoadPromise)supabaseLoadPromise=loadVendorScript('vendor/supabase.js','supabase').catch(error=>{supabaseLoadPromise=null;throw error});return supabaseLoadPromise}
   function authOffline(){return typeof navigator!=='undefined'&&navigator.onLine===false}
@@ -1845,7 +1973,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function startTour(){tourMode='full';showTourStep(0)}
   function startQuickTour(){tourMode='quick';showTourStep(0)}
   function clearData(){const phrase=prompt('PERMANENT DELETION\nThis removes all MedStock records saved in this browser only. Download a backup first.\n\nType DELETE to permanently erase all local data:');if(phrase!=='DELETE'){toast('Deletion cancelled.');return}localStorage.removeItem(KEY);state=defaultState();updateHeader();render();toast('All local MedStock data has been permanently deleted from this browser.')}
-  document.addEventListener('click',e=>{if(dataRecoveryRequired&&!e.target.closest('[data-action="restore-damaged-backup"],[data-action="export-damaged-data"],[data-action="start-fresh-data"]'))return;const close=e.target.closest('[data-close]');if(close){closeModal();return}const pl=e.target.closest('[data-page-link]');if(pl){nav(pl.dataset.pageLink);return}const btn=e.target.closest('[data-action]');if(!btn)return;const a=btn.dataset.action;if(a==='restore-damaged-backup')$('#damagedRestoreFile')?.click();if(a==='export-damaged-data')exportDamagedData();if(a==='start-fresh-data')startFreshAfterDataRecovery();if(a==='add-stock')addStockModal();if(a==='add-equipment')addEquipmentModal();if(a==='save-app-lock')saveAppLock();if(a==='lock-app')lockApplication();if(a==='disable-app-lock')disableAppLock();if(a==='scan-barcode')scanBarcodeForAddStock();if(a==='cancel-barcode-scan')stopBarcodeScan();if(a==='stock-action')stockActionModal(btn.dataset.id);if(a==='delete-batch')deleteBatch(btn.dataset.id);if(a==='seed')seed();if(a==='delete-samples')deleteSampleData();if(a==='start-tour')startTour();if(a==='start-quick-tour')startQuickTour();if(a==='auth-mode-signup')authModal('signup');if(a==='auth-mode-signin')authModal('signin');if(a==='auth-forgot-password')sendPasswordReset();if(a==='change-password')changePassword();if(a==='save-reminder-settings')saveReminderSettings();if(a==='restore-batch')restoreBatch(btn.dataset.id);if(a==='export-live-stock-csv')exportLiveStockCSV();if(a==='tour-speak')speakTourStep(btn.dataset.step);if(a==='tour-stop-speech')stopTourSpeech();if(a==='watch-tour-video')openVideoTour();if(a==='video-tour-chapter')jumpVideoTour(btn.dataset.time);if(a==='video-tour-voice'){tourMode='full';speakTourStep(btn.dataset.step)}if(a==='tour-next'){if(tourIndex<activeTourSteps().length-1)showTourStep(tourIndex+1);else{closeModal();toast('App tour completed.')}}if(a==='tour-prev')showTourStep(tourIndex-1);if(a==='tour-exit'){stopTourSpeech();closeModal();toast('App tour closed.')}if(a==='export-csv')exportCSV();if(a==='export-movements')exportMovements();if(a==='export-excel')exportExcel();if(a==='export-discarded-excel')exportDiscardedExcel();if(a==='export-live-stock-excel')exportLiveStockExcel();if(a==='reset-discard-filters'){discardedSearch='';discardedReasonFilter='all';discardedSort='newest';discardedFrom='';discardedTo='';render()}if(a==='backup')backup();if(a==='clear-data')clearData();if(a==='request-notifications')requestNotifications();if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}if(a==='disable-device-notifications')disableDeviceNotifications();if(a==='cloud-create-org')createCloudOrganisation();if(a==='cloud-join-org')joinCloudOrganisation();if(a==='cloud-invite-member')inviteCloudMember();if(a==='cloud-switch-org')switchCloudOrganisation();if(a==='cloud-sync-now')syncCloudNow();if(a==='auth-signin')authModal();if(a==='auth-signout')signOut();if(a==='delete-account')deleteMedStockAccount();if(a==='auth-google')authGoogle();if(a==='save-notification-channels')saveNotificationChannels();if(a==='view-notification')viewNotification(btn.dataset.id);if(a==='read-notification')reviewAlert(btn.dataset.id);if(a==='mark-all-notifications-read')markAllNotificationsRead();if(a==='open-notifications')nav('notifications');if(a==='test-email')sendEmailDraft();if(a==='test-whatsapp')sendWhatsAppDraft();if(a==='send-alert-email')sendEmailDraft(btn.dataset.batchId);if(a==='send-alert-whatsapp')sendWhatsAppDraft(btn.dataset.batchId);if(a==='refresh-alerts'){const n=generateAlerts();render();toast(n?`${n} new reminder(s) generated.`:'Expiry checks are up to date.')}if(a==='review-alert')reviewAlert(btn.dataset.id)});
+  document.addEventListener('click',e=>{if(dataRecoveryRequired&&!e.target.closest('[data-action="restore-damaged-backup"],[data-action="export-damaged-data"],[data-action="start-fresh-data"]'))return;const close=e.target.closest('[data-close]');if(close){closeModal();return}const pl=e.target.closest('[data-page-link]');if(pl){nav(pl.dataset.pageLink);return}const btn=e.target.closest('[data-action]');if(!btn)return;const a=btn.dataset.action;if(a==='restore-damaged-backup')$('#damagedRestoreFile')?.click();if(a==='export-damaged-data')exportDamagedData();if(a==='start-fresh-data')startFreshAfterDataRecovery();if(a==='add-stock')addStockModal();if(a==='add-equipment')addEquipmentModal();if(a==='save-app-lock')saveAppLock();if(a==='lock-app')lockApplication();if(a==='disable-app-lock')disableAppLock();if(a==='scan-barcode')scanBarcodeForAddStock();if(a==='cancel-barcode-scan')stopBarcodeScan();if(a==='stock-action')stockActionModal(btn.dataset.id);if(a==='delete-batch')deleteBatch(btn.dataset.id);if(a==='seed')seed();if(a==='delete-samples')deleteSampleData();if(a==='start-tour')startTour();if(a==='start-quick-tour')startQuickTour();if(a==='auth-mode-signup')authModal('signup');if(a==='auth-mode-signin')authModal('signin');if(a==='auth-forgot-password')sendPasswordReset();if(a==='change-password')changePassword();if(a==='save-reminder-settings')saveReminderSettings();if(a==='restore-batch')restoreBatch(btn.dataset.id);if(a==='export-live-stock-csv')exportLiveStockCSV();if(a==='tour-speak')speakTourStep(btn.dataset.step);if(a==='tour-stop-speech')stopTourSpeech();if(a==='watch-tour-video')openVideoTour();if(a==='video-tour-chapter')jumpVideoTour(btn.dataset.time);if(a==='video-tour-voice'){tourMode='full';speakTourStep(btn.dataset.step)}if(a==='tour-next'){if(tourIndex<activeTourSteps().length-1)showTourStep(tourIndex+1);else{closeModal();toast('App tour completed.')}}if(a==='tour-prev')showTourStep(tourIndex-1);if(a==='tour-exit'){stopTourSpeech();closeModal();toast('App tour closed.')}if(a==='export-csv')exportCSV();if(a==='export-movements')exportMovements();if(a==='export-excel')exportExcel();if(a==='export-discarded-excel')exportDiscardedExcel();if(a==='export-live-stock-excel')exportLiveStockExcel();if(a==='reset-discard-filters'){discardedSearch='';discardedReasonFilter='all';discardedSort='newest';discardedFrom='';discardedTo='';render()}if(a==='backup')backup();if(a==='clear-data')clearData();if(a==='request-notifications')requestNotifications();if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}if(a==='disable-device-notifications')disableDeviceNotifications();if(a==='cloud-create-org')createCloudOrganisation();if(a==='cloud-join-org')joinCloudOrganisation();if(a==='cloud-invite-member')inviteCloudMember();if(a==='cloud-switch-org')switchCloudOrganisation();if(a==='cloud-sync-now')syncCloudNow();if(a==='auth-signin')authModal();if(a==='mfa-signout')signOutFromGoogleMfa();if(a==='mfa-retry')retryGoogleMfa();if(a==='copy-mfa-secret'){if(googleMfaPendingSecret)navigator.clipboard?.writeText(googleMfaPendingSecret).then(()=>toast('Authenticator setup key copied.')).catch(()=>toast('Could not copy the setup key.'))}if(a==='auth-signout')signOut();if(a==='delete-account')deleteMedStockAccount();if(a==='auth-google')authGoogle();if(a==='save-notification-channels')saveNotificationChannels();if(a==='view-notification')viewNotification(btn.dataset.id);if(a==='read-notification')reviewAlert(btn.dataset.id);if(a==='mark-all-notifications-read')markAllNotificationsRead();if(a==='open-notifications')nav('notifications');if(a==='test-email')sendEmailDraft();if(a==='test-whatsapp')sendWhatsAppDraft();if(a==='send-alert-email')sendEmailDraft(btn.dataset.batchId);if(a==='send-alert-whatsapp')sendWhatsAppDraft(btn.dataset.batchId);if(a==='refresh-alerts'){const n=generateAlerts();render();toast(n?`${n} new reminder(s) generated.`:'Expiry checks are up to date.')}if(a==='review-alert')reviewAlert(btn.dataset.id)});
   function refreshExpiryStateOnResume(){
     const created=generateAlerts();
     const modalOpen=$('#modalBackdrop')?.classList.contains('open');
@@ -1857,7 +1985,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshExpiryStateOnResume()});
   setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume()},15*60*1000);
   document.addEventListener('change',e=>{if(dataRecoveryRequired&&e.target.id!=='damagedRestoreFile')return;if(e.target.id==='damagedRestoreFile')restoreBackup(e);if(e.target.id==='cloudOrgSelect')switchCloudOrganisation()});
-  document.addEventListener('submit',e=>{if(dataRecoveryRequired){e.preventDefault();return}if(e.target.id==='addStockForm')submitAddStock(e);if(e.target.id==='addEquipmentForm')submitEquipment(e);if(e.target.id==='stockActionForm')submitStockAction(e);if(e.target.id==='appUnlockForm'){e.preventDefault();unlockApp(e)}if(e.target.id==='authForm')submitEmailAuth(e);if(e.target.id==='passwordUpdateForm')submitPasswordUpdate(e);if(e.target.id==='organisationOnboardingForm')completeOrganisationOnboarding(e)});
+  document.addEventListener('submit',e=>{if(dataRecoveryRequired){e.preventDefault();return}if(e.target.id==='addStockForm')submitAddStock(e);if(e.target.id==='addEquipmentForm')submitEquipment(e);if(e.target.id==='stockActionForm')submitStockAction(e);if(e.target.id==='appUnlockForm'){e.preventDefault();unlockApp(e)}if(e.target.id==='googleMfaForm')submitGoogleMfa(e);if(e.target.id==='authForm')submitEmailAuth(e);if(e.target.id==='passwordUpdateForm')submitPasswordUpdate(e);if(e.target.id==='organisationOnboardingForm')completeOrganisationOnboarding(e)});
   appLockConfig=readAppLockConfig();if(appLockConfig&&!dataRecoveryRequired)lockApplication();setTimeout(()=>{if(!appLockLocked&&!dataRecoveryRequired)showNotificationOnboarding({showPrompt:true}).catch(error=>console.warn('Notification onboarding:',error.message))},900);window.MedStockApp?.addListener?.('backButton',()=>{if(handleApplicationBack()==='exit')window.MedStockApp?.exitApp?.()});window.MedStockApp?.addListener?.('appStateChange',event=>{if(event?.isActive&&!dataRecoveryRequired){refreshExpiryStateOnResume();showNotificationOnboarding({showPrompt:false}).catch(error=>console.warn('Notification resume check:',error.message))}});window.MedStockApp?.addListener?.('appRestoredResult',event=>{if(event?.pluginId==='BarcodeScanner'&&event?.methodName==='scan'){const value=event.data?.barcodes?.find(item=>item.rawValue)?.rawValue;if(value&&!dataRecoveryRequired){pendingRestoredBarcode=value;if(!appLockConfig){if(page==='inventory'&&!$('#addStockForm'))addStockModal();setScannedBarcode(value)}}}});if(!dataRecoveryRequired&&repairSampleProductForms())save();generateAlerts();setMobileSidebarOpen(false,false);render();if(dataRecoveryRequired)showDataRecoveryWarning();else initAuth();setInterval(checkCloudUpdates,45000);
   if('serviceWorker'in navigator&&location.protocol!=='file:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}
 })();
