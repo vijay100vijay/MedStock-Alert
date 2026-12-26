@@ -1,0 +1,44 @@
+name: MedStock Alert quantity and logic regression
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "public/index.html"
+      - "www/index.html"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/quantity-regression.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: medstock-quantity-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quantity-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Install pinned SheetJS dependency for Excel regression tests
+        run: npm install --no-save --package-lock=false https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz
+
+      - name: Run full application logic regression suite
+        run: npm run test:logic
