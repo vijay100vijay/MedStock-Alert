@@ -484,7 +484,7 @@ function testApplicationSyntaxAndRecoveryStartup(){
   const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
   assert.ok(scripts.length);
   for(const script of scripts)new Function(script);
-  assert.ok(html.includes('if(!dataRecoveryRequired&&repairSampleProductForms())save();generateAlerts();setMobileSidebarOpen(false,false);render();if(dataRecoveryRequired)showDataRecoveryWarning();else initAuth();'));
+  assert.ok(html.includes('if(!dataRecoveryRequired&&repairSampleProductForms())save();generateAlerts();setMobileSidebarOpen(false,false);render();if(dataRecoveryRequired)showDataRecoveryWarning();else if(!hasAcceptedPrivacyPolicy())showPrivacyAcceptance();else initAuth();'));
   assert.ok(html.includes('async function checkCloudUpdates(){if(dataRecoveryRequired||'));
   assert.ok(html.includes('function applyCloudPayload(payload){if(dataRecoveryRequired)'));
 }
