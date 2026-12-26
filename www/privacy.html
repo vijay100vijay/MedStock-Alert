@@ -6,8 +6,10 @@
 <title>Privacy Policy – MedStock Alert</title>
 <style>
 :root{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:#183246;background:#f4f7f8}
-body{margin:0;line-height:1.65}.wrap{max-width:900px;margin:38px auto;padding:0 18px 60px}
-header,.panel{background:#fff;border:1px solid #e1e8eb;border-radius:18px;padding:26px;margin-bottom:16px}
+body{margin:0;line-height:1.7}.wrap{max-width:1120px;margin:24px auto;padding:0 20px 64px}
+header,.panel{background:#fff;border:1px solid #e1e8eb;border-radius:18px;padding:clamp(22px,3.5vw,38px);margin-bottom:18px}
+.panel p,.panel li{max-width:82ch}.panel h2{scroll-margin-top:18px}.summary{background:#f0f7f7;border:1px solid #d6e9e7;border-radius:13px;padding:18px 22px;margin:18px 0 24px}.summary h2{margin:0 0 8px}.summary ul{margin:8px 0 0;padding-left:22px}.summary li{margin:5px 0}.summary-note{font-size:14px;color:#536b78;margin:10px 0 0}
+@media(max-width:600px){.wrap{margin:12px auto;padding:0 12px 36px}header,.panel{padding:19px;border-radius:14px}h2{font-size:18px}}
 h1{font-size:clamp(28px,5vw,38px);line-height:1.15;margin:0 0 8px}h2{font-size:19px;margin:26px 0 8px;color:#174e5c}
 p,li{color:#526675}a{color:#087b78}small,.muted{color:#71818c}
 .notice{padding:13px 15px;background:#fff8e8;border:1px solid #ead7a8;border-radius:10px}
@@ -22,6 +24,17 @@ nav{display:flex;gap:16px;flex-wrap:wrap;margin-top:15px}
 <p>This policy explains how MedStock Alert handles information when you use the pharmacy inventory and batch-expiry management application.</p>
 <nav><a href="./index.html">Open MedStock Alert</a><a href="./delete-account.html">Request account deletion</a></nav>
 </header>
+<section class="panel summary" aria-labelledby="privacy-summary-title">
+<h2 id="privacy-summary-title">Privacy at a glance</h2>
+<ul>
+<li>Inventory can stay on this device or be stored in your organisation's cloud workspace when enabled.</li>
+<li>Google sign-in and Supabase support account access and cloud storage.</li>
+<li>Notifications and barcode scanning use Android permissions that you control.</li>
+<li>MedStock does not sell your information or automatically upload exported backup files.</li>
+<li>You can request account deletion; local/offline copies and files already shared may need separate action.</li>
+</ul>
+<p class="summary-note">This is a short overview, not a replacement for the full policy below. Read all sections for details about storage, sharing, retention and deletion.</p>
+</section>
 <section class="panel">
 <h2>1. Information handled by the app</h2>
 <ul>
