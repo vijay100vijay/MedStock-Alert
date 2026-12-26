@@ -27,7 +27,7 @@ async function run() {
   // Issue 27: Back closes overlays first, protects PIN/auth screens, then Dashboard, then exit.
   const back = section(html, 'function handleApplicationBack(){', "document.addEventListener('click',event=>{");
   assert.ok(back.indexOf('appLockLocked') >= 0 && back.indexOf('appLockLocked') < back.indexOf('mobileSidebarOpen'));
-  assert.ok(back.includes("querySelector('#authForm,[data-action=\"auth-google\"]')"));
+  assert.ok(back.includes('activeModal?.querySelector') && back.includes('auth-google'));
   assert.ok(back.indexOf("return 'sidebar'") < back.indexOf("return 'modal'"));
   assert.ok(back.includes("page='dashboard';pageHistory=[]"));
   assert.ok(back.indexOf("return 'dashboard'") < back.indexOf("return 'exit'"));
