@@ -9,7 +9,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 const versionCode = process.env.MEDSTOCK_VERSION_CODE || '2';
 const versionName = process.env.MEDSTOCK_VERSION_NAME || pkg.version;
 
-if (!/^\\d+$/.test(versionCode) || Number(versionCode) < 2 || Number(versionCode) > 2100000000) {
+if (!/^\d+$/.test(versionCode) || Number(versionCode) < 2 || Number(versionCode) > 2100000000) {
   throw new Error('Android versionCode must be an integer from 2 to 2,100,000,000.');
 }
 if (!/^[0-9A-Za-z][0-9A-Za-z._+-]{0,49}$/.test(versionName)) {
@@ -43,7 +43,7 @@ function findBlock(source, pattern, from = 0, limit = source.length) {
     }
     if (quote) {
       if (escaped) escaped = false;
-      else if (ch === '\\\\') escaped = true;
+      else if (ch === '\\') escaped = true;
       else if (ch === quote) quote = '';
       continue;
     }
@@ -60,28 +60,28 @@ function findBlock(source, pattern, from = 0, limit = source.length) {
 }
 
 let gradle = fs.readFileSync(gradleFile, 'utf8');
-const android = findBlock(gradle, /\\bandroid\\s*\\{/);
+const android = findBlock(gradle, /\bandroid\s*\{/);
 if (!android) throw new Error('Could not find the Android Gradle block.');
-const defaultConfig = findBlock(gradle, /\\bdefaultConfig\\s*\\{/, android.open + 1, android.close);
+const defaultConfig = findBlock(gradle, /\bdefaultConfig\s*\{/, android.open + 1, android.close);
 if (!defaultConfig) throw new Error('Could not find the Android defaultConfig block.');
 let defaults = gradle.slice(defaultConfig.open + 1, defaultConfig.close);
 
-const codeMatches = defaults.match(/\\bversionCode\\s+\\d+\\b/g) || [];
-const nameMatches = defaults.match(/\\bversionName\\s+(['"])[^'"]*\\1/g) || [];
+const codeMatches = defaults.match(/\bversionCode\s+\d+\b/g) || [];
+const nameMatches = defaults.match(/\bversionName\s+(['"])[^'"]*\1/g) || [];
 if (codeMatches.length !== 1 || nameMatches.length !== 1) {
   throw new Error('defaultConfig must contain exactly one numeric versionCode and one quoted versionName.');
 }
-defaults = defaults.replace(/\\bversionCode\\s+\\d+\\b/, 'versionCode ' + versionCode);
-defaults = defaults.replace(/\\bversionName\\s+(['"])[^'"]*\\1/, 'versionName "' + versionName + '"');
+defaults = defaults.replace(/\bversionCode\s+\d+\b/, 'versionCode ' + versionCode);
+defaults = defaults.replace(/\bversionName\s+(['"])[^'"]*\1/, 'versionName "' + versionName + '"');
 
 gradle = gradle.slice(0, defaultConfig.open + 1) + defaults + gradle.slice(defaultConfig.close);
 fs.writeFileSync(gradleFile, gradle, 'utf8');
 
 const verify = fs.readFileSync(gradleFile, 'utf8');
-const finalAndroid = findBlock(verify, /\\bandroid\\s*\\{/);
-const finalConfig = findBlock(verify, /\\bdefaultConfig\\s*\\{/, finalAndroid.open + 1, finalAndroid.close);
+const finalAndroid = findBlock(verify, /\bandroid\s*\{/);
+const finalConfig = findBlock(verify, /\bdefaultConfig\s*\{/, finalAndroid.open + 1, finalAndroid.close);
 const finalDefaults = verify.slice(finalConfig.open + 1, finalConfig.close);
-if (!new RegExp('\\\\bversionCode\\\\s+' + versionCode + '\\\\b').test(finalDefaults) ||
+if (!new RegExp('\\bversionCode\\s+' + versionCode + '\\b').test(finalDefaults) ||
     !finalDefaults.includes('versionName "' + versionName + '"')) {
   throw new Error('Android version configuration did not persist as requested.');
 }
