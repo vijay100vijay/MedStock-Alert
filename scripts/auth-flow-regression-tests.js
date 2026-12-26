@@ -6,6 +6,15 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const capacitorConfig = JSON.parse(fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8'));
+const expectedAuthProjectRef = capacitorConfig.appId === 'com.medstock.alert.test'
+  ? 'arginrgfbqfygtvshhfv'
+  : capacitorConfig.appId === 'com.medstock.alert'
+    ? 'xvsagsfuejuzfkkysdgv'
+    : '';
+assert.ok(expectedAuthProjectRef, 'Unexpected MedStock Capacitor app ID for authentication test target.');
+assert.ok(html.includes('https://' + expectedAuthProjectRef + '.supabase.co'), 'App must point to the Supabase project assigned to this app variant.');
+assert.ok(!html.includes('https://' + (expectedAuthProjectRef === 'xvsagsfuejuzfkkysdgv' ? 'arginrgfbqfygtvshhfv' : 'xvsagsfuejuzfkkysdgv') + '.supabase.co'), 'The app variant must not contain the other environment Supabase URL.');
 
 function extract(start, end) {
   const a = html.indexOf(start);
