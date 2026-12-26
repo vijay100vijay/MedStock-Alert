@@ -855,7 +855,8 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   }
   const edge=fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
   assert.ok(edge.includes('admin.auth.getUser(token)')&&edge.includes('admin.auth.admin.deleteUser(user.id)'),'Deletion service must authenticate the bearer token and delete only that user.');
-  assert.ok(edge.includes('providers.length !== 1')&&edge.includes("providers[0] !== 'google'"),'Deletion service must reject non-Google-only accounts.');
+  assert.ok(edge.includes("!['google', 'email'].includes(provider)")&&edge.includes("providers.some((item: string) => !['google', 'email'].includes(item))"),'Deletion service must allow only verified Google/email account providers.');
+  assert.ok(edge.includes(".from('trusted_device_sessions')")&&edge.includes(".from('medstock_active_sessions')")&&edge.includes('trustedSession.revoked_at')&&edge.includes('activeSession.session_id !== sessionId'),'Deletion service must reject unapproved or replaced device sessions.');
   const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql'),'utf8');
   assert.ok(migration.includes('ownership_transferred')&&migration.includes('empty_organisations_deleted')&&migration.includes('to service_role'),'Cleanup must preserve shared organisations and be service-role-only.');
 }
