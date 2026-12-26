@@ -881,6 +881,13 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   async function signOutFromGoogleMfa(){googleMfaPromptActive=false;googleMfaGatePromise=null;googleMfaPendingFactorId='';googleMfaPendingSecret='';closeModal();await signOut();}
   async function retryGoogleMfa(){googleMfaPromptActive=false;googleMfaGatePromise=null;await handleCloudAuthChange(authSession);}
+  async function rejectSingleSession(){
+    deviceApprovalStatus='session_replaced';
+    await clearRevokedCloudCache();
+    setCloudStatus('This device was signed out because another device completed two-factor sign-in.');
+    toast('Another device completed a secure sign-in. Sign in again on this device to continue.');
+    return false;
+  }
   async function ensureDeviceApproved(){
     if(!authSession?.user)return false;
     if(deviceApprovalCheckPromise)return deviceApprovalCheckPromise;

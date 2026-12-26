@@ -15,6 +15,8 @@ async function run(){
   assert.ok(edge.includes('const requiresTotp = providers.includes("google")')&&edge.includes('assuranceLevel !== "aal2"')&&edge.includes('status: "mfa_required"'));
   assert.ok(migration.includes("auth.jwt()->>'aal'")&&migration.includes("'aal2'")&&migration.includes('private.is_device_session_approved()'));
   assert.ok(html.includes("client.functions.invoke('device-approval'"));
+  const deleteEdge = fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
+  assert.ok(deleteEdge.includes('admin.auth.mfa.getAuthenticatorAssuranceLevel(token)')&&deleteEdge.includes("assuranceData?.currentLevel !== 'aal2'"),'Privileged account deletion must require verified MFA for Google-linked accounts.');
   assert.equal(fs.readFileSync(path.join(root,'public/index.html'),'utf8'),html);
   assert.equal(fs.readFileSync(path.join(root,'www/index.html'),'utf8'),html);
 
@@ -29,14 +31,14 @@ async function run(){
     getSession:async()=>({data:{session:{user:{id:'google-user',app_metadata:{providers:['google']}}}},error:null})
   }};
   class FakeFormData{constructor(form){this.form=form}get(key){return this.form.fields[key]}}
-  const sandbox={authSession:{user:{id:'google-user',app_metadata:{providers:['google']}}},googleMfaGatePromise:null,googleMfaPromptActive:false,googleMfaPendingFactorId:'',googleMfaPendingSecret:'',getSupabaseClient:async()=>client,openGoogleMfaModal:html=>{sandbox.modal=html},esc:value=>String(value),showGoogleMfaSignOutButton:()=>'<button data-action="mfa-signout">Sign out</button>',$:selector=>selector==='#googleMfaStatus'?status:null,FormData:FakeFormData,closeModal:()=>closed++,updateAuthButtons:()=>{},toast:()=>{},handleCloudAuthChange:async()=>{continued++},console};
+  const sandbox={accountRequiresGoogleMfa:()=>true,authSession:{user:{id:'google-user',app_metadata:{providers:['google']}}},googleMfaGatePromise:null,googleMfaPromptActive:false,googleMfaPendingFactorId:'',googleMfaPendingSecret:'',getSupabaseClient:async()=>client,openGoogleMfaModal:html=>{sandbox.modal=html},esc:value=>String(value),showGoogleMfaSignOutButton:()=>'<button data-action="mfa-signout">Sign out</button>',$:selector=>selector==='#googleMfaStatus'?status:null,FormData:FakeFormData,closeModal:()=>closed++,updateAuthButtons:()=>{},toast:()=>{},handleCloudAuthChange:async()=>{continued++},console};
   const challengeUi=extract('function showGoogleMfaChallenge(factor){','async function ensureGoogleSecondFactor()');
   const gateSource=extract('async function ensureGoogleSecondFactor(){','async function submitGoogleMfa(e)');
   sandbox.showGoogleMfaChallenge=actual(challengeUi,sandbox);
   const gate=actual(gateSource,sandbox);
   assert.equal(await gate(),false);
   assert.match(sandbox.modal,/Enter your authenticator code/);
-  assert.match(sandbox.modal,/pattern="[[]0-9[]]{6}"/);
+  assert.ok(sandbox.modal.includes('pattern="[0-9]{6}"'));
   assert.equal(sandbox.googleMfaPendingFactorId,'factor-1');
 
   const submitSource=extract('async function submitGoogleMfa(e){','async function signOutFromGoogleMfa()');
@@ -48,13 +50,13 @@ async function run(){
   await enter('654321');assert.equal(verifyArgs.at(-1).code,'654321');assert.equal(continued,1);assert.equal(closed,1);
   console.log('PASS MFA challenge: malformed and wrong codes rejected; valid six-digit code upgrades to aal2.');
 
-  const enrollSandbox={...sandbox,googleMfaGatePromise:null,googleMfaPromptActive:false,googleMfaPendingFactorId:'',googleMfaPendingSecret:'',modal:'',getSupabaseClient:async()=>({auth:{mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1'},error:null}),listFactors:async()=>({data:{totp:[]},error:null}),enroll:async()=>({data:{id:'new-factor',totp:{qr_code:'data:image/svg+xml,test',secret:'SETUP-SECRET'}},error:null})}}}),openGoogleMfaModal:html=>{enrollSandbox.modal=html}};
+  const enrollSandbox={...sandbox,accountRequiresGoogleMfa:()=>true,googleMfaGatePromise:null,googleMfaPromptActive:false,googleMfaPendingFactorId:'',googleMfaPendingSecret:'',modal:'',getSupabaseClient:async()=>({auth:{mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1'},error:null}),listFactors:async()=>({data:{totp:[]},error:null}),enroll:async()=>({data:{id:'new-factor',totp:{qr_code:'data:image/svg+xml,test',secret:'SETUP-SECRET'}},error:null})}}}),openGoogleMfaModal:html=>{enrollSandbox.modal=html}};
   enrollSandbox.showGoogleMfaEnrollment=actual(extract('function showGoogleMfaEnrollment(data){','function showGoogleMfaChallenge(factor){'),enrollSandbox);
   const enrollGate=actual(gateSource,enrollSandbox);
   assert.equal(await enrollGate(),false);
   assert.match(enrollSandbox.modal,/authenticator setup QR code/);
   assert.match(enrollSandbox.modal,/SETUP-SECRET/);
-  assert.match(enrollSandbox.modal,/pattern="[[]0-9[]]{6}"/);
+  assert.ok(enrollSandbox.modal.includes('pattern="[0-9]{6}"'));
   console.log('PASS MFA enrollment: new Google-linked accounts receive a QR code and six-digit setup prompt.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1});
