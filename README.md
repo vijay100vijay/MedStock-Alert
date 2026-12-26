@@ -15,7 +15,7 @@ The local server serves the desktop app only. Automated email and WhatsApp provi
 
 ## Android Google OAuth redirect setup
 
-The current Android project uses the native callback URI `com.medstock.alert://login-callback` (matching `capacitor.config.json` appId `com.medstock.alert`). Add that exact URI under **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs** before testing Google sign-in. The APK shown in the December 26 audit requested the older URI `com.medstock.alert.audit://login-callback`; add that legacy URI temporarily only if that older APK still needs to be supported.
+The current Android project uses the native callback URI `com.medstock.alert.test://login-callback` (matching `capacitor.config.json` appId `com.medstock.alert.test`). Add that exact URI under **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs** before testing Google sign-in. The APK shown in the December 26 audit requested the older URI `com.medstock.alert.audit://login-callback`; add that legacy URI temporarily only if that older APK still needs to be supported.
 
 The Supabase Auth logs for the audited phone sign-in show a Google login followed by a redirect to `http://localhost:4173/`. This means the requested native callback was not accepted as an allowed redirect and Supabase used its Site URL fallback. The app can verify the callback requested in its authorization URL, but only the Supabase dashboard allow-list controls whether the Auth server accepts it. A matching `redirect_to` in the request is not proof that the server allow-listed it.
 
@@ -68,3 +68,8 @@ The Supabase project is in EU West (Ireland); choose a different regional archit
 - To build a locally signed release APK without uploading signing material, run `npm run android:build:release` from Windows PowerShell. The script asks for your local keystore path, key alias, and passwords through interactive prompts, then passes credentials to Gradle only through temporary process environment variables. It verifies the final APK signature and certificate fingerprint, checks that x86/x86_64 are absent, and confirms the Google sign-in, Excel import, and offline tour assets are bundled.
 - If you do not yet have an upload key and the app has never been published, create one locally with `keytool -genkeypair -v -keystore "$HOME\medstock-upload-key.jks" -alias medstock-upload -keyalg RSA -keysize 4096 -validity 10000`. Back it up in secure offline storage. For an app already registered in Play Console, use its existing upload key or follow Play Console's upload-key reset process; do not create a replacement casually.
 - Manual message drafts are not sent by MedStock; review the recipient and content in your own email or messaging application before sending.
+
+
+## Isolated authentication test clone
+
+This branch builds a separate Android package named **MedStock Alert Test** (`com.medstock.alert.test`) with its own deep-link scheme (`com.medstock.alert.test://login-callback`). It is intended for isolated validation only. Do not connect it to the production Supabase project or production inventory; configure a dedicated test Supabase project before real sign-up/sign-in tests. Add the test callback URI to that test project's Auth redirect allow-list and configure its own Google OAuth credentials. The production `main` branch and production package identifier are unchanged.
