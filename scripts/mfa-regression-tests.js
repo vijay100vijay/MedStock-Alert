@@ -13,6 +13,18 @@ async function run(){
   assert.ok(html.includes("function accountRequiresGoogleMfa(session=authSession)")&&html.includes("providers.includes('google')"));
   assert.ok(html.includes('await ensureGoogleSecondFactor()')&&html.includes('await ensureDeviceApproved()'));
   assert.ok(edge.includes('const requiresTotp = providers.includes("google")')&&edge.includes('assuranceLevel !== "aal2"')&&edge.includes('status: "mfa_required"'));
+  assert.ok(edge.includes('userClient.auth.mfa.listFactors()')&&edge.includes('hasVerifiedTotpForSession(url, jwt)'),'Device activation must verify a currently enrolled TOTP factor, not only trust a possibly stale AAL2 claim.');
+  const factorHelperStart=edge.indexOf('function hasVerifiedTotp(factors: unknown): boolean {');
+  const factorHelperEnd=edge.indexOf('async function hasVerifiedTotpForSession',factorHelperStart);
+  assert.ok(factorHelperStart>=0&&factorHelperEnd>factorHelperStart,'The server must expose a testable verified-TOTP factor guard.');
+  const hasVerifiedTotp=new Function(edge.slice(factorHelperStart,factorHelperEnd)+';return hasVerifiedTotp;')();
+  assert.equal(hasVerifiedTotp({totp:[{status:'verified'}]}),true);
+  assert.equal(hasVerifiedTotp({totp:[{status:'unverified'}]}),false);
+  assert.equal(hasVerifiedTotp({totp:[]}),false);
+  assert.equal(hasVerifiedTotp({phone:[{status:'verified'}]}),false,'Phone MFA must not satisfy the app-authenticator requirement.');
+  const totpGateIndex=edge.indexOf('hasVerifiedTotpForSession(url, jwt)');
+  const activateIndex=edge.indexOf('await activateSession(admin, user.id, sessionId, deviceLabel)');
+  assert.ok(totpGateIndex>=0&&activateIndex>totpGateIndex,'TOTP verification must run before device activation.');
   assert.ok(migration.includes("auth.jwt()->>'aal'")&&migration.includes("'aal2'")&&migration.includes('private.is_device_session_approved()'));
   assert.ok(html.includes("client.functions.invoke('device-approval'"));
   const deleteEdge = fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
