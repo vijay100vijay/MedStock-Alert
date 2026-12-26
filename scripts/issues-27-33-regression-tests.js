@@ -111,7 +111,7 @@ async function run() {
         };
       });
       assert.ok(visible.fieldVisible, width+'px: focused field is hidden by simulated keyboard');
-      assert.ok(visible.saveVisible, width+'px: Save button is hidden by simulated keyboard');
+      assert.ok(visible.saveVisible, width+'px: Save button is hidden by simulated keyboard: '+JSON.stringify(visible));
       assert.ok(visible.modalFitsKeyboard, width+'px: popup exceeds simulated keyboard viewport');
       assert.ok(visible.documentWidth<=visible.width, width+'px: horizontal overflow detected');
     }
