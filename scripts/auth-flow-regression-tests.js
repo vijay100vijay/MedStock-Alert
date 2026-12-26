@@ -359,6 +359,53 @@ async function testEmailSignUpVerificationAndDuplicateGuard() {
   console.log('PASS email verification callback: Android app-link authorization code is exchanged for a Supabase session.');
 }
 
+async function testSupabaseClientInitializationIsSingleFlight() {
+  let releaseSdk;
+  let sdkLoads = 0;
+  let clientCreates = 0;
+  let sessionReads = 0;
+  const sdkReady = new Promise(resolve => { releaseSdk = resolve; });
+  const client = {
+    auth: {
+      getSession: async () => { sessionReads++; return { data: { session: null }, error: null }; },
+      onAuthStateChange: () => {},
+    },
+  };
+  const sandbox = {
+    supabaseClient: null,
+    supabaseClientPromise: null,
+    supabaseLoadPromise: null,
+    authSession: null,
+    authMode: 'signin',
+    readAuthConfig: () => ({ url: 'https://example.supabase.co', anonKey: 'public-test-key' }),
+    loadSupabaseSdk: async () => { sdkLoads++; await sdkReady; },
+    window: { supabase: { createClient: () => { clientCreates++; return client; } } },
+    isGoogleAuthSession: () => true,
+    updateAuthButtons: () => {},
+    setTimeout: () => 1,
+    localStorage: { getItem: () => null },
+    verifyCloudAccountSession: async () => {},
+    handleCloudAuthChange: async () => {},
+    clearRevokedCloudCache: async () => {},
+    showPasswordUpdateModal: () => {},
+    toast: () => {},
+    CLOUD_ACTIVE_ORG_KEY: 'cloud-org',
+  };
+  const fn = compile(extract('async function getSupabaseClient(){', 'function hasPersistedSupabaseSession(){'), sandbox);
+  const first = fn();
+  const second = fn();
+  await Promise.resolve();
+  assert.equal(sdkLoads, 1, 'Concurrent auth startup must share one Supabase SDK/client initialization.');
+  releaseSdk();
+  const [firstClient, secondClient] = await Promise.all([first, second]);
+  assert.equal(firstClient, client);
+  assert.equal(secondClient, client);
+  assert.equal(clientCreates, 1, 'Only one Supabase client may be created for the app.');
+  assert.equal(sessionReads, 1, 'The initial session must be read once.');
+  assert.equal(sandbox.supabaseClient, client);
+  console.log('PASS Supabase client initialization: concurrent startup/sign-in calls share one client and one session read.');
+}
+
 async function testAuthHandlersDoNotLogSecrets() {
   const emailHandler = extract('async function submitEmailAuth(e){', 'async function sendPasswordReset()');
   const callbackHandler = extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()');
@@ -374,6 +421,7 @@ async function run() {
   assert.ok(html.includes('function authOffline()') && html.includes('function requireAuthNetwork()'));
   assert.ok(html.includes('async function signOut()') && html.includes('localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY)'));
   await testAuthHandlersDoNotLogSecrets();
+  await testSupabaseClientInitializationIsSingleFlight();
   await testEmailSignUpVerificationAndDuplicateGuard();
   await testEmailPasswordSignIn();
   await testGoogleSignIn();
