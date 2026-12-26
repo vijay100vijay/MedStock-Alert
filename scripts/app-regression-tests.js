@@ -385,7 +385,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
   const settingsImporterFactory=new Function(
     "settingsInitialState","window","FileReader","XLSX","$","confirm","defaultState","uid",
     "parseCustomReminderDays","customReminderDaysError","collectExcelBatchReminderRows",
-    "roundQuantity","roundMoney","normalizedQuantityNumber","isValidBatchQuantity",
+    "roundQuantity","roundMoney","normalizedQuantityNumber","isValidBatchQuantity","batchQuantityError","quantityPrecisionError",
     "excelDate","isSaneInventoryDate","save","render","toast","console","showImportSkippedRows","isSampleDataRecord",
     "let state=settingsInitialState;let cloudApplying=false;"+settingsFullImportSource+
     ";return {run:importExcel,get state(){return state;}};"
@@ -397,7 +397,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
     ()=>"excel-test-"+(++settingsNextId),
     reminderHelpers.parseCustomReminderDays,reminderHelpers.customReminderDaysError,collect,
     quantityRules.roundQuantity,value=>Math.round(Number(value)*100)/100,settingsNormalizer,
-    quantityRules.isValidBatchQuantity,settingsExcelDate,()=>true,
+    quantityRules.isValidBatchQuantity,quantityRules.batchQuantityError,quantityRules.quantityPrecisionError,settingsExcelDate,()=>true,
     ()=>{settingsSaved++;return true;},()=>{settingsRendered++;},message=>settingsImportMessages.push(message),{error(error){throw error;}},settingsShowSkipped,settingsSampleMarker
   );
   const settingsImportEvent={target:{files:[{name:"settings-import.xlsx"}],value:"settings-import.xlsx"}};
