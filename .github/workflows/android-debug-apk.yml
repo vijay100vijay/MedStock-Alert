@@ -92,6 +92,9 @@ jobs:
       - name: Build native plugin bridge
         run: npm run build:native-bridge
 
+      - name: Test Google authenticator MFA and server enforcement
+        run: node scripts/mfa-regression-tests.js
+
       - name: Validate app before Android build
         run: npm run preflight
 
