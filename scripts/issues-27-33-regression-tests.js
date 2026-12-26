@@ -7,6 +7,8 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const policy = fs.readFileSync(path.join(root, 'privacy.html'), 'utf8');
+assert.equal(fs.readFileSync(path.join(root, 'public/index.html'), 'utf8'), html, 'Public app copy must match the latest root app.');
+assert.equal(fs.readFileSync(path.join(root, 'www/index.html'), 'utf8'), html, 'Android web copy must match the latest root app.');
 
 function section(source, start, end) {
   const a = source.indexOf(start);
