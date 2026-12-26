@@ -128,6 +128,9 @@ jobs:
       - name: Test app font-size scaling and text clipping
         run: node scripts/issue-37-font-size-tests.js
 
+      - name: Test issues 27 to 33 keyboard, Back, privacy, help and tour behaviour
+        run: node scripts/issues-27-33-regression-tests.js
+
       - name: Test notification permission banner layout and dismissal affordance
         run: node scripts/issue-70-notification-banner-tests.js
 
