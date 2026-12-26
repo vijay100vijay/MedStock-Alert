@@ -327,8 +327,8 @@ async function testAuthHandlersDoNotLogSecrets() {
   const emailHandler = extract('async function submitEmailAuth(e){', 'async function sendPasswordReset()');
   const callbackHandler = extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()');
   for (const [name, source] of [['email authentication', emailHandler], ['native verification callback', callbackHandler]]) {
-    assert.doesNotMatch(source, /console\.(?:log|info|warn|error)\s*\(/i, name + ' must not write credentials, verification codes or callback tokens to logs.');
-    assert.doesNotMatch(source, /(?:password|access_token|refresh_token|authorization.?code|totp|authenticator).{0,80}(?:console\.|JSON\.stringify)/i, name + ' must not serialize authentication secrets into logs.');
+    assert.ok(!source.includes('console.'), name + ' must not log credentials, verification codes or callback tokens.');
+    assert.ok(!source.includes('JSON.stringify'), name + ' must not serialize authentication secrets for logging.');
   }
   console.log('PASS auth logging: email credentials, verification codes and callback tokens are not logged by auth handlers.');
 }
