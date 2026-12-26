@@ -88,7 +88,7 @@ const fonts = [
           for (const [selector, baseSize] of Object.entries(expected)) {
             const actual = result.sizes[selector];
             const minimumTwelvePixelText = ['.settings-card p', '#fontTestLabel', '.hint'].includes(selector);
-            const target = minimumTwelvePixelText ? 12 * font.scale : baseSize * font.scale;
+            const target = minimumTwelvePixelText ? Math.max(12, 12 * font.scale) : baseSize * font.scale;
             assert.ok(Math.abs(actual - target) < 0.6,
               context + ': ' + selector + ' should scale from ' + baseSize + 'px to ' + target + 'px, received ' + actual + 'px.');
             assert.ok(result.clipping[selector].visible,
