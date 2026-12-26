@@ -1,6 +1,6 @@
 {
-  "appId": "com.medstock.alert",
-  "appName": "MedStock Alert",
+  "appId": "com.medstock.alert.test",
+  "appName": "MedStock Alert Test",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {
