@@ -133,7 +133,19 @@ if (appHtml && !appHtml.includes('vendor/supabase.js')) errors.push('Main app mu
 if (deletionPage && !deletionPage.includes('./vendor/supabase.js')) errors.push('External deletion page must use the bundled Supabase SDK.');
 if (pkg && (!String(pkg.scripts?.['install:browser-libraries']||'').includes('@supabase/supabase-js@2.121.0') || !String(pkg.scripts?.['install:browser-libraries']||'').includes('xlsx-0.20.3'))) errors.push('Browser libraries must use exact pinned Supabase 2.121.0 and official SheetJS 0.20.3 distributions.');
 if (deletionPage && (!deletionPage.includes('DELETE ACCOUNT') || !deletionPage.includes("functions.invoke('delete-account'") || !deletionPage.includes('signInWithOAuth'))) errors.push('External account deletion page must require Google sign-in, typed confirmation and invoke the deletion service.');
-if (deletionFunction && (!deletionFunction.includes('admin.auth.getUser(token)') || !deletionFunction.includes('admin.auth.admin.deleteUser(user.id)') || !deletionFunction.includes('providers.length !== 1'))) errors.push('Account deletion service must authenticate and delete only a Google-only caller account.');
+const deletionSecurityRequirements = [
+  'admin.auth.getUser(token)',
+  'admin.auth.admin.deleteUser(user.id)',
+  "providers.some((item: string) => !['google', 'email'].includes(item))",
+  "providers.includes('google')",
+  "currentLevel !== 'aal2'",
+  'hasVerifiedTotpForSession(url, token)',
+  ".from('trusted_device_sessions')",
+  ".from('medstock_active_sessions')",
+];
+if (deletionFunction && deletionSecurityRequirements.some(requirement => !deletionFunction.includes(requirement))) {
+  errors.push('Account deletion must validate the verified caller, allow only Google/email providers, enforce the current approved device session, and require AAL2 plus verified TOTP for Google-linked accounts.');
+}
 if (deletionMigration && (!deletionMigration.includes('ownership_transferred') || !deletionMigration.includes('empty_organisations_deleted') || !deletionMigration.includes('to service_role'))) errors.push('Account deletion cleanup must preserve shared organisations and restrict execution to service_role.');
 
 const googleOnlyTokens = ['signInWithOtp','auth-magic-link','auth-email-otp','OR CONTINUE WITH EMAIL'];
@@ -195,11 +207,16 @@ if (!appHtml.includes('src="media/medstock-app-tour.mp4"') || !appHtml.includes(
   errors.push('The offline MP4 player and its poster must use bundled local media.');
 }
 if (!appHtml.includes('callback.searchParams') || !appHtml.includes('exchangeCodeForSession(code)')) errors.push('Native Google OAuth must extract and exchange the PKCE code from the deep link.');
-if (!appHtml.includes("function authRedirectUrl(){return shouldUseNativeGoogleOAuth()?'com.medstock.alert://login-callback':window.location.origin}") ||
+const expectedNativeCallback = config?.appId ? config.appId + '://login-callback' : '';
+const expectedAuthRedirectFunction = expectedNativeCallback
+  ? "function authRedirectUrl(){return shouldUseNativeGoogleOAuth()?'" + expectedNativeCallback + "':window.location.origin}"
+  : '';
+if (!expectedAuthRedirectFunction || !appHtml.includes(expectedAuthRedirectFunction) ||
+    !androidResources?.includes('<string name="custom_url_scheme">' + (config?.appId || '') + '</string>') ||
     !appHtml.includes('const nativeRedirectTo=authRedirectUrl()') ||
     !appHtml.includes("authorizeUrl.searchParams.get('redirect_to')") ||
     !appHtml.includes('requestedRedirect!==nativeRedirectTo')) {
-  errors.push('Android Google OAuth must select the app deep link dynamically and build its authorize request with the registered native callback.');
+  errors.push('Android Google OAuth must use the Capacitor appId as its native callback scheme in both the app and Android manifest generator.');
 }
 if (!appHtml.includes('APP_LOCK_ATTEMPTS_STORAGE_KEY') || !appHtml.includes('persistAppLockAttempts()')) {
   errors.push('PIN failed-attempt and lockout state must persist across restarts.');
