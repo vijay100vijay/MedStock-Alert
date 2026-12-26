@@ -50,13 +50,20 @@ async function run(){
   assert.equal(fs.readFileSync(path.join(root,'public/index.html'),'utf8'),html);
   assert.equal(fs.readFileSync(path.join(root,'www/index.html'),'utf8'),html);
 
-  let aal='aal1',challengeCount=0,verifyArgs=[],status={textContent:''},button={disabled:false,textContent:'Verify and continue'},continued=0,closed=0;
+  let aal='aal1',challengeCount=0,challengeExpiresAt=Math.floor(Date.now()/1000)+300,verifyArgs=[],status={textContent:''},button={disabled:false,textContent:'Verify and continue'},continued=0,closed=0;
+  const usedChallenges=new Set();
   const client={auth:{
     mfa:{
       getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:aal},error:null}),
       listFactors:async()=>({data:{totp:[{id:'factor-1',status:'verified'}]},error:null}),
-      challenge:async()=>{challengeCount++;return {data:{id:'challenge-1'},error:null}},
-      verify:async args=>{verifyArgs.push(args);if(args.code!=='654321')return {error:{message:'Wrong authenticator code'}};aal='aal2';return {error:null}}
+      challenge:async()=>{challengeCount++;return {data:{id:'challenge-'+challengeCount,expires_at:challengeExpiresAt},error:null}},
+      verify:async args=>{
+        verifyArgs.push(args);
+        if(usedChallenges.has(args.challengeId))return {error:{message:'MFA challenge has already been verified'}};
+        if(args.code==='111111')return {error:{message:'Invalid TOTP code entered'}};
+        if(args.code!=='654321')return {error:{message:'Wrong authenticator code'}};
+        usedChallenges.add(args.challengeId);aal='aal2';return {error:null};
+      }
     },
     getSession:async()=>({data:{session:{user:{id:'google-user',app_metadata:{providers:['google']}}}},error:null})
   }};
@@ -73,12 +80,29 @@ async function run(){
 
   const submitSource=extract('async function submitGoogleMfa(e){','async function signOutFromGoogleMfa()');
   const submit=actual(submitSource,sandbox);
-  async function enter(code){await submit({preventDefault(){},target:{dataset:{factorId:'factor-1',mode:'challenge'},fields:{code},querySelector:()=>button}})}
+  const form={dataset:{factorId:'factor-1',mode:'challenge'},fields:{},querySelector:()=>button};
+  async function enter(code){form.fields.code=code;await submit({preventDefault(){},target:form})}
   for(const code of ['12345','1234567','letters','']){status.textContent='';await enter(code);assert.equal(status.textContent,'Enter the six-digit code shown in your authenticator app.')}
   assert.equal(challengeCount,0,'Malformed codes must never reach Supabase.');
-  await enter('111111');assert.equal(status.textContent,'Wrong authenticator code');assert.equal(continued,0);
+  await enter('111111');assert.equal(status.textContent,'Invalid TOTP code entered');assert.equal(continued,0);
+  assert.equal(challengeCount,1,'The first valid-format submission creates exactly one challenge.');
+  const firstChallengeId=form.dataset.challengeId;
   await enter('654321');assert.equal(verifyArgs.at(-1).code,'654321');assert.equal(continued,1);assert.equal(closed,1);
-  console.log('PASS MFA challenge: malformed and wrong codes rejected; valid six-digit code upgrades to aal2.');
+  assert.equal(verifyArgs.at(-1).challengeId,firstChallengeId,'A sign-in prompt reuses its single server-issued challenge.');
+  assert.equal(challengeCount,1,'Retry after an invalid code must not mint another challenge.');
+  await enter('654321');
+  assert.match(status.textContent,/already used/i);
+  assert.equal(continued,1,'A used challenge must never reopen cloud access.');
+  assert.equal(challengeCount,1,'A replay attempt must not silently mint a replacement challenge.');
+  console.log('PASS MFA challenge: malformed/invalid/expired/reused challenge submissions fail closed; one successful challenge upgrades to aal2.');
+
+  const expiredSandbox={...sandbox,googleMfaGatePromise:null,googleMfaPromptActive:false,googleMfaPendingFactorId:'',googleMfaPendingSecret:'',getSupabaseClient:async()=>({auth:{mfa:{challenge:async()=>({data:{id:'expired-challenge',expires_at:Math.floor(Date.now()/1000)-1},error:null}),verify:async()=>{throw new Error('Expired challenge must not reach verify')}}}}),openGoogleMfaModal:()=>{}};
+  const expiredStatus={textContent:''};
+  expiredSandbox.$=selector=>selector==='#googleMfaStatus'?expiredStatus:null;
+  const expiredSubmit=actual(submitSource,expiredSandbox);
+  await expiredSubmit({preventDefault(){},target:{dataset:{factorId:'factor-1',mode:'challenge'},fields:{code:'654321'},querySelector:()=>button}});
+  assert.match(expiredStatus.textContent,/expired/i);
+  console.log('PASS MFA challenge expiry: expired server challenge is rejected before verify and cannot grant AAL2.');
 
   const enrollSandbox={...sandbox,accountRequiresGoogleMfa:()=>true,googleMfaGatePromise:null,googleMfaPromptActive:false,googleMfaPendingFactorId:'',googleMfaPendingSecret:'',modal:'',getSupabaseClient:async()=>({auth:{mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1'},error:null}),listFactors:async()=>({data:{totp:[]},error:null}),enroll:async()=>({data:{id:'new-factor',totp:{qr_code:'data:image/svg+xml,test',secret:'SETUP-SECRET'}},error:null})}}}),openGoogleMfaModal:html=>{enrollSandbox.modal=html}};
   enrollSandbox.showGoogleMfaEnrollment=actual(extract('function showGoogleMfaEnrollment(data){','function showGoogleMfaChallenge(factor){'),enrollSandbox);
