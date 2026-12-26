@@ -1,0 +1,241 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+function extract(start, end) {
+  const a = html.indexOf(start);
+  const b = html.indexOf(end, a + start.length);
+  assert.ok(a >= 0 && b > a, 'Missing source block: ' + start);
+  return html.slice(a, b).trim();
+}
+
+function compile(source, sandbox) {
+  return vm.runInNewContext('(' + source + ')', sandbox);
+}
+
+class FakeFormData {
+  constructor(form) { this.form = form; }
+  get(key) { return this.form.fields[key]; }
+}
+
+function form(fields) {
+  return { preventDefault() {}, target: { fields } };
+}
+
+async function testEmailPasswordSignIn() {
+  let closed = 0;
+  let handled = 0;
+  let clientCalls = 0;
+  const notices = [];
+  const session = { user: { id: 'email-user' } };
+  const client = {
+    auth: {
+      signInWithPassword: async credentials => {
+        assert.equal(credentials.email, 'student@example.com');
+        assert.equal(credentials.password, 'CorrectPassword123');
+        return { data: { session }, error: null };
+      },
+    },
+  };
+  const sandbox = {
+    FormData: FakeFormData,
+    authMode: 'signin',
+    authSession: null,
+    requireAuthNetwork: () => true,
+    getSupabaseClient: async () => { clientCalls++; return client; },
+    closeModal: () => closed++,
+    updateAuthButtons: () => {},
+    handleCloudAuthChange: async value => { assert.equal(value, session); handled++; },
+    toast: message => notices.push(message),
+    authNetworkError: () => false,
+  };
+  const fn = compile(extract('async function submitEmailAuth(e){', 'async function sendPasswordReset()'), sandbox);
+  await fn(form({ email: ' Student@Example.com ', password: 'CorrectPassword123' }));
+  assert.equal(clientCalls, 1);
+  assert.equal(sandbox.authSession, session);
+  assert.equal(closed, 1);
+  assert.equal(handled, 1);
+  assert.ok(notices.some(message => message.includes('Signed in.')));
+  console.log('PASS email/password sign-in: trims and normalizes email, stores returned session and opens the cloud auth flow.');
+
+  let failedClose = 0;
+  let failedHandle = 0;
+  const failedNotices = [];
+  const failedSandbox = {
+    ...sandbox,
+    authSession: null,
+    closeModal: () => failedClose++,
+    handleCloudAuthChange: async () => failedHandle++,
+    getSupabaseClient: async () => ({
+      auth: { signInWithPassword: async () => ({ data: null, error: { message: 'Invalid login credentials' } }) },
+    }),
+    toast: message => failedNotices.push(message),
+  };
+  const failedFn = compile(extract('async function submitEmailAuth(e){', 'async function sendPasswordReset()'), failedSandbox);
+  await failedFn(form({ email: 'student@example.com', password: 'WrongPassword123' }));
+  assert.equal(failedSandbox.authSession, null);
+  assert.equal(failedClose, 0);
+  assert.equal(failedHandle, 0);
+  assert.ok(failedNotices.includes('Invalid login credentials'));
+  console.log('PASS wrong password: does not establish a session or enter the cloud workspace.');
+
+  let offlineClientCalls = 0;
+  const offlineNotices = [];
+  const offlineSandbox = {
+    ...sandbox,
+    authSession: null,
+    requireAuthNetwork: () => { offlineNotices.push('No internet connection. Connect and try again.'); return false; },
+    getSupabaseClient: async () => { offlineClientCalls++; throw new Error('Must not call Auth while offline'); },
+    toast: message => offlineNotices.push(message),
+  };
+  const offlineFn = compile(extract('async function submitEmailAuth(e){', 'async function sendPasswordReset()'), offlineSandbox);
+  await offlineFn(form({ email: 'student@example.com', password: 'CorrectPassword123' }));
+  assert.equal(offlineClientCalls, 0);
+  console.log('PASS offline email sign-in: Auth request is stopped before network access.');
+}
+
+async function testGoogleSignIn() {
+  const calls = [];
+  const notices = [];
+  const client = {
+    auth: {
+      signInWithOAuth: async args => {
+        calls.push(args);
+        return { error: null };
+      },
+    },
+  };
+  const sandbox = {
+    requireAuthNetwork: () => true,
+    getSupabaseClient: async () => client,
+    shouldUseNativeGoogleOAuth: () => false,
+    isAndroidUserAgent: () => false,
+    isLoopbackAuthOrigin: () => false,
+    authRedirectUrl: () => 'https://medstock.example/auth/callback',
+    toast: message => notices.push(message),
+    authNetworkError: () => false,
+  };
+  const fn = compile(extract('async function authGoogle(){', 'async function signOut(){'), sandbox);
+  await fn();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].provider, 'google');
+  assert.equal(calls[0].options.redirectTo, 'https://medstock.example/auth/callback');
+  assert.equal(notices.length, 0);
+  console.log('PASS Google sign-in: requests the Google provider with the configured redirect URL.');
+
+  let browserOpened = 0;
+  let nativeDeepLinks = 0;
+  const nativeSandbox = {
+    ...sandbox,
+    shouldUseNativeGoogleOAuth: () => true,
+    window: { MedStockBrowser: { open: async () => { browserOpened++; } } },
+    setupNativeDeepLinks: async () => { nativeDeepLinks++; },
+    authRedirectUrl: () => 'com.medstock.alert://login-callback',
+    openNativeGoogleOAuth: async (browser, url) => { assert.equal(browser, nativeSandbox.window.MedStockBrowser); browserOpened++; nativeSandbox.authorizeUrl = url; },
+    getSupabaseClient: async () => ({
+      auth: {
+        signInWithOAuth: async args => ({
+          data: { url: 'https://accounts.google.com/o/oauth2/auth?redirect_to=' + encodeURIComponent(args.options.redirectTo) },
+          error: null,
+        }),
+      },
+    }),
+  };
+  const nativeFn = compile(extract('async function authGoogle(){', 'async function signOut(){'), nativeSandbox);
+  await nativeFn();
+  assert.equal(nativeDeepLinks, 1);
+  assert.equal(browserOpened, 1);
+  assert.equal(new URL(nativeSandbox.authorizeUrl).searchParams.get('redirect_to'), 'com.medstock.alert://login-callback');
+  console.log('PASS Android Google sign-in: secure browser flow requests and checks the native callback URL.');
+
+  const cancelledSandbox = {
+    finishNativeGoogleOAuth: () => { cancelledSandbox.finished = true; },
+  };
+  const callbackFn = compile(extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()'), cancelledSandbox);
+  let cancelMessage = '';
+  try {
+    await callbackFn('com.medstock.alert://login-callback?error=access_denied&error_description=User%20cancelled');
+  } catch (error) {
+    cancelMessage = error.message;
+  }
+  assert.equal(cancelledSandbox.finished, true);
+  assert.match(cancelMessage, /User cancelled/i);
+  console.log('PASS cancelled Google sign-in: provider cancellation is surfaced and does not create a session.');
+}
+
+async function testSignOut() {
+  let signOutCalls = 0;
+  let confirmations = 0;
+  let headersUpdated = 0;
+  let buttonsUpdated = 0;
+  let renders = 0;
+  const notices = [];
+  const store = new Map([['medstock-data', JSON.stringify({ products: [{ id: 'local-item' }] })], ['cloud-org', 'org-1'], ['cloud-edit', 'true']]);
+  const localStorage = {
+    getItem: key => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, value),
+    removeItem: key => store.delete(key),
+  };
+  const sandbox = {
+    cloudOrgId: '',
+    cloudOrgName: '',
+    cloudOrgRole: '',
+    cloudHasLocalRecords: () => true,
+    confirm: () => { confirmations++; return true; },
+    supabaseClient: { auth: { signOut: async () => { signOutCalls++; } } },
+    localStorage,
+    CLOUD_ACTIVE_ORG_KEY: 'cloud-org',
+    CLOUD_LOCAL_EDIT_KEY: 'cloud-edit',
+    KEY: 'medstock-data',
+    state: { products: [{ id: 'local-item' }] },
+    defaultState: () => ({ products: [], batches: [] }),
+    updateHeader: () => headersUpdated++,
+    updateAuthButtons: () => buttonsUpdated++,
+    page: 'dashboard',
+    render: () => renders++,
+    toast: message => notices.push(message),
+  };
+  const fn = compile(extract('async function signOut(){', 'async function deleteMedStockAccount()'), sandbox);
+  await fn();
+  assert.equal(confirmations, 1);
+  assert.equal(signOutCalls, 1);
+  assert.deepEqual(sandbox.state, { products: [], batches: [] });
+  assert.equal(store.get('cloud-org'), undefined);
+  assert.equal(store.get('cloud-edit'), undefined);
+  assert.ok(headersUpdated > 0 && buttonsUpdated > 0 && renders > 0);
+  assert.ok(notices.some(message => message.includes('Signed out.')));
+  console.log('PASS sign-out: confirmation is required for local stock, session is closed and local inventory cache is cleared.');
+
+  let cancelledSignOutCalls = 0;
+  const cancelledSandbox = {
+    ...sandbox,
+    state: { products: [{ id: 'keep-local' }] },
+    confirm: () => false,
+    supabaseClient: { auth: { signOut: async () => { cancelledSignOutCalls++; } } },
+    localStorage: { ...localStorage, removeItem: () => { throw new Error('Cancelled sign-out must not clear local data'); }, setItem: () => {} },
+    toast: () => {},
+  };
+  const cancelledFn = compile(extract('async function signOut(){', 'async function deleteMedStockAccount()'), cancelledSandbox);
+  await cancelledFn();
+  assert.equal(cancelledSignOutCalls, 0);
+  assert.deepEqual(cancelledSandbox.state, { products: [{ id: 'keep-local' }] });
+  console.log('PASS cancelled sign-out: declining the warning keeps the session and local data.');
+}
+
+async function run() {
+  assert.ok(html.includes('async function submitEmailAuth(e)') && html.includes('signInWithPassword'));
+  assert.ok(html.includes('async function authGoogle()') && html.includes('signInWithOAuth'));
+  assert.ok(html.includes('function authOffline()') && html.includes('function requireAuthNetwork()'));
+  assert.ok(html.includes('async function signOut()') && html.includes('localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY)'));
+  await testEmailPasswordSignIn();
+  await testGoogleSignIn();
+  await testSignOut();
+  console.log('All Action 9 sign-in flow regression tests passed.');
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });
