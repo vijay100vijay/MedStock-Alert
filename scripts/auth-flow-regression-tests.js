@@ -111,17 +111,28 @@ async function testEmailPasswordSignIn() {
 async function testGoogleSignIn() {
   const calls = [];
   const notices = [];
-  const client = {
-    auth: {
-      signInWithOAuth: async args => {
-        calls.push(args);
-        return { error: null };
-      },
-    },
+  const googleButton = {
+    disabled: false,
+    textContent: 'G  Continue with Google',
+    attributes: {},
+    setAttribute(name, value) { this.attributes[name] = value; },
+    removeAttribute(name) { delete this.attributes[name]; },
   };
   const sandbox = {
+    googleOAuthStarting: false,
+    nativeGoogleOAuthPending: false,
+    document: { querySelector: selector => selector === '[data-action="auth-google"]' ? googleButton : null },
+    finishNativeGoogleOAuth: () => {
+      sandbox.nativeGoogleOAuthPending = false;
+      sandbox.googleOAuthStarting = false;
+      googleButton.disabled = false;
+      googleButton.removeAttribute('aria-busy');
+      googleButton.textContent = 'G  Continue with Google';
+    },
     requireAuthNetwork: () => true,
-    getSupabaseClient: async () => client,
+    getSupabaseClient: async () => ({
+      auth: { signInWithOAuth: async args => { calls.push(args); return { error: null }; } },
+    }),
     shouldUseNativeGoogleOAuth: () => false,
     isAndroidUserAgent: () => false,
     isLoopbackAuthOrigin: () => false,
@@ -135,18 +146,29 @@ async function testGoogleSignIn() {
   assert.equal(calls[0].provider, 'google');
   assert.equal(calls[0].options.redirectTo, 'https://medstock.example/auth/callback');
   assert.equal(notices.length, 0);
+  assert.equal(googleButton.disabled, false);
   console.log('PASS Google sign-in: requests the Google provider with the configured redirect URL.');
 
   let browserOpened = 0;
   let nativeDeepLinks = 0;
   const nativeSandbox = {
     ...sandbox,
+    googleOAuthStarting: false,
+    nativeGoogleOAuthPending: false,
     shouldUseNativeGoogleOAuth: () => true,
     window: { MedStockBrowser: { open: async () => { browserOpened++; } } },
     setupNativeDeepLinks: async () => { nativeDeepLinks++; },
     authRedirectUrl: () => 'com.medstock.alert://login-callback',
     URL,
-    openNativeGoogleOAuth: async (browser, url) => { assert.equal(typeof browser.open, 'function'); browserOpened++; nativeSandbox.authorizeUrl = url; },
+    openNativeGoogleOAuth: async (browser, url) => {
+      assert.equal(typeof browser.open, 'function');
+      browserOpened++;
+      nativeSandbox.nativeGoogleOAuthPending = true;
+      nativeSandbox.googleOAuthStarting = true;
+      googleButton.disabled = true;
+      googleButton.setAttribute('aria-busy', 'true');
+      nativeSandbox.authorizeUrl = url;
+    },
     getSupabaseClient: async () => ({
       auth: {
         signInWithOAuth: async args => ({
@@ -156,12 +178,26 @@ async function testGoogleSignIn() {
       },
     }),
   };
+  nativeSandbox.finishNativeGoogleOAuth = () => {
+    nativeSandbox.nativeGoogleOAuthPending = false;
+    nativeSandbox.googleOAuthStarting = false;
+    googleButton.disabled = false;
+    googleButton.removeAttribute('aria-busy');
+    googleButton.textContent = 'G  Continue with Google';
+  };
   const nativeFn = compile(extract('async function authGoogle(){', 'async function signOut(){'), nativeSandbox);
   await nativeFn();
   assert.equal(nativeDeepLinks, 1);
   assert.equal(browserOpened, 1);
   assert.equal(new URL(nativeSandbox.authorizeUrl).searchParams.get('redirect_to'), 'com.medstock.alert://login-callback');
-  console.log('PASS Android Google sign-in: secure browser flow requests and checks the native callback URL.');
+  assert.equal(googleButton.disabled, true, 'Google button stays disabled while native OAuth is pending.');
+  await nativeFn();
+  assert.equal(browserOpened, 1, 'Repeated taps must not start a second OAuth attempt.');
+  assert.equal(nativeDeepLinks, 1, 'Repeated taps must not register another callback flow.');
+  nativeSandbox.finishNativeGoogleOAuth();
+  assert.equal(googleButton.disabled, false, 'Closing/cancelling OAuth must make the Google button usable again.');
+  assert.equal(nativeSandbox.googleOAuthStarting, false);
+  console.log('PASS Android Google sign-in: native callback URL is used, duplicate taps are blocked, and cancel restores the button.');
 
   const cancelledSandbox = {
     URL,
