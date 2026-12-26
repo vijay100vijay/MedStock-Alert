@@ -40,6 +40,7 @@ if (androidResources && (!androidResources.includes('android.permission.CAMERA')
 if (androidResources && !androidResources.includes('WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)')) errors.push('Native WebView debugging must be enabled only in debug variants.');
 if (androidResources && (!androidResources.includes('android:allowBackup') || !androidResources.includes('@xml/backup_rules') || !androidResources.includes('@xml/data_extraction_rules') || !androidResources.includes('function configureBackupProtection'))) errors.push('Android backup must be disabled and both legacy and Android 12+ data-extraction rules must be generated.');
 read('scripts/android-backup-regression-tests.js');
+read('scripts/issues-27-33-regression-tests.js');
 read('scripts/build-tour-video.py');
 read('scripts/check-android-sdk.js');
 read('scripts/configure-android-release-signing.js');
@@ -96,6 +97,8 @@ if (pkg) {
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
 if (!appHtml.includes('const MENU_PAGES=new Set(') || !appHtml.includes('function handleApplicationBack()') || !appHtml.includes("window.MedStockApp?.addListener?.('backButton'")) errors.push('Menu navigation and Android Back handling are required.');
+if (!appHtml.includes('function keepFocusedControlVisible(target)') || !appHtml.includes("document.addEventListener('focusin',event=>keepFocusedControlVisible(event.target))")) errors.push('Keyboard focus must scroll form fields and their Save controls into view.');
+if (!appHtml.includes('appLockLocked') || !appHtml.includes("querySelector('#authForm,[data-action=\\\"auth-google\\\"]')") || !appHtml.includes("page='dashboard';pageHistory=[]")) errors.push('Android Back must protect PIN/sign-in and return to Dashboard before exit.');
 const appHtmlWithoutMultiSelect=appHtml.replaceAll("$('.nav-btn').forEach",'');
 if (appHtmlWithoutMultiSelect.includes("$('.nav-btn').forEach")) errors.push('Menu loops must use querySelectorAll rather than querySelector.');
 if (!appHtml.includes('rowFailure(rowError)') || !appHtml.includes("skipImportRow('Batches',batchRowNumber,rowFailure(rowError))")) errors.push('Excel import must report and skip unexpected row-level failures.');
