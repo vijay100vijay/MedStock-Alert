@@ -298,6 +298,8 @@ async function testExcelBadRowsAreSkippedIndividually() {
   // Exercise the actual Settings workbook settingsImporter, not only its validation helper.
   // This catches the historical ReferenceError and proves later good rows still import.
   const settingsFullImportSource=extractFunction("function importExcel(e){","\n  let nativeNotificationTimer");
+  const settingsSampleMarkerSource=extractFunction("function isSampleDataRecord(record){","\n  function batchHasAvailableStock");
+  const settingsSampleMarker=new Function(settingsSampleMarkerSource+";return isSampleDataRecord;")();
   const settingsNormalizerSource=extractFunction("function normalizedQuantityNumber(value){","\n  function hasValidQuantityPrecision");
   const settingsNormalizer=new Function(quantityValidationSource+settingsNormalizerSource+";return normalizedQuantityNumber;")();
   const settingsExcelSource=extractFunction("function excelDate(v,role='expiry')","\n  function ");
@@ -323,7 +325,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
     "settingsInitialState","window","FileReader","XLSX","$","confirm","defaultState","uid",
     "parseCustomReminderDays","customReminderDaysError","collectExcelBatchReminderRows",
     "roundQuantity","roundMoney","normalizedQuantityNumber","isValidBatchQuantity",
-    "excelDate","isSaneInventoryDate","save","render","toast","console","showImportSkippedRows",
+    "excelDate","isSaneInventoryDate","save","render","toast","console","showImportSkippedRows","isSampleDataRecord",
     "let state=settingsInitialState;let cloudApplying=false;"+settingsFullImportSource+
     ";return {run:importExcel,get state(){return state;}};"
   );
@@ -335,7 +337,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
     reminderHelpers.parseCustomReminderDays,reminderHelpers.customReminderDaysError,collect,
     quantityRules.roundQuantity,value=>Math.round(Number(value)*100)/100,settingsNormalizer,
     quantityRules.isValidBatchQuantity,settingsExcelDate,()=>true,
-    ()=>{settingsSaved++;return true;},()=>{settingsRendered++;},message=>settingsImportMessages.push(message),{error(error){throw error;}},settingsShowSkipped
+    ()=>{settingsSaved++;return true;},()=>{settingsRendered++;},message=>settingsImportMessages.push(message),{error(error){throw error;}},settingsShowSkipped,settingsSampleMarker
   );
   const settingsImportEvent={target:{files:[{name:"settings-import.xlsx"}],value:"settings-import.xlsx"}};
   settingsImporter.run(settingsImportEvent);
