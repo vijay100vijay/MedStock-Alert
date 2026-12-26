@@ -44,9 +44,17 @@ async function run() {
   assert.ok(policy.includes('not sold by MedStock Alert'));
   assert.ok(policy.includes('offline device cannot be reached remotely'));
 
-  // The existing branch contains no privacy acceptance gate or Accept control.
-  // Do not invent a new consent gate as part of a layout-only policy improvement.
-  assert.ok(!/data-action=["']accept-privacy|id=["']acceptPrivacy/i.test(html));
+  // First use is gated until the current policy version is explicitly accepted.
+  assert.ok(html.includes("const PRIVACY_POLICY_ACCEPTANCE_KEY='medstock_privacy_policy_acceptance_v1'"));
+  assert.ok(html.includes("function hasAcceptedPrivacyPolicy()"));
+  assert.ok(html.includes("function showPrivacyAcceptance()"));
+  assert.ok(html.includes('id="privacyAcceptForm"'));
+  assert.ok(html.includes('id="privacyAcceptCheckbox" type="checkbox" required'));
+  assert.ok(html.includes('id="privacyAcceptButton" class="btn btn-primary" type="submit" disabled'));
+  assert.ok(html.includes("version:'2026-12-24'"));
+  assert.ok(html.includes("closeModal();\n        initAuth();"));
+  assert.ok(html.includes("!$('#privacyAcceptForm')"));
+  assert.ok(html.includes("else if(!hasAcceptedPrivacyPolicy())showPrivacyAcceptance();else initAuth()"));
 
   // Issue 29: safety stays visible; extended reminder guidance is under Help.
   const alerts = section(html, "function alertsPage(){", "function notificationsPage(){");
