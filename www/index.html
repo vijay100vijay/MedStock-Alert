@@ -1064,14 +1064,25 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const email=String($('#authForm [name="email"]')?.value||authSession?.user?.email||'').trim().toLowerCase();if(!email){toast('You are signed out. Enter the email address for your account to receive password reset instructions.');return}
     try{const client=await getSupabaseClient();const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:authRedirectUrl()});if(error)throw error;toast('Password reset email sent. Open the email to choose a new password.')}catch(error){toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error.message||'Could not send password reset email.'))}
   }
-  let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null,nativeGoogleOAuthCloseTimer=null;
-  function finishNativeGoogleOAuth(){nativeGoogleOAuthPending=false;if(nativeGoogleOAuthCloseTimer!==null){clearTimeout(nativeGoogleOAuthCloseTimer);nativeGoogleOAuthCloseTimer=null}const listener=nativeGoogleOAuthListener;nativeGoogleOAuthListener=null;if(listener?.remove)Promise.resolve(listener.remove()).catch(()=>{});}
+  let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null,nativeGoogleOAuthCloseTimer=null,googleOAuthStarting=false;
+  function finishNativeGoogleOAuth(){nativeGoogleOAuthPending=false;googleOAuthStarting=false;if(nativeGoogleOAuthCloseTimer!==null){clearTimeout(nativeGoogleOAuthCloseTimer);nativeGoogleOAuthCloseTimer=null}const listener=nativeGoogleOAuthListener;nativeGoogleOAuthListener=null;if(listener?.remove)Promise.resolve(listener.remove()).catch(()=>{});const button=document.querySelector('[data-action="auth-google"]');if(button){button.disabled=false;button.removeAttribute('aria-busy');button.textContent='G  Continue with Google'}}
   async function openNativeGoogleOAuth(browser,url){
     if(!browser||typeof browser.open!=='function')throw new Error('Android secure browser plugin is missing. Reinstall the latest MedStock APK.');
     if(typeof browser.addListener!=='function')throw new Error('Android browser cancellation support is missing. Reinstall the latest MedStock APK.');
-    finishNativeGoogleOAuth();nativeGoogleOAuthPending=true;
+    finishNativeGoogleOAuth();nativeGoogleOAuthPending=true;googleOAuthStarting=true;
+    const button=document.querySelector('[data-action="auth-google"]');
+    if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Connecting to Google…'}
     try{
-      nativeGoogleOAuthListener=await browser.addListener('browserFinished',()=>{if(!nativeGoogleOAuthPending)return;if(nativeGoogleOAuthCloseTimer!==null)clearTimeout(nativeGoogleOAuthCloseTimer);nativeGoogleOAuthCloseTimer=setTimeout(()=>{nativeGoogleOAuthCloseTimer=null;if(!nativeGoogleOAuthPending)return;finishNativeGoogleOAuth();toast('Google sign-in did not return to MedStock. Add com.medstock.alert://login-callback to Supabase Authentication > URL Configuration > Redirect URLs, then try again. Keep the Google provider callback as https://xvsagsfuejuzfkkysdgv.supabase.co/auth/v1/callback.');},8000);});
+      nativeGoogleOAuthListener=await browser.addListener('browserFinished',()=>{
+        if(!nativeGoogleOAuthPending)return;
+        if(nativeGoogleOAuthCloseTimer!==null)clearTimeout(nativeGoogleOAuthCloseTimer);
+        nativeGoogleOAuthCloseTimer=setTimeout(()=>{
+          nativeGoogleOAuthCloseTimer=null;
+          if(!nativeGoogleOAuthPending)return;
+          finishNativeGoogleOAuth();
+          toast('Google sign-in was cancelled or did not return to MedStock. Check that com.medstock.alert://login-callback is allow-listed in Supabase Authentication > URL Configuration > Redirect URLs.');
+        },1800);
+      });
       await browser.open({url});
     }catch(error){finishNativeGoogleOAuth();throw error}
   }
@@ -1111,28 +1122,36 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function isLoopbackAuthOrigin(){return ['localhost','127.0.0.1','0.0.0.0','::1'].includes(String(location.hostname||'').toLowerCase())}
   function shouldUseNativeGoogleOAuth(){const cap=window.Capacitor;return !!(cap&&typeof cap.getPlatform==='function'&&cap.getPlatform()==='android')||(isAndroidUserAgent()&&typeof window.MedStockBrowser?.open==='function'&&typeof window.MedStockApp?.addListener==='function')}
   async function authGoogle(){
+    if(googleOAuthStarting)return;
     if(!requireAuthNetwork())return;
-    try{const client=await getSupabaseClient();
+    googleOAuthStarting=true;
+    const button=document.querySelector('[data-action="auth-google"]');
+    if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Connecting to Google…'}
+    try{
+      const client=await getSupabaseClient();
       if(shouldUseNativeGoogleOAuth()){
         if(!window.MedStockBrowser?.open)throw new Error('Android secure browser plugin is missing. Reinstall the latest MedStock APK.');
         await setupNativeDeepLinks();
         const nativeRedirectTo=authRedirectUrl();
         const {data,error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:nativeRedirectTo,skipBrowserRedirect:true}});
-        if(error)throw error;if(!data?.url)throw new Error('Supabase did not return a Google authorisation URL.');
-        // Verify the authorize URL was built with the intended app callback.
-        // This does NOT prove the callback is allow-listed in Supabase. The server
-        // silently falls back to Site URL when it is missing, so the dashboard
-        // Redirect URLs entry is required as well.
+        if(error)throw error;
+        if(!data?.url)throw new Error('Supabase did not return a Google authorisation URL.');
         const authorizeUrl=new URL(data.url);
         const requestedRedirect=authorizeUrl.searchParams.get('redirect_to');
-        if(requestedRedirect!==nativeRedirectTo){
-          throw new Error('MedStock generated an unexpected Google sign-in redirect. Expected '+nativeRedirectTo+'.');
-        }
-        await openNativeGoogleOAuth(window.MedStockBrowser,data.url);return;
+        if(requestedRedirect!==nativeRedirectTo)throw new Error('MedStock generated an unexpected Google sign-in redirect. Check Supabase Authentication > URL Configuration.');
+        await openNativeGoogleOAuth(window.MedStockBrowser,data.url);
+        return;
       }
-      if(isAndroidUserAgent()&&isLoopbackAuthOrigin())throw new Error('Google sign-in cannot return to localhost on this Android device. Open the installed MedStock Alert APK, or use the hosted HTTPS version.');
-      const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:authRedirectUrl()}});if(error)throw error;
-    }catch(e){toast(authNetworkError(e)?'No internet connection. Connect and try again.':(e.message||'Google sign-in failed. Check the Google OAuth provider and redirect URLs.'))}}
+      if(isAndroidUserAgent()&&isLoopbackAuthOrigin())throw new Error('Google sign-in cannot return to localhost on this Android device. Install and open the MedStock Alert APK, or use the hosted HTTPS version.');
+      const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:authRedirectUrl()}});
+      if(error)throw error;
+    }catch(error){
+      finishNativeGoogleOAuth();
+      toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error.message||'Google sign-in failed. Check the Google OAuth provider and redirect URLs.'));
+    }finally{
+      if(!nativeGoogleOAuthPending)finishNativeGoogleOAuth();
+    }
+  }
   async function signOut(){try{if(cloudOrgId){const synced=await pushCloudSnapshot();if(!synced&&!confirm('Cloud sync did not complete. Signing out will clear this browser’s local inventory cache. Download a JSON backup first. Continue signing out and clearing the local cache?'))return}else if(cloudHasLocalRecords()&&!confirm('Signing out will clear this browser’s local inventory cache to prevent the next account from seeing this stock. Download a JSON backup first. Continue?'))return;if(supabaseClient)await supabaseClient.auth.signOut();cloudOrgId='';cloudOrgName='';cloudOrgRole='';localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY);localStorage.removeItem(CLOUD_LOCAL_EDIT_KEY);state=defaultState();localStorage.setItem(KEY,JSON.stringify(state));updateHeader();updateAuthButtons();if(page!=='dashboard')nav('dashboard');else render();toast('Signed out. This browser’s inventory cache was cleared; cloud records remain in the organisation workspace.')}catch(e){toast(e.message||'Could not sign out.')}}
   async function deleteMedStockAccount(){
     if(!authSession?.user||!isGoogleAuthSession(authSession)){toast('Sign in before deleting your account.');return}
