@@ -721,7 +721,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const CLOUD_SYNC_META_KEY='medstock-cloud-sync-meta-v1';
   const CLOUD_LOCAL_EDIT_KEY='medstock-cloud-local-edit-v1';
   let cloudOrgId=localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)||'', cloudOrgName='', cloudOrgRole='', cloudVersion=0, cloudMemberships=[], cloudSyncTimer=null, cloudSyncBusy=false, cloudApplying=false, cloudBootstrapPromise=null;
-  let supabaseClient=null, supabaseLoadPromise=null, authSession=null, authMode='signin', nativeDeepLinkInitialized=false;
+  let supabaseClient=null, supabaseClientPromise=null, supabaseLoadPromise=null, authSession=null, authMode='signin', nativeDeepLinkInitialized=false;
   let deviceApprovalStatus='unknown',deviceApprovalCheckPromise=null;
   let googleMfaGatePromise=null,googleMfaPromptActive=false,googleMfaPendingFactorId='',googleMfaPendingSecret='';
   const DEVICE_ID_KEY='medstock-device-id-v1';
@@ -980,7 +980,41 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       console.warn('MedStock account validation was unavailable; keeping the local cache while offline:',error.message);
     }
   }
-  async function getSupabaseClient(){const cfg=readAuthConfig();if(!cfg.url||!cfg.anonKey)throw new Error('First connect your Supabase project in Settings & backup.');if(supabaseClient)return supabaseClient;await loadSupabaseSdk();supabaseClient=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){authSession=session;setTimeout(showPasswordUpdateModal,0)}if(session?.user&&!isGoogleAuthSession(session)){authSession=null;updateAuthButtons();supabaseClient.auth.signOut().catch(()=>{});setTimeout(()=>toast('Access denied. Sign in with Google to use MedStock cloud services.'),0);setTimeout(()=>handleCloudAuthChange(null),0);return}authSession=session;updateAuthButtons();setTimeout(()=>handleCloudAuthChange(session),0)});const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;authSession=data.session;if(authSession?.user&&!isGoogleAuthSession(authSession)){authSession=null;await supabaseClient.auth.signOut().catch(()=>{});toast('This account is not authorised. Continue with Google to access MedStock cloud services.')}if(authSession?.user)await verifyCloudAccountSession();else if(localStorage.getItem(CLOUD_ACTIVE_ORG_KEY))await clearRevokedCloudCache();updateAuthButtons();if(authSession?.user)setTimeout(()=>handleCloudAuthChange(authSession),0);return supabaseClient;}
+  async function getSupabaseClient(){
+    const cfg=readAuthConfig();
+    if(!cfg.url||!cfg.anonKey)throw new Error('First connect your Supabase project in Settings & backup.');
+    if(supabaseClient)return supabaseClient;
+    if(supabaseClientPromise)return supabaseClientPromise;
+    supabaseClientPromise=(async()=>{
+      await loadSupabaseSdk();
+      const client=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+      const {data,error}=await client.auth.getSession();
+      if(error)throw error;
+      authSession=data.session;
+      client.auth.onAuthStateChange((event,session)=>{
+        if(event==='PASSWORD_RECOVERY'){authSession=session;setTimeout(showPasswordUpdateModal,0)}
+        if(session?.user&&!isGoogleAuthSession(session)){
+          authSession=null;updateAuthButtons();client.auth.signOut().catch(()=>{});
+          setTimeout(()=>toast('Access denied. Sign in with Google to use MedStock cloud services.'),0);
+          setTimeout(()=>handleCloudAuthChange(null),0);return;
+        }
+        authSession=session;updateAuthButtons();setTimeout(()=>handleCloudAuthChange(session),0);
+      });
+      supabaseClient=client;
+      if(authSession?.user&&!isGoogleAuthSession(authSession)){
+        authSession=null;await client.auth.signOut().catch(()=>{});
+        toast('This account is not authorised. Continue with Google to access MedStock cloud services.');
+      }
+      if(authSession?.user)await verifyCloudAccountSession();
+      else if(localStorage.getItem(CLOUD_ACTIVE_ORG_KEY))await clearRevokedCloudCache();
+      updateAuthButtons();
+      if(authSession?.user)setTimeout(()=>handleCloudAuthChange(authSession),0);
+      return client;
+    })();
+    try{return await supabaseClientPromise}
+    catch(error){supabaseClient=null;throw error}
+    finally{supabaseClientPromise=null}
+  }
   function hasPersistedSupabaseSession(){
     try{
       const config=readAuthConfig();
