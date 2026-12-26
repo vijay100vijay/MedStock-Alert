@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return respond({ error: 'Use POST for account deletion.' }, 405);
 
   const authorization = req.headers.get('Authorization') || '';
-  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return respond({ error: 'Sign in again before requesting account deletion.' }, 401);
 
   try {
