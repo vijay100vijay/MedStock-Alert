@@ -1027,17 +1027,37 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     openModal('<div class="modal-head"><div><div class="eyebrow">SECURE ACCOUNT ACCESS</div><h2>'+(signup?'Create your MedStock account':'Welcome to MedStock Alert')+'</h2><p>Continue with Google, then complete the authenticator verification step when prompted.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><button class="btn btn-dark" style="width:100%;justify-content:center;margin-bottom:12px" type="button" data-action="auth-google">G &nbsp; Continue with Google</button><div class="section-label">OR USE EMAIL</div><form id="authForm" style="display:grid;gap:10px;margin-top:12px">'+(signup?'<div><label>Your full name *</label><input class="field" name="fullName" required maxlength="100" autocomplete="name" placeholder="Enter your name"></div>':'')+'<div><label>Email address *</label><input class="field" name="email" type="email" required autocomplete="email" placeholder="you@example.com"></div><div><label>Password *</label><input class="field" name="password" type="password" minlength="8" required autocomplete="'+(signup?'new-password':'current-password')+'" placeholder="At least 8 characters"></div><button class="btn btn-primary" type="submit">'+(signup?'Create account':'Sign in with email')+'</button></form><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">'+(signup?'<button class="link-btn" type="button" data-action="auth-mode-signin">Already have an account? Sign in</button>':'<button class="link-btn" type="button" data-action="auth-mode-signup">Create an account</button><button class="link-btn" type="button" data-action="auth-forgot-password">Forgot password?</button>')+'</div><div class="hint" style="margin-top:10px">New email accounts may need address verification. Email OTP and magic-link sign-in are not used. Google controls its own new-device security alerts; MedStock will not show a fake login approval request.</div></div>',true);
   }
   async function submitEmailAuth(e){
-    e.preventDefault();const f=new FormData(e.target),email=String(f.get('email')||'').trim().toLowerCase(),password=String(f.get('password')||''),fullName=String(f.get('fullName')||'').trim();
-    if(!email||password.length<8){toast('Enter a valid email and a password with at least 8 characters.');return}
-    if(!requireAuthNetwork())return;
-    try{const client=await getSupabaseClient();if(authMode==='signup'){
-      if(!fullName){toast('Enter your full name.');return}
-      const {data,error}=await client.auth.signUp({email,password,options:{data:{full_name:fullName},emailRedirectTo:authRedirectUrl()}});
-      if(error)throw error;
-      if(data?.session){closeModal();authSession=data.session;updateAuthButtons();await handleCloudAuthChange(data.session);toast('Account created. Complete your organisation setup to continue.')}
-      else{toast('Account created. Check your email and verify the address, then sign in.');authModal('signin')}
-    }else{const {data,error}=await client.auth.signInWithPassword({email,password});if(error)throw error;closeModal();authSession=data.session;updateAuthButtons();await handleCloudAuthChange(data.session);toast('Signed in. Loading your organisation workspace.')}}
-    catch(error){toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error?.message||'Email sign-in failed. Check your details and try again.'))}
+    e.preventDefault();
+    const form=e.target;
+    if(form?.dataset?.authSubmitting==='true')return;
+    if(form?.dataset)form.dataset.authSubmitting='true';
+    const submitButton=form?.querySelector?.('button[type="submit"]');
+    const submitLabel=submitButton?.textContent||'';
+    if(submitButton){submitButton.disabled=true;submitButton.setAttribute('aria-busy','true');submitButton.textContent='Please wait…'}
+    try{
+      const f=new FormData(form),email=String(f.get('email')||'').trim().toLowerCase(),password=String(f.get('password')||''),fullName=String(f.get('fullName')||'').trim();
+      if(!email||password.length<8){toast('Enter a valid email and a password with at least 8 characters.');return}
+      if(!requireAuthNetwork())return;
+      const client=await getSupabaseClient();
+      if(authMode==='signup'){
+        if(!fullName){toast('Enter your full name.');return}
+        const {data,error}=await client.auth.signUp({email,password,options:{data:{full_name:fullName},emailRedirectTo:authRedirectUrl()}});
+        if(error)throw error;
+        if(data?.session){closeModal();authSession=data.session;updateAuthButtons();await handleCloudAuthChange(data.session);toast('Account created. Complete your organisation setup to continue.')}
+        else{toast('Account created. Check your email and verify the address, then sign in.');authModal('signin')}
+      }else{
+        const {data,error}=await client.auth.signInWithPassword({email,password});
+        if(error)throw error;
+        closeModal();authSession=data.session;updateAuthButtons();await handleCloudAuthChange(data.session);toast('Signed in. Loading your organisation workspace.')
+      }
+    }catch(error){
+      toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error?.message||'Email sign-in failed. Check your details and try again.'))
+    }finally{
+      if(form?.isConnected!==false){
+        if(form?.dataset)delete form.dataset.authSubmitting;
+        if(submitButton){submitButton.disabled=false;submitButton.removeAttribute('aria-busy');submitButton.textContent=submitLabel}
+      }
+    }
   }
   async function sendPasswordReset(){
     if(!requireAuthNetwork())return;
@@ -1074,7 +1094,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }
     if(error)throw error;
     try{await window.MedStockBrowser?.close?.()}catch{}
-    toast('Google sign-in completed. Loading your organisation workspace.');return true;
+    toast('Authentication completed. Loading your organisation workspace.');return true;
   }
   async function setupNativeDeepLinks(){
     const cap=window.Capacitor,app=window.MedStockApp;if(!cap||typeof cap.getPlatform!=='function'||cap.getPlatform()!=='android'||!app||nativeDeepLinkInitialized)return;
