@@ -663,7 +663,7 @@ async function testNativeGoogleAuthCallback() {
   assert.equal(api.isPending(),true,'Browser close must leave a short window for Android to deliver the deep-link callback');
   assert.equal(messages.length,0,'Browser close must not immediately claim that the user cancelled sign-in');
   const closeTimerId=api.getCloseTimer();
-  assert.equal(timers.get(closeTimerId).delay,1800,'Browser close classification must allow time for the app deep-link event');
+  assert.equal(timers.get(closeTimerId).delay,8000,'Browser close classification must allow time for Android to deliver the native deep-link callback.');
   timers.get(closeTimerId).callback();timers.delete(closeTimerId);
   assert.equal(api.isPending(),false,'Closing without a callback should eventually end the pending sign-in');
   assert.ok(messages.some(x=>x.includes('ended before MedStock received its callback')),'Missing callback must show a redirect/setup diagnostic, not a cancellation claim');
