@@ -14,6 +14,9 @@ function extract(start,end){
   return html.slice(a,b).trim();
 }
 
+const sampleMarkerSource=extract('function isSampleDataRecord(record){','\n  function batchHasAvailableStock');
+const isSampleDataRecord=new Function(sampleMarkerSource+';return isSampleDataRecord;')();
+
 const fixedInstant='2027-01-01T18:31:00.000Z'; // 02 Jan 2027, 00:01 in Asia/Kolkata.
 class FixedDate extends Date{
   constructor(...args){super(...(args.length?args:[fixedInstant]))}
@@ -161,7 +164,7 @@ function createLiveImport(expiry){
     'isReusableEquipmentCategory','isQuantityOnlyHealthcareSupplyCategory','excelDate','isSaneInventoryDate',
     'parseCustomReminderDays','customReminderDaysError','parseImportNumber','parseImportMoney','isValidBatchQuantity','batchQuantityError','roundQuantity',
     'roundMoney','movement','save','render','toast','console','confirmExpiredBatchesInApp',
-    'showImportSkippedRows','isBatchExpiredOnDeviceDate','todayISO','dateObj','daysBetween',
+    'showImportSkippedRows','isBatchExpiredOnDeviceDate','todayISO','dateObj','daysBetween','isSampleDataRecord',
     source+';return {run:importLiveStock,getState:()=>state};'
   )(
     state,Reader,()=>{},{},false,()=>[row],null,()=>true,()=>('live-'+(++uid)),()=>false,()=>false,
@@ -171,7 +174,7 @@ function createLiveImport(expiry){
     (items,onConfirm,onCancel)=>{pending={items,onConfirm,onCancel};return false},()=>{},
     dateLib.isBatchExpiredOnDeviceDate,()=> '2027-01-02',
     value=>{const [y,m,d]=String(value).split('-').map(Number);return new Date(y,m-1,d)},
-    (from,to)=>Math.round((to-from)/86400000)
+    (from,to)=>Math.round((to-from)/86400000),isSampleDataRecord
   );
   const target={files:[{name:'stock.csv',size:100}],value:'selected'};
   importer.run({target});
@@ -212,7 +215,7 @@ function createExcelImport(expiry){
     'state','FileReader','ensureXlsx','window','XLSX','$','confirm','defaultState','uid','excelDate',
     'isSaneInventoryDate','collectExcelBatchReminderRows','parseCustomReminderDays','customReminderDaysError',
     'skipImportRow','rowFailure','isValidBatchQuantity','roundQuantity','normalizedQuantityNumber',
-    'roundMoney','save','render','toast','console','confirmExpiredBatchesInApp','isBatchExpiredOnDeviceDate',
+    'roundMoney','save','render','toast','console','confirmExpiredBatchesInApp','isBatchExpiredOnDeviceDate','isSampleDataRecord',
     source+';return {run:importExcel,getState:()=>state};'
   )(
     state,Reader,()=>{},{XLSX},XLSX,selector=>selector==='#excelImportMode'?{value:'merge'}:null,()=>true,
@@ -222,7 +225,7 @@ function createExcelImport(expiry){
     ()=>({valid:true,values:[]}),()=>'',()=>{},error=>String(error?.message||error),
     ()=>true,value=>Number(value),value=>Number(value),value=>Number(value),
     ()=>{saves++;return true},()=>{},message=>toasts.push(message),console,
-    (items,onConfirm,onCancel)=>{pending={items,onConfirm,onCancel};return false},dateLib.isBatchExpiredOnDeviceDate
+    (items,onConfirm,onCancel)=>{pending={items,onConfirm,onCancel};return false},dateLib.isBatchExpiredOnDeviceDate,isSampleDataRecord
   );
   const target={files:[{name:'live-stock.xlsx'}],value:'selected'};
   importer.run({target});
