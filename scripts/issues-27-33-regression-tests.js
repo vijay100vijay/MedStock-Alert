@@ -51,7 +51,7 @@ async function run() {
   // Issue 29: safety stays visible; extended reminder guidance is under Help.
   const alerts = section(html, "function alertsPage(){", "function notificationsPage(){");
   assert.ok(alerts.includes('Medicine safety:'));
-  assert.ok(alerts.includes('Never dispatch expired stock'));
+  assert.ok(alerts.includes('Do not dispatch expired stock or stock expiring today'));
   assert.ok(alerts.includes('<details class="help-details">'));
   assert.ok(alerts.includes('Help: expiry alerts and Android reminders'));
   assert.ok(alerts.indexOf('Medicine safety:') < alerts.indexOf('<details class="help-details">'));
