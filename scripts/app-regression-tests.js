@@ -577,8 +577,12 @@ async function testBackupAndOperationalGuards() {
   const good={products:[{id:'p1',name:'Paracetamol'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:'',currentQty:1}]};
   assert.equal(validate(good).batches.length,1);
 
-  const fractionalLiquid={products:[{id:'p1',name:'Fluid'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-ML',expiryDate:'2027-12-31',mfgDate:'',unit:'mL',openingQty:2.5,currentQty:2.5}]};
-  assert.throws(()=>validate(fractionalLiquid),/whole number/,'Backup restore rejects fractional stock quantities for liquid units too.');
+  for(const unit of ['mL','L','g','kg']){
+    const fractionalStock={products:[{id:'p1',name:'Fluid'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-'+unit,expiryDate:'2027-12-31',mfgDate:'',unit,openingQty:2.5,currentQty:2.5,minStock:0.125}]};
+    assert.doesNotThrow(()=>validate(fractionalStock),'Backup restore must accept valid fractional '+unit+' quantities.');
+  }
+  const negativeLiquid={products:[{id:'p1',name:'Fluid'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-NEG',expiryDate:'2027-12-31',mfgDate:'',unit:'mL',openingQty:2.5,currentQty:-0.1}]};
+  assert.throws(()=>validate(negativeLiquid),'Backup restore must still reject negative fractional mL quantities.');
   const fractionalCount={products:[{id:'p1',name:'Tablet'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-S',expiryDate:'2027-12-31',mfgDate:'',unit:'strips',openingQty:2.5,currentQty:2.5}]};
   assert.throws(()=>validate(fractionalCount),/whole number/);
   const oversized={products:[{id:'p1',name:'Tablet'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-L',expiryDate:'2027-12-31',mfgDate:'',unit:'boxes',openingQty:1000001,currentQty:1000001}]};
