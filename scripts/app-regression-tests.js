@@ -666,7 +666,7 @@ async function testNativeGoogleAuthCallback() {
   assert.equal(timers.get(closeTimerId).delay,8000,'Browser close classification must allow time for Android to deliver the native deep-link callback.');
   timers.get(closeTimerId).callback();timers.delete(closeTimerId);
   assert.equal(api.isPending(),false,'Closing without a callback should eventually end the pending sign-in');
-  assert.ok(messages.some(x=>x.includes('ended before MedStock received its callback')),'Missing callback must show a redirect/setup diagnostic, not a cancellation claim');
+  assert.ok(messages.some(x=>x.includes('Google sign-in did not return to MedStock')),'Missing callback must show a redirect/setup diagnostic, not a cancellation claim');
   assert.ok(!messages.some(x=>x.includes('was cancelled')),'Browser close must never be mislabeled as user cancellation');
   assert.equal(removals.value,1,'Closed browser must remove the native browser listener');
   messages.length=0;
