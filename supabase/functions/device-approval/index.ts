@@ -25,6 +25,26 @@ function adminKey(): string {
   throw new Error("Server-side Supabase admin key is not configured.");
 }
 
+function hasVerifiedTotp(factors: unknown): boolean {
+  if (!factors || typeof factors !== "object") return false;
+  const totp = (factors as { totp?: unknown[] }).totp;
+  return Array.isArray(totp) && totp.some((factor: unknown) =>
+    !!factor && typeof factor === "object" && (factor as { status?: unknown }).status === "verified"
+  );
+}
+
+async function hasVerifiedTotpForSession(url: string, jwt: string): Promise<boolean> {
+  const publicKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  if (!publicKey) throw new Error("Supabase public Auth key is not configured.");
+  const userClient = createClient(url, publicKey, {
+    global: { headers: { Authorization: `Bearer ${jwt}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await userClient.auth.mfa.listFactors();
+  if (error) throw error;
+  return hasVerifiedTotp(data);
+}
+
 function decodeClaims(jwt: string): Record<string, unknown> {
   const part = jwt.split(".")[1];
   if (!part) throw new Error("Invalid access token.");
@@ -128,11 +148,16 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Google-linked accounts must complete Supabase TOTP MFA first. This also
-    // applies when they use a linked email/password credential, preventing bypass.
+    // Google-linked accounts must complete TOTP and retain a verified TOTP
+    // factor. This also applies when they use a linked email/password credential.
+    // The factor lookup prevents a stale AAL2 token from restoring a session
+    // after the account's authenticator factor has been removed.
     const requiresTotp = providers.includes("google");
     const assuranceLevel = String(claims.aal || "aal1");
-    if (requiresTotp && assuranceLevel !== "aal2") {
+    if (requiresTotp && (
+      assuranceLevel !== "aal2" ||
+      !(await hasVerifiedTotpForSession(url, jwt))
+    )) {
       return json({ status: "mfa_required", second_factor: "totp" }, 403);
     }
 
