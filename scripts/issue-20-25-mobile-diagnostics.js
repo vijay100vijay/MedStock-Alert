@@ -304,17 +304,27 @@ async function readUiAudit(page, viewport, fontName) {
       }))
     };
     console.log('MEDSTOCK_ISSUES_20_25_DIAGNOSTICS=' + JSON.stringify(summary));
+    const issueSelection = process.argv.filter(argument => /^--issue-(?:25|24|22|23|20)$/.test(argument));
+    const selectedIssues = new Set(issueSelection.map(argument => argument.slice('--issue-'.length)));
     if (!process.argv.includes('--baseline')) {
       const failures = [];
       for (const audit of audits) {
-        if (audit.documentWidth > audit.width) failures.push(audit.page + ' has horizontal overflow at ' + audit.width);
-        if (audit.missingFields.length) failures.push(audit.page + ' has controls without accessible labels at ' + audit.width);
-        if (audit.missingButtons.length) failures.push(audit.page + ' has icon-only buttons without accessible names at ' + audit.width);
-        if (audit.tooSmallButtons.length) failures.push(audit.page + ' has buttons below 48px at ' + audit.width);
-        if (audit.tooSmallFields.length) failures.push(audit.page + ' has fields below 48px at ' + audit.width);
-        if (audit.smallText.length) failures.push(audit.page + ' has labels/help text below 12px at ' + audit.width);
-        if (audit.contrastFailures.length) failures.push(audit.page + ' has text contrast below WCAG AA at ' + audit.width);
-        if (audit.wrappingProblems.length) failures.push(audit.page + ' has crowded non-wrapping control groups at ' + audit.width);
+        if (!selectedIssues.size || selectedIssues.has('25')) {
+          if (audit.missingFields.length) failures.push(audit.page + ' has controls without accessible labels at ' + audit.width);
+          if (audit.missingButtons.length) failures.push(audit.page + ' has icon-only buttons without accessible names at ' + audit.width);
+        }
+        if (!selectedIssues.size || selectedIssues.has('24')) {
+          if (audit.tooSmallButtons.length) failures.push(audit.page + ' has buttons below 48px at ' + audit.width);
+          if (audit.tooSmallFields.length) failures.push(audit.page + ' has fields below 48px at ' + audit.width);
+        }
+        if (!selectedIssues.size || selectedIssues.has('22')) {
+          if (audit.smallText.length) failures.push(audit.page + ' has labels/help text below 12px at ' + audit.width);
+          if (audit.contrastFailures.length) failures.push(audit.page + ' has text contrast below WCAG AA at ' + audit.width);
+        }
+        if (!selectedIssues.size || selectedIssues.has('23')) {
+          if (audit.documentWidth > audit.width) failures.push(audit.page + ' has horizontal overflow at ' + audit.width);
+          if (audit.wrappingProblems.length) failures.push(audit.page + ' has crowded non-wrapping control groups at ' + audit.width);
+        }
       }
       assert.deepEqual(failures, [], failures.join('\n'));
     }
