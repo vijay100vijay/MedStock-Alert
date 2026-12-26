@@ -1582,7 +1582,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
             toast('Import cancelled. No imported batches or stock history were saved.');
           });
         }else finishImport();
-catch(err){state=previousState;console.error(err);toast('Import stopped and previous records were restored: '+(err.message||'invalid workbook'));if(skippedRows.length)showImportSkippedRows(file.name,skippedRows)}finally{e.target.value=''}};reader.readAsArrayBuffer(file)}
+      }catch(err){state=previousState;console.error(err);toast('Import stopped and previous records were restored: '+(err.message||'invalid workbook'));if(skippedRows.length)showImportSkippedRows(file.name,skippedRows)}finally{e.target.value=''}};reader.readAsArrayBuffer(file)}
   let nativeNotificationTimer=null;
   const NATIVE_NOTIFICATION_IDS_KEY='medstock-alert-native-notification-ids-v1';
   const NOTIFICATION_PROMPT_KEY='medstock-alert-notification-onboarding-v1';
