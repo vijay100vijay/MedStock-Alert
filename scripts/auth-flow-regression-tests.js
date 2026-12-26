@@ -156,6 +156,7 @@ async function testGoogleSignIn() {
 
   const cancelledSandbox = {
     URL,
+    URLSearchParams,
     finishNativeGoogleOAuth: () => { cancelledSandbox.finished = true; },
   };
   const callbackFn = compile(extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()'), cancelledSandbox);
