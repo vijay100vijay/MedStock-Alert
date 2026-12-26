@@ -13,25 +13,29 @@ MedStock Alert is a batch-wise pharmacy inventory and expiry-management app. It 
 
 The local server serves the desktop app only. Automated email and WhatsApp provider APIs and background message automation have been removed; manual sharing opens the user's installed apps.
 
-## Android Google OAuth redirect setup
+## Isolated test-clone authentication setup
 
-The current Android project uses the native callback URI `com.medstock.alert.test://login-callback` (matching `capacitor.config.json` appId `com.medstock.alert.test`). Add that exact URI under **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs** before testing Google sign-in. The APK shown in the December 26 audit requested the older URI `com.medstock.alert.audit://login-callback`; add that legacy URI temporarily only if that older APK still needs to be supported.
+This branch builds **MedStock Alert Test** with Android package ID `com.medstock.alert.test`. It is connected by default to the separate Supabase test project `arginrgfbqfygtvshhfv`; it must not be pointed at production.
 
-The Supabase Auth logs for the audited phone sign-in show a Google login followed by a redirect to `http://localhost:4173/`. This means the requested native callback was not accepted as an allowed redirect and Supabase used its Site URL fallback. The app can verify the callback requested in its authorization URL, but only the Supabase dashboard allow-list controls whether the Auth server accepts it. A matching `redirect_to` in the request is not proof that the server allow-listed it.
+Before testing email sign-up and email verification, add this exact URI to the test project's **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**:
 
-For production, the Site URL should be the real hosted HTTPS MedStock site, not `http://localhost:4173`. The native callback still needs its own exact Redirect URLs entry. Do not add the Android custom-scheme URI as Google's provider callback.
+`com.medstock.alert.test://login-callback`
 
-In Google Cloud OAuth client settings, keep the authorised redirect URI as the Supabase callback:
-`https://xvsagsfuejuzfkkysdgv.supabase.co/auth/v1/callback`.
+The app requests this URI for email verification and password recovery on Android. The Auth server must allow-list it; checking the redirect in app code does not prove that the server accepted it. Use a dedicated test email address and test-only inventory.
 
-## Google-only account access
+Google OAuth is a separate test: configure a distinct Google OAuth client for the test Supabase project, with this Supabase callback URI in Google Cloud:
 
-- MedStock uses Google OAuth only.
-- Organisation membership and role permissions control cloud inventory access.
-- Local inventory remains on the device; cloud sync requires Google sign-in and an organisation workspace.
-- Settings contains **Delete my MedStock account**, a privacy-policy link, and a link to the external account deletion page.
-- The external page signs in with Google and requests deletion through the deployed `delete-account` Edge Function. If a user owns an organisation with other members, ownership is transferred. An organisation with no other members is deleted with its shared records.
-- Existing devices may retain offline local copies and files already exported by users; remote account deletion cannot recall those files or messages already delivered.
+`https://arginrgfbqfygtvshhfv.supabase.co/auth/v1/callback`
+
+Do not reuse the production Google OAuth client credentials. The test clone retains authenticator verification for Google-linked accounts and the single-active-device approval check.
+
+## Authentication and cloud-data security
+
+- Email/password accounts must verify their email before sign-in.
+- Google-linked accounts must complete authenticator verification before cloud inventory access.
+- The device-approval service activates only the current approved session; replacing a device revokes the previous session.
+- The test Supabase project is separate and starts without production users, organisations, or inventory.
+- Use only synthetic test data in this clone.
 
 ## Privacy policy and external deletion page
 
