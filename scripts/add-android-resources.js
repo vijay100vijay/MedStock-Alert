@@ -46,20 +46,6 @@ function configureBackupProtection(manifest, appMain) {
   fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), extractionRules, 'utf8');
   return manifest;
 }
-function main() {');
-    const attribute = new RegExp('\\\\b' + escapedName + '\\\\s*=\\\\s*"[^"]*"');
-    if (attribute.test(applicationTag)) applicationTag = applicationTag.replace(attribute, name + '="' + value + '"');
-    else applicationTag = applicationTag.slice(0, -1) + ' ' + name + '="' + value + '">';
-  }
-  manifest = manifest.replace(applicationMatch[0], applicationTag);
-  const xmlDir = path.join(appMain, 'res', 'xml');
-  fs.mkdirSync(xmlDir, { recursive: true });
-  const backupRules = '<?xml version="1.0" encoding="utf-8"?>\\n<full-backup-content>\\n' + ['root','file','database','sharedpref','external'].map(domain => '    <exclude domain="' + domain + '" path="." />').join('\\n') + '\\n</full-backup-content>\\n';
-  const extractionRules = '<?xml version="1.0" encoding="utf-8"?>\\n<data-extraction-rules>\\n    <cloud-backup>\\n' + ['root','file','database','sharedpref','external'].map(domain => '        <exclude domain="' + domain + '" path="." />').join('\\n') + '\\n    </cloud-backup>\\n    <device-transfer>\\n' + ['root','file','database','sharedpref','external'].map(domain => '        <exclude domain="' + domain + '" path="." />').join('\\n') + '\\n    </device-transfer>\\n</data-extraction-rules>\\n';
-  fs.writeFileSync(path.join(xmlDir, 'backup_rules.xml'), backupRules, 'utf8');
-  fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), extractionRules, 'utf8');
-  return manifest;
-}
 function main() {
   if (!fs.existsSync(path.join(projectRoot, 'android', 'app', 'src', 'main'))) {
     throw new Error('Android platform is missing. Run npx cap add android first.');
