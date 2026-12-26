@@ -25,10 +25,10 @@ const quantityCore=extract('const MAX_BATCH_QUANTITY=1000000;','const CUSTOM_REM
 const reminderHelpers=extract('const CUSTOM_REMINDER_MIN_DAYS','function movement(batch,type,qty,reason,extra={})');
 const saneSource=extract("function isSaneInventoryDate(expiry,mfg='')","const money=");
 const isSaneInventoryDate=new Function('todayISO',saneSource+';return isSaneInventoryDate;')(todayISO);
-const csvParserSource=extract('function parseCsvRows(text){','function parseImportNumber(value){');
+const csvParserSource=extract('function parseCsvRows(text){','function parseImportNumber(value,unit='units'){');
 const parseCsvRows=new Function(csvParserSource+';return parseCsvRows;')();
-const moneyParserSource=extract('function parseImportMoney(value){','function parseImportNumber(value){');
-const numberParserSource=extract('function parseImportNumber(value){','function showImportSkippedRows');
+const moneyParserSource=extract('function parseImportMoney(value){','function parseImportNumber(value,unit='units'){');
+const numberParserSource=extract('function parseImportNumber(value,unit='units'){','function showImportSkippedRows');
 const roundForImports=new Function(quantityCore+';return roundQuantity;')();
 const roundMoneyForImports=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};
 const parseImportMoney=new Function('roundMoney',moneyParserSource+';return parseImportMoney;')(roundMoneyForImports);
@@ -218,7 +218,7 @@ function createXlsxImporter(buffer,state,sequence,xlsxOverride=XLSX){
   class Reader{readAsArrayBuffer(){this.result=buffer;this.onload()}}
   const reminderRowHelper=extract('function collectExcelBatchReminderRows(','function importExcel(e){');
   const source=extract('function importExcel(e){','let nativeNotificationTimer');
-  const moneyParserSource=extract('function parseImportMoney(value){','function parseImportNumber(value){');
+  const moneyParserSource=extract('function parseImportMoney(value){','function parseImportNumber(value,unit='units'){');
   const factory=new Function('FileReader','state','window','XLSX','confirm','excelDate','isSaneInventoryDate','uid','save','render','toast','console','$','defaultState',
     "const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+moneyParserSource+quantityCore+reminderHelpers+sampleMarkerSource+"const importSkippedReports=[];function showImportSkippedRows(name,rows){importSkippedReports.push({name,rows})};"+reminderRowHelper+source+';return {importExcel,importSkippedReports};')(
       Reader,state,{XLSX:xlsx},xlsx,()=>true,excelDate,isSaneInventoryDate,()=> 'xlsx-generated-'+(++sequence.value),
