@@ -278,9 +278,9 @@ async function testBatchQuantityRules() {
     const actionMovement=new Function('remainingDays','toast','state','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',quantityValidationSource+actionMovementSource+';return movement;')(
       ()=>30,message=>actionMessages.push(message),actionState,()=> 'stock-action-movement-'+(++actionId),()=> 'Tester',null,()=>true
     );
-    const handler=new Function('FormData','state','toast','remainingDays','isExpiryQuarantineWarehouse','returnableQuantityForBatch','roundQuantity','movement','save','closeModal','render','uid','currentOperator','authSession','confirm',
-      stockActionSource+';return submitStockAction;')(
-        StockActionFormData,actionState,message=>actionMessages.push(message),()=>30,()=>true,()=>0,quantityRules.roundQuantity,
+    const handler=new Function('FormData','state','toast','remainingDays','isExpiryQuarantineWarehouse','returnableQuantityForBatch','movement','save','closeModal','render','uid','currentOperator','authSession','confirm',
+      quantityValidationSource+stockActionSource+';return submitStockAction;')(
+        StockActionFormData,actionState,message=>actionMessages.push(message),()=>30,()=>true,()=>0,
         actionMovement,()=>{actionSaves++;return true},()=>{},()=>{},()=> 'discard-'+(++actionId),()=> 'Tester',null,()=>true
       );
     handler({preventDefault(){},target:{dataset:{id:actionState.batches[0].id},fields:{type:'dispatched',quantity,reason:'',reasonOther:'',warehouse:'',reference:''}}});
