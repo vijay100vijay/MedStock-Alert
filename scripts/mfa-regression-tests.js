@@ -19,6 +19,8 @@ async function run(){
   assert.ok(deleteEdge.includes('admin.auth.mfa.getAuthenticatorAssuranceLevel(token)')&&deleteEdge.includes("assuranceData?.currentLevel !== 'aal2'"),'Privileged account deletion must require verified MFA for Google-linked accounts.');
   assert.ok(deleteEdge.includes('claims.session_id')&&deleteEdge.includes(".from('trusted_device_sessions')")&&deleteEdge.includes(".from('medstock_active_sessions')"),'Account deletion must verify the calling device is approved and is the current single-device session.');
   assert.ok(deleteEdge.includes('trustedSession.revoked_at')&&deleteEdge.includes('activeSession.session_id !== sessionId'),'Account deletion must reject revoked and replaced device sessions.');
+  assert.ok(deleteEdge.includes(String.raw`authorization.match(/^Bearer\\s+` )===false,'Bearer token parsing must not contain a double-escaped whitespace pattern.');
+  assert.ok(deleteEdge.includes(String.raw`authorization.match(/^Bearer\s+`),'Account deletion must correctly parse a Bearer token.');
   assert.equal(fs.readFileSync(path.join(root,'public/index.html'),'utf8'),html);
   assert.equal(fs.readFileSync(path.join(root,'www/index.html'),'utf8'),html);
 
