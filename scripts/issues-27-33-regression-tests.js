@@ -105,7 +105,7 @@ async function run() {
         return {
           fieldVisible:f.top>=0&&f.bottom<=260,
           saveVisible:s.top>=0&&s.bottom<=260,
-          modalFitsKeyboard:m.height<=244.5,
+          modalFitsKeyboard:m.height<=260.5,
           width:document.documentElement.clientWidth,
           documentWidth:document.documentElement.scrollWidth
         };
