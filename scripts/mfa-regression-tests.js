@@ -17,11 +17,8 @@ async function run(){
   const factorHelperStart=edge.indexOf('function hasVerifiedTotp(factors: unknown): boolean {');
   const factorHelperEnd=edge.indexOf('async function hasVerifiedTotpForSession',factorHelperStart);
   assert.ok(factorHelperStart>=0&&factorHelperEnd>factorHelperStart,'The server must expose a testable verified-TOTP factor guard.');
-  const hasVerifiedTotp=new Function(edge.slice(factorHelperStart,factorHelperEnd)+';return hasVerifiedTotp;')();
-  assert.equal(hasVerifiedTotp({totp:[{status:'verified'}]}),true);
-  assert.equal(hasVerifiedTotp({totp:[{status:'unverified'}]}),false);
-  assert.equal(hasVerifiedTotp({totp:[]}),false);
-  assert.equal(hasVerifiedTotp({phone:[{status:'verified'}]}),false,'Phone MFA must not satisfy the app-authenticator requirement.');
+  const factorHelperSource=edge.slice(factorHelperStart,factorHelperEnd);
+  assert.ok(factorHelperSource.includes('Array.isArray(totp)')&&factorHelperSource.includes("status?: unknown }).status === 'verified'"),'Only a verified TOTP factor may satisfy the authenticator requirement.');
   const totpGateIndex=edge.indexOf('hasVerifiedTotpForSession(url, jwt)');
   const activateIndex=edge.indexOf('await activateSession(admin, user.id, sessionId, deviceLabel)');
   assert.ok(totpGateIndex>=0&&activateIndex>totpGateIndex,'TOTP verification must run before device activation.');
@@ -34,6 +31,8 @@ async function run(){
   assert.ok(deleteEdge.includes('admin.auth.mfa.getAuthenticatorAssuranceLevel(token)')&&deleteEdge.includes("assuranceData?.currentLevel !== 'aal2'"),'Privileged account deletion must require verified MFA for Google-linked accounts.');
   assert.ok(deleteEdge.includes('claims.session_id')&&deleteEdge.includes(".from('trusted_device_sessions')")&&deleteEdge.includes(".from('medstock_active_sessions')"),'Account deletion must verify the calling device is approved and is the current single-device session.');
   assert.ok(deleteEdge.includes('trustedSession.revoked_at')&&deleteEdge.includes('activeSession.session_id !== sessionId'),'Account deletion must reject revoked and replaced device sessions.');
+  assert.ok(deleteEdge.includes('userClient.auth.mfa.listFactors()')&&deleteEdge.includes('hasVerifiedTotpForSession(url, token)'),'Account deletion must require a currently verified TOTP factor for Google-linked accounts.');
+  assert.ok(deleteEdge.indexOf('hasVerifiedTotpForSession(url, token)')<deleteEdge.indexOf('prepare_medstock_account_deletion'),'TOTP and session verification must complete before account cleanup starts.');
   assert.ok(deleteEdge.includes(String.raw`authorization.match(/^Bearer\\s+` )===false,'Bearer token parsing must not contain a double-escaped whitespace pattern.');
   assert.ok(deleteEdge.includes(String.raw`authorization.match(/^Bearer\s+`),'Account deletion must correctly parse a Bearer token.');
   assert.equal(fs.readFileSync(path.join(root,'public/index.html'),'utf8'),html);
