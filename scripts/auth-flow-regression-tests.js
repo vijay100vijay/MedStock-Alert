@@ -230,11 +230,96 @@ async function testSignOut() {
   console.log('PASS cancelled sign-out: declining the warning keeps the session and local data.');
 }
 
+async function testEmailSignUpVerificationAndDuplicateGuard() {
+  let signupCalls = 0;
+  let resolveSignup;
+  const signupResponse = new Promise(resolve => { resolveSignup = resolve; });
+  let verificationPrompt = 0;
+  let verifiedCallbackCode = '';
+  const notices = [];
+  const button = {
+    disabled: false,
+    attributes: {},
+    setAttribute(name, value) { this.attributes[name] = value; },
+    removeAttribute(name) { delete this.attributes[name]; },
+  };
+  const formNode = {
+    fields: { email: ' Student@Example.com ', password: 'CorrectPassword123', fullName: 'Student Example' },
+    dataset: {},
+    isConnected: true,
+    querySelector: selector => selector === 'button[type="submit"]' ? button : null,
+  };
+  const client = {
+    auth: {
+      signUp: async args => {
+        signupCalls++;
+        assert.equal(args.email, 'student@example.com');
+        assert.equal(args.password, 'CorrectPassword123');
+        assert.equal(args.options.data.full_name, 'Student Example');
+        assert.equal(args.options.emailRedirectTo, 'com.medstock.alert://login-callback');
+        return signupResponse;
+      },
+    },
+  };
+  const sandbox = {
+    FormData: FakeFormData,
+    authMode: 'signup',
+    authSession: null,
+    requireAuthNetwork: () => true,
+    getSupabaseClient: async () => client,
+    authRedirectUrl: () => 'com.medstock.alert://login-callback',
+    authNetworkError: () => false,
+    closeModal: () => {},
+    updateAuthButtons: () => {},
+    handleCloudAuthChange: async () => {},
+    authModal: mode => { assert.equal(mode, 'signin'); verificationPrompt++; },
+    toast: message => notices.push(message),
+  };
+  const fn = compile(extract('async function submitEmailAuth(e){', 'async function sendPasswordReset()'), sandbox);
+  const event = { preventDefault() {}, target: formNode };
+  const first = fn(event);
+  await Promise.resolve();
+  await Promise.resolve();
+  const disabledWhilePending = button.disabled;
+  const second = fn(event);
+  resolveSignup({ data: { user: { id: 'new-email-user' }, session: null }, error: null });
+  await Promise.all([first, second]);
+  assert.equal(signupCalls, 1, 'Repeated submit while sign-up is pending must not issue a second Supabase request.');
+  assert.equal(disabledWhilePending, true, 'Email sign-up submit button must be disabled while the request is pending.');
+  assert.equal(button.disabled, false, 'Submit button must be restored after the request completes.');
+  assert.equal(formNode.dataset.authSubmitting, undefined, 'Pending guard must be cleared after completion.');
+  assert.equal(verificationPrompt, 1, 'A sign-up without a session must prompt the user to verify email, then sign in.');
+  assert.ok(notices.some(message => message.includes('Check your email') && message.includes('verify')));
+  console.log('PASS email sign-up: normalized email, verification redirect, email-verification prompt and duplicate-submit protection.');
+
+  const callbackSandbox = {
+    URL,
+    URLSearchParams,
+    finishNativeGoogleOAuth: () => {},
+    getSupabaseClient: async () => ({
+      auth: {
+        exchangeCodeForSession: async code => {
+          verifiedCallbackCode = code;
+          return { error: null };
+        },
+      },
+    }),
+    window: {},
+    toast: () => {},
+  };
+  const callbackFn = compile(extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()'), callbackSandbox);
+  const handled = await callbackFn('com.medstock.alert://login-callback?code=email-verification-code');
+  assert.equal(handled, true);
+  assert.equal(verifiedCallbackCode, 'email-verification-code');
+  console.log('PASS email verification callback: Android app-link authorization code is exchanged for a Supabase session.');
+}
+
 async function run() {
   assert.ok(html.includes('async function submitEmailAuth(e)') && html.includes('signInWithPassword'));
   assert.ok(html.includes('async function authGoogle()') && html.includes('signInWithOAuth'));
   assert.ok(html.includes('function authOffline()') && html.includes('function requireAuthNetwork()'));
   assert.ok(html.includes('async function signOut()') && html.includes('localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY)'));
+  await testEmailSignUpVerificationAndDuplicateGuard();
   await testEmailPasswordSignIn();
   await testGoogleSignIn();
   await testSignOut();
