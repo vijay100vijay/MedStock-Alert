@@ -77,7 +77,7 @@ async function run() {
   const keyboardCode = section(html, 'function syncKeyboardViewport(){', 'let activeExpiredBatchConfirmation=null;');
   const browser = await chromium.launch({ headless: true });
   try {
-    const page = await browser.newPage({ viewport: { width: 320, height: 420 }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: { width: 320, height: 260 }, deviceScaleFactor: 1 });
     await page.setContent(shell, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => {
       Object.defineProperty(window, 'visualViewport', {
@@ -87,7 +87,7 @@ async function run() {
     });
     await page.addScriptTag({ content: keyboardCode });
     for (const width of [320,360]) {
-      await page.setViewportSize({ width, height: 420 });
+      await page.setViewportSize({ width, height: 260 });
       await page.evaluate(() => {
         const backdrop=document.querySelector('#modalBackdrop');
         const modal=document.querySelector('#modal');
