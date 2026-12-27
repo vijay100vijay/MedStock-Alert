@@ -379,7 +379,10 @@ def main():
   for folder in (ROOT,ROOT/"www",ROOT/"public"):
    asset_dir=Path(folder)/"media";asset_dir.mkdir(parents=True,exist_ok=True)
    for name in ["medstock-app-tour.mp4","medstock-app-tour-poster.png","medstock-app-tour-captions.vtt","medstock-app-tour-chapters.json"]:
-    shutil.copy2(OUT/name,asset_dir/name)
+    source_asset=(OUT/name).resolve()
+    destination_asset=(asset_dir/name).resolve()
+    if source_asset != destination_asset:
+     shutil.copy2(source_asset,destination_asset)
   print(f"Created portrait {WIDTH}x{HEIGHT} offline tour with {len(CHAPTERS)} chapters, {len(caption_cues)} timed captions, {SPEECH_RATE} WPM narration and {timeline:.1f} seconds total.")
   print(f"Video: {destination.stat().st_size:,} bytes.")
  finally:
