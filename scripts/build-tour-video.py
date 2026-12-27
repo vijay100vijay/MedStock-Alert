@@ -82,7 +82,7 @@ CHAPTERS=[
  {"title":"Backup and restore","setup":"backup","shots":[
   ("[data-action='backup']","Create a full JSON backup before changing devices or restoring important inventory records."),
   ("label[for='restoreFile']","Choose Restore from JSON backup, select a valid MedStock file, and review the confirmation before replacing local data."),
-  ("#restoreFile","A valid backup contains the product and batch data needed to rebuild the local inventory.")
+  ("label[for='restoreFile']","A valid backup contains the product and batch data needed to rebuild the local inventory.")
  ]},
  {"title":"Excel import and export","setup":"excel","shots":[
   ("[data-action='export-excel']","Export all data to Excel to save products, batches, stock history, discarded records and settings."),
