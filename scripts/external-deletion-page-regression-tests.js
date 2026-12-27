@@ -14,7 +14,7 @@ assert.ok(page.includes('signInWithOAuth'), 'Google OAuth sign-in must remain av
 assert.ok(page.includes('signInWithPassword({ email, password })'), 'Email/password sign-in must be available.');
 assert.ok(page.includes('id="emailAddress"') && page.includes('id="emailPassword"'), 'Email and password controls must exist.');
 assert.ok(page.includes('client.functions.invoke(\'delete-account\''), 'Both sign-in methods must use the existing authenticated deletion function.');
-assert.ok(page.includes('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0'), 'The page must not depend on the ignored, untracked local vendor bundle.');
+assert.ok(page.includes('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js'), 'The page must not depend on the ignored, untracked local vendor bundle.');
 for (const href of ['./privacy.html', './terms.html', './index.html']) {
   assert.ok(fs.existsSync(path.join(root, href.slice(2))), 'Deletion page link target must exist: ' + href);
   assert.ok(page.includes('href="' + href + '"'), 'Deletion page must link to ' + href);
