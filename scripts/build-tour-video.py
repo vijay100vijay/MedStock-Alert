@@ -19,7 +19,7 @@ FONT_REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 WIDTH, HEIGHT = 1280, 720
 FPS = 24
-SCENE_SECONDS = 11
+SCENE_SECONDS = 14
 
 CHAPTERS = [
     ("Dashboard overview", "See products, live batches, expiry risk and urgent actions in one daily view.",
@@ -176,11 +176,11 @@ def main():
                 overlay_chapter(screen_path, index, chapter[0], chapter[1])
                 audio_path = TMP / f"voice_{index:02d}.wav"
                 clip_path = TMP / f"clip_{index:02d}.mp4"
-                run(["espeak", "-v", "en-us+f3", "-s", "185", "-p", "48", "-a", "170", "-w", str(audio_path), chapter[2]])
+                run(["espeak", "-v", "en-us+f3", "-s", "140", "-p", "48", "-a", "170", "-w", str(audio_path), chapter[2]])
                 run([
                     "ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", str(FPS), "-i", str(screen_path),
                     "-i", str(audio_path), "-t", str(SCENE_SECONDS),
-                    "-vf", f"scale={WIDTH}:{HEIGHT}:flags=lanczos,zoompan=z='min(zoom+0.00018,1.06)':d={FPS*SCENE_SECONDS}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p",
+                    "-vf", f"scale={WIDTH}:{HEIGHT}:flags=lanczos,zoompan=z='min(zoom+0.00012,1.04)':d={FPS*SCENE_SECONDS}:s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p",
                     "-af", f"apad=pad_dur={SCENE_SECONDS},atrim=duration={SCENE_SECONDS}",
                     "-c:v", "libx264", "-preset", "medium", "-crf", "24", "-threads", "2",
                     "-c:a", "aac", "-b:a", "80k", "-ac", "1", "-ar", "22050",

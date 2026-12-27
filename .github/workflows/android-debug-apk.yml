@@ -60,16 +60,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Install FFmpeg for tour video compression
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install FFmpeg and English narration tool
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak
 
-      - name: Restore bundled offline app tour assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
+      - name: Install Python dependencies for tour recording
         run: |
-          mkdir -p media www/media public/media
-          gh release download medstock-tour-v3.9.9 --repo vijay100vijay/MedStock-Alert --dir media --pattern medstock-app-tour.mp4 --pattern medstock-app-tour-poster.png
+          python3 -m venv .venv-tour
+          .venv-tour/bin/pip install --disable-pip-version-check Pillow==11.1.0 playwright==1.58.2
+          .venv-tour/bin/python -m playwright install chromium
+
+      - name: Create fresh narrated tour from real app screens
+        run: |
+          .venv-tour/bin/python -m py_compile scripts/build-tour-video.py
+          .venv-tour/bin/python scripts/build-tour-video.py
           test "$(stat -c%s media/medstock-app-tour.mp4)" -gt 10000
           test "$(stat -c%s media/medstock-app-tour-poster.png)" -gt 10000
           original_size=$(stat -c%s media/medstock-app-tour.mp4)
@@ -81,7 +84,7 @@ jobs:
           test "$video_size" = "1280x720"
           audio_codec=$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 media/medstock-app-tour-compressed.mp4)
           test "$audio_codec" = "aac"
-          echo "Tour video size: $original_size -> $compressed_size bytes (saved $((original_size-compressed_size)) bytes)"
+          echo "Fresh narrated tour size: $original_size -> $compressed_size bytes (saved $((original_size-compressed_size)) bytes)"
           mv media/medstock-app-tour-compressed.mp4 media/medstock-app-tour.mp4
           cp media/medstock-app-tour.mp4 media/medstock-app-tour-poster.png www/media/
           cp media/medstock-app-tour.mp4 media/medstock-app-tour-poster.png public/media/
