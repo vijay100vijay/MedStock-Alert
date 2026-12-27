@@ -1,19 +1,10 @@
-const CACHE='medstock-alert-v14-watch-tour';
+const CACHE='medstock-alert-v15';
 const CORE_FILES=['./','./index.html','./manifest.webmanifest','./icon.svg','./native-bridge.js'];
-const OPTIONAL_OFFLINE_FILES=[
-  './media/medstock-app-tour.mp4',
-  './media/medstock-app-tour-poster.png',
-  './media/medstock-app-tour-captions.vtt',
-  './media/medstock-app-tour-chapters.json'
-];
 
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE);
     await cache.addAll(CORE_FILES);
-    // The video is an optional feature. Its absence must never prevent the
-    // application shell from installing or working offline.
-    await Promise.allSettled(OPTIONAL_OFFLINE_FILES.map(file=>cache.add(file)));
   })());
 });
 
@@ -48,7 +39,7 @@ self.addEventListener('fetch',event=>{
     return;
   }
 
-  // Static app files, including the Watch Tour, use cache-first delivery.
+  // Static app files use cache-first delivery.
   event.respondWith(
     caches.match(request)
       .then(cached=>cached||fetch(request).then(response=>{

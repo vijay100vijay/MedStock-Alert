@@ -8,7 +8,6 @@ on:
       - "www/**"
       - "public/**"
       - "scripts/**"
-      - "media/**"
       - "package.json"
       - "capacitor.config.json"
       - ".github/workflows/android-debug-apk.yml"
@@ -63,9 +62,6 @@ jobs:
       - name: Test App Tour onboarding and guide behaviour
         run: node scripts/app-tour-regression-tests.js
 
-      - name: Verify committed offline Watch Tour assets
-        run: node scripts/tour-asset-regression-tests.js
-
       - name: Syntax-check release and SDK scripts
         run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/configure-android-version.js && node --check scripts/android-version-config-tests.js
 
@@ -97,7 +93,7 @@ jobs:
         run: node scripts/issue-20-25-mobile-diagnostics.js --issue-20
 
       - name: Syntax-check regression tests
-        run: node --check scripts/notification-permission-regression-tests.js && node --check scripts/issue-20-25-mobile-diagnostics.js && node --check scripts/expired-batch-confirmation-regression-tests.js && node --check scripts/app-regression-tests.js && node --check scripts/tour-asset-regression-tests.js && node --check scripts/issue-21-responsive-tests.js && node --check scripts/issue-37-font-size-tests.js && node --check scripts/issue-70-notification-banner-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js
+        run: node --check scripts/notification-permission-regression-tests.js && node --check scripts/issue-20-25-mobile-diagnostics.js && node --check scripts/expired-batch-confirmation-regression-tests.js && node --check scripts/app-regression-tests.js && node --check scripts/issue-21-responsive-tests.js && node --check scripts/issue-37-font-size-tests.js && node --check scripts/issue-70-notification-banner-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js
 
       - name: Test mobile header at 320px and 360px
         run: node scripts/issue-21-responsive-tests.js

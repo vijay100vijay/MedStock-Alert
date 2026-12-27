@@ -41,7 +41,7 @@ if (androidResources && !androidResources.includes('WebView.setWebContentsDebugg
 if (androidResources && (!androidResources.includes('android:allowBackup') || !androidResources.includes('@xml/backup_rules') || !androidResources.includes('@xml/data_extraction_rules') || !androidResources.includes('function configureBackupProtection'))) errors.push('Android backup must be disabled and both legacy and Android 12+ data-extraction rules must be generated.');
 read('scripts/android-backup-regression-tests.js');
 read('scripts/issues-27-33-regression-tests.js');
-read('scripts/build-tour-video.py');
+
 read('scripts/check-android-sdk.js');
 read('scripts/configure-android-release-signing.js');
 
@@ -180,8 +180,8 @@ if (fs.existsSync(path.join(root, 'WHATSAPP_API_SETUP.txt')) || !fs.existsSync(p
 if (/async function brevoApi|function saveBrevoConfig|function saveWhatsAppApiConfig|function loadBrevoStatus|function loadWhatsAppStatus|api\.brevo\.com|graph\.facebook\.com|id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"/i.test(appHtml)) errors.push('Automated email/WhatsApp provider APIs and credential fields must be removed from the app.');
 const desktopServerSource = read('server.js') || '';
 if (/api\.brevo\.com|graph\.facebook\.com/i.test(desktopServerSource) || !desktopServerSource.includes('removeLegacyProviderFiles')) errors.push('Desktop server must not send provider messages and must remove legacy credential files.');
-if (!appHtml.includes('medstock-app-tour.mp4')) {
-  errors.push('The actual MP4 app tour must be embedded in the application.');
+if (/watch-tour-video|medstockTourVideo|openVideoTour|media\/medstock-app-tour/i.test(appHtml)) {
+  errors.push('The removed video Watch Tour must not remain in the application.');
 }
 
 const inlineScripts = [...appHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1]).filter(code => code.trim());
@@ -191,21 +191,6 @@ for (let index = 0; index < inlineScripts.length; index++) {
 }
 
 
-for (const relative of [
-  'media/medstock-app-tour.mp4','media/medstock-app-tour-poster.png',
-  'www/media/medstock-app-tour.mp4','www/media/medstock-app-tour-poster.png',
-  'public/media/medstock-app-tour.mp4','public/media/medstock-app-tour-poster.png',
-]) {
-  const file = path.join(root, relative);
-  if (!fs.existsSync(file) || fs.statSync(file).size < 10000) errors.push('Missing or incomplete bundled tour asset: ' + relative);
-}
-
-if (appHtml.includes('github.com/vijay100vijay/MedStock-Alert/releases/download')) {
-  errors.push('The app tour must load from the bundled local media directory, not a GitHub URL.');
-}
-if (!appHtml.includes('src="media/medstock-app-tour.mp4"') || !appHtml.includes('poster="media/medstock-app-tour-poster.png"')) {
-  errors.push('The offline MP4 player and its poster must use bundled local media.');
-}
 if (!appHtml.includes('callback.searchParams') || !appHtml.includes('exchangeCodeForSession(code)')) errors.push('Native Google OAuth must extract and exchange the PKCE code from the deep link.');
 const expectedNativeCallback = config?.appId ? config.appId + '://login-callback' : '';
 const expectedAuthRedirectFunction = expectedNativeCallback
