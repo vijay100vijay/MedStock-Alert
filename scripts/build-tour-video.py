@@ -314,12 +314,12 @@ def main():
    browser=playwright.chromium.launch(headless=True,args=["--no-sandbox","--disable-dev-shm-usage","--host-resolver-rules=MAP medstock-preview.invalid 127.0.0.1"])
    context=browser.new_context(viewport={"width":VIEWPORT_WIDTH,"height":VIEWPORT_HEIGHT},device_scale_factor=1,is_mobile=True,has_touch=True,service_workers="block")
    page=context.new_page();page.on("pageerror",lambda error:page_errors.append(str(error)))
-   page.add_init_script("""() => {
+   page.add_init_script("""
     window.__MEDSTOCK_TOUR_CAPTURE__=true;
     localStorage.setItem('medstock-auth-public-config-v1',JSON.stringify({url:'https://xvsagsfuejuzfkkysdgv.supabase.co',anonKey:'sb_publishable_tour_preview'}));
     localStorage.setItem('medstock_privacy_policy_acceptance_v1',JSON.stringify({version:'2026-12-27-terms-v1',acceptedAt:new Date().toISOString(),documents:['privacy','terms']}));
     localStorage.setItem('medstock-first-run-tour-offer-v1','skipped');
-   }""")
+   """)
    page.goto(base_url,wait_until="domcontentloaded",timeout=60000)
    wait_for_main(page);sample_batch_id=create_sample_inventory(page);page_errors.clear()
    for chapter_index,chapter in enumerate(CHAPTERS,start=1):
