@@ -1615,11 +1615,11 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(event.key!=='Tab'||!$('#modalBackdrop')?.classList.contains('open'))return;
     const modal=$('#modal'),focusable=modalFocusableElements(),active=document.activeElement;
     if(!focusable.length){event.preventDefault();modal?.focus();return}
-    const first=focusable[0],last=focusable[focusable.length-1];
-    if(event.shiftKey&&(active===first||active===modal||!modal.contains(active))){
-      event.preventDefault();last.focus();
-    }else if(!event.shiftKey&&(active===last||active===modal||!modal.contains(active))){
-      event.preventDefault();first.focus();
+    const activeIndex=focusable.indexOf(active);
+    if(event.shiftKey&&(activeIndex===0||activeIndex===-1)){
+      event.preventDefault();focusable[focusable.length-1].focus();
+    }else if(!event.shiftKey&&(activeIndex===focusable.length-1||activeIndex===-1)){
+      event.preventDefault();focusable[0].focus();
     }
   });
   function announcePageChange(){
