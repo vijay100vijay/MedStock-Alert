@@ -252,7 +252,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     @media(max-width:720px){
       .dashboard-tour-card{align-items:flex-start;flex-direction:column;gap:10px}
       .dashboard-tour-actions{width:100%}
-      .tour-guide-panel{left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:auto;max-height:46dvh;border-radius:15px}
+      .tour-guide-panel{left:10px;right:10px;bottom:auto;width:auto;max-height:30dvh;border-radius:15px}
       .tour-guide-head{padding:11px 13px 9px}
       .tour-guide-scroll{padding:10px 13px}
       .tour-guide-footer{padding:9px 11px}
@@ -2495,7 +2495,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   function dashboardTourCardHtml(){
     if(firstRunTourOfferPending)return '';
-    if(firstRunTourOfferThisLaunch)return '<section class="dashboard-tour-card first-run-tour-offer" aria-label="First-open app tour invitation"><div><strong>Welcome to MedStock Alert</strong><p>Would you like a guided tour before you begin? The tour will leave the dashboard visible.</p></div><div class="dashboard-tour-actions"><button class="btn btn-primary btn-small" type="button" data-action="start-tour-first-run">Start tour</button><button class="btn btn-small" type="button" data-action="start-quick-tour-first-run">Quick tour</button><button class="btn btn-small" type="button" data-action="skip-tour-first-run">Skip</button></div></section>';
+    if(firstRunTourOfferThisLaunch)return '<section class="dashboard-tour-card first-run-tour-offer" aria-label="First-open app tour invitation"><div><strong>Welcome to MedStock Alert</strong><p>Would you like a guided tour before you begin? The tour will leave the dashboard visible.</p></div><div class="dashboard-tour-actions"><button class="btn btn-primary btn-small" type="button" data-action="start-tour-first-run">Start tour</button><button class="btn btn-small" type="button" data-action="skip-tour-first-run">Skip</button></div></section>';
     return '<section class="dashboard-tour-card" aria-label="MedStock app introduction"><div><strong>Need help getting around?</strong><p>Explore the main app screens and controls at any time.</p></div><div class="dashboard-tour-actions"><button class="btn btn-primary btn-small" type="button" data-action="start-tour">Take app tour</button><button class="btn btn-small" type="button" data-action="start-quick-tour">Quick tour</button></div></section>';
   }
   const tourSteps=[
@@ -2530,27 +2530,24 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const viewportHeight=window.visualViewport?.height||window.innerHeight;
     const viewportTop=window.visualViewport?.offsetTop||0;
     const viewportBottom=viewportTop+viewportHeight;
-    const heightLimit=Math.max(120,Math.floor(viewportHeight*.30));
+    const topBound=Math.max(8,viewportTop+8),bottomBound=viewportBottom-8,gap=10;
+    const heightLimit=Math.max(0,Math.floor(viewportHeight*.30));
     panel.style.maxHeight=heightLimit+'px';
     panel.style.width='min(390px, calc(100vw - 24px))';
     panel.style.left='12px';panel.style.top='12px';panel.style.right='auto';panel.style.bottom='auto';
-    const panelRect=panel.getBoundingClientRect();
-    const panelHeight=Math.min(panelRect.height,heightLimit);
     const targetRect=target.getBoundingClientRect();
-    const gap=10,topBound=Math.max(8,viewportTop+8),bottomBound=viewportBottom-8;
-    const belowTop=targetRect.bottom+gap,aboveTop=targetRect.top-panelHeight-gap;
-    let top;
-    if(belowTop+panelHeight<=bottomBound)top=belowTop;
-    else if(aboveTop>=topBound)top=aboveTop;
-    else{
-      const preferAbove=targetRect.top>viewportTop+viewportHeight/2;
-      top=preferAbove?Math.max(topBound,aboveTop):Math.min(belowTop,bottomBound-panelHeight);
-      top=Math.max(topBound,Math.min(top,bottomBound-panelHeight));
-    }
+    const aboveSpace=Math.max(0,targetRect.top-topBound-gap);
+    const belowSpace=Math.max(0,bottomBound-targetRect.bottom-gap);
+    const placeBelow=belowSpace>=aboveSpace;
+    const availableSpace=placeBelow?belowSpace:aboveSpace;
+    panel.style.maxHeight=Math.min(heightLimit,availableSpace)+'px';
+    const panelRect=panel.getBoundingClientRect();
+    const panelHeight=Math.min(panelRect.height,availableSpace,heightLimit);
     const panelWidth=panelRect.width;
     const targetCenter=targetRect.left+targetRect.width/2;
     const left=Math.max(12,Math.min(window.innerWidth-panelWidth-12,targetCenter-panelWidth/2));
-    panel.style.top=Math.round(top)+'px';
+    const top=placeBelow?targetRect.bottom+gap:targetRect.top-panelHeight-gap;
+    panel.style.top=Math.round(Math.max(topBound,Math.min(top,bottomBound-panelHeight)))+'px';
     panel.style.left=Math.round(left)+'px';
   }
   function scheduleTourGuidePosition(){
