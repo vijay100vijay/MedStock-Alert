@@ -1287,7 +1287,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }finally{
       if(form?.isConnected!==false){
         if(form?.dataset)delete form.dataset.authSubmitting;
-        if(submitButton){submitButton.disabled=false;submitButton.removeAttribute('aria-busy');submitButton.textContent=submitLabel}
+        if(submitButton){submitButton.disabled=authMode==='signup'?!isPasswordStrengthReady(form):false;submitButton.removeAttribute('aria-busy');submitButton.textContent=submitLabel}
       }
     }
   }
