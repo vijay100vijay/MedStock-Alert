@@ -36,7 +36,13 @@ read('scripts/build-native-bridge.js');
 const bridgeEntry = read('scripts/native-bridge-entry.js');
 if (bridgeEntry && !bridgeEntry.includes('window.MedStockBarcodeScanner')) errors.push('The native bridge must expose the ML Kit barcode scanner.');
 const androidResources = read('scripts/add-android-resources.js');
-if (androidResources && (!androidResources.includes('android.permission.CAMERA') || !androidResources.includes('android.permission.SCHEDULE_EXACT_ALARM') || !androidResources.includes('com.google.mlkit.vision.DEPENDENCIES'))) errors.push('Android resource generation must declare camera, exact-alarm permission and the ML Kit barcode scanner model.');
+if (androidResources && (
+  !androidResources.includes('android.permission.CAMERA') ||
+  !androidResources.includes('android.permission.POST_NOTIFICATIONS') ||
+  !androidResources.includes('android.permission.RECEIVE_BOOT_COMPLETED') ||
+  !androidResources.includes('com.google.mlkit.vision.DEPENDENCIES') ||
+  !androidResources.includes(".filter(line => !line.includes('android.permission.SCHEDULE_EXACT_ALARM'))")
+)) errors.push('Android resources must declare camera, notification and boot permissions, retain ML Kit barcode support and remove the exact-alarm special permission.');
 if (androidResources && !androidResources.includes('WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)')) errors.push('Native WebView debugging must be enabled only in debug variants.');
 if (androidResources && (!androidResources.includes('android:allowBackup') || !androidResources.includes('@xml/backup_rules') || !androidResources.includes('@xml/data_extraction_rules') || !androidResources.includes('function configureBackupProtection'))) errors.push('Android backup must be disabled and both legacy and Android 12+ data-extraction rules must be generated.');
 read('scripts/android-backup-regression-tests.js');
@@ -169,8 +175,9 @@ if (!appHtml.includes('function sendEmailDraft') || !appHtml.includes('function 
 if (!appHtml.includes('function scanBarcodeForAddStock') || !appHtml.includes('name="barcode"')) errors.push('The product barcode scanner is missing.');
 if (!appHtml.includes("addListener?.('appRestoredResult'")) errors.push('The barcode scanner must recover scan results after Android process restoration.');
 if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot reminders must request Doze-aware delivery.');
-if (!appHtml.includes('isExactNotification:true')) errors.push('Android one-shot reminders must request exact alarm delivery.');
-if (!appHtml.includes('changeExactNotificationSetting') || !appHtml.includes('scheduleResult?.warning')) errors.push('Android must request exact-alarm access and warn when exact delivery is unavailable.');
+if (!appHtml.includes('isExactNotification:false,schedule:{at:group.at,allowWhileIdle:true}') ||
+    !appHtml.includes('isExactNotification:false,schedule:{on:{hour:9,minute:15}}')) errors.push('Android expiry and daily reminders must explicitly use inexact alarm delivery.');
+if (appHtml.includes('isExactNotification:true') || appHtml.includes('changeExactNotificationSetting')) errors.push('Android reminders must not depend on the exact-alarm special permission.');
 const desktopSidebar = appHtml.match(/\.sidebar\{[^}]*\}/);
 if (!desktopSidebar || !/position:fixed/.test(desktopSidebar[0]) || !/top:60px/.test(desktopSidebar[0]) || !/bottom:0/.test(desktopSidebar[0]) || !/overflow-y:auto/.test(desktopSidebar[0])) errors.push('Desktop sidebar must remain fixed below the header and independently scrollable.');
 if (!appHtml.includes('position:fixed;left:0;right:0;top:56px;bottom:auto;width:100%;z-index:35') || !appHtml.includes('overflow-x:auto') || !appHtml.includes('aria-label="Main navigation"')) errors.push('Mobile sidebar must remain fixed and horizontally scrollable below the header.');
