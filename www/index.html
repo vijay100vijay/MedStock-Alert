@@ -232,10 +232,10 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     .dashboard-tour-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex:none}
     .tour-guide-panel{position:fixed;right:18px;bottom:18px;z-index:46;width:min(390px,calc(100vw - 32px));max-height:min(58dvh,560px);display:flex;flex-direction:column;overflow:hidden;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:17px;box-shadow:0 16px 48px rgba(10,31,45,.24);animation:tourGuideIn .2s ease-out}
     .tour-guide-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 16px 11px;border-bottom:1px solid var(--line)}
-    .tour-guide-kicker{color:var(--teal);font-size:10px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
+    .tour-guide-kicker{color:var(--teal);font-size:calc(10px * var(--app-font-scale,1));font-weight:850;letter-spacing:1px;text-transform:uppercase}
     .tour-guide-head h2{margin:4px 0 0;color:var(--ink);font-size:calc(16px * var(--app-font-scale,1));line-height:1.25}
     .tour-guide-head p{margin:4px 0 0;color:var(--muted);font-size:calc(10px * var(--app-font-scale,1));line-height:1.4}
-    .tour-guide-close{flex:none;border:0;border-radius:9px;width:30px;height:30px;background:var(--bg);color:var(--ink);font-size:19px}
+    .tour-guide-close{flex:none;border:0;border-radius:9px;width:30px;height:30px;background:var(--bg);color:var(--ink);font-size:calc(19px * var(--app-font-scale,1))}
     .tour-guide-progress{height:4px;background:var(--line);flex:none}
     .tour-guide-progress span{display:block;height:100%;background:var(--teal);transition:width .25s ease}
     .tour-guide-scroll{padding:13px 16px;overflow:auto;overscroll-behavior:contain}
@@ -244,7 +244,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     .tour-guide-voice{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}
     .tour-guide-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-top:1px solid var(--line);background:var(--paper)}
     .tour-guide-footer .right{display:flex;gap:7px}
-    .tour-guide-step-count{color:var(--muted);font-size:10px;font-weight:700}
+    .tour-guide-step-count{color:var(--muted);font-size:calc(10px * var(--app-font-scale,1));font-weight:700}
     .tour-chapter.active{background:var(--teal-light);border-color:var(--teal);color:var(--teal);font-weight:800}
     @keyframes tourGuideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
     @media(max-width:720px){
