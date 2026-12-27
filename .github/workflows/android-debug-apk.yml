@@ -60,6 +60,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Test App Tour onboarding and guide behaviour
+        run: node scripts/app-tour-regression-tests.js
+
       - name: Install FFmpeg and English narration tool
         run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak
 
