@@ -1,2 +1,2 @@
-// Placeholder for browser-only hosting. Android builds replace this file with the bundled Capacitor plugins.
+// Placeholder for local development. Android builds replace this file with the bundled Capacitor plugin.
 window.MedStockLocalNotifications = window.MedStockLocalNotifications || null;
