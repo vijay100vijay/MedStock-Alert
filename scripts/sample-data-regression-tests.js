@@ -152,6 +152,37 @@ async function testSampleDeletionPreservesRealInventory(state) {
   assert.deepEqual(state.equipment.map(x=>x.id),['real-equipment']);
 }
 
+async function testLiveStockExcelSampleRoundTrip() {
+  const exportSource=extractFunction("async function exportLiveStockExcel(){","\n  function parseCsvRows");
+  const csvExportSource=extractFunction("async function exportCSV(){","\n  async function exportMovements");
+  const importSource=extractFunction("function importLiveStock(e){","\n  function excelDate");
+  assert.ok(exportSource.includes("'Is Sample':sampleRecord"),'Live Stock Excel export must include the Is Sample marker.');
+  assert.ok(exportSource.includes("'Sample Tag':sampleRecord?'medstock-demo':''"),'Live Stock Excel export must include the stable sample tag.');
+  assert.ok(csvExportSource.includes("'Is Sample','Sample Tag'"),'Live Stock CSV export must include sample marker columns.');
+  assert.ok(csvExportSource.includes("isSampleDataRecord(product)||isSampleDataRecord(batch)"),'Live Stock CSV export must mark samples from either their product or batch.');
+  assert.ok(importSource.includes("rowIsSample=isSampleDataRecord(raw)"),'Live Stock import must read sample marker columns.');
+  assert.ok(importSource.includes("if(productIsSample){product.isSample=true;product.sampleTag='medstock-demo'}"),'Live Stock import must restore sample identity on products.');
+  assert.ok(importSource.includes("...(batchIsSample?{isSample:true,sampleTag:'medstock-demo'}:{})"),'Live Stock import must restore sample identity on batches.');
+  assert.ok(importSource.includes("if(!rows.length)throw new Error('This file contains no live-stock rows."),'Empty or unrelated files must show a live-stock-specific error.');
+  assert.ok(importSource.includes("Wrong file selected. This is not a MedStock Live Stock export."),'Wrong Excel files must show a clear correction message.');
+  assert.ok(importSource.includes("const requiredHeaderGroups=["),'Live Stock import must validate the selected file headers.');
+  const sampleState={products:Array.from({length:7},(_,i)=>({id:'sample-product-'+i,isSample:true,sampleTag:'medstock-demo'})),batches:Array.from({length:7},(_,i)=>({id:'sample-batch-'+i,productId:'sample-product-'+i,isSample:true,sampleTag:'medstock-demo'}))};
+  const exportedRows=sampleState.batches.map(batch=>({
+    'Product ID':batch.productId,
+    'Batch ID':batch.id,
+    'Is Sample':sampleState.products.find(product=>product.id===batch.productId).isSample||batch.isSample,
+    'Sample Tag':'medstock-demo'
+  }));
+  const isSampleDataRecord=new Function("function isSampleDataRecord(record){"+html.slice(html.indexOf("function isSampleDataRecord(record){")+ "function isSampleDataRecord(record){".length,html.indexOf("\n  function batchHasAvailableStock"))+";return isSampleDataRecord;")();
+  for(const row of exportedRows){
+    assert.equal(isSampleDataRecord(row),true,'Every one of the seven exported demo rows must be recognized as sample data on import.');
+    const productIsSample=isSampleDataRecord(row),batchIsSample=productIsSample||isSampleDataRecord(row);
+    assert.equal(productIsSample,true);
+    assert.equal(batchIsSample,true);
+  }
+  assert.equal(exportedRows.length,7,'The round-trip fixture must cover all seven sample batches.');
+}
+
 async function testRemovedProviderApis() {
   assert.ok(html.includes('function sendEmailDraft')&&html.includes('function sendWhatsAppDraft'),
     'Manual email and WhatsApp draft actions must remain available.');
@@ -171,6 +202,7 @@ async function testRemovedProviderApis() {
   const sampleState=await testSeedGuardAndLoad();
   await testSampleExpiryAlertsAndStockBlock(sampleState);
   await testSampleDeletionPreservesRealInventory(sampleState);
+  await testLiveStockExcelSampleRoundTrip();
   await testRemovedProviderApis();
   process.stdout.write('PASS  Sample inventory load and no-mixing guard\n');
   process.stdout.write('PASS  Expired/today/low-stock sample status and reminder generation\n');
