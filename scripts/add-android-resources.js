@@ -118,16 +118,64 @@ function main() {
   const mainActivityPath = findMainActivity(javaRoot);
   if (!mainActivityPath) throw new Error('Could not find generated Capacitor MainActivity.java.');
   let mainActivity = fs.readFileSync(mainActivityPath, 'utf8');
+  const packageMatch = mainActivity.match(/^\\s*package\\s+([A-Za-z0-9_.]+)\\s*;/m);
+  if (!packageMatch) throw new Error('Could not determine the generated Android package for notification settings bridge.');
+  const packageName = packageMatch[1];
+  const packageDirectory = path.dirname(mainActivityPath);
+  const settingsPluginPath = path.join(packageDirectory, 'MedStockSettingsPlugin.java');
+  const settingsPluginSource = `package ${packageName};
+
+@com.getcapacitor.annotation.CapacitorPlugin(name = "MedStockSettings")
+public class MedStockSettingsPlugin extends com.getcapacitor.Plugin {
+    @com.getcapacitor.PluginMethod
+    public void shouldShowNotificationPermissionRationale(com.getcapacitor.PluginCall call) {
+        boolean shouldShow = false;
+        if (android.os.Build.VERSION.SDK_INT >= 33 && getActivity() != null) {
+            shouldShow = getActivity().shouldShowRequestPermissionRationale(
+                android.Manifest.permission.POST_NOTIFICATIONS
+            );
+        }
+        com.getcapacitor.JSObject result = new com.getcapacitor.JSObject();
+        result.put("shouldShowRationale", shouldShow);
+        call.resolve(result);
+    }
+
+    @com.getcapacitor.PluginMethod
+    public void openNotificationSettings(com.getcapacitor.PluginCall call) {
+        try {
+            android.content.Intent intent;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                intent = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra("android.provider.extra.APP_PACKAGE", getContext().getPackageName());
+            } else {
+                intent = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(android.net.Uri.parse("package:" + getContext().getPackageName()));
+            }
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("Could not open Android notification settings.", error);
+        }
+    }
+}
+`;
+  fs.writeFileSync(settingsPluginPath, settingsPluginSource, 'utf8');
+
   const webViewDebugPolicy = 'android.webkit.WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);';
-  if (!mainActivity.includes(webViewDebugPolicy)) {
+  const pluginRegistration = 'this.registerPlugin(MedStockSettingsPlugin.class);';
+  const startupLines = [];
+  if (!mainActivity.includes(pluginRegistration)) startupLines.push(pluginRegistration);
+  if (!mainActivity.includes(webViewDebugPolicy)) startupLines.push(webViewDebugPolicy);
+  if (startupLines.length) {
     const onCreateCall = 'super.onCreate(savedInstanceState);';
     if (mainActivity.includes(onCreateCall)) {
-      mainActivity = mainActivity.replace(onCreateCall, onCreateCall + '\n        ' + webViewDebugPolicy);
+      mainActivity = mainActivity.replace(onCreateCall, onCreateCall + '\\n        ' + startupLines.join('\\n        '));
     } else {
-      const classStart = mainActivity.search(/public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{/);
+      const classStart = mainActivity.search(/public\\s+class\\s+MainActivity\\s+extends\\s+BridgeActivity\\s*\\{/);
       const classEnd = mainActivity.lastIndexOf('}');
-      if (classStart < 0 || classEnd <= classStart) throw new Error('Could not safely add WebView debugging policy to MainActivity.');
-      mainActivity = mainActivity.slice(0, classEnd) + '\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        ' + webViewDebugPolicy + '\n    }\n' + mainActivity.slice(classEnd);
+      if (classStart < 0 || classEnd <= classStart) throw new Error('Could not safely register the notification settings plugin on MainActivity.');
+      mainActivity = mainActivity.slice(0, classEnd) + '\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        super.onCreate(savedInstanceState);\\n        ' + startupLines.join('\\n        ') + '\\n    }\\n' + mainActivity.slice(classEnd);
     }
     fs.writeFileSync(mainActivityPath, mainActivity, 'utf8');
   }
