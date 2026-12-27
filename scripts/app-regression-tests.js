@@ -732,65 +732,20 @@ async function testNotificationChannelConfig() {
 }
 
 async function testNotificationOnboarding() {
-  assert.ok(html.includes("setTimeout(()=>{if(!appLockLocked&&!dataRecoveryRequired)showNotificationOnboarding({showPrompt:true})"),'Normal first launch must run notification onboarding, but recovery mode must preserve its warning');
-  assert.ok(html.includes('data-action="request-notifications"'),'The single banner and Settings control must provide the Allow action');
-  assert.ok(!html.includes('data-action="allow-notifications-onboarding"')&&!html.includes('function openNotificationSetupPrompt()'),'The duplicate first-launch permission modal must be removed');
-  assert.ok(html.includes("if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}"),'The single banner must be dismissible and remember dismissal');
-  assert.ok(html.includes('id="permissionStatus"')&&html.includes('data-action="request-notifications"'),'Settings must retain a way to enable notifications after dismissing the banner');
-  assert.ok(html.includes("const NOTIFICATION_BANNER_DISMISSED_KEY='medstock-alert-notification-banner-dismissed-v1'"),'Banner dismissal must persist on this device');
-  assert.ok(html.includes("const visible=!!show&&localStorage.getItem(NOTIFICATION_BANNER_DISMISSED_KEY)!=='1'"),'The permission banner must stay hidden after dismissal');
-  assert.ok(html.includes("permission=await plugin.requestPermissions()"),'Android OS permission must be requested, not silently assumed granted');
-  const source=extractFunction("async function showNotificationOnboarding(options={}){","\n  async function scheduleNotificationSetupConfirmation");
-  const promptKey='medstock-alert-notification-onboarding-v1',optOutKey='medstock-alert-notification-optout-v1';
-  const makeHarness=(permission,opts={})=>{
-    const values=new Map();if(opts.dismissed)values.set(promptKey,'dismissed');if(opts.optOut)values.set(optOutKey,'1');
-    const localStorage={getItem:key=>values.has(key)?values.get(key):null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
-    const state={settings:{deviceNotificationsEnabled:!!opts.enabled,browserNotifications:!!opts.enabled}};
-    const calls={banner:[],prompts:0,saves:0};
-    const plugin={checkPermissions:async()=>({display:permission})};
-    const fn=new Function('getNativeLocalNotifications','appLockLocked','localStorage','state','save','updateNotificationPermissionBanner','setTimeout','console','NOTIFICATION_PROMPT_KEY','NOTIFICATION_OPTOUT_KEY','NOTIFICATION_BANNER_DISMISSED_KEY',
-      source+'; return showNotificationOnboarding;')(
-      ()=>plugin,false,localStorage,state,()=>{calls.saves++},value=>calls.banner.push(value),()=>0,{warn(){}},promptKey,optOutKey,'medstock-alert-notification-banner-dismissed-v1'
-    );
-    return {fn,state,calls,localStorage};
-  };
-  const denied=makeHarness('denied');
-  await denied.fn();
-  assert.deepEqual(denied.calls.banner,[true],'A denied Android permission must leave a visible allow-notifications banner');
-  assert.equal(denied.calls.prompts,0,'First launch must not show a second notification permission modal');
-  denied.localStorage.setItem(promptKey,'dismissed');
-  await denied.fn();
-  assert.equal(denied.calls.prompts,0,'No duplicate permission modal may appear on later launches');
-  assert.deepEqual(denied.calls.banner,[true,true],'The single permission banner remains the only onboarding surface while permission is denied');
-
-  const granted=makeHarness('granted');
-  await granted.fn({scheduleIfGranted:false});
-  assert.equal(granted.state.settings.deviceNotificationsEnabled,false,'Existing OS permission must not silently turn reminders back on after a user disabled them');
-  assert.equal(granted.calls.saves,0);
-  assert.deepEqual(granted.calls.banner,[true],'An already-granted OS permission still needs an explicit in-app enable action');
-
-  const scheduledNotifications=[],values=new Map();
-  const localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
-  const scheduleSource=extractFunction("async function scheduleNotificationSetupConfirmation(plugin){","\n  function notificationPermissionLabel()");
-  const scheduleTest=new Function('localStorage','NOTIFICATION_TEST_KEY','NOTIFICATION_TEST_ID','NATIVE_NOTIFICATION_IDS_KEY','console','MEDSTOCK_NOTIFICATION_CHANNEL_ID',
-    scheduleSource+'; return scheduleNotificationSetupConfirmation;')(
-      localStorage,'medstock-alert-notification-test-v1',2147482999,'medstock-alert-native-notification-ids-v1',{warn(){}},'medstock-expiry-alerts-private-v2'
-    );
-  const mockPlugin={schedule:async value=>{scheduledNotifications.push(...value.notifications);return {}}};
-  await scheduleTest(mockPlugin);
-  assert.equal(scheduledNotifications.length,1,'A successful permission setup must schedule one visible confirmation notification');
-  assert.equal(scheduledNotifications[0].title,'MedStock notifications are on');
-  assert.ok(new Date(scheduledNotifications[0].schedule.at).getTime()>Date.now());
-  assert.ok(JSON.parse(localStorage.getItem('medstock-alert-native-notification-ids-v1')).includes(2147482999));
-  await scheduleTest(mockPlugin);
-  assert.equal(scheduledNotifications.length,1,'The confirmation notification must be a one-time setup check');
-
-  const optedOut=makeHarness('granted',{optOut:true});
-  await optedOut.fn();
-  assert.equal(optedOut.state.settings.deviceNotificationsEnabled,false,'A deliberate user opt-out must be respected');
-  assert.deepEqual(optedOut.calls.banner,[false]);
+  assert.ok(!html.includes("setTimeout(()=>{if(!appLockLocked&&!dataRecoveryRequired)showNotificationOnboarding({showPrompt:true})"),'First launch must not request or prompt for notification permission');
+  assert.ok(!html.includes("showNotificationOnboarding({showPrompt:false})"),'App resume must not trigger notification onboarding');
+  assert.ok(html.includes('data-action="request-notifications"'),'Settings must retain an explicit notification permission action');
+  assert.ok(html.includes("async function saveReminderSettings()")&&html.includes("await requestNotifications();"),'Saving enabled reminder stages must initiate the first-time opt-in permission flow');
+  assert.ok(html.includes("permission=await plugin.requestPermissions()"),'Android OS permission must be requested only after an explicit user action');
+  assert.ok(html.includes("MedStock will continue to work; enable them later"),'Declining notification permission must not block app access');
+  assert.ok(html.includes("updateNotificationPermissionBanner(false);toast('Notifications were not allowed."),'Denied permission must not keep prompting through the banner');
+  assert.ok(html.includes("const LEGAL_CONSENT_VERSION='2026-12-27-terms-v1'"),'Legal consent must be versioned so material document changes can require renewed consent');
+  assert.ok(html.includes('data-action="privacy-reject"')&&html.includes("if(a==='privacy-reject')rejectPrivacyAcceptance()"),'The first-launch legal screen must provide a working reject-and-exit action');
+  assert.ok(html.includes('I confirm that I have read and agree to the Privacy Policy and Terms of Use.'),'Legal acceptance must cover both documents');
+  assert.ok(html.includes('href="./terms.html"'),'Terms of Use must remain accessible from Settings');
+  assert.ok(html.includes("app.exitApp()"),'Rejecting legal consent must close the native Android application');
+  assert.ok(!html.includes('showNotificationOnboarding({showPrompt:true})'),'Legacy automatic notification onboarding must not be invoked');
 }
-
 
 async function testOfflineXlsxWriter() {
   const start=html.indexOf("function xlsxXmlEscape(");
