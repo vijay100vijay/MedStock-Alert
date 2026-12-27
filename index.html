@@ -2056,6 +2056,16 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     localStorage.removeItem(NOTIFICATION_TEST_KEY);
   }
 
+  async function getEffectiveNativeNotificationPermission(plugin){
+    const permission=await plugin.checkPermissions();
+    if(permission?.display!=='granted')return permission||{display:'denied'};
+    if(typeof plugin.areEnabled==='function'){
+      const enabled=await plugin.areEnabled();
+      if(enabled?.value===false)return {...permission,display:'denied',systemDisabled:true};
+    }
+    return permission;
+  }
+
   function notificationPermissionLabel(){return state.settings.deviceNotificationsEnabled?'Reminders are on':'Reminders are off'}
 
   function updateNotificationSettingsControls(permission){
@@ -2085,7 +2095,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   async function enableNativeReminders(options={}){
     const plugin=getNativeLocalNotifications();
     if(!plugin)return false;
-    const permission=await plugin.checkPermissions();
+    const permission=await getEffectiveNativeNotificationPermission(plugin);
     if(permission?.display!=='granted')return false;
     if(localStorage.getItem(NOTIFICATION_OPTOUT_KEY)==='1'&&!options.userInitiated){
       state.settings.deviceNotificationsEnabled=false;
@@ -2123,7 +2133,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       return {display:'unsupported',remindersEnabled:false};
     }
     let permission;
-    try{permission=await plugin.checkPermissions()}
+    try{permission=await getEffectiveNativeNotificationPermission(plugin)}
     catch(error){
       console.warn('Could not check Android notification permission:',error.message);
       updateNotificationPermissionBanner(true);
@@ -2169,11 +2179,12 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         updateNotificationPermissionBanner(false);
         return;
       }
-      const current=await plugin.checkPermissions();
+      const current=await getEffectiveNativeNotificationPermission(plugin);
       if(current?.display==='granted'){
         await syncNativeNotificationPermission({announce:true,reschedule:true});
         return;
       }
+      if(current?.systemDisabled){await syncNativeNotificationPermission({announce:false});return}
       const previousPrompt=localStorage.getItem(NOTIFICATION_PROMPT_KEY);
       if(!previousPrompt){
         localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested');
@@ -2205,7 +2216,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     state.settings.deviceNotificationsEnabled=false;state.settings.browserNotifications=false;save();
     updateNotificationPermissionBanner(false);
     const plugin=getNativeLocalNotifications();let permission={display:'denied'};
-    try{if(plugin)permission=await plugin.checkPermissions()}catch{}
+    try{if(plugin)permission=await getEffectiveNativeNotificationPermission(plugin)}catch{}
     updateNotificationSettingsControls(permission);toast('Reminders turned off');
     if(page==='settings')render();
   }
@@ -2221,7 +2232,14 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const plugin=getNativeLocalNotifications();
     if(plugin){
       try{
-        let permission=await plugin.checkPermissions();
+        let permission=await getEffectiveNativeNotificationPermission(plugin);
+        if(permission?.systemDisabled){
+          if(window.MedStockSettings?.openNotificationSettings){
+            await window.MedStockSettings.openNotificationSettings();
+            toast('Turn on Allow notifications for MedStock, then return to the app.');
+          }else toast('Open Android Settings → Apps → MedStock Alert → Notifications and enable notifications.');
+          return;
+        }
         if(permission?.display==='granted'){
           await enableNativeReminders({announce:true,userInitiated:true,reschedule:true});
           if(page==='settings')render();return;
