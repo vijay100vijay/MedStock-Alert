@@ -793,7 +793,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{config=JSON.parse(localStorage.getItem(AUTH_CONFIG_KEY)||'{}')||{}}catch{}
     let hostname='';
     try{hostname=new URL(String(config.url||'')).hostname.toLowerCase()}catch{}
-    const loopbackHosts=['localhost','127.0.0.1','0.0.0.0','::1'];
+    const loopbackHosts=['localhost','127.0.0.1','0.0.0.0','::1','[::1]'];
     // Older installs may have cached a local development URL. A phone cannot reach the developer's localhost.
     // Repair only an invalid/loopback config; never overwrite a valid user configuration.
     if(!config.url||!config.anonKey||loopbackHosts.includes(hostname)){
