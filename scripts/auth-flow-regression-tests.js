@@ -415,12 +415,42 @@ async function testAuthHandlersDoNotLogSecrets() {
   }
   console.log('PASS auth logging: email credentials, verification codes and callback tokens are not logged by auth handlers.');
 }
+async function testCachedLocalhostSupabaseConfigIsRepaired() {
+  const configKey = 'medstock-auth-public-config-v1';
+  const defaults = { url: 'https://xvsagsfuejuzfkkysdgv.supabase.co', anonKey: 'sb_publishable_XfgEEdMPGbrNOU-UoZk4QA_4TZA2PgE' };
+  const values = new Map([[configKey, JSON.stringify({ url: 'http://localhost:54321', anonKey: 'old-local-key' })]]);
+  const sandbox = {
+    AUTH_CONFIG_KEY: configKey,
+    DEFAULT_SUPABASE_CONFIG: defaults,
+    URL,
+    localStorage: {
+      getItem: key => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+    },
+  };
+  const fn = compile(extract('function readAuthConfig(){', 'function isGoogleAuthSession('), sandbox);
+  const repaired = fn();
+  assert.deepEqual(JSON.parse(JSON.stringify(repaired)), defaults, 'A cached localhost Supabase URL must be replaced with the deployed project URL and public key.');
+  assert.deepEqual(JSON.parse(values.get(configKey)), defaults, 'The repaired Supabase configuration must persist for the next app launch.');
+
+  for (const loopback of ['http://127.0.0.1:54321', 'http://0.0.0.0:54321', 'http://[::1]:54321']) {
+    values.set(configKey, JSON.stringify({ url: loopback, anonKey: 'old-local-key' }));
+    assert.deepEqual(JSON.parse(JSON.stringify(fn())), defaults, 'Loopback Supabase URL must be repaired: ' + loopback);
+  }
+
+  const valid = { url: 'https://another-valid-project.supabase.co', anonKey: 'valid-public-key' };
+  values.set(configKey, JSON.stringify(valid));
+  assert.deepEqual(JSON.parse(JSON.stringify(fn())), valid, 'A valid non-loopback user configuration must not be overwritten.');
+  console.log('PASS stale Supabase config: localhost/loopback URLs are repaired to the deployed project; valid remote configurations are preserved.');
+}
+
 async function run() {
   assert.ok(html.includes('async function submitEmailAuth(e)') && html.includes('signInWithPassword'));
   assert.ok(html.includes('async function authGoogle()') && html.includes('signInWithOAuth'));
   assert.ok(html.includes('function authOffline()') && html.includes('function requireAuthNetwork()'));
   assert.ok(html.includes('async function signOut()') && html.includes('localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY)'));
   await testAuthHandlersDoNotLogSecrets();
+  await testCachedLocalhostSupabaseConfigIsRepaired();
   await testSupabaseClientInitializationIsSingleFlight();
   await testEmailSignUpVerificationAndDuplicateGuard();
   await testEmailPasswordSignIn();
