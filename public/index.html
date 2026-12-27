@@ -1147,7 +1147,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       unique:!common&&!emailName,
       notBreached:breached===false
     };
-    const red=value.length<8||common||breached===true;
+    const red=value.length<10||common||breached===true;
     const green=!red&&Object.values(checks).every(Boolean);
     return {checks,red,green,common,emailName,level:red?'red':green?'green':'yellow'};
   }
@@ -1192,7 +1192,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     form.dataset.passwordStrengthRequestId=String(requestId);
     if(form._passwordStrengthTimer){clearTimeout(form._passwordStrengthTimer);form._passwordStrengthTimer=null}
     if(assessment.red){
-      const message=password.length<8?'Use at least 8 characters.':'This password is too common. Choose a different one.';
+      const message=password.length<10?'Use at least 10 characters.':'This password is too common. Choose a different one.';
       paintPasswordStrength(form,assessment,false,message);
       return;
     }
