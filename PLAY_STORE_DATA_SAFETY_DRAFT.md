@@ -49,6 +49,19 @@ MedStock does not intentionally sell user data and does not include an advertisi
 - Another device must reconnect and verify the revoked session before its cached local inventory, PIN and pending notifications can be cleared. Offline devices cannot be remotely reached.
 - User-exported files and email/WhatsApp messages already delivered cannot be remotely recalled. Providers may retain protected backups/security logs according to their policies.
 
+### Suggested Play Console mapping for optional crash diagnostics
+
+Only answer these items as collected for the final release if the diagnostics toggle and production function are included in that build:
+
+- **App info and performance → Crash logs / Diagnostics:** collected optionally after the user enables the Settings toggle; used for app troubleshooting.
+- **Personal info → User IDs:** the Supabase account UUID is attached to each report for per-account rate limiting and account-deletion cleanup.
+- **Collection condition:** reports are sent only when the toggle is on and the user is signed in. The default is off.
+- **Service provider:** reports are processed and stored by the existing MedStock Supabase backend; do not describe them as public or sold.
+- **Encryption in transit:** reports use HTTPS/TLS.
+- **Retention:** reports are automatically deleted after 30 days; deleting the associated account cascades to its reports.
+- **Not included:** raw crash messages, stack traces, passwords, authenticator codes, app PINs, product names, batch numbers, quantities, suppliers, inventory records, patient information and device identifiers.
+- **Important limitation:** the current implementation captures JavaScript runtime errors and unhandled promise rejections, not native Android process crashes.
+
 ## Before completing Play Console
 
 1. Verify the final APK/AAB manifest, SDK list, and all third-party SDKs (including transitive dependencies).
