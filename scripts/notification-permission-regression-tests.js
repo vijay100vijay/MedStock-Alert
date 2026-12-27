@@ -96,7 +96,11 @@ function makePage(browser, config = {}) {
         async exitApp() {}
       };
     }, config);
-    await page.setContent(shell, { waitUntil: 'domcontentloaded' });
+    await page.route('http://medstock-notification-test.invalid/**', route =>
+      route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: shell })
+    );
+    await page.goto('http://medstock-notification-test.invalid/index.html', { waitUntil: 'domcontentloaded' });
+    await page.locator('#main h1').waitFor({ state: 'visible', timeout: 8000 });
     return page;
   })();
 }
