@@ -10,6 +10,7 @@
 | Contact info | Notification recipient email addresses and WhatsApp phone numbers entered by an organisation user | User-configured email and WhatsApp delivery |
 | Other user-generated / app data | Product names, manufacturers, batch numbers, manufacturing/expiry dates, quantities, prices, suppliers, warehouses, stock movements, discarded-stock history, equipment records, organisation names and memberships | Core inventory, expiry management, stock history, reporting, access control |
 | App activity / operational records | Expiry alert state, reminder preferences, notification delivery attempts/results, organisation invitations and app settings | Reminders, sync, administration and delivery status |
+| App performance / diagnostics (optional) | App version, platform, operating-system major version, fixed app-section label, event category, timestamp and Supabase account identifier | Troubleshooting JavaScript runtime errors when the user opts in; maximum 10 reports per account per day; deleted after 30 days |
 | App information created by the user | JSON/XLSX exports and locally stored inventory | User-requested backup/export and offline use |
 
 The app is not designed to collect patient names, prescriptions, diagnoses, or patient-identifiable health information. Users should not enter patient data into inventory fields.
@@ -20,6 +21,7 @@ The app is not designed to collect patient names, prescriptions, diagnoses, or p
 - The optional local desktop server keeps Brevo and WhatsApp configuration, a local inventory snapshot for the WhatsApp scheduler, and delivery-ledger state in the current computer user's MedStock app-data directory. It binds to 127.0.0.1.
 - When a user signs in and joins or creates an organisation, selected inventory, membership, invitation, alert/notification and sync records are stored in the MedStock Supabase project (EU West / Ireland).
 - JSON/XLSX backup files are generated only when users request an export; those files are saved/shared by the device and may then be stored outside MedStock.
+- Optional crash diagnostics are sent only after a user enables the Settings toggle and only while signed in. Disabling the toggle stops future reports. Reports contain no stack trace, error message, medicine/inventory fields, passwords, authenticator codes or app PINs.
 
 ## Service providers and sharing
 
@@ -29,7 +31,7 @@ The app is not designed to collect patient names, prescriptions, diagnoses, or p
 - **Brevo:** optional local desktop email delivery. Relevant reminder content and recipient email addresses are sent when configured by the local operator.
 - **Meta WhatsApp Business Platform:** optional WhatsApp alerts/reports. Recipient phone numbers and approved template/document content are sent when the organisation/local operator enables WhatsApp sending and confirms appropriate recipient opt-in.
 
-MedStock does not intentionally sell user data and does not include an advertising SDK or app analytics SDK in its declared package dependencies. Confirm this against the final build and any newly added SDKs before submission.
+MedStock does not intentionally sell user data and does not include an advertising SDK or general app analytics SDK in its declared package dependencies. It includes optional first-party crash diagnostics (off by default) implemented through the existing Supabase backend. The diagnostic function receives only an allow-listed event category, app version, platform, OS major version and app-section label; it does not receive raw error text, stack traces, inventory data or credentials. Supabase processes and stores the report with the account identifier for a maximum of 30 days. Confirm this against the final build and provider configuration before submission.
 
 ## Security and encryption statements
 
@@ -39,6 +41,8 @@ MedStock does not intentionally sell user data and does not include an advertisi
 - The app uses Supabase organisation-level Row Level Security for cloud data. Verify all RLS policies and role access in the final production project.
 
 ## Deletion and retention
+
+- Optional crash reports are automatically deleted after 30 days. Turning diagnostics off stops future reporting but does not immediately erase reports already sent; deleting the associated account cascades to its crash reports.
 
 - Users can request account deletion in the app or through the external public account-deletion webpage.
 - Account deletion removes the authenticated Google account and account-specific memberships, notification rows and invitations. Organisations owned by the deleting user are transferred to another existing member when possible; an organisation with no other members is deleted with its associated cloud records.
