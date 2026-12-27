@@ -19,7 +19,7 @@ async function main(){
     },toast:message=>sandbox.notices.push(message),notices:[],response:'',offline:false
   };
   vm.runInNewContext(helper,sandbox);
-  const policy=compile('function validateMedStockPassword(password){'+helper.split('function validateMedStockPassword(password){')[1].split('async function checkPasswordBreach')[0]+';return validateMedStockPassword;',sandbox)();
+  const policy=sandbox.validateMedStockPassword;
   assert.match(policy('short1A'),/10 characters/);
   assert.match(policy('longpassword123'),/uppercase/);
   assert.match(policy('LONGPASSWORD123'),/lowercase/);
