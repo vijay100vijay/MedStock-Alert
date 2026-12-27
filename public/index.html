@@ -810,7 +810,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     <details class="settings-faq-item" data-faq-item><summary>Where can I get support?</summary><div class="settings-faq-answer">Use the developer contact email shown on the official MedStock Alert Google Play listing. The app does not currently display a separate in-app support email or ticket form. When contacting support, describe the app version, device model and steps that caused the problem. Do not send passwords, authenticator codes, PINs or confidential medicine/inventory records.</div></details>
   </div>
   <p class="settings-faq-empty" id="settingsFaqNoResults" role="status" hidden>No FAQ answers match your search. Try another word.</p>
-</section><section class="settings-card" id="crashReportingCard"><h3>Optional crash diagnostics</h3><p>Help improve MedStock by sharing limited technical error events. This is off by default and works only while signed in. It does not send error text, stack traces, passwords, authenticator codes, app PINs, inventory, batch numbers or patient information. Only JavaScript runtime errors are captured; native Android process crashes are not yet captured.</p><label for="crashReportsOptIn" style="display:flex;align-items:flex-start;gap:9px"><input id="crashReportsOptIn" type="checkbox" style="width:20px;height:20px;flex:0 0 20px;margin-top:2px"><span>Share limited crash diagnostics with MedStock</span></label><p class="hint">Reports include the app version, platform, operating-system major version, current app section, event category, timestamp and your Supabase account identifier. Maximum 10 reports per day. Reports are automatically deleted after 30 days.</p></section><div class="settings-grid"><section class="settings-card"><h3>Organisation profile</h3><p>These details label reports and the app header on this device.</p><form id="settingsForm"><div style="margin-bottom:12px"><label>Organisation / company name</label><input class="field" name="orgName" value="${esc(state.settings.orgName)}"></div><div style="margin-bottom:12px"><label>Operator name</label><input class="field" name="userName" value="${esc(state.settings.userName)}"></div><div style="margin-bottom:12px"><label>Default low-stock threshold</label><input class="field" name="lowStockDefault" type="number" min="0" value="${Number(state.settings.lowStockDefault||10)}"></div><div style="margin-bottom:12px"><label for="appFontSize">App font size</label><select class="field" id="appFontSize" name="fontSize"><option value="small" ${(state.settings.fontSize||'medium')==='small'?'selected':''}>Small</option><option value="medium" ${(state.settings.fontSize||'medium')==='medium'?'selected':''}>Medium (default)</option><option value="large" ${(state.settings.fontSize||'medium')==='large'?'selected':''}>Large</option><option value="extra-large" ${(state.settings.fontSize||'medium')==='extra-large'?'selected':''}>Extra large</option></select><p style="margin-top:6px">Scales headings, labels, help text, buttons and form fields across the app. Your choice is saved with Settings on this device.</p></div><div style="margin-bottom:12px"><label for="appTheme">Colour theme</label><select class="field" id="appTheme" name="theme"><option value="light" ${(state.settings.theme||'light')==='light'?'selected':''}>Light</option><option value="dark" ${(state.settings.theme||'light')==='dark'?'selected':''}>Dark</option></select><p style="margin-top:6px">Change the colour theme any time from Settings.</p></div><button class="btn btn-primary" type="submit">Save settings</button></form></section><section class="settings-card"><h3>Default expiry reminders</h3><p>Choose which reminder stages are enabled for new batches. Existing batch-specific choices remain unchanged.</p><div class="reminder-options"><label class="reminder-option"><input id="defaultReminder1d" type="checkbox" ${reminderSettingsDefaults()['1d']!==false?'checked':''}><span><strong>1 day before</strong><small>Final reminder</small></span></label><label class="reminder-option"><input id="defaultReminder7d" type="checkbox" ${reminderSettingsDefaults()['7d']!==false?'checked':''}><span><strong>7 days before</strong><small>Urgent reminder</small></span></label><label class="reminder-option"><input id="defaultReminder30d" type="checkbox" ${reminderSettingsDefaults()['30d']!==false?'checked':''}><span><strong>30 days before</strong><small>One-month notice</small></span></label><label class="reminder-option"><input id="defaultReminder45d" type="checkbox" ${reminderSettingsDefaults()['45d']!==false?'checked':''}><span><strong>45 days before</strong><small>Early notice</small></span></label><label class="reminder-option"><input id="defaultReminder90d" type="checkbox" ${reminderSettingsDefaults()['90d']!==false?'checked':''}><span><strong>90 days before</strong><small>Three-month notice</small></span></label></div><button class="btn btn-primary" type="button" data-action="save-reminder-settings" style="margin-top:12px">Save default reminders</button></section><section class="settings-card"><h3>App lock</h3><p>Set a nine-digit PIN as an extra privacy lock after signing in. It is a screen lock, not encryption for local records or exported backups.</p><div style="margin-bottom:10px"><label>New nine-digit PIN</label><input id="appLockNewPin" class="field" type="password" inputmode="numeric" pattern="[0-9]{9}" minlength="9" maxlength="9" autocomplete="new-password" placeholder="9 digits"></div><div style="margin-bottom:12px"><label>Confirm nine-digit PIN</label><input id="appLockConfirmPin" class="field" type="password" inputmode="numeric" pattern="[0-9]{9}" minlength="9" maxlength="9" autocomplete="new-password" placeholder="Repeat PIN"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="button" data-action="save-app-lock">Save / change PIN</button><button class="btn" type="button" data-action="lock-app">Lock now</button><button class="btn btn-danger" type="button" data-action="disable-app-lock">Remove PIN</button></div><div class="hint" id="appLockSettingsStatus" style="margin-top:10px">${appLockConfig?'App lock is enabled on this device.':'App lock is not enabled.'}</div></section><section class="settings-card"><h3>Account access</h3><p>Sign in with Google or with a verified email address and password. Organisation access is controlled by your cloud membership and role.</p><div id="authConnectionStatus" class="hint">${readAuthConfig().url?'MedStock cloud project is connected. Google OAuth and the Email password provider must be enabled in Supabase before using both sign-in methods.':'Supabase connection configuration is missing; restore the app defaults before signing in.'}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn btn-primary" id="settingsAccountAccessBtn" type="button" data-action="auth-signin">Sign in or create account</button><button class="btn" type="button" data-action="change-password">Change password</button><a class="btn" href="https://supabase.com/dashboard/project/xvsagsfuejuzfkkysdgv/auth/providers" target="_blank" rel="noopener noreferrer">Auth provider settings</a></div><div class="hint" style="margin-top:9px">Email/password uses your verified address and account password. Email OTP and magic-link login are not used. New email accounts may require inbox verification before sign-in.</div></section><section class="settings-card" id="accountPrivacyCard"><h3>Account deletion & privacy</h3><p>Delete your MedStock account and associated cloud data. Export any local inventory and backups you need before confirming account deletion.</p><div class="note warning-note">If you are the only organisation owner, that organisation and its shared inventory are deleted. If other members exist, ownership is transferred to another member. Deleting a non-owner account removes only that member's access.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn btn-danger" type="button" data-action="delete-account">Delete my MedStock account</button><a class="btn" href="./privacy.html">Privacy policy</a><a class="btn" href="./terms.html">Terms of use</a><a class="btn" href="./delete-account.html">External deletion page</a></div></section><section class="settings-card" id="cloudWorkspaceCard"><h3>Cloud inventory & organisation workspace</h3><p>Your organisation's cloud workspace shares products, batches, stock movements, discarded history, alerts and equipment with authorised team members. The database enforces organisation-level access.</p><div class="note warning-note">Sign in and complete the first-time organisation setup to activate shared inventory. Invite only team members who need access. Never share passwords or verification codes.</div><div id="cloudWorkspaceStatus" class="hint">Connect Supabase and sign in to configure your cloud workspace.</div><div style="display:grid;gap:10px;margin-top:10px"><div><label>Active organisation</label><select class="field" id="cloudOrgSelect"><option value="">No organisation selected</option></select></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-action="cloud-switch-org">Switch organisation</button><button class="btn btn-primary" type="button" data-action="cloud-sync-now">Sync now</button></div><div class="form-grid"><div><label>Create a new organisation</label><input class="field" id="cloudOrgName" maxlength="120" placeholder="Company / pharmacy name"></div><div style="display:flex;align-items:end"><button class="btn btn-primary" type="button" data-action="cloud-create-org">Create organisation</button></div></div><div class="form-grid"><div><label>Join using invitation code</label><input class="field" id="cloudInviteCode" placeholder="Paste invitation code"></div><div style="display:flex;align-items:end"><button class="btn" type="button" data-action="cloud-join-org">Join organisation</button></div></div><div class="form-grid"><div><label>Invite employee email</label><input class="field" id="cloudInviteEmail" type="email" placeholder="employee@company.com"></div><div><label>Role</label><select class="field" id="cloudInviteRole"><option value="staff">Staff (read-only)</option><option value="inventory_manager">Inventory manager</option><option value="pharmacist">Pharmacist</option><option value="admin">Admin</option></select></div></div><button class="btn" type="button" data-action="cloud-invite-member">Create employee invitation</button><div id="cloudInviteResult" class="hint"></div><div class="hint">Invitation codes are shown once for you to share securely with the employee. Staff is read-only; Pharmacist and Inventory Manager can update inventory; Admin and Owner can manage organisation settings and invitations. Cloud access is enforced by database permissions, not just by hiding app buttons.</div></div></section><section class="settings-card"><h3>Email & WhatsApp manual sharing</h3><p>Save recipients for manual sharing. MedStock opens your email or WhatsApp app with a pre-filled draft; you review and send it yourself.</p><div style="display:grid;gap:10px"><label style="display:flex;align-items:center;gap:8px"><input id="emailNotificationsEnabled" type="checkbox" ${state.settings.emailNotificationsEnabled?'checked':''} style="width:auto"> Enable manual email draft option</label><div><label>Alert email recipient(s), comma-separated</label><input class="field" id="emailRecipients" type="text" value="${esc(state.settings.emailRecipients||'')}" placeholder="inventory@company.com, manager@company.com"></div><label style="display:flex;align-items:center;gap:8px"><input id="whatsappNotificationsEnabled" type="checkbox" ${state.settings.whatsappNotificationsEnabled?'checked':''} style="width:auto"> Enable manual WhatsApp draft option</label><div><label>Manual WhatsApp recipient number (include country code)</label><input class="field" id="whatsappRecipient" type="tel" value="${esc(state.settings.whatsappRecipient||'')}" placeholder="919876543210"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="button" data-action="save-notification-channels">Save manual notification settings</button><button class="btn" type="button" data-action="test-email">Test email draft</button><button class="btn" type="button" data-action="test-whatsapp">Test WhatsApp draft</button></div></div></section><section class="settings-card"><h3>Data backup & restore</h3><p>Download a complete JSON backup for recovery, or restore a backup from this app.</p><div style="display:grid;gap:9px"><button class="btn" data-action="backup">↓ Download full backup (JSON)</button><label class="btn" for="restoreFile" style="cursor:pointer;margin:0">↑ Restore from JSON backup</label><input id="restoreFile" type="file" accept="application/json,.json" class="hide"><button class="btn" data-action="export-csv">↓ Export batch inventory (CSV)</button></div></section><section class="settings-card"><h3>Excel import & export</h3><p>Export your products, batches, stock movements, discarded history and settings into one Excel workbook. Import a previously exported workbook to restore or merge records.</p><div style="display:grid;gap:9px"><button class="btn btn-primary" data-action="export-excel">↓ Export all data to Excel (.xlsx)</button><label class="btn" for="excelImportFile" style="cursor:pointer;margin:0">↑ Choose Excel file to import</label><input id="excelImportFile" type="file" accept=".xlsx,.xls,.csv" class="hide"><label>Import mode</label><select id="excelImportMode" class="field"><option value="merge">Merge with existing data</option><option value="replace">Replace current local data</option></select></div></section><section class="settings-card"><h3>Sample data & data tools</h3><p>Add demo records to explore the app. You can remove sample/demo records separately without deleting your real inventory.</p><div style="display:grid;gap:9px"><button class="btn" data-action="seed">＋ Load sample data</button><button class="btn btn-danger" data-action="delete-samples">× Delete sample data only</button><button class="btn" data-action="export-excel">↓ Export all data to Excel</button><label class="btn" for="excelImportFileSample" style="cursor:pointer;margin:0">↑ Import Excel data</label><input id="excelImportFileSample" type="file" accept=".xlsx,.xls,.csv" class="hide"></div></section><section class="settings-card" style="border-color:#efcdca"><h3 style="color:#ad4541">Danger zone – permanently delete all local app data</h3><p>This removes all products, batches, stock history, discarded history, alerts and settings saved by this app in this browser.</p><button class="btn btn-danger" data-action="clear-data">Permanently delete all local app data</button></section></div>`}
+</section><section class="settings-card" id="crashReportingCard"><h3>Optional crash diagnostics</h3><p>Help improve MedStock by sharing limited technical error events. This is off by default and works only while signed in. It does not send error text, stack traces, passwords, authenticator codes, app PINs, inventory, batch numbers or patient information. Only JavaScript runtime errors are captured; native Android process crashes are not yet captured.</p><label for="crashReportsOptIn" style="display:flex;align-items:flex-start;gap:9px"><input id="crashReportsOptIn" type="checkbox" style="width:20px;height:20px;flex:0 0 20px;margin-top:2px"><span>Share limited crash diagnostics with MedStock</span></label><p class="hint">Reports include the app version, platform, operating-system major version, current app section, event category, timestamp and your Supabase account identifier. Maximum 10 reports per day. Reports are automatically deleted after 30 days.</p></section><div class="settings-grid"><section class="settings-card"><h3>Organisation profile</h3><p>These details label reports and the app header on this device.</p><form id="settingsForm"><div style="margin-bottom:12px"><label>Organisation / company name</label><input class="field" name="orgName" value="${esc(state.settings.orgName)}"></div><div style="margin-bottom:12px"><label>Operator name</label><input class="field" name="userName" value="${esc(state.settings.userName)}"></div><div style="margin-bottom:12px"><label>Default low-stock threshold</label><input class="field" name="lowStockDefault" type="number" min="0" value="${Number(state.settings.lowStockDefault||10)}"></div><div style="margin-bottom:12px"><label for="appFontSize">App font size</label><select class="field" id="appFontSize" name="fontSize"><option value="small" ${(state.settings.fontSize||'medium')==='small'?'selected':''}>Small</option><option value="medium" ${(state.settings.fontSize||'medium')==='medium'?'selected':''}>Medium (default)</option><option value="large" ${(state.settings.fontSize||'medium')==='large'?'selected':''}>Large</option><option value="extra-large" ${(state.settings.fontSize||'medium')==='extra-large'?'selected':''}>Extra large</option></select><p style="margin-top:6px">Scales headings, labels, help text, buttons and form fields across the app. Your choice is saved with Settings on this device.</p></div><div style="margin-bottom:12px"><label for="appTheme">Colour theme</label><select class="field" id="appTheme" name="theme"><option value="light" ${(state.settings.theme||'light')==='light'?'selected':''}>Light</option><option value="dark" ${(state.settings.theme||'light')==='dark'?'selected':''}>Dark</option></select><p style="margin-top:6px">Change the colour theme any time from Settings.</p></div><button class="btn btn-primary" type="submit">Save settings</button></form></section><section class="settings-card"><h3>Default expiry reminders</h3><p>Choose which reminder stages are enabled for new batches. Existing batch-specific choices remain unchanged.</p><div class="reminder-options"><label class="reminder-option"><input id="defaultReminder1d" type="checkbox" ${reminderSettingsDefaults()['1d']!==false?'checked':''}><span><strong>1 day before</strong><small>Final reminder</small></span></label><label class="reminder-option"><input id="defaultReminder7d" type="checkbox" ${reminderSettingsDefaults()['7d']!==false?'checked':''}><span><strong>7 days before</strong><small>Urgent reminder</small></span></label><label class="reminder-option"><input id="defaultReminder30d" type="checkbox" ${reminderSettingsDefaults()['30d']!==false?'checked':''}><span><strong>30 days before</strong><small>One-month notice</small></span></label><label class="reminder-option"><input id="defaultReminder45d" type="checkbox" ${reminderSettingsDefaults()['45d']!==false?'checked':''}><span><strong>45 days before</strong><small>Early notice</small></span></label><label class="reminder-option"><input id="defaultReminder90d" type="checkbox" ${reminderSettingsDefaults()['90d']!==false?'checked':''}><span><strong>90 days before</strong><small>Three-month notice</small></span></label></div><button class="btn btn-primary" type="button" data-action="save-reminder-settings" style="margin-top:12px">Save default reminders</button></section><section class="settings-card" aria-label="Device expiry notifications"><h3>Device expiry notifications</h3><p id="permissionStatus" role="status" aria-live="polite">Checking notification settings…</p><p class="hint">Reminders are planned for 9:00 AM on their due date. Android may deliver them a little later on some devices.</p><button class="btn btn-primary" type="button" data-action="request-notifications">Manage Android notification settings</button></section><section class="settings-card"><h3>App lock</h3><p>Set a nine-digit PIN as an extra privacy lock after signing in. It is a screen lock, not encryption for local records or exported backups.</p><div style="margin-bottom:10px"><label>New nine-digit PIN</label><input id="appLockNewPin" class="field" type="password" inputmode="numeric" pattern="[0-9]{9}" minlength="9" maxlength="9" autocomplete="new-password" placeholder="9 digits"></div><div style="margin-bottom:12px"><label>Confirm nine-digit PIN</label><input id="appLockConfirmPin" class="field" type="password" inputmode="numeric" pattern="[0-9]{9}" minlength="9" maxlength="9" autocomplete="new-password" placeholder="Repeat PIN"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="button" data-action="save-app-lock">Save / change PIN</button><button class="btn" type="button" data-action="lock-app">Lock now</button><button class="btn btn-danger" type="button" data-action="disable-app-lock">Remove PIN</button></div><div class="hint" id="appLockSettingsStatus" style="margin-top:10px">${appLockConfig?'App lock is enabled on this device.':'App lock is not enabled.'}</div></section><section class="settings-card"><h3>Account access</h3><p>Sign in with Google or with a verified email address and password. Organisation access is controlled by your cloud membership and role.</p><div id="authConnectionStatus" class="hint">${readAuthConfig().url?'MedStock cloud project is connected. Google OAuth and the Email password provider must be enabled in Supabase before using both sign-in methods.':'Supabase connection configuration is missing; restore the app defaults before signing in.'}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn btn-primary" id="settingsAccountAccessBtn" type="button" data-action="auth-signin">Sign in or create account</button><button class="btn" type="button" data-action="change-password">Change password</button><a class="btn" href="https://supabase.com/dashboard/project/xvsagsfuejuzfkkysdgv/auth/providers" target="_blank" rel="noopener noreferrer">Auth provider settings</a></div><div class="hint" style="margin-top:9px">Email/password uses your verified address and account password. Email OTP and magic-link login are not used. New email accounts may require inbox verification before sign-in.</div></section><section class="settings-card" id="accountPrivacyCard"><h3>Account deletion & privacy</h3><p>Delete your MedStock account and associated cloud data. Export any local inventory and backups you need before confirming account deletion.</p><div class="note warning-note">If you are the only organisation owner, that organisation and its shared inventory are deleted. If other members exist, ownership is transferred to another member. Deleting a non-owner account removes only that member's access.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn btn-danger" type="button" data-action="delete-account">Delete my MedStock account</button><a class="btn" href="./privacy.html">Privacy policy</a><a class="btn" href="./terms.html">Terms of use</a><a class="btn" href="./delete-account.html">External deletion page</a></div></section><section class="settings-card" id="cloudWorkspaceCard"><h3>Cloud inventory & organisation workspace</h3><p>Your organisation's cloud workspace shares products, batches, stock movements, discarded history, alerts and equipment with authorised team members. The database enforces organisation-level access.</p><div class="note warning-note">Sign in and complete the first-time organisation setup to activate shared inventory. Invite only team members who need access. Never share passwords or verification codes.</div><div id="cloudWorkspaceStatus" class="hint">Connect Supabase and sign in to configure your cloud workspace.</div><div style="display:grid;gap:10px;margin-top:10px"><div><label>Active organisation</label><select class="field" id="cloudOrgSelect"><option value="">No organisation selected</option></select></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-action="cloud-switch-org">Switch organisation</button><button class="btn btn-primary" type="button" data-action="cloud-sync-now">Sync now</button></div><div class="form-grid"><div><label>Create a new organisation</label><input class="field" id="cloudOrgName" maxlength="120" placeholder="Company / pharmacy name"></div><div style="display:flex;align-items:end"><button class="btn btn-primary" type="button" data-action="cloud-create-org">Create organisation</button></div></div><div class="form-grid"><div><label>Join using invitation code</label><input class="field" id="cloudInviteCode" placeholder="Paste invitation code"></div><div style="display:flex;align-items:end"><button class="btn" type="button" data-action="cloud-join-org">Join organisation</button></div></div><div class="form-grid"><div><label>Invite employee email</label><input class="field" id="cloudInviteEmail" type="email" placeholder="employee@company.com"></div><div><label>Role</label><select class="field" id="cloudInviteRole"><option value="staff">Staff (read-only)</option><option value="inventory_manager">Inventory manager</option><option value="pharmacist">Pharmacist</option><option value="admin">Admin</option></select></div></div><button class="btn" type="button" data-action="cloud-invite-member">Create employee invitation</button><div id="cloudInviteResult" class="hint"></div><div class="hint">Invitation codes are shown once for you to share securely with the employee. Staff is read-only; Pharmacist and Inventory Manager can update inventory; Admin and Owner can manage organisation settings and invitations. Cloud access is enforced by database permissions, not just by hiding app buttons.</div></div></section><section class="settings-card"><h3>Email & WhatsApp manual sharing</h3><p>Save recipients for manual sharing. MedStock opens your email or WhatsApp app with a pre-filled draft; you review and send it yourself.</p><div style="display:grid;gap:10px"><label style="display:flex;align-items:center;gap:8px"><input id="emailNotificationsEnabled" type="checkbox" ${state.settings.emailNotificationsEnabled?'checked':''} style="width:auto"> Enable manual email draft option</label><div><label>Alert email recipient(s), comma-separated</label><input class="field" id="emailRecipients" type="text" value="${esc(state.settings.emailRecipients||'')}" placeholder="inventory@company.com, manager@company.com"></div><label style="display:flex;align-items:center;gap:8px"><input id="whatsappNotificationsEnabled" type="checkbox" ${state.settings.whatsappNotificationsEnabled?'checked':''} style="width:auto"> Enable manual WhatsApp draft option</label><div><label>Manual WhatsApp recipient number (include country code)</label><input class="field" id="whatsappRecipient" type="tel" value="${esc(state.settings.whatsappRecipient||'')}" placeholder="919876543210"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="button" data-action="save-notification-channels">Save manual notification settings</button><button class="btn" type="button" data-action="test-email">Test email draft</button><button class="btn" type="button" data-action="test-whatsapp">Test WhatsApp draft</button></div></div></section><section class="settings-card"><h3>Data backup & restore</h3><p>Download a complete JSON backup for recovery, or restore a backup from this app.</p><div style="display:grid;gap:9px"><button class="btn" data-action="backup">↓ Download full backup (JSON)</button><label class="btn" for="restoreFile" style="cursor:pointer;margin:0">↑ Restore from JSON backup</label><input id="restoreFile" type="file" accept="application/json,.json" class="hide"><button class="btn" data-action="export-csv">↓ Export batch inventory (CSV)</button></div></section><section class="settings-card"><h3>Excel import & export</h3><p>Export your products, batches, stock movements, discarded history and settings into one Excel workbook. Import a previously exported workbook to restore or merge records.</p><div style="display:grid;gap:9px"><button class="btn btn-primary" data-action="export-excel">↓ Export all data to Excel (.xlsx)</button><label class="btn" for="excelImportFile" style="cursor:pointer;margin:0">↑ Choose Excel file to import</label><input id="excelImportFile" type="file" accept=".xlsx,.xls,.csv" class="hide"><label>Import mode</label><select id="excelImportMode" class="field"><option value="merge">Merge with existing data</option><option value="replace">Replace current local data</option></select></div></section><section class="settings-card"><h3>Sample data & data tools</h3><p>Add demo records to explore the app. You can remove sample/demo records separately without deleting your real inventory.</p><div style="display:grid;gap:9px"><button class="btn" data-action="seed">＋ Load sample data</button><button class="btn btn-danger" data-action="delete-samples">× Delete sample data only</button><button class="btn" data-action="export-excel">↓ Export all data to Excel</button><label class="btn" for="excelImportFileSample" style="cursor:pointer;margin:0">↑ Import Excel data</label><input id="excelImportFileSample" type="file" accept=".xlsx,.xls,.csv" class="hide"></div></section><section class="settings-card" style="border-color:#efcdca"><h3 style="color:#ad4541">Danger zone – permanently delete all local app data</h3><p>This removes all products, batches, stock history, discarded history, alerts and settings saved by this app in this browser.</p><button class="btn btn-danger" data-action="clear-data">Permanently delete all local app data</button></section></div>`}
 
 
   const AUTH_CONFIG_KEY='medstock-auth-public-config-v1';
@@ -1078,7 +1078,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{
       const plugin=getNativeLocalNotifications();
       let pending=[];try{pending=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]')}catch{}
-      if(plugin){const ids=[...new Set([...pending.map(Number),Number(NOTIFICATION_TEST_ID)])].filter(id=>Number.isInteger(id)&&id>0);if(ids.length)await plugin.cancel({notifications:ids.map(id=>({id}))})}
+      if(plugin){const ids=[...new Set([...pending.map(Number),Number(LEGACY_SETUP_NOTIFICATION_ID)])].filter(id=>Number.isInteger(id)&&id>0);if(ids.length)await plugin.cancel({notifications:ids.map(id=>({id}))})}
     }catch(error){console.warn('Could not cancel reminders for the revoked account:',error.message)}
     localStorage.removeItem(KEY);
     localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY);
@@ -1088,7 +1088,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     localStorage.removeItem(APP_LOCK_STORAGE_KEY);
     localStorage.removeItem(NOTIFICATION_PROMPT_KEY);
     localStorage.removeItem(NOTIFICATION_OPTOUT_KEY);
-    localStorage.removeItem(NOTIFICATION_TEST_KEY);
+    localStorage.removeItem('medstock-alert-notification-test-v1');
     appLockConfig=null;appLockLocked=false;$('#appLockOverlay')?.classList.remove('show');
     cloudOrgId='';cloudOrgName='';cloudOrgRole='';cloudMemberships=[];
     state=defaultState();authSession=null;updateHeader();updateAuthButtons();
@@ -1812,7 +1812,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!confirm('Archive batch '+(b.batchNumber||'(no batch number)')+' of '+product.name+'? Its product and batch record will remain linked to stock history for audit, but disappear from Live Inventory.'))return;
     b.status='inactive';b.archivedAt=new Date().toISOString();if(!save())return;closeModal();render();toast('Batch archived. All historical links have been preserved.');
   }
-  async function saveReminderSettings(){state.settings.reminderDays={'1d':!!$('#defaultReminder1d')?.checked,'7d':!!$('#defaultReminder7d')?.checked,'30d':!!$('#defaultReminder30d')?.checked,'45d':!!$('#defaultReminder45d')?.checked,'90d':!!$('#defaultReminder90d')?.checked};if(!save())return;queueNativeNotificationRefresh();const anyReminder=Object.values(state.settings.reminderDays).some(Boolean);if(anyReminder&&!state.settings.deviceNotificationsEnabled&&localStorage.getItem(NOTIFICATION_PROMPT_KEY)!=='denied'&&localStorage.getItem(NOTIFICATION_OPTOUT_KEY)!=='1'){await requestNotifications();return}render();toast('Default expiry reminder settings saved.')}
+  function saveReminderSettings(){state.settings.reminderDays={'1d':!!$('#defaultReminder1d')?.checked,'7d':!!$('#defaultReminder7d')?.checked,'30d':!!$('#defaultReminder30d')?.checked,'45d':!!$('#defaultReminder45d')?.checked,'90d':!!$('#defaultReminder90d')?.checked};if(!save())return;queueNativeNotificationRefresh();render();toast('Default expiry reminder settings saved.')}
   function restoreBatch(id){if(authSession?.user&&cloudOrgId&&!['owner','admin','pharmacist','inventory_manager'].includes(cloudOrgRole)){toast('Your organisation role does not allow stock changes. Ask an Owner or Admin for access.');return}const batch=state.batches.find(item=>item.id===id);if(!batch||batch.status!=='inactive'){toast('This batch is not archived.');return}if(!isValidBatchQuantity(batch.currentQty,batch.unit||'units',true)){toast('This archived batch has an invalid or negative balance. Restore was blocked.');return}batch.status='active';delete batch.archivedAt;batch.restoredAt=new Date().toISOString();if(!save())return;render();toast('Batch restored. Its record and movement history have been preserved.')}
   function saveSettings(e){e.preventDefault();const f=new FormData(e.target);state.settings.orgName=String(f.get('orgName')).trim()||state.settings.orgName||'My Organisation';state.settings.userName=String(f.get('userName')).trim()||state.settings.userName||'Operator';state.settings.lowStockDefault=Number(f.get('lowStockDefault')||10);state.settings.fontSize=['small','medium','large','extra-large'].includes(String(f.get('fontSize')))?String(f.get('fontSize')):'medium';state.settings.theme=String(f.get('theme'))==='dark'?'dark':'light';if(!save())return;applyFontSize();applyTheme();render();toast('Settings saved.')}
   async function download(name,content,type){
@@ -2287,8 +2287,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const NOTIFICATION_PROMPT_KEY='medstock-alert-notification-onboarding-v1';
   const NOTIFICATION_BANNER_DISMISSED_KEY='medstock-alert-notification-banner-dismissed-v1';
   const NOTIFICATION_OPTOUT_KEY='medstock-alert-notification-optout-v1';
-  const NOTIFICATION_TEST_KEY='medstock-alert-notification-test-v1';
-  const NOTIFICATION_TEST_ID=2147482999;
+  const LEGACY_SETUP_NOTIFICATION_ID=2147482999;
+  const NATIVE_NOTIFICATION_TIMING_WARNING_KEY='medstock-alert-notification-timing-warning-v1';
   const MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2';
   function getNativeLocalNotifications(){const cap=window.Capacitor;if(!cap||typeof cap.getPlatform!=='function'||cap.getPlatform()==='web')return null;return window.MedStockLocalNotifications||cap.Plugins?.LocalNotifications||null}
   function nativeNotificationId(key,used){let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(id===0)id=1;while(used.has(id)){id=id>=2147483646?1:id+1}used.add(id);return id}
@@ -2300,7 +2300,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       await plugin.createChannel({
         id:MEDSTOCK_NOTIFICATION_CHANNEL_ID,
         name:'Medicine expiry alerts',
-        description:'Urgent expiry alerts, missed reminders and the daily MedStock stock review.',
+        description:'Expiry reminders for active medicine batches.',
         importance:5,
         visibility:0,
         vibration:true,
@@ -2325,50 +2325,119 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }while(scheduleNativeExpiryNotifications.requested);
     return result;
   }
-  async function scheduleNativeExpiryNotificationsRun(){
-    const plugin=getNativeLocalNotifications();if(!plugin||!state.settings.deviceNotificationsEnabled)return 0;
-    const permission=await getEffectiveNativeNotificationPermission(plugin);if(permission?.display!=='granted')return 0;
-    await ensureMedStockNotificationChannel(plugin);
-    const now=new Date(),today=dateObj(todayISO()),groups=new Map(),used=new Set(),pendingMarkersToPersist=[];
-    const add=(when,item)=>{const key=iso(when);if(!groups.has(key))groups.set(key,{at:when,items:[]});groups.get(key).items.push(item)};
-    const addOneTimeReminder=(key,delayMs,item)=>{
-      const stored=localStorage.getItem(key);if(stored==='done')return;
-      const savedAt=stored&&/^\d{10,16}$/.test(String(stored))?Number(stored):NaN;
-      if(Number.isFinite(savedAt)){if(savedAt<=now.getTime()){localStorage.setItem(key,'done');return}add(new Date(savedAt),item);return}
-      const at=now.getTime()+delayMs;add(new Date(at),item);pendingMarkersToPersist.push({key,at});
+  function buildNativeExpiryNotificationGroups(batches,now,reminderSettingsForBatch,productNameForBatch){
+    const nowTime=now instanceof Date?now.getTime():new Date(now).getTime();
+    const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    const groups=new Map();
+    const add=(at,item)=>{
+      const dateKey=at.getFullYear()+'-'+String(at.getMonth()+1).padStart(2,'0')+'-'+String(at.getDate()).padStart(2,'0');
+      if(!groups.has(dateKey))groups.set(dateKey,{date:dateKey,at,items:[]});
+      groups.get(dateKey).items.push(item);
     };
-    let missedCount=0;
-    for(const batch of state.batches){
-      if(batch.status==='inactive'||Number(batch.currentQty||0)<=0||!batch.expiryDate)continue;
-      const expiry=dateObj(batch.expiryDate);if(!expiry||Number.isNaN(expiry.getTime()))continue;
-      const remaining=daysBetween(today,expiry),prefs=reminderSettingsFor(batch),product=productOf(batch);
-      const days=[90,45,30,7,1].filter(n=>prefs[n+'d']);
-      const custom=[...new Set((Array.isArray(batch.customReminderDays)?batch.customReminderDays:String(batch.customReminderDays||'').split(',')).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=365&&!days.includes(n)))];days.push(...custom);
-      if(remaining>0){
-        const missed=[];
-        for(const offset of days){const at=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate()-offset,9,0,0,0);if(at>now&&at.getTime()-now.getTime()<=449*86400000)add(at,{name:product.name,batch:batch.batchNumber||'—',stage:dayLabel(offset)+' before expiry',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});else if(at<=now)missed.push(dayLabel(offset))}
-        if(missed.length)missedCount++;
-        const expiryAt=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate(),9,0,0,0);if(expiryAt>now&&expiryAt.getTime()-now.getTime()<=449*86400000)add(expiryAt,{name:product.name,batch:batch.batchNumber||'—',stage:'expires today',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});
-      }else{
-        if(days.length)missedCount++;
-        const expiredKey='medstock-expired-notified-v2-'+batch.id+'-'+batch.expiryDate;
-        addOneTimeReminder(expiredKey,60000,{name:product.name,batch:batch.batchNumber||'—',stage:remaining===0?'EXPIRES TODAY – stop issue/dispatch':'EXPIRED – stop issue/dispatch',expiry:batch.expiryDate,quantity:Number(batch.currentQty),unit:batch.unit||'units'});
+    for(const batch of Array.isArray(batches)?batches:[]){
+      if(!batch||['inactive','archived','deleted'].includes(String(batch.status||'').toLowerCase())||
+        batch.deletedAt||batch.deleted===true||Number(batch.currentQty||0)<=0||!batch.expiryDate)continue;
+      const name=String(productNameForBatch(batch)||'').trim();
+      if(!name)continue;
+      const parts=String(batch.expiryDate).split('-').map(Number);
+      if(parts.length!==3||parts.some(n=>!Number.isInteger(n)))continue;
+      const expiry=new Date(parts[0],parts[1]-1,parts[2]);
+      if(expiry.getFullYear()!==parts[0]||expiry.getMonth()!==parts[1]-1||expiry.getDate()!==parts[2])continue;
+      const remaining=Math.round((expiry.getTime()-today.getTime())/86400000);
+      const prefs=reminderSettingsForBatch(batch)||{};
+      const offsets=[90,45,30,7,1].filter(days=>prefs[days+'d']===true);
+      const customValues=Array.isArray(batch.customReminderDays)?batch.customReminderDays:String(batch.customReminderDays||'').split(',');
+      const custom=[...new Set(customValues.map(Number).filter(days=>Number.isInteger(days)&&days>=1&&days<=365&&!offsets.includes(days)))];
+      offsets.push(...custom);
+      for(const days of offsets){
+        const at=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate()-days,9,0,0,0);
+        if(at.getTime()<=nowTime)continue;
+        add(at,{kind:'soon',name,batch:batch.batchNumber||'—',expiryDate:batch.expiryDate,daysUntilExpiry:days,batchId:batch.id});
+      }
+      // The expiry-day notice is sent only on that date, never as a delayed
+      // catch-up notification after the expiry date has passed.
+      if(remaining===0){
+        const at=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate(),9,0,0,0);
+        if(at.getTime()>nowTime)add(at,{kind:'expired',name,batch:batch.batchNumber||'—',expiryDate:batch.expiryDate,daysUntilExpiry:0,batchId:batch.id});
       }
     }
-    if(missedCount){const catchupKey='medstock-native-catchup-v2-'+todayISO();addOneTimeReminder(catchupKey,90000,{name:missedCount+' batch(es)',batch:'Multiple batches',stage:'Missed reminder dates – review now',expiry:'Check MedStock watchlist',quantity:0,unit:''})}
-    const selected=Array.from(groups.entries()).sort((a,b)=>a[1].at-b[1].at);
-    let previous=[];try{previous=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]')}catch{}
-    if(previous.length){try{await plugin.cancel({notifications:previous.map(id=>({id:Number(id)}))})}catch(error){console.warn('Could not clear old MedStock reminders:',error.message)}}
-    const notifications=selected.map(([date,group])=>{const visible=group.items.slice(0,8),rows=visible.map((x,index)=>(index+1)+'. '+x.name+' · '+x.batch+' · '+x.stage).join('\n'),more=group.items.length-visible.length;const body=rows+(more?'\n+'+more+' more batch(es). Open MedStock to review all.':'\nOpen MedStock to review stock.');return {id:nativeNotificationId('medstock-digest-'+date,used),title:'MedStock · '+group.items.length+' batch reminder(s)',body,channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,isExactNotification:false,schedule:{at:group.at,allowWhileIdle:true},extra:{source:'medstock-alert',date,batchCount:group.items.length}}});
-    const dailyBatches=state.batches.filter(batch=>batch.status!=='inactive'&&Number(batch.currentQty||0)>0&&batch.expiryDate);
-    const dailyExpiredCount=dailyBatches.filter(batch=>remainingDays(batch)<0).length,dailyUrgentCount=dailyBatches.filter(batch=>remainingDays(batch)>=0&&remainingDays(batch)<=7).length,dailyDueWithin30Count=dailyBatches.filter(batch=>remainingDays(batch)>=0&&remainingDays(batch)<=30).length;
-    const dailyId=2147483000;used.add(dailyId);
-    const dailySummaryBody='Daily stock summary: '+dailyBatches.length+' active batches · '+dailyExpiredCount+' expired · '+dailyUrgentCount+' due within 7 days · '+dailyDueWithin30Count+' due within 30 days. Open MedStock to review every batch before issuing stock.';
-    notifications.push({id:dailyId,title:'MedStock · Daily stock summary',body:dailySummaryBody,channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,isExactNotification:false,schedule:{on:{hour:9,minute:15}},extra:{source:'medstock-alert',stage:'daily-review',batchCount:dailyBatches.length,expiredCount:dailyExpiredCount,urgentCount:dailyUrgentCount,dueWithin30Count:dailyDueWithin30Count}});
-    const scheduleResult=await plugin.schedule({notifications});
-    if(scheduleResult?.warning){const detail=typeof scheduleResult.warning==='string'?scheduleResult.warning:scheduleResult.warning.message||'Android adjusted the reminder timing.';toast('Android adjusted the timing of one or more reminders. '+detail)}
-    pendingMarkersToPersist.forEach(marker=>localStorage.setItem(marker.key,String(marker.at)));
-    localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,JSON.stringify(notifications.map(n=>n.id)));
+    return Array.from(groups.values()).sort((a,b)=>a.at-b.at);
+  }
+
+  function formatNativeExpiryDate(expiryDate){
+    return new Date(String(expiryDate)+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+  }
+
+  function nativeExpiryNotificationContent(group){
+    const items=Array.isArray(group?.items)?group.items:[];
+    if(items.length>1)return {title:'Medicine expiry reminders',body:items.length+' batches need attention. Tap to view.'};
+    const item=items[0]||{};
+    const batch=String(item.batch||'—');
+    const date=formatNativeExpiryDate(item.expiryDate);
+    if(item.kind==='expired')return {title:'Medicine expired',body:String(item.name||'Medicine')+', batch '+batch+', has expired on '+date+'. Remove it from use.'};
+    const days=Math.max(0,Number(item.daysUntilExpiry)||0);
+    return {title:'Medicine expiring soon',body:String(item.name||'Medicine')+', batch '+batch+', expires in '+days+' '+(days===1?'day':'days')+' ('+date+').'};
+  }
+
+  let nativeNotificationActionListener=null;
+  let nativeNotificationActionSetup=null;
+  async function setupNativeNotificationActionHandler(){
+    const plugin=getNativeLocalNotifications();
+    if(!plugin||typeof plugin.addListener!=='function')return false;
+    if(nativeNotificationActionListener)return true;
+    if(nativeNotificationActionSetup)return nativeNotificationActionSetup;
+    nativeNotificationActionSetup=(async()=>{
+      try{
+        nativeNotificationActionListener=await plugin.addListener('localNotificationActionPerformed',event=>{
+          const notification=event?.notification||event?.notificationRequest||{};
+          const extra=notification.extra||event?.extra||{};
+          if(extra.source==='medstock-alert')nav('alerts');
+        });
+        return true;
+      }catch(error){
+        console.warn('Could not register the expiry reminder tap action:',error.message);
+        return false;
+      }finally{nativeNotificationActionSetup=null}
+    })();
+    return nativeNotificationActionSetup;
+  }
+
+  async function scheduleNativeExpiryNotificationsRun(){
+    const plugin=getNativeLocalNotifications();
+    if(!plugin||!state.settings.deviceNotificationsEnabled)return 0;
+    const permission=await getEffectiveNativeNotificationPermission(plugin);
+    if(permission?.display!=='granted')return 0;
+    await setupNativeNotificationActionHandler();
+    await ensureMedStockNotificationChannel(plugin);
+    const groups=buildNativeExpiryNotificationGroups(
+      state.batches,
+      new Date(),
+      reminderSettingsFor,
+      batch=>state.products.find(product=>product.id===batch.productId)?.name||''
+    );
+    const used=new Set();
+    let previous=[];
+    try{previous=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]')}catch{}
+    if(previous.length){
+      try{await plugin.cancel({notifications:previous.map(id=>({id:Number(id)}))})}
+      catch(error){console.warn('Could not clear old MedStock reminders:',error.message)}
+    }
+    const notifications=groups.map(group=>{
+      const content=nativeExpiryNotificationContent(group);
+      return {
+        id:nativeNotificationId('medstock-expiry-'+group.date,used),
+        title:content.title,
+        body:content.body,
+        channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,
+        isExactNotification:false,
+        schedule:{at:group.at,allowWhileIdle:true},
+        extra:{source:'medstock-alert',route:'alerts',date:group.date,batchIds:group.items.map(item=>item.batchId)}
+      };
+    });
+    let scheduleResult=null;
+    if(notifications.length)scheduleResult=await plugin.schedule({notifications});
+    localStorage.setItem(NATIVE_NOTIFICATION_TIMING_WARNING_KEY,scheduleResult?.warning?'1':'0');
+    localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,JSON.stringify(notifications.map(item=>item.id)));
     return notifications.length;
   }
 
@@ -2381,13 +2450,13 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const plugin=getNativeLocalNotifications();
     let previous=[];
     try{previous=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]')}catch{}
-    const ids=[...new Set([...previous.map(Number),NOTIFICATION_TEST_ID])].filter(id=>Number.isInteger(id)&&id>0);
+    const ids=[...new Set([...previous.map(Number),LEGACY_SETUP_NOTIFICATION_ID])].filter(id=>Number.isInteger(id)&&id>0);
     if(plugin&&ids.length){
       try{await plugin.cancel({notifications:ids.map(id=>({id}))})}
       catch(error){console.warn('Could not cancel scheduled MedStock reminders:',error.message)}
     }
     localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY);
-    localStorage.removeItem(NOTIFICATION_TEST_KEY);
+    localStorage.removeItem('medstock-alert-notification-test-v1');
   }
 
   async function getEffectiveNativeNotificationPermission(plugin){
@@ -2400,27 +2469,27 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return permission;
   }
 
-  function notificationPermissionLabel(){return state.settings.deviceNotificationsEnabled?'Reminders are on':'Reminders are off'}
+  function notificationPermissionLabel(){return state.settings.deviceNotificationsEnabled?'Expiry reminders are on.':'Reminders are off.'}
 
   function updateNotificationSettingsControls(permission){
     const control=$('#deviceRemindersSwitch');
     if(control)control.checked=!!state.settings.deviceNotificationsEnabled;
     const label=$('#permissionStatus');
     if(!label)return;
-    if(!getNativeLocalNotifications())label.textContent='Android device reminders are not available in this browser.';
-    else if(permission?.display==='granted')label.textContent=state.settings.deviceNotificationsEnabled?'Notifications allowed · reminders on':'Notifications allowed · reminders off';
-    else label.textContent='Android notification permission is off · reminders off';
+    if(!getNativeLocalNotifications())label.textContent='Device notifications are not available in this browser.';
+    else if(state.settings.deviceNotificationsEnabled&&permission?.display==='granted')label.textContent='Expiry reminders are on.';
+    else label.textContent='Reminders are off. You can turn them on in Android Settings.';
   }
 
-  function updateNotificationPermissionBanner(show,permissionGranted=false){
+  function updateNotificationPermissionBanner(show){
     const banner=$('#notificationPermissionBanner');
     if(!banner)return;
     const heading=$('.notification-permission-copy strong',banner);
     const detail=$('.notification-permission-copy span',banner);
     const action=$('button[data-action="request-notifications"]',banner);
     if(heading)heading.textContent='Device reminders are off';
-    if(detail)detail.textContent='Enable reminders to receive medicine expiry alerts when MedStock is closed.';
-    if(action)action.textContent='Enable reminders';
+    if(detail)detail.textContent='Expiry reminders are off. You can turn them on in Android Settings.';
+    if(action)action.textContent='Manage notification settings';
     const visible=!!show&&localStorage.getItem(NOTIFICATION_BANNER_DISMISSED_KEY)!=='1';
     banner.classList.toggle('show',visible);
     document.body.classList.toggle('notification-permission-needed',visible);
@@ -2446,24 +2515,24 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     state.settings.browserNotifications=false;
     if(!wasEnabled&&!save()){
       state.settings.deviceNotificationsEnabled=false;
-      updateNotificationPermissionBanner(true);
+      updateNotificationPermissionBanner(false);
       updateNotificationSettingsControls(permission);
       return false;
     }
     if(!wasEnabled||options.reschedule){
       clearTimeout(nativeNotificationTimer);
       try{
-        const scheduledCount=await scheduleNativeExpiryNotifications();
-        if(!scheduledCount)throw new Error('Android did not accept any scheduled reminders.');
+        // Zero reminders is valid when there are no active batches or no future due dates.
+        await scheduleNativeExpiryNotifications();
       }catch(error){
         console.warn('Could not schedule expiry reminders:',error.message);
         state.settings.deviceNotificationsEnabled=false;
         state.settings.browserNotifications=false;
         save();
         await cancelScheduledNativeReminders();
-        updateNotificationPermissionBanner(true);
+        updateNotificationPermissionBanner(false);
         updateNotificationSettingsControls(permission);
-        if(options.announce)toast('Notifications are allowed, but reminders could not be scheduled. Tap Enable reminders to retry.');
+        if(options.announce)toast('Reminders could not be turned on. Check Settings and try again.');
         return false;
       }
     }
@@ -2471,7 +2540,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     updateNotificationSettingsControls(permission);
     if(options.announce&&localStorage.getItem(NOTIFICATION_ENABLED_NOTICE_KEY)!=='shown'){
       localStorage.setItem(NOTIFICATION_ENABLED_NOTICE_KEY,'shown');
-      toast('Reminders enabled');
+      toast('Expiry reminders are on.');
     }
     return true;
   }
@@ -2487,39 +2556,37 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{permission=await getEffectiveNativeNotificationPermission(plugin)}
     catch(error){
       console.warn('Could not check Android notification permission:',error.message);
-      updateNotificationPermissionBanner(true);
+      updateNotificationPermissionBanner(false);
       updateNotificationSettingsControls({display:'denied'});
       return {display:'denied',remindersEnabled:false};
     }
     if(permission?.display==='granted'){
       if(localStorage.getItem(NOTIFICATION_OPTOUT_KEY)==='1'){
-        if(state.settings.deviceNotificationsEnabled){
-          state.settings.deviceNotificationsEnabled=false;
-          state.settings.browserNotifications=false;
-          save();
-          await cancelScheduledNativeReminders();
-        }
+        state.settings.deviceNotificationsEnabled=false;
+        state.settings.browserNotifications=false;
+        if(!save())console.warn('Could not save the reminder opt-out state.');
+        await cancelScheduledNativeReminders();
         updateNotificationPermissionBanner(false);
         updateNotificationSettingsControls(permission);
         return {display:'granted',remindersEnabled:false};
       }
       const wasEnabled=!!state.settings.deviceNotificationsEnabled;
-      await enableNativeReminders({announce:options.announce!==false&&!wasEnabled,reschedule:!!options.reschedule});
+      const enabled=await enableNativeReminders({announce:options.announce!==false&&!wasEnabled,reschedule:!!options.reschedule});
       updateNotificationSettingsControls(permission);
-      return {display:'granted',remindersEnabled:!!state.settings.deviceNotificationsEnabled};
+      return {display:'granted',remindersEnabled:!!enabled};
     }
     if(state.settings.deviceNotificationsEnabled){
       state.settings.deviceNotificationsEnabled=false;
       state.settings.browserNotifications=false;
       save();
-      await cancelScheduledNativeReminders();
     }
-    localStorage.removeItem(NOTIFICATION_OPTOUT_KEY);
-    localStorage.removeItem(NOTIFICATION_BANNER_DISMISSED_KEY);
-    updateNotificationPermissionBanner(true);
+    await cancelScheduledNativeReminders();
+    updateNotificationPermissionBanner(false);
     updateNotificationSettingsControls(permission);
     return {display:permission?.display||'denied',remindersEnabled:false};
   }
+
+
 
   async function startNotificationPermissionFlow(){
     if(notificationPermissionFlowStarted)return;
@@ -2530,12 +2597,16 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         updateNotificationPermissionBanner(false);
         return;
       }
+      await setupNativeNotificationActionHandler();
       const current=await getEffectiveNativeNotificationPermission(plugin);
       if(current?.display==='granted'){
         await syncNativeNotificationPermission({announce:true,reschedule:true});
         return;
       }
-      if(current?.systemDisabled){await syncNativeNotificationPermission({announce:false});return}
+      if(current?.systemDisabled){
+        await syncNativeNotificationPermission({announce:false});
+        return;
+      }
       const previousPrompt=localStorage.getItem(NOTIFICATION_PROMPT_KEY);
       if(!previousPrompt){
         localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested');
@@ -2545,13 +2616,15 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         }else{
           localStorage.setItem(NOTIFICATION_PROMPT_KEY,'denied');
           await syncNativeNotificationPermission({announce:false});
+          toast('Reminders are off. You can turn them on in Settings.');
         }
       }else{
         await syncNativeNotificationPermission({announce:false});
       }
     }catch(error){
-      console.warn('Could not complete first-open Android notification permission flow:',error.message);
-      updateNotificationPermissionBanner(true);
+      console.warn('Could not complete the Android reminder permission flow:',error.message);
+      updateNotificationPermissionBanner(false);
+      updateNotificationSettingsControls({display:'denied'});
     }finally{
       releaseFirstRunTourOffer();
     }
@@ -2584,49 +2657,54 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(plugin){
       try{
         let permission=await getEffectiveNativeNotificationPermission(plugin);
-        if(permission?.systemDisabled){
-          if(window.MedStockSettings?.openNotificationSettings){
-            await window.MedStockSettings.openNotificationSettings();
-            toast('Turn on Allow notifications for MedStock, then return to the app.');
-          }else toast('Open Android Settings → Apps → MedStock Alert → Notifications and enable notifications.');
+        if(permission?.display==='granted'){
+          const enabled=await enableNativeReminders({announce:true,userInitiated:true,reschedule:true});
+          if(!enabled&&!state.settings.deviceNotificationsEnabled)toast('Reminders could not be turned on. Check Settings and try again.');
+          if(page==='settings')render();
           return;
         }
-        if(permission?.display==='granted'){
-          await enableNativeReminders({announce:true,userInitiated:true,reschedule:true});
-          if(page==='settings')render();return;
-        }
         const promptState=localStorage.getItem(NOTIFICATION_PROMPT_KEY);
-        let canRequest=!promptState; // The Android permission popup is first-run only; later changes belong in Android system Settings.
-        if(!canRequest){
-          try{const rationale=await window.MedStockSettings?.shouldShowNotificationPermissionRationale?.();canRequest=rationale?.shouldShowRationale===true}
-          catch(error){console.warn('Could not read Android permission rationale:',error.message)}
-        }
-        if(canRequest){
+        if(!promptState){
           localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested');
           permission=await plugin.requestPermissions();
           if(permission?.display==='granted'){
-            await enableNativeReminders({announce:true,userInitiated:true,reschedule:true});
-            if(page==='settings')render();return;
+            const enabled=await enableNativeReminders({announce:true,userInitiated:true,reschedule:true});
+            if(!enabled)toast('Reminders could not be turned on. Check Settings and try again.');
+          }else{
+            localStorage.setItem(NOTIFICATION_PROMPT_KEY,'denied');
+            await syncNativeNotificationPermission({announce:false});
+            toast('Reminders are off. You can turn them on in Settings.');
           }
-          localStorage.setItem(NOTIFICATION_PROMPT_KEY,'denied');
-          await syncNativeNotificationPermission({announce:false});
-          toast('Notifications are still off. You can enable them in Android Settings.');
-          if(page==='settings')render();return;
+          if(page==='settings')render();
+          return;
         }
+        // Opening Android Settings is available only after the user explicitly
+        // presses the Settings action. It is never opened as part of app startup.
         if(window.MedStockSettings?.openNotificationSettings){
           await window.MedStockSettings.openNotificationSettings();
-          toast('Turn on Allow notifications for MedStock, then return to the app.');
-        }else toast('Open Android Settings → Apps → MedStock Alert → Notifications and enable notifications.');
+        }else{
+          toast('Reminders are off. You can turn them on in Android Settings.');
+        }
         return;
-      }catch(error){console.warn('Could not enable Android reminders:',error.message);toast('Could not open notification settings: '+(error.message||'Please try again.'));return}
+      }catch(error){
+        console.warn('Could not update Android reminder settings:',error.message);
+        toast('Could not update reminder settings. Please try again.');
+        return;
+      }
     }
-    if(!('Notification'in window)){toast('This browser does not support notifications.');return}
-    const result=await Notification.requestPermission();state.settings.browserNotifications=result==='granted';save();
+    if(!('Notification'in window)){toast('Device notifications are not available here.');return}
+    const result=await Notification.requestPermission();
+    state.settings.browserNotifications=result==='granted';
+    save();
     if(result==='granted'){
-      localStorage.removeItem(NOTIFICATION_BANNER_DISMISSED_KEY);localStorage.setItem(NOTIFICATION_PROMPT_KEY,'enabled');
-      updateNotificationPermissionBanner(false);toast('Browser notifications enabled while MedStock is open.');
+      localStorage.removeItem(NOTIFICATION_BANNER_DISMISSED_KEY);
+      localStorage.setItem(NOTIFICATION_PROMPT_KEY,'enabled');
+      updateNotificationPermissionBanner(false);
+      toast('Expiry reminders are on.');
     }else{
-      localStorage.setItem(NOTIFICATION_PROMPT_KEY,'denied');updateNotificationPermissionBanner(true);toast('Notification permission was not granted.');
+      localStorage.setItem(NOTIFICATION_PROMPT_KEY,'denied');
+      updateNotificationPermissionBanner(false);
+      toast('Reminders are off. You can turn them on in Settings.');
     }
     if(page==='settings')render();
   }
@@ -2800,6 +2878,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   document.addEventListener('submit',e=>{if(dataRecoveryRequired){e.preventDefault();return}if(e.target.id==='addStockForm')submitAddStock(e);if(e.target.id==='addEquipmentForm')submitEquipment(e);if(e.target.id==='stockActionForm')submitStockAction(e);if(e.target.id==='appUnlockForm'){e.preventDefault();unlockApp(e)}if(e.target.id==='googleMfaForm')submitGoogleMfa(e);if(e.target.id==='authForm')submitEmailAuth(e);if(e.target.id==='passwordUpdateForm')submitPasswordUpdate(e);if(e.target.id==='organisationOnboardingForm')completeOrganisationOnboarding(e)});
   installCrashReporting();
   appLockConfig=readAppLockConfig();if(appLockConfig&&!dataRecoveryRequired)lockApplication();/* Request Android notification permission once on first app launch; no reminder control is exposed in app Settings. */window.MedStockApp?.addListener?.('backButton',()=>{if(handleApplicationBack()==='exit')window.MedStockApp?.exitApp?.()});window.MedStockApp?.addListener?.('appStateChange',event=>{if(event?.isActive&&!dataRecoveryRequired){refreshExpiryStateOnResume();if(!notificationPermissionResumeTask){notificationPermissionResumeTask=syncNativeNotificationPermission({announce:true,reschedule:false}).finally(()=>{notificationPermissionResumeTask=null});}}});window.MedStockApp?.addListener?.('appRestoredResult',event=>{if(event?.pluginId==='BarcodeScanner'&&event?.methodName==='scan'){const value=event.data?.barcodes?.find(item=>item.rawValue)?.rawValue;if(value&&!dataRecoveryRequired){pendingRestoredBarcode=value;if(!appLockConfig){if(page==='inventory'&&!$('#addStockForm'))addStockModal();setScannedBarcode(value)}}}});if(!dataRecoveryRequired&&repairSampleProductForms())save();generateAlerts();setMobileSidebarOpen(false,false);render();if(dataRecoveryRequired)showDataRecoveryWarning();else if(!hasAcceptedPrivacyPolicy())showPrivacyAcceptance();else{initAuth();if(!appLockConfig)startNotificationPermissionFlow()}setInterval(checkCloudUpdates,45000);
+  setupNativeNotificationActionHandler().catch(()=>{});
   if('serviceWorker'in navigator&&location.protocol!=='file:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}
 })();
 </script>
