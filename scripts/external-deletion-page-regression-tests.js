@@ -1,0 +1,30 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const page = read('delete-account.html');
+const publicPage = read('public/delete-account.html');
+
+assert.equal(publicPage, page, 'Root and public deletion pages must remain identical.');
+assert.ok(page.includes('signInWithOAuth'), 'Google OAuth sign-in must remain available.');
+assert.ok(page.includes('signInWithPassword({ email, password })'), 'Email/password sign-in must be available.');
+assert.ok(page.includes('id="emailAddress"') && page.includes('id="emailPassword"'), 'Email and password controls must exist.');
+assert.ok(page.includes('client.functions.invoke(\'delete-account\''), 'Both sign-in methods must use the existing authenticated deletion function.');
+assert.ok(page.includes('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0'), 'The page must not depend on the ignored, untracked local vendor bundle.');
+for (const href of ['./privacy.html', './terms.html', './index.html']) {
+  assert.ok(fs.existsSync(path.join(root, href.slice(2))), 'Deletion page link target must exist: ' + href);
+  assert.ok(page.includes('href="' + href + '"'), 'Deletion page must link to ' + href);
+}
+assert.ok(page.includes('mailto:solevijay100@gmail.com'), 'Support link must use the configured support address.');
+assert.ok(page.includes('DELETE ACCOUNT'), 'Typed deletion confirmation must remain.');
+assert.ok(page.includes('window.confirm('), 'Deletion must still require explicit confirmation.');
+assert.ok(page.includes('client.auth.signOut()'), 'Successful deletion must sign out.');
+console.log('PASS  Google and email/password sign-in controls');
+console.log('PASS  Existing authenticated deletion function and confirmation retained');
+console.log('PASS  Privacy, Terms and app links resolve to repository files');
+console.log('PASS  Supabase browser SDK is loaded from a pinned CDN instead of ignored local vendor path');
+console.log('PASS  Support link, typed confirmation and sign-out retained');
