@@ -1100,14 +1100,51 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }
   }
   function authRedirectUrl(){return shouldUseNativeGoogleOAuth()?'com.medstock.alert://login-callback':window.location.origin}
-  function showPasswordUpdateModal(){openModal('<div class="modal-head"><div><h2>Set a new password</h2><p>Enter and confirm your new account password.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><form id="passwordUpdateForm" style="display:grid;gap:12px"><div><label>New password *</label><input class="field" name="password" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></div><div><label>Confirm new password *</label><input class="field" name="confirmPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Repeat new password"></div><button class="btn btn-primary" type="submit">Update password</button></form></div>',true)}
-  async function submitPasswordUpdate(e){e.preventDefault();if(!authSession?.user){toast('You are signed out. Sign in again or request another password reset email.');return}const f=new FormData(e.target),password=String(f.get('password')||''),confirmPassword=String(f.get('confirmPassword')||'');if(password.length<8){toast('Choose a password with at least 8 characters.');return}if(password!==confirmPassword){toast('The new password entries do not match.');return}try{const client=await getSupabaseClient();const {error}=await client.auth.updateUser({password});if(error)throw error;closeModal();toast('Your password was updated successfully.')}catch(error){toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error.message||'Could not update your password.'))}}
+  function showPasswordUpdateModal(){openModal('<div class="modal-head"><div><h2>Set a new password</h2><p>Enter and confirm your new account password.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><form id="passwordUpdateForm" style="display:grid;gap:12px"><div><label>New password *</label><input class="field" name="password" type="password" minlength="10" required autocomplete="new-password" placeholder="10+ characters, uppercase, lowercase and number"></div><div><label>Confirm new password *</label><input class="field" name="confirmPassword" type="password" minlength="10" required autocomplete="new-password" placeholder="Repeat your new password"></div><button class="btn btn-primary" type="submit">Update password</button></form></div>',true)}
+  async function submitPasswordUpdate(e){e.preventDefault();if(!authSession?.user){toast('You are signed out. Sign in again or request another password reset email.');return}const f=new FormData(e.target),password=String(f.get('password')||''),confirmPassword=String(f.get('confirmPassword')||'');if(!(await verifyNewPassword(password)))return;if(password!==confirmPassword){toast('The new password entries do not match.');return}try{const client=await getSupabaseClient();const {error}=await client.auth.updateUser({password});if(error)throw error;closeModal();toast('Your password was updated successfully.')}catch(error){toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error.message||'Could not update your password.'))}}
   function changePassword(){if(!authSession?.user){toast('You are signed out. Sign in first, or choose Forgot password and enter your account email address.');authModal('signin');return}showPasswordUpdateModal()}
   function authModal(mode='signin'){
     authMode=mode==='signup'?'signup':'signin';
     if(!readAuthConfig().url||!readAuthConfig().anonKey){openModal('<div class="modal-head"><div><h2>Account service unavailable</h2><p>MedStock could not load its secure sign-in service.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><div class="note warning-note">Check your internet connection and reopen the app. Account credentials are never stored in the app.</div></div>',true);return}
     const signup=authMode==='signup';
-    openModal('<div class="modal-head"><div><div class="eyebrow">SECURE ACCOUNT ACCESS</div><h2>'+(signup?'Create your MedStock account':'Welcome to MedStock Alert')+'</h2><p>Continue with Google, then complete the authenticator verification step when prompted.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><button class="btn btn-dark" style="width:100%;justify-content:center;margin-bottom:12px" type="button" data-action="auth-google">G &nbsp; Continue with Google</button><div class="section-label">OR USE EMAIL</div><form id="authForm" style="display:grid;gap:10px;margin-top:12px">'+(signup?'<div><label>Your full name *</label><input class="field" name="fullName" required maxlength="100" autocomplete="name" placeholder="Enter your name"></div>':'')+'<div><label>Email address *</label><input class="field" name="email" type="email" required autocomplete="email" placeholder="you@example.com"></div><div><label>Password *</label><input class="field" name="password" type="password" minlength="8" required autocomplete="'+(signup?'new-password':'current-password')+'" placeholder="At least 8 characters"></div><button class="btn btn-primary" type="submit">'+(signup?'Create account':'Sign in with email')+'</button></form><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">'+(signup?'<button class="link-btn" type="button" data-action="auth-mode-signin">Already have an account? Sign in</button>':'<button class="link-btn" type="button" data-action="auth-mode-signup">Create an account</button><button class="link-btn" type="button" data-action="auth-forgot-password">Forgot password?</button>')+'</div><div class="hint" style="margin-top:10px">New email accounts may need address verification. Email OTP and magic-link sign-in are not used. Google controls its own new-device security alerts; MedStock will not show a fake login approval request.</div></div>',true);
+    openModal('<div class="modal-head"><div><div class="eyebrow">SECURE ACCOUNT ACCESS</div><h2>'+(signup?'Create your MedStock account':'Welcome to MedStock Alert')+'</h2><p>Continue with Google, then complete the authenticator verification step when prompted.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><button class="btn btn-dark" style="width:100%;justify-content:center;margin-bottom:12px" type="button" data-action="auth-google">G &nbsp; Continue with Google</button><div class="section-label">OR USE EMAIL</div><form id="authForm" style="display:grid;gap:10px;margin-top:12px">'+(signup?'<div><label>Your full name *</label><input class="field" name="fullName" required maxlength="100" autocomplete="name" placeholder="Enter your name"></div>':'')+'<div><label>Email address *</label><input class="field" name="email" type="email" required autocomplete="email" placeholder="you@example.com"></div><div><label>Password *</label><input class="field" name="password" type="password" minlength="10" required autocomplete="'+(signup?'new-password':'current-password')+'" placeholder="10+ characters, uppercase, lowercase and number"></div><button class="btn btn-primary" type="submit">'+(signup?'Create account':'Sign in with email')+'</button></form><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">'+(signup?'<button class="link-btn" type="button" data-action="auth-mode-signin">Already have an account? Sign in</button>':'<button class="link-btn" type="button" data-action="auth-mode-signup">Create an account</button><button class="link-btn" type="button" data-action="auth-forgot-password">Forgot password?</button>')+'</div><div class="hint" style="margin-top:10px">New email accounts may need address verification. Email OTP and magic-link sign-in are not used. Google controls its own new-device security alerts; MedStock will not show a fake login approval request.</div></div>',true);
+  }
+  function validateMedStockPassword(password){
+    if(password.length<10)return 'Use at least 10 characters.';
+    if(!/[a-z]/.test(password))return 'Include at least one lowercase letter.';
+    if(!/[A-Z]/.test(password))return 'Include at least one uppercase letter.';
+    if(!/[0-9]/.test(password))return 'Include at least one number.';
+    return '';
+  }
+  async function checkPasswordBreach(password){
+    try{
+      if(!globalThis.crypto?.subtle||typeof TextEncoder==='undefined'||typeof fetch!=='function')throw new Error('Password security check is unavailable.');
+      const digest=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(password));
+      const hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('').toUpperCase();
+      const prefix=hash.slice(0,5),suffix=hash.slice(5);
+      const response=await fetch('https://api.pwnedpasswords.com/range/'+prefix,{method:'GET',headers:{'Add-Padding':'true'},cache:'no-store'});
+      if(!response.ok)throw new Error('Password security check is unavailable.');
+      const body=await response.text();
+      for(const line of body.split(/\r?\n/)){
+        const separator=line.indexOf(':');
+        if(separator<0)continue;
+        const returnedSuffix=line.slice(0,separator).trim().toUpperCase();
+        const count=Number(line.slice(separator+1).trim());
+        if(returnedSuffix===suffix&&Number.isFinite(count)&&count>0)return true;
+      }
+      return false;
+    }catch{
+      throw new Error('Password security check could not run. Check your internet connection and try again.');
+    }
+  }
+  async function verifyNewPassword(password){
+    const policyMessage=validateMedStockPassword(password);
+    if(policyMessage){toast(policyMessage);return false}
+    try{
+      const breached=await checkPasswordBreach(password);
+      if(breached){toast('This password has appeared in a data breach. Choose a different one.');return false}
+      return true;
+    }catch(error){toast(error.message||'Password security check could not run. Check your internet connection and try again.');return false}
   }
   async function submitEmailAuth(e){
     e.preventDefault();
@@ -1119,8 +1156,10 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(submitButton){submitButton.disabled=true;submitButton.setAttribute('aria-busy','true');submitButton.textContent='Please wait…'}
     try{
       const f=new FormData(form),email=String(f.get('email')||'').trim().toLowerCase(),password=String(f.get('password')||''),fullName=String(f.get('fullName')||'').trim();
-      if(!email||password.length<8){toast('Enter a valid email and a password with at least 8 characters.');return}
+      if(!email){toast('Enter a valid email address.');return}
       if(!requireAuthNetwork())return;
+      if(authMode==='signup'&&!(await verifyNewPassword(password)))return;
+      if(authMode==='signin'&&!password){toast('Enter your password.');return}
       const client=await getSupabaseClient();
       if(authMode==='signup'){
         if(!fullName){toast('Enter your full name.');return}
