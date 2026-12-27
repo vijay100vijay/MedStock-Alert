@@ -11,8 +11,7 @@ assert.equal(fs.readFileSync(path.join(root, 'www/index.html'), 'utf8'), html, '
 assert.equal(fs.readFileSync(path.join(root, 'public/index.html'), 'utf8'), html, 'Public app must match root index.html.');
 
 const shell = html
-  .replace(/<script\b[^>]*\bsrc\s*=[^>]*>[\s\S]*?<\/script>/gi, '')
-  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  .replace(/<script\b[^>]*\bsrc\s*=[^>]*>[\s\S]*?<\/script>/gi, '');
 
 function permissionSourceAssertions() {
   assert.ok(html.includes("await plugin.requestPermissions()"), 'First open must request permission through Capacitor, not an HTML imitation.');
