@@ -1,0 +1,253 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+assert.equal(fs.readFileSync(path.join(root, 'www/index.html'), 'utf8'), html, 'Android web app must match root index.html.');
+assert.equal(fs.readFileSync(path.join(root, 'public/index.html'), 'utf8'), html, 'Public app must match root index.html.');
+
+const shell = html
+  .replace(/<script\b[^>]*\bsrc\s*=[^>]*>[\s\S]*?<\/script>/gi, '')
+  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+
+function permissionSourceAssertions() {
+  assert.ok(html.includes("await plugin.requestPermissions()"), 'First open must request permission through Capacitor, not an HTML imitation.');
+  assert.ok(html.includes("if(current?.display==='granted')"), 'Already-granted Android permission must be checked instead of prompting.');
+  assert.ok(html.includes("window.MedStockSettings?.shouldShowNotificationPermissionRationale?.()"), 'The repeat-denial path must use Android rationale state.');
+  assert.ok(html.includes("window.MedStockSettings?.openNotificationSettings"), 'A permanent denial must open the real Android app notification settings.');
+  assert.ok(html.includes("window.MedStockApp?.addListener?.('appStateChange'"), 'Returning from Android Settings must refresh permission state.');
+  assert.ok(html.includes("if(firstRunTourOfferPending)return '';"), 'The App Tour invitation must remain hidden while permission is unresolved.');
+  assert.ok(html.includes("finally{\n      releaseFirstRunTourOffer();"), 'The App Tour invitation must be released after permission handling completes.');
+  assert.ok(html.includes("toast('Reminders enabled')"), 'Successful enablement must show the required one-time confirmation.');
+  assert.ok(html.includes("localStorage.setItem(NOTIFICATION_OPTOUT_KEY,'1')"), 'Turning reminders off must persist an opt-out state.');
+  assert.ok(html.includes("await cancelScheduledNativeReminders()"), 'Turning reminders off or losing permission must cancel scheduled reminders.');
+  assert.ok(html.includes('id="deviceRemindersSwitch"'), 'Settings must expose the Reminders on/off switch.');
+  assert.ok(!html.includes('Protect your expiry checks.'), 'The duplicate Dashboard warning must be removed.');
+  assert.ok(!html.includes('Enable device reminders</button>'), 'The old Dashboard action must be removed.');
+  assert.ok(!html.includes('♢ Enable device alerts'), 'The duplicate Expiry Alerts header action must be removed.');
+  const requestBlock = html.slice(html.indexOf('async function requestNotifications(){'), html.indexOf('function reviewAlert(id){'));
+  assert.ok(!requestBlock.includes('openModal('), 'No fake permission dialog may be displayed by the app.');
+  const resources = fs.readFileSync(path.join(__dirname, 'add-android-resources.js'), 'utf8');
+  const bridge = fs.readFileSync(path.join(__dirname, 'native-bridge-entry.js'), 'utf8');
+  assert.ok(resources.includes('android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS'), 'Native bridge must open Android notification settings.');
+  assert.ok(resources.includes('shouldShowRequestPermissionRationale'), 'Native bridge must query the Android permission rationale.');
+  assert.ok(resources.includes('this.registerPlugin(MedStockSettingsPlugin.class);'), 'Native settings plugin must be registered in MainActivity.');
+  assert.ok(bridge.includes("registerPlugin('MedStockSettings')"), 'JavaScript must register the native settings plugin.');
+  assert.ok(bridge.indexOf("import { BarcodeScanner") < bridge.indexOf("const MedStockSettings"), 'All ES module imports must appear before executable plugin registration.');
+}
+
+function makePage(browser, config = {}) {
+  return (async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 820 } });
+    await page.addInitScript((settings) => {
+      const stored = {
+        permission: settings.permission || 'prompt',
+        outcome: settings.outcome || 'denied',
+        rationale: !!settings.rationale,
+        requestCount: 0,
+        settingsOpenCount: 0,
+        schedules: [],
+        cancellations: [],
+        appListeners: {}
+      };
+      window.__notificationTest = stored;
+      localStorage.setItem('medstock_privacy_policy_acceptance_v1', JSON.stringify({
+        version: '2026-12-27-terms-v1',
+        acceptedAt: new Date().toISOString(),
+        documents: ['privacy', 'terms']
+      }));
+      if (settings.permissionPromptKey) localStorage.setItem('medstock-alert-notification-onboarding-v1', settings.permissionPromptKey);
+      window.Capacitor = { getPlatform: () => 'android' };
+      window.MedStockLocalNotifications = {
+        async checkPermissions() { return { display: stored.permission }; },
+        async requestPermissions() {
+          stored.requestCount += 1;
+          await new Promise(resolve => setTimeout(resolve, settings.promptDelay || 35));
+          stored.permission = stored.outcome;
+          return { display: stored.permission };
+        },
+        async createChannel() { return {}; },
+        async schedule(args) {
+          stored.schedules.push(args.notifications || []);
+          return {};
+        },
+        async cancel(args) {
+          stored.cancellations.push(args.notifications || []);
+          return {};
+        }
+      };
+      window.MedStockSettings = {
+        async shouldShowNotificationPermissionRationale() { return { shouldShowRationale: stored.rationale }; },
+        async openNotificationSettings() { stored.settingsOpenCount += 1; return {}; }
+      };
+      window.MedStockApp = {
+        addListener(name, callback) {
+          stored.appListeners[name] = callback;
+          return { remove() {} };
+        },
+        async exitApp() {}
+      };
+    }, config);
+    await page.setContent(shell, { waitUntil: 'domcontentloaded' });
+    return page;
+  })();
+}
+
+async function waitForState(page, predicate, message) {
+  await page.waitForFunction(predicate, null, { timeout: 6000 }).catch(async error => {
+    const details = await page.evaluate(() => ({
+      state: (() => { try { return JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings; } catch { return null; } })(),
+      banner: document.querySelector('#notificationPermissionBanner')?.className,
+      test: window.__notificationTest,
+      tourCards: document.querySelectorAll('.dashboard-tour-card').length,
+      toast: document.querySelector('#toast')?.textContent
+    }));
+    throw new Error(message + ': ' + JSON.stringify(details) + '\n' + error.message);
+  });
+}
+
+async function testAndroid13FirstOpenAllowed(browser) {
+  const page = await makePage(browser, { permission: 'prompt', outcome: 'granted' });
+  try {
+    await waitForState(page, () => {
+      const state = JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings;
+      return state?.deviceNotificationsEnabled === true && window.__notificationTest.schedules.length > 0;
+    }, 'Android 13 Allow should immediately enable and schedule reminders');
+    const result = await page.evaluate(() => ({
+      requests: window.__notificationTest.requestCount,
+      banner: document.querySelector('#notificationPermissionBanner').classList.contains('show'),
+      tour: document.querySelector('.first-run-tour-offer')?.textContent || '',
+      toast: document.querySelector('#toast')?.textContent || '',
+      promptKey: localStorage.getItem('medstock-alert-notification-onboarding-v1')
+    }));
+    assert.equal(result.requests, 1, 'First install should request the Android permission exactly once.');
+    assert.equal(result.banner, false, 'Allowed permission must hide the banner.');
+    assert.match(result.tour, /Start tour[\s\S]*Skip/, 'App Tour offer must appear only after permission resolves.');
+    assert.match(result.toast, /Reminders enabled/, 'Allowed permission must show the confirmation.');
+    assert.equal(result.promptKey, 'enabled');
+    console.log('PASS  Simulated Android 13 first-open Allow auto-enables reminders and schedules notifications.');
+  } finally { await page.close(); }
+}
+
+async function testAndroid13FirstOpenDenied(browser) {
+  const page = await makePage(browser, { permission: 'prompt', outcome: 'denied' });
+  try {
+    await waitForState(page, () => document.querySelector('#notificationPermissionBanner')?.classList.contains('show') && !!document.querySelector('.first-run-tour-offer'), 'Denied permission should show the small banner and only then the App Tour offer');
+    const result = await page.evaluate(() => ({
+      requests: window.__notificationTest.requestCount,
+      enabled: JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings.deviceNotificationsEnabled,
+      bannerText: document.querySelector('#notificationPermissionBanner')?.textContent || '',
+      modalOpen: document.querySelector('#modalBackdrop')?.classList.contains('open') || false
+    }));
+    assert.equal(result.requests, 1);
+    assert.equal(result.enabled, false);
+    assert.match(result.bannerText, /Enable reminders/);
+    assert.equal(result.modalOpen, false, 'The app must not imitate the Android system dialog.');
+    console.log('PASS  Simulated Android 13 first-open Don't allow leaves the app usable and displays the banner.');
+  } finally { await page.close(); }
+}
+
+async function testAndroid12AlreadyGrantedNoPrompt(browser) {
+  const page = await makePage(browser, { permission: 'granted', outcome: 'granted' });
+  try {
+    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === true && window.__notificationTest.schedules.length > 0, 'Already-granted permission should auto-enable on startup');
+    const result = await page.evaluate(() => ({
+      requests: window.__notificationTest.requestCount,
+      banner: document.querySelector('#notificationPermissionBanner')?.classList.contains('show') || false
+    }));
+    assert.equal(result.requests, 0, 'Android 12 and earlier already-granted status must not trigger a request.');
+    assert.equal(result.banner, false);
+    console.log('PASS  Simulated Android 12 already-granted status is checked without requesting a prompt.');
+  } finally { await page.close(); }
+}
+
+async function testSecondDenialSettingsFallback(browser) {
+  const page = await makePage(browser, { permission: 'prompt', outcome: 'denied', rationale: true });
+  try {
+    await waitForState(page, () => document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'Initial denial should display banner');
+    await page.locator('#notificationPermissionBanner [data-action="request-notifications"]').click();
+    await waitForState(page, () => window.__notificationTest.requestCount === 2, 'When Android rationale is true, a second explicit tap should request permission again');
+    await page.evaluate(() => { window.__notificationTest.rationale = false; });
+    await page.locator('#notificationPermissionBanner [data-action="request-notifications"]').click();
+    await waitForState(page, () => window.__notificationTest.settingsOpenCount === 1, 'After a second denial Android settings should open');
+    const result = await page.evaluate(() => ({
+      requests: window.__notificationTest.requestCount,
+      settings: window.__notificationTest.settingsOpenCount
+    }));
+    assert.equal(result.requests, 2, 'No third system request should be attempted after Android stops showing rationale.');
+    assert.equal(result.settings, 1);
+    console.log('PASS  Simulated deny-twice path opens Android app notification settings.');
+  } finally { await page.close(); }
+}
+
+async function testReturnFromAndroidSettings(browser) {
+  const page = await makePage(browser, { permission: 'prompt', outcome: 'denied' });
+  try {
+    await waitForState(page, () => document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'Initial denial should display banner');
+    await page.evaluate(() => {
+      window.__notificationTest.permission = 'granted';
+      window.__notificationTest.appListeners.appStateChange({ isActive: true });
+    });
+    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === true && !document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'Returning from settings with permission granted should enable reminders and hide banner');
+    const result = await page.evaluate(() => ({
+      schedules: window.__notificationTest.schedules.length,
+      enabled: JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings.deviceNotificationsEnabled
+    }));
+    assert.ok(result.schedules > 0);
+    assert.equal(result.enabled, true);
+    console.log('PASS  Simulated return from Android Settings auto-enables reminders and hides the banner.');
+  } finally { await page.close(); }
+}
+
+async function testToggleOffOnAndPermissionRevocation(browser) {
+  const page = await makePage(browser, { permission: 'granted', outcome: 'granted' });
+  try {
+    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === true && window.__notificationTest.schedules.length > 0, 'Permission granted should auto-enable reminders');
+    await page.locator('.nav-btn[data-page="settings"]').click();
+    const control = page.locator('#deviceRemindersSwitch');
+    await control.waitFor({ state: 'visible' });
+    assert.equal(await control.isChecked(), true);
+    await control.evaluate(element => { element.checked = false; element.dispatchEvent(new Event('change', { bubbles: true })); });
+    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === false && localStorage.getItem('medstock-alert-notification-optout-v1') === '1', 'Turning reminders off should persist opt-out');
+    assert.ok((await page.evaluate(() => window.__notificationTest.cancellations.length)) > 0, 'Turning off should cancel pending notifications.');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForState(page, () => document.querySelector('#deviceRemindersSwitch')?.checked === false || document.querySelector('#main .page-head h1')?.textContent !== 'Settings & backup', 'App reload should preserve reminders off');
+    await page.locator('.nav-btn[data-page="settings"]').click();
+    assert.equal(await page.locator('#deviceRemindersSwitch').isChecked(), false);
+    await page.locator('#deviceRemindersSwitch').evaluate(element => { element.checked = true; element.dispatchEvent(new Event('change', { bubbles: true })); });
+    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === true && localStorage.getItem('medstock-alert-notification-optout-v1') === null, 'Turning reminders on should clear opt-out and schedule');
+    assert.ok((await page.evaluate(() => window.__notificationTest.schedules.length)) > 0);
+
+    await page.evaluate(() => {
+      window.__notificationTest.permission = 'denied';
+      window.__notificationTest.appListeners.appStateChange({ isActive: true });
+    });
+    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === false && document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'Removing phone permission must turn switch off and restore banner');
+    await page.locator('.nav-btn[data-page="settings"]').click();
+    assert.equal(await page.locator('#deviceRemindersSwitch').isChecked(), false);
+    console.log('PASS  Simulated switch Off/On persists and permission revocation restores the banner.');
+  } finally { await page.close(); }
+}
+
+async function run() {
+  permissionSourceAssertions();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    await testAndroid13FirstOpenAllowed(browser);
+    await testAndroid13FirstOpenDenied(browser);
+    await testAndroid12AlreadyGrantedNoPrompt(browser);
+    await testSecondDenialSettingsFallback(browser);
+    await testReturnFromAndroidSettings(browser);
+    await testToggleOffOnAndPermissionRevocation(browser);
+  } finally { await browser.close(); }
+  console.log('All notification-permission regression checks passed. Physical Android prompt, settings, reboot and closed-app delivery still require a real device.');
+}
+
+run().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
