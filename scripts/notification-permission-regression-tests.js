@@ -147,7 +147,7 @@ async function testAndroid13FirstOpenDenied(browser) {
     assert.equal(result.enabled, false);
     assert.match(result.bannerText, /Enable reminders/);
     assert.equal(result.modalOpen, false, 'The app must not imitate the Android system dialog.');
-    console.log('PASS  Simulated Android 13 first-open Don't allow leaves the app usable and displays the banner.');
+    console.log("PASS  Simulated Android 13 first-open Don’t allow leaves the app usable and displays the banner.");
   } finally { await page.close(); }
 }
 
