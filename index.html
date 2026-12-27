@@ -1091,7 +1091,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function isCrashReportingEnabled(){try{return localStorage.getItem(CRASH_REPORTING_CONSENT_KEY)==='1'}catch{return false}}
   function setCrashReportingEnabled(enabled){try{if(enabled)localStorage.setItem(CRASH_REPORTING_CONSENT_KEY,'1');else{localStorage.removeItem(CRASH_REPORTING_CONSENT_KEY);localStorage.removeItem(CRASH_REPORT_LAST_SENT_KEY)}toast(enabled?'Limited crash diagnostics enabled.':'Crash diagnostics disabled.')}catch{toast('Could not save the diagnostics preference on this device.')}}
   function crashReportPlatform(){const ua=navigator.userAgent||'';if(window.MedStockApp||/Android/i.test(ua))return 'android';if(/iPhone|iPad|iPod/i.test(ua))return 'ios';if(ua)return 'web';return 'unknown'}
-  function crashReportOsMajor(){const ua=navigator.userAgent||'';const match=ua.match(/Android\\s+(\\d{1,2})/i)||ua.match(/OS\\s+(\\d{1,2})[_\\.]/i);return match?Number(match[1]):null}
+  function crashReportOsMajor(){const ua=navigator.userAgent||'';const match=ua.match(/Android\s+(\d{1,2})/i)||ua.match(/OS\s+(\d{1,2})[_\.]/i);return match?Number(match[1]):null}
   function sendCrashReport(eventType){
     if(!isCrashReportingEnabled()||!authSession?.user)return;
     const now=Date.now();let last=0;
@@ -1508,7 +1508,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function closeModal(){stopTourSpeech();$('#modalBackdrop').classList.remove('open');$('#modal').innerHTML=''}
 
   const PRIVACY_POLICY_ACCEPTANCE_KEY='medstock_privacy_policy_acceptance_v1';
-  const LEGAL_CONSENT_VERSION='2026-12-27-terms-v1';
+  const LEGAL_CONSENT_VERSION='2026-12-27-terms-v2';
   function hasAcceptedPrivacyPolicy(){
     try{return JSON.parse(localStorage.getItem(PRIVACY_POLICY_ACCEPTANCE_KEY)||'null')?.version===LEGAL_CONSENT_VERSION}catch{return false}
   }
