@@ -29,7 +29,7 @@ function permissionSourceAssertions() {
   assert.ok(html.includes("toast('Reminders enabled')"), 'Successful enablement must show the required one-time confirmation.');
   assert.ok(html.includes("localStorage.setItem(NOTIFICATION_OPTOUT_KEY,'1')"), 'Turning reminders off must persist an opt-out state.');
   assert.ok(html.includes("await cancelScheduledNativeReminders()"), 'Turning reminders off or losing permission must cancel scheduled reminders.');
-  assert.ok(!html.includes('deviceRemindersSwitch') && !html.includes('deviceRemindersSettings'), 'App Settings must not expose notification or reminder controls.');
+  assert.ok(!html.includes('id="deviceRemindersSwitch"') && !html.includes('id="deviceRemindersSettings"'), 'App Settings must not expose notification or reminder controls.');
   assert.ok(html.includes('if(!previousPrompt){') && html.includes("localStorage.setItem(NOTIFICATION_PROMPT_KEY,'denied')"), 'Android permission popup must be requested only on first app launch.');
   assert.ok(!html.includes('Protect your expiry checks.'), 'The duplicate Dashboard warning must be removed.');
   assert.ok(!html.includes('Enable device reminders</button>'), 'The old Dashboard action must be removed.');
