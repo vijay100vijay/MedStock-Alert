@@ -23,8 +23,8 @@ label{display:block;font-weight:650;margin:14px 0 6px}
 <section class="card">
 <div class="muted">MEDSTOCK ALERT · ACCOUNT CONTROL</div>
 <h1>Delete your MedStock Alert account</h1>
-<p>This webpage lets you request account deletion without opening the MedStock app. Sign in with the same Google account used in MedStock, review the effects, and confirm deletion.</p>
-<p><a href="./privacy.html">Read the MedStock Alert Privacy Policy</a></p>
+<p>This webpage lets you request account deletion without opening the MedStock app. Sign in using the same Google or email/password account used in MedStock, review the effects, and confirm deletion.</p>
+<nav aria-label="Legal and support links"><a href="./privacy.html">Privacy Policy</a> · <a href="./terms.html">Terms of Use</a> · <a href="mailto:solevijay100@gmail.com">Contact support</a> · <a href="./index.html">Open MedStock Alert</a></nav>
 <div class="notice"><strong>What deletion does:</strong>
 <ul>
 <li>Your MedStock authentication account is permanently deleted.</li>
@@ -35,7 +35,18 @@ label{display:block;font-weight:650;margin:14px 0 6px}
 </ul>
 </div>
 <div id="status" class="status" role="status" aria-live="polite">Checking sign-in status…</div>
-<div id="signedOut"><button id="googleSignIn">Continue with Google</button><p class="muted">Use the Google account connected to your MedStock organisation. If sign-in returns an invalid redirect error, the developer must add this exact page URL to the Supabase Authentication redirect allow-list.</p></div>
+<div id="signedOut">
+  <button id="googleSignIn" type="button">Continue with Google</button>
+  <p class="muted">Or sign in with your MedStock email and password.</p>
+  <form id="emailSignInForm">
+    <label for="emailAddress">Email address</label>
+    <input id="emailAddress" name="email" type="email" autocomplete="username" required>
+    <label for="emailPassword">Password</label>
+    <input id="emailPassword" name="password" type="password" autocomplete="current-password" required>
+    <p><button id="emailSignIn" type="submit">Sign in with email</button></p>
+  </form>
+  <p class="muted">Google sign-in requires this exact page URL to be included in the Supabase Authentication redirect allow-list. Email sign-in does not use the Google redirect.</p>
+</div>
 <div id="signedIn" class="hidden">
 <p>Signed in as <strong id="accountEmail"></strong></p>
 <label for="confirmText">Type DELETE ACCOUNT to confirm permanent deletion</label>
@@ -46,7 +57,7 @@ label{display:block;font-weight:650;margin:14px 0 6px}
 <div id="finished" class="hidden"><h2>Account deletion completed</h2><p>Your MedStock account has been deleted. You can close this page.</p></div>
 </section>
 </main>
-<script src="./vendor/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
 <script>
 (() => {
   const SUPABASE_URL = "https://xvsagsfuejuzfkkysdgv.supabase.co";
@@ -56,6 +67,8 @@ label{display:block;font-weight:650;margin:14px 0 6px}
   const signedIn = document.getElementById('signedIn');
   const finished = document.getElementById('finished');
   const googleSignIn = document.getElementById('googleSignIn');
+  const emailSignInForm = document.getElementById('emailSignInForm');
+  const emailSignIn = document.getElementById('emailSignIn');
   const deleteButton = document.getElementById('deleteButton');
   let client = null;
 
@@ -68,19 +81,20 @@ label{display:block;font-weight:650;margin:14px 0 6px}
     signedOut.classList.toggle('hidden', !!user);
     signedIn.classList.toggle('hidden', !user);
     document.getElementById('accountEmail').textContent = user?.email || 'Google account';
-    showStatus(user ? 'Your Google account is authenticated. Review the effects above before deleting.' : 'Sign in with Google to request deletion.');
+    showStatus(user ? 'Your MedStock account is authenticated. Review the effects above before deleting.' : 'Sign in with Google or email/password to request deletion.');
   }
   async function boot() {
     if (!window.supabase?.createClient) {
       showStatus('The secure sign-in library could not load. Check your internet connection and reload this page.', true);
       googleSignIn.disabled = true;
+      emailSignIn.disabled = true;
       return;
     }
     client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
     });
     const { data, error } = await client.auth.getSession();
-    if (error) showStatus('Could not check your Google session: ' + error.message, true);
+    if (error) showStatus('Could not check your sign-in session: ' + error.message, true);
     showUser(data?.session?.user || null);
     client.auth.onAuthStateChange((_event, session) => showUser(session?.user || null));
   }
@@ -97,6 +111,33 @@ label{display:block;font-weight:650;margin:14px 0 6px}
       showStatus('Google sign-in could not start: ' + error.message, true);
     }
   });
+
+  emailSignInForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!client) return;
+    const email = document.getElementById('emailAddress').value.trim();
+    const password = document.getElementById('emailPassword').value;
+    if (!email || !password) {
+      showStatus('Enter your email address and password.', true);
+      return;
+    }
+    emailSignIn.disabled = true;
+    googleSignIn.disabled = true;
+    showStatus('Signing in securely…');
+    try {
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      if (!data?.user || !data?.session) throw new Error('Email sign-in did not return an authenticated session.');
+      emailSignInForm.reset();
+      showUser(data.user);
+    } catch (error) {
+      showStatus(error.message || 'Email sign-in failed. Check your credentials and try again.', true);
+    } finally {
+      emailSignIn.disabled = false;
+      googleSignIn.disabled = false;
+    }
+  });
+
   deleteButton.addEventListener('click', async () => {
     if (!client) return;
     if (document.getElementById('confirmText').value.trim() !== 'DELETE ACCOUNT') {
