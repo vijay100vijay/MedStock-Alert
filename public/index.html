@@ -1754,7 +1754,22 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       let added=0,updated=0,adjusted=0,skipped=0;const expiredImportedBatches=[];const skippedRows=[];const skipRow=(rowNumber,reason)=>{skipped++;skippedRows.push({rowNumber,reason})};const previousState=JSON.parse(JSON.stringify(state)),previousCloudApplying=cloudApplying;cloudApplying=true;
       try{
         let rows;if(isCsv){rows=parseCsvRows(reader.result)}else{const wb=XLSX.read(reader.result,{type:'array',cellDates:true});const hasAllDataSheets=['Products','Batches','Stock Movements','Discarded History','Settings'].some(name=>!!wb.Sheets[name]);if(!wb.Sheets['Live Stock']&&hasAllDataSheets){cloudApplying=previousCloudApplying;toast('Wrong Excel file: this is an All data backup workbook. Use Settings → Import & export → Import Excel data. For live stock only, choose a Live Stock workbook exported from Live inventory.');return}const sheet=wb.Sheets['Live Stock']||wb.Sheets[wb.SheetNames[0]];if(!sheet)throw new Error('No worksheet found. Choose a Live Stock Excel workbook.');rows=XLSX.utils.sheet_to_json(sheet,{defval:''})}
-        if(!rows.length)throw new Error('No stock rows found');
+        if(!rows.length)throw new Error('This file contains no live-stock rows. Choose a MedStock Live Stock Excel/CSV export.');
+        const importHeaders=Object.keys(rows[0]||{}).map(header=>String(header||'').trim().toLowerCase());
+        const hasHeader=(...names)=>names.some(name=>importHeaders.includes(name.toLowerCase()));
+        const requiredHeaderGroups=[
+          {label:'Product Name',names:['Product Name','productName','Product','name']},
+          {label:'Manufacturer',names:['Manufacturer','manufacturer']},
+          {label:'Form / Model',names:['Form / Model','form','Form']},
+          {label:'Batch Number',names:['Batch Number','batchNumber','batch']},
+          {label:'Expiry Date',names:['Expiry Date','expiryDate','expiry']},
+          {label:'Current Quantity',names:['Current Quantity','currentQty','Available Quantity','quantity']}
+        ];
+        const missingHeaders=requiredHeaderGroups.filter(group=>!hasHeader(...group.names)).map(group=>group.label);
+        if(missingHeaders.length){
+          cloudApplying=previousCloudApplying;
+          throw new Error('Wrong file selected. This is not a MedStock Live Stock export. Missing columns: '+missingHeaders.join(', ')+'. Choose the Live Stock Excel/CSV file exported from Live inventory. For a full backup, use Settings → Import & export → Import Excel data.');
+        }
         if(!confirm(`Import ${rows.length} live-stock row(s) from ${file.name}? Matching batches will be updated, new batches added, and quantity changes recorded in stock history. Batches not included in the file will not be deleted.`))return;
         const seen=new Set();
         const val=(raw,...keys)=>{for(const k of keys){if(raw[k]!==undefined&&raw[k]!==null&&raw[k]!=='')return raw[k]}return ''};
