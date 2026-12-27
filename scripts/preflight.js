@@ -165,18 +165,28 @@ if (!appHtml.includes('client.auth.signInWithPassword({email,password}')) errors
 if (!appHtml.includes('function lockApplication') || !appHtml.includes('appLockOverlay')) errors.push('The local app PIN lock is missing.');
 if (!appHtml.includes('function showNotificationOnboarding') || !appHtml.includes('notificationPermissionBanner') || !appHtml.includes('data-action="request-notifications"') || appHtml.includes('allow-notifications-onboarding') || appHtml.includes('function openNotificationSetupPrompt')) errors.push('A single persistent notification permission banner and Settings enable action are required; duplicate first-launch permission modals must be absent.');
 
-if (!appHtml.includes('scheduleNotificationSetupConfirmation') || !appHtml.includes('NOTIFICATION_TEST_ID')) errors.push('A visible notification setup confirmation must be scheduled after permission is granted.');
+if (!appHtml.includes("toast('Expiry reminders are on.')") ||
+    !appHtml.includes("toast('Reminders are off. You can turn them on in Settings.')") ||
+    !appHtml.includes('function buildNativeExpiryNotificationGroups(') ||
+    !appHtml.includes('function nativeExpiryNotificationContent(') ||
+    !appHtml.includes("addListener('localNotificationActionPerformed'") ||
+    !appHtml.includes("route:'alerts'") ||
+    !appHtml.includes('id="notificationTimingStatus"')) {
+  errors.push('Android notifications must use the updated Allow/Deny messages, due-date grouping, short expiry text, alert tap routing and Settings-only timing status.');
+}
+if (appHtml.includes('scheduleNotificationSetupConfirmation') || appHtml.includes('NOTIFICATION_TEST_ID') || appHtml.includes('NOTIFICATION_TEST_KEY') || appHtml.includes('No test alert will be sent')) errors.push('Setup/test notifications and related scheduling identifiers must not remain in the Android notification flow.');
 if (appHtml.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications")) errors.push('A duplicate startup timer must not race the app-resume reminder scheduler.');
 if (!appHtml.includes("addListener?.('appStateChange'")) errors.push('Android notification refresh must be wired to the native app-resume event.');
 if (!appHtml.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'") || !appHtml.includes('importance:5') || !appHtml.includes('visibility:0') || !appHtml.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID')) errors.push('Android reminders must use a high-importance channel with private lock-screen content.');
-if (!appHtml.includes('Daily stock summary: ') || !appHtml.includes('dailyDueWithin30Count') || !appHtml.includes('dailyExpiredCount') || !appHtml.includes('dailyUrgentCount')) errors.push('The recurring daily notification must summarize all active batches and their expiry risk.');
+if (appHtml.includes('Daily stock summary: ') || appHtml.includes('daily-review') || appHtml.includes('missedCount')) errors.push('Daily summary and catch-up push notifications must not be scheduled.');
 if (/id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"|data-action="(?:save-whatsapp-api-config|save-brevo-config|test-whatsapp-api|test-brevo-email)"/i.test(appHtml)) errors.push('Removed email/WhatsApp provider settings must not remain in the app interface.');
 if (!appHtml.includes('function sendEmailDraft') || !appHtml.includes('function sendWhatsAppDraft')) errors.push('Manual email and WhatsApp sharing must remain available.');
 if (!appHtml.includes('function scanBarcodeForAddStock') || !appHtml.includes('name="barcode"')) errors.push('The product barcode scanner is missing.');
 if (!appHtml.includes("addListener?.('appRestoredResult'")) errors.push('The barcode scanner must recover scan results after Android process restoration.');
 if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot reminders must request Doze-aware delivery.');
 if (!appHtml.includes('isExactNotification:false,schedule:{at:group.at,allowWhileIdle:true}') ||
-    !appHtml.includes('isExactNotification:false,schedule:{on:{hour:9,minute:15}}')) errors.push('Android expiry and daily reminders must explicitly use inexact alarm delivery.');
+    !appHtml.includes('checkExactNotificationSetting') ||
+    !appHtml.includes('Android may deliver reminders later than 9:00 AM.')) errors.push('Android expiry reminders must use inexact due-date scheduling and explain timing only in Settings.');
 if (appHtml.includes('isExactNotification:true') || appHtml.includes('changeExactNotificationSetting')) errors.push('Android reminders must not depend on the exact-alarm special permission.');
 const desktopSidebar = appHtml.match(/\.sidebar\{[^}]*\}/);
 if (!desktopSidebar || !/position:fixed/.test(desktopSidebar[0]) || !/top:60px/.test(desktopSidebar[0]) || !/bottom:0/.test(desktopSidebar[0]) || !/overflow-y:auto/.test(desktopSidebar[0])) errors.push('Desktop sidebar must remain fixed below the header and independently scrollable.');
