@@ -53,7 +53,11 @@ async function run() {
   assert.ok(html.includes('id="privacyAcceptForm"'));
   assert.ok(html.includes('id="privacyAcceptCheckbox" type="checkbox" required'));
   assert.ok(html.includes('id="privacyAcceptButton" class="btn btn-primary" type="submit" disabled'));
-  assert.ok(html.includes("version:'2026-12-24'"));
+  assert.ok(html.includes("version:LEGAL_CONSENT_VERSION"));
+  assert.ok(html.includes("const LEGAL_CONSENT_VERSION='2026-12-27-terms-v1'"));
+  assert.ok(html.includes('href="./terms.html"'));
+  assert.ok(html.includes('data-action="privacy-reject"')&&html.includes("app.exitApp()"));
+  assert.ok(fs.existsSync(path.join(root,'terms.html'))&&fs.existsSync(path.join(root,'www/terms.html'))&&fs.existsSync(path.join(root,'public/terms.html')),'Terms of Use must be bundled for native and hosted app builds');
   assert.ok(html.includes("closeModal();\n        initAuth();"));
   assert.ok(html.includes("!$('#privacyAcceptForm')"));
   assert.ok(html.includes("else if(!hasAcceptedPrivacyPolicy())showPrivacyAcceptance();else initAuth()"));
