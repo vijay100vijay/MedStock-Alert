@@ -112,7 +112,7 @@ function makeRestoreHarness(initialState, options = {}) {
   }
   const events = { renders: 0, closes: 0, toasts: [], errors: 0, initAuth: 0 };
   const factory = new Function(
-    'initialState', 'FileReader', 'defaultState', 'confirm', 'closeModal', 'render', 'toast', 'initAuth', 'console',
+    'initialState', 'FileReader', 'defaultState', 'validateBackupPayload', 'confirm', 'closeModal', 'render', 'toast', 'initAuth', 'console',
     `let state=JSON.parse(JSON.stringify(initialState));
      let dataRecoveryRequired=false;
      let recoveryWriteAllowed=false;
@@ -135,6 +135,7 @@ function makeRestoreHarness(initialState, options = {}) {
     initialState,
     FakeFileReader,
     makeDefaultState,
+    validateBackupPayload,
     () => options.confirmValue !== false,
     () => { events.closes++; },
     () => { events.renders++; },
