@@ -84,7 +84,7 @@ function runDeletionScenario(options) {
     authConfigKey,
   };
 
-  const runner = new Function('context', \`
+  const runner = new Function('context', `
     return (async () => {
       let authSession = context.authSession;
       let cloudOrgId = 'test-org';
@@ -100,11 +100,11 @@ function runDeletionScenario(options) {
         sessionStorage, defaultState, updateHeader, updateAuthButtons, nav,
         render, toast, console
       } = context;
-      \${deletionFlow}
+      ${deletionFlow}
       await deleteMedStockAccount();
       return { authSession, cloudOrgId, cloudOrgName, cloudOrgRole, cloudMemberships, state, page };
     })();
-  \`);
+  `);
 
   return runner(context).then(result => ({
     result, events, button, localStorage: localStorage.snapshot(),
