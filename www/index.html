@@ -1508,7 +1508,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function closeModal(){stopTourSpeech();$('#modalBackdrop').classList.remove('open');$('#modal').innerHTML=''}
 
   const PRIVACY_POLICY_ACCEPTANCE_KEY='medstock_privacy_policy_acceptance_v1';
-  const LEGAL_CONSENT_VERSION='2026-12-27-terms-v1';
+  const LEGAL_CONSENT_VERSION='2026-12-27-terms-v2';
   function hasAcceptedPrivacyPolicy(){
     try{return JSON.parse(localStorage.getItem(PRIVACY_POLICY_ACCEPTANCE_KEY)||'null')?.version===LEGAL_CONSENT_VERSION}catch{return false}
   }
