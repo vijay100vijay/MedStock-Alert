@@ -117,7 +117,7 @@ function main() {
   const mainActivityPath = findMainActivity(javaRoot);
   if (!mainActivityPath) throw new Error('Could not find generated Capacitor MainActivity.java.');
   let mainActivity = fs.readFileSync(mainActivityPath, 'utf8');
-  const packageMatch = mainActivity.match(/^\\s*package\\s+([A-Za-z0-9_.]+)\\s*;/m);
+  const packageMatch = mainActivity.match(/^\s*package\s+([A-Za-z0-9_.]+)\s*;/m);
   if (!packageMatch) throw new Error('Could not determine the generated Android package for notification settings bridge.');
   const packageName = packageMatch[1];
   const packageDirectory = path.dirname(mainActivityPath);
