@@ -2056,6 +2056,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     localStorage.removeItem(NOTIFICATION_TEST_KEY);
   }
 
+  function notificationPermissionLabel(){return state.settings.deviceNotificationsEnabled?'Reminders are on':'Reminders are off'}
+
   function updateNotificationSettingsControls(permission){
     const control=$('#deviceRemindersSwitch');
     if(control)control.checked=!!state.settings.deviceNotificationsEnabled;
