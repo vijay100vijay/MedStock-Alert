@@ -24,13 +24,13 @@ For production, the Site URL should be the real hosted HTTPS MedStock site, not 
 In Google Cloud OAuth client settings, keep the authorised redirect URI as the Supabase callback:
 `https://xvsagsfuejuzfkkysdgv.supabase.co/auth/v1/callback`.
 
-## Google-only account access
+## Account access
 
-- MedStock uses Google OAuth only.
+- MedStock supports Google OAuth and verified email/password accounts.
 - Organisation membership and role permissions control cloud inventory access.
 - Local inventory remains on the device; cloud sync requires Google sign-in and an organisation workspace.
 - Settings contains **Delete my MedStock account**, a privacy-policy link, and a link to the external account deletion page.
-- The external page signs in with Google and requests deletion through the deployed `delete-account` Edge Function. If a user owns an organisation with other members, ownership is transferred. An organisation with no other members is deleted with its shared records.
+- The external page supports Google OAuth and email/password sign-in and requests deletion through the deployed `delete-account` Edge Function. Google OAuth requires the exact hosted deletion-page URL in the Supabase Authentication redirect allow-list; email/password sign-in does not use that redirect. If a user owns an organisation with other members, ownership is transferred. An organisation with no other members is deleted with its shared records.
 - Existing devices may retain offline local copies and files already exported by users; remote account deletion cannot recall those files or messages already delivered.
 
 ## Privacy policy and external deletion page
