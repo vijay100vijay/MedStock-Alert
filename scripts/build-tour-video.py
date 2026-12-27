@@ -118,12 +118,16 @@ def prepare_preview():
  PREVIEW.mkdir(parents=True,exist_ok=True)
  source=(ROOT/"index.html").read_text(encoding="utf-8")
  auth_guard=("if(!authSession?.user||!isGoogleAuthSession(authSession)){toast('Sign in before adding stock to your organisation.');authModal();return}"
-            "if(!cloudOrgId){showFirstRunOrganisationSetup();return}")
+            "if(!cloudOrgId){showFirstRunOrganisationSetup();return}"
+            "if(!['owner','admin','pharmacist','inventory_manager'].includes(cloudOrgRole)){toast('Your organisation role does not allow stock changes. Ask an Owner or Admin for access.');return}")
  preview_guard=("if(!window.__MEDSTOCK_TOUR_CAPTURE__&&(!authSession?.user||!isGoogleAuthSession(authSession))){toast('Sign in before adding stock to your organisation.');authModal();return}"
-                "if(!window.__MEDSTOCK_TOUR_CAPTURE__&&!cloudOrgId){showFirstRunOrganisationSetup();return}")
- if auth_guard not in source:
-  raise RuntimeError("Could not find the Add stock account guard for the isolated video preview.")
+                "if(!window.__MEDSTOCK_TOUR_CAPTURE__&&!cloudOrgId){showFirstRunOrganisationSetup();return}"
+                "if(!window.__MEDSTOCK_TOUR_CAPTURE__&&!['owner','admin','pharmacist','inventory_manager'].includes(cloudOrgRole)){toast('Your organisation role does not allow stock changes. Ask an Owner or Admin for access.');return}")
+ if source.count(auth_guard)!=1:
+  raise RuntimeError("Could not identify exactly one Add Stock account and role guard for the isolated video preview.")
  source=source.replace(auth_guard,preview_guard,1)
+ if "if(!window.__MEDSTOCK_TOUR_CAPTURE__&&!['owner','admin','pharmacist','inventory_manager'].includes(cloudOrgRole))" not in source:
+  raise RuntimeError("The temporary tour preview did not gate the Add Stock role check correctly.")
  (PREVIEW/"index.html").write_text(source,encoding="utf-8")
  for item in ROOT.iterdir():
   if item.name in {".git","node_modules","android","index.html","media"}:continue
