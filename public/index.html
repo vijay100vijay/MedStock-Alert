@@ -2549,12 +2549,14 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   function closeTourGuide(){
     stopTourSpeech();
+    tourMode='full';
     clearTourHighlight();
     if(tourPositionFrame){cancelAnimationFrame(tourPositionFrame);tourPositionFrame=0}
     const panel=$('#tourGuidePanel');
     if(panel)panel.remove();
   }
   function showTourStep(index){
+    if(tourMode==='watch')stopTourSpeech();
     const steps=activeTourSteps();
     tourIndex=Math.max(0,Math.min(index,steps.length-1));
     const step=steps[tourIndex];
