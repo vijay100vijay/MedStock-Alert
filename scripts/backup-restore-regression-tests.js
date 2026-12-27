@@ -15,11 +15,11 @@ function extract(startMarker, endMarker) {
   return html.slice(start, end).trim();
 }
 
-const quantitySource = extract('const MAX_BATCH_QUANTITY=1000000;', '\\n  function movement');
-const saneDateSource = extract("function isSaneInventoryDate(expiry,mfg='')", '\\n  const money=');
-const validatorSource = extract('function validateBackupPayload(root){', '\\n  function restoreBackup(e)');
+const quantitySource = extract('const MAX_BATCH_QUANTITY=1000000;', '\n  function movement');
+const saneDateSource = extract("function isSaneInventoryDate(expiry,mfg='')", '\n  const money=');
+const validatorSource = extract('function validateBackupPayload(root){', '\n  function restoreBackup(e)');
 const restoreSource = extract('function restoreBackup(e){', 'function csvCell(v)');
-const cloudSizeSource = extract('const CLOUD_SNAPSHOT_MAX_BYTES=', '\\n  function readCloudMeta()');
+const cloudSizeSource = extract('const CLOUD_SNAPSHOT_MAX_BYTES=', '\n  function readCloudMeta()');
 
 const saneInventoryDate = new Function(
   'todayISO',
