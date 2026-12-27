@@ -1993,7 +1993,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   async function scheduleNativeExpiryNotificationsRun(){
     const plugin=getNativeLocalNotifications();if(!plugin||!state.settings.deviceNotificationsEnabled)return 0;
-    const permission=await plugin.checkPermissions();if(permission?.display!=='granted')return 0;
+    const permission=await getEffectiveNativeNotificationPermission(plugin);if(permission?.display!=='granted')return 0;
     await ensureMedStockNotificationChannel(plugin);
     const now=new Date(),today=dateObj(todayISO()),groups=new Map(),used=new Set(),pendingMarkersToPersist=[];
     const add=(when,item)=>{const key=iso(when);if(!groups.has(key))groups.set(key,{at:when,items:[]});groups.get(key).items.push(item)};

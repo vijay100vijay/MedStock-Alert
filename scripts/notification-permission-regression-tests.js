@@ -37,6 +37,7 @@ function permissionSourceAssertions() {
   assert.ok(resources.includes('android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS'), 'Native bridge must open Android notification settings.');
   assert.ok(resources.includes('shouldShowRequestPermissionRationale'), 'Native bridge must query the Android permission rationale.');
   assert.ok(resources.includes('this.registerPlugin(MedStockSettingsPlugin.class);'), 'Native settings plugin must be registered in MainActivity.');
+  assert.ok(resources.includes('const replacement = [...beforeSuper, superCall, ...afterSuper].join'), 'Native settings plugin must register before BridgeActivity.onCreate initializes the bridge.');
   assert.ok(bridge.includes("registerPlugin('MedStockSettings')"), 'JavaScript must register the native settings plugin.');
   assert.ok(bridge.indexOf("import { BarcodeScanner") < bridge.indexOf("const MedStockSettings"), 'All ES module imports must appear before executable plugin registration.');
 }
