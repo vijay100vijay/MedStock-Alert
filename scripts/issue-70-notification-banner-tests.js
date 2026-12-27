@@ -57,7 +57,7 @@ const shell = source
           assert.ok(result.bannerWidth <= result.viewportWidth, context + ': notice must fit the viewport.');
           assert.ok(result.documentWidth <= width, context + ': notice must not cause horizontal page overflow.');
           assert.ok(result.closeExists && result.closeIsDirectChild && result.closeAccessibleName, context + ': notice must expose an accessible dismiss button outside the decorative bell icon.');
-          assert.ok(result.allowExists && /allow|turn on/i.test(result.allowText), context + ': notification permission action must remain available.');
+          assert.ok(result.allowExists && /enable reminders/i.test(result.allowText), context + ': the small reminder banner must expose the Enable reminders action.');
         }
       }
     }

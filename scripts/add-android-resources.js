@@ -164,18 +164,28 @@ public class MedStockSettingsPlugin extends com.getcapacitor.Plugin {
 
   const webViewDebugPolicy = 'android.webkit.WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);';
   const pluginRegistration = 'this.registerPlugin(MedStockSettingsPlugin.class);';
-  const startupLines = [];
-  if (!mainActivity.includes(pluginRegistration)) startupLines.push(pluginRegistration);
-  if (!mainActivity.includes(webViewDebugPolicy)) startupLines.push(webViewDebugPolicy);
-  if (startupLines.length) {
-    const onCreateCall = 'super.onCreate(savedInstanceState);';
-    if (mainActivity.includes(onCreateCall)) {
-      mainActivity = mainActivity.replace(onCreateCall, onCreateCall + '\\n        ' + startupLines.join('\\n        '));
+  const superCall = 'super.onCreate(savedInstanceState);';
+  const beforeSuper = [];
+  const afterSuper = [];
+  if (!mainActivity.includes(pluginRegistration)) beforeSuper.push(pluginRegistration);
+  if (!mainActivity.includes(webViewDebugPolicy)) afterSuper.push(webViewDebugPolicy);
+  if (beforeSuper.length || afterSuper.length) {
+    if (mainActivity.includes(superCall)) {
+      const replacement = [...beforeSuper, superCall, ...afterSuper].join('\n        ');
+      mainActivity = mainActivity.replace(superCall, replacement);
     } else {
-      const classStart = mainActivity.search(/public\\s+class\\s+MainActivity\\s+extends\\s+BridgeActivity\\s*\\{/);
+      const classStart = mainActivity.search(/public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{/);
       const classEnd = mainActivity.lastIndexOf('}');
       if (classStart < 0 || classEnd <= classStart) throw new Error('Could not safely register the notification settings plugin on MainActivity.');
-      mainActivity = mainActivity.slice(0, classEnd) + '\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        super.onCreate(savedInstanceState);\\n        ' + startupLines.join('\\n        ') + '\\n    }\\n' + mainActivity.slice(classEnd);
+      const onCreate = [
+        '    @Override',
+        '    public void onCreate(android.os.Bundle savedInstanceState) {',
+        ...beforeSuper.map(line => '        ' + line),
+        '        ' + superCall,
+        ...afterSuper.map(line => '        ' + line),
+        '    }'
+      ].join('\n');
+      mainActivity = mainActivity.slice(0, classEnd) + '\n' + onCreate + '\n' + mainActivity.slice(classEnd);
     }
     fs.writeFileSync(mainActivityPath, mainActivity, 'utf8');
   }
