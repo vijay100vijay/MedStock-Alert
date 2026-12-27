@@ -19,6 +19,9 @@ function permissionSourceAssertions() {
   assert.ok(html.includes("window.MedStockSettings?.shouldShowNotificationPermissionRationale?.()"), 'The repeat-denial path must use Android rationale state.');
   assert.ok(html.includes("window.MedStockSettings?.openNotificationSettings"), 'A permanent denial must open the real Android app notification settings.');
   assert.ok(html.includes("typeof plugin.areEnabled==='function'"), 'Android 12 and earlier must check whether app notifications are enabled in phone Settings.');
+  assert.ok(html.includes('isExactNotification:false,schedule:{at:group.at,allowWhileIdle:true}'), 'Expiry reminders must explicitly use inexact alarms at the top-level notification property.');
+  assert.ok(html.includes('isExactNotification:false,schedule:{on:{hour:9,minute:15}}'), 'Daily reminders must explicitly use inexact alarms at the top-level notification property.');
+  assert.ok(!html.includes('schedule:{at:group.at,isExactNotification:'), 'Exact-alarm options must not be incorrectly nested inside the schedule object.');
   assert.ok(html.includes('permission.systemDisabled'), 'A system-disabled notification setting must take the Settings path, not request a runtime permission.');
   assert.ok(html.includes("window.MedStockApp?.addListener?.('appStateChange'"), 'Returning from Android Settings must refresh permission state.');
   assert.ok(html.includes("if(firstRunTourOfferPending)return '';"), 'The App Tour invitation must remain hidden while permission is unresolved.');
@@ -36,6 +39,8 @@ function permissionSourceAssertions() {
   const bridge = fs.readFileSync(path.join(__dirname, 'native-bridge-entry.js'), 'utf8');
   assert.ok(resources.includes('android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS'), 'Native bridge must open Android notification settings.');
   assert.ok(resources.includes('shouldShowRequestPermissionRationale'), 'Native bridge must query the Android permission rationale.');
+  assert.ok(resources.includes('exactAlarmPermissionPattern') && resources.includes("manifest = manifest.replace(exactAlarmPermissionPattern, '')"), 'Android build must remove any obsolete exact-alarm permission from the manifest.');
+  assert.ok(!resources.includes("'android.permission.SCHEDULE_EXACT_ALARM'"), 'Android build must not add the exact-alarm special permission.');
   assert.ok(resources.includes('this.registerPlugin(MedStockSettingsPlugin.class);'), 'Native settings plugin must be registered in MainActivity.');
   assert.ok(resources.includes('const replacement = [...beforeSuper, superCall, ...afterSuper].join'), 'Native settings plugin must register before BridgeActivity.onCreate initializes the bridge.');
   assert.ok(bridge.includes("registerPlugin('MedStockSettings')"), 'JavaScript must register the native settings plugin.');
@@ -76,8 +81,10 @@ function makePage(browser, config = {}) {
         },
         async createChannel() { return {}; },
         async schedule(args) {
-          stored.schedules.push(args.notifications || []);
-          return {};
+          if (settings.scheduleFails) throw new Error('Simulated Android alarm scheduling failure');
+          const notifications = args.notifications || [];
+          stored.schedules.push(notifications);
+          return { notifications };
         },
         async cancel(args) {
           stored.cancellations.push(args.notifications || []);
@@ -130,14 +137,18 @@ async function testAndroid13FirstOpenAllowed(browser) {
       banner: document.querySelector('#notificationPermissionBanner').classList.contains('show'),
       tour: document.querySelector('.first-run-tour-offer')?.textContent || '',
       toast: document.querySelector('#toast')?.textContent || '',
-      promptKey: localStorage.getItem('medstock-alert-notification-onboarding-v1')
+      promptKey: localStorage.getItem('medstock-alert-notification-onboarding-v1'),
+      scheduled: window.__notificationTest.schedules.flat()
     }));
     assert.equal(result.requests, 1, 'First install should request the Android permission exactly once.');
     assert.equal(result.banner, false, 'Allowed permission must hide the banner.');
     assert.match(result.tour, /Start tour[\s\S]*Skip/, 'App Tour offer must appear only after permission resolves.');
     assert.match(result.toast, /Reminders enabled/, 'Allowed permission must show the confirmation.');
     assert.equal(result.promptKey, 'enabled');
-    console.log('PASS  Simulated Android 13 first-open Allow auto-enables reminders and schedules notifications.');
+    assert.ok(result.scheduled.length > 0, 'At least the daily stock reminder should be scheduled.');
+    assert.ok(result.scheduled.every(item => item.isExactNotification === false), 'Every scheduled notification must explicitly avoid the exact-alarm Settings flow.');
+    assert.ok(result.scheduled.every(item => !Object.prototype.hasOwnProperty.call(item.schedule || {}, 'isExactNotification')), 'Exact-alarm options must be top-level, not nested under schedule.');
+    console.log('PASS  Simulated Android 13 first-open Allow auto-enables reminders and schedules notifications without an exact-alarm prompt.');
   } finally { await page.close(); }
 }
 
@@ -263,6 +274,29 @@ async function testToggleOffOnAndPermissionRevocation(browser) {
   } finally { await page.close(); }
 }
 
+
+async function testScheduleFailureKeepsRemindersOff(browser) {
+  const page = await makePage(browser, { permission: 'prompt', outcome: 'granted', scheduleFails: true });
+  try {
+    await waitForState(page, () =>
+      document.querySelector('#notificationPermissionBanner')?.classList.contains('show') &&
+      JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === false,
+      'A failed native schedule must keep reminders off and restore the banner');
+    const result = await page.evaluate(() => ({
+      enabled: JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings.deviceNotificationsEnabled,
+      banner: document.querySelector('#notificationPermissionBanner')?.classList.contains('show'),
+      toast: document.querySelector('#toast')?.textContent || '',
+      schedules: window.__notificationTest.schedules.length,
+      cancellations: window.__notificationTest.cancellations.length
+    }));
+    assert.equal(result.enabled, false, 'The switch must not claim reminders are enabled if scheduling fails.');
+    assert.equal(result.banner, true, 'A failed schedule must leave the retry banner visible.');
+    assert.doesNotMatch(result.toast, /Reminders enabled/, 'A failed schedule must not show the success toast.');
+    assert.ok(result.cancellations > 0, 'Failed scheduling must clean up any stale scheduled reminders.');
+    console.log('PASS  Simulated Android scheduling failure keeps reminders off and displays the retry banner.');
+  } finally { await page.close(); }
+}
+
 async function run() {
   permissionSourceAssertions();
   const browser = await chromium.launch({ headless: true });
@@ -274,6 +308,7 @@ async function run() {
     await testSecondDenialSettingsFallback(browser);
     await testReturnFromAndroidSettings(browser);
     await testToggleOffOnAndPermissionRevocation(browser);
+    await testScheduleFailureKeepsRemindersOff(browser);
   } finally { await browser.close(); }
   console.log('All notification-permission regression checks passed. Physical Android prompt, settings, reboot and closed-app delivery still require a real device.');
 }
