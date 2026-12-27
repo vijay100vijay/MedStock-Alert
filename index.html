@@ -1198,6 +1198,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }
     paintPasswordStrength(form,assessment,true,'Checking...');
     form._passwordStrengthTimer=setTimeout(async()=>{
+      if(form.isConnected===false||Number(form.dataset.passwordStrengthRequestId)!==requestId)return;
       try{
         const breached=await checkPasswordBreach(password);
         if(form.isConnected===false||Number(form.dataset.passwordStrengthRequestId)!==requestId)return;
