@@ -124,8 +124,18 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
     !html.includes('NOTIFICATION_TEST_ID') &&
     !html.includes('NOTIFICATION_TEST_KEY'),
     'Test/setup notification language and notification scheduling IDs must be absent.');
-  assert.ok(html.includes('Reminders are planned for 9:00 AM on their due date. Android may deliver them a little later on some devices.'),
-    'Timing variation must be explained only in Settings.');
+  const refresh = extract('async function refreshNotificationPermissionStatus(){', 'async function requestNotifications');
+  assert.ok(html.includes('id="notificationTimingStatus"') &&
+    refresh.includes('checkExactNotificationSetting') &&
+    refresh.includes("exact?.value===false") &&
+    refresh.includes("Android may deliver reminders later than 9:00 AM."),
+    'When exact timing is unavailable, a simple explanation must appear in Settings only.');
+  assert.ok(!start.includes('changeExactNotificationSetting') &&
+    !start.includes('openNotificationSettings'),
+    'The app must not automatically open a second permission or exact-alarm screen.');
+  assert.ok(sync.includes("state.settings.browserNotifications=false") &&
+    sync.includes('cancelScheduledNativeReminders()'),
+    'A denied permission must switch off browser and native reminders and cancel pending alerts.');
   console.log('PASS  Allow/deny messages, no automatic follow-up permission screen and notification tap routing');
 }
 
