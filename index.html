@@ -2354,9 +2354,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         if(at.getTime()<=nowTime)continue;
         add(at,{kind:'soon',name,batch:batch.batchNumber||'—',expiryDate:batch.expiryDate,daysUntilExpiry:days,batchId:batch.id});
       }
-      // The expiry-day notice is sent only on that date, never as a delayed
-      // catch-up notification after the expiry date has passed.
-      if(remaining===0){
+      // Schedule the expiry-day notice ahead of time, but never after its
+      // due time has passed. Previously expired batches stay in the app only.
+      if(remaining>=0){
         const at=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate(),9,0,0,0);
         if(at.getTime()>nowTime)add(at,{kind:'expired',name,batch:batch.batchNumber||'—',expiryDate:batch.expiryDate,daysUntilExpiry:0,batchId:batch.id});
       }
