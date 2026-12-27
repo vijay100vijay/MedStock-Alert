@@ -225,6 +225,47 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     .switch-row input.switch{width:48px;height:48px;min-width:48px;min-height:48px;flex:0 0 48px}
     .mobile-menu-toggle{width:48px;height:48px;flex:0 0 48px}
 
+    /* Accessibility baseline: keyboard focus, skip navigation and user motion preferences. */
+    .skip-link{
+      position:fixed;top:8px;left:8px;z-index:2000;
+      transform:translateY(-160%);padding:12px 16px;
+      border:2px solid #0b63ce;border-radius:9px;
+      background:#fff;color:#102b3f;font-weight:800;
+      text-decoration:none;box-shadow:0 4px 18px rgba(0,0,0,.22);
+    }
+    .skip-link:focus{transform:translateY(0)}
+    .sr-only{
+      position:absolute!important;width:1px!important;height:1px!important;
+      padding:0!important;margin:-1px!important;overflow:hidden!important;
+      clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;
+    }
+    :focus-visible{
+      outline:3px solid #075fc5!important;
+      outline-offset:3px!important;
+    }
+    html[data-theme="dark"] :focus-visible{outline-color:#a7dcff!important}
+    #main[tabindex="-1"]:focus{outline:none}
+    .modal[tabindex="-1"]:focus{outline:none}
+    @media(prefers-reduced-motion:reduce){
+      html{scroll-behavior:auto!important}
+      *,*::before,*::after{
+        animation-duration:.01ms!important;
+        animation-iteration-count:1!important;
+        transition-duration:.01ms!important;
+        scroll-behavior:auto!important;
+      }
+    }
+    @media(forced-colors:active){
+      .skip-link{border:2px solid LinkText;background:Canvas;color:CanvasText}
+      :focus-visible{outline:3px solid Highlight!important;outline-offset:3px!important}
+      .status,.nav-count,.mode-pill{forced-color-adjust:auto}
+      .btn,.nav-btn,.sidebar-action-btn,.field,select,textarea{
+        border:1px solid ButtonText;
+      }
+      .btn-primary{forced-color-adjust:auto}
+    }
+
+
   
     .dashboard-tour-card{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 15px;margin:0 0 16px;background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:13px;box-shadow:var(--shadow)}
     .dashboard-tour-card strong{display:block;color:var(--ink);font-size:calc(12px * var(--app-font-scale,1))}
@@ -265,6 +306,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to main content</a>
 <div class="app">
   <header class="topbar">
     <button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Open navigation menu" aria-controls="appSidebar" aria-expanded="false">☰</button><div class="brand"><div class="brand-mark">M</div><div><div class="brand-name">MedStock Alert</div><div class="brand-sub">Business inventory control</div></div></div>
@@ -290,10 +332,11 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       </div>
       <div class="sidebar-bottom"><strong>Inventory integrity</strong><p>Batch-wise records and stock movements stay saved in this browser. Export a backup regularly.</p></div>
     </aside>
-    <main class="main" id="main"></main>
+    <main class="main" id="main" tabindex="-1" aria-label="Main content"></main>
   </div>
 </div>
-<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true"><div class="modal" id="modal"></div></div>
+<div id="pageAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-label="Dialog"><div class="modal" id="modal" tabindex="-1"></div></div>
 <div id="appLockOverlay" class="app-lock-overlay" aria-modal="true" role="dialog" aria-labelledby="appLockTitle"><div class="app-lock-panel"><div class="brand-mark" style="margin:0 auto 14px">M</div><h2 id="appLockTitle">MedStock is locked</h2><p>Enter your app PIN to unlock this device.</p><form id="appUnlockForm"><input id="appUnlockPin" class="field" type="password" inputmode="numeric" pattern="[0-9]{6,9}" minlength="6" maxlength="9" autocomplete="current-password" aria-label="Nine-digit app PIN" required><button class="btn btn-primary" type="submit">Unlock MedStock</button></form><div id="appLockMessage" class="app-lock-message" role="status"></div></div></div><div id="barcodeScanHud" class="barcode-scan-hud"><span>Point the camera at a product barcode.</span><button type="button" data-action="cancel-barcode-scan">Cancel scan</button></div><div class="toast" id="toast" role="status"></div>
 <script src="native-bridge.js"></script>
 
@@ -617,6 +660,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     setActiveNavigation();
     render();
     setMobileSidebarOpen(false);
+    announcePageChange();
     return true;
   };
   const goBack=()=>{
@@ -627,6 +671,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     setActiveNavigation();
     render();
     setMobileSidebarOpen(false);
+    announcePageChange();
     return true;
   };
   function handleApplicationBack(){
@@ -636,7 +681,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const activeModal=$('#modalBackdrop.open #modal');
     if(activeModal?.querySelector('#authForm,[data-action="auth-google"],#privacyAcceptForm'))return 'blocked';
     if($('#modalBackdrop')?.classList.contains('open')){closeModal();return 'modal'}
-    if(page!=='dashboard'){page='dashboard';pageHistory=[];setActiveNavigation();render();setMobileSidebarOpen(false);return 'page'}
+    if(page!=='dashboard'){page='dashboard';pageHistory=[];setActiveNavigation();render();setMobileSidebarOpen(false);announcePageChange();return 'page'}
     return 'exit';
   };
   document.addEventListener('click',event=>{
@@ -1522,8 +1567,67 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
 
   function render(){generateAlerts();updateHeader();applyFontSize();applyTheme();const main=$('#main');const html={dashboard:dash,inventory,movements:()=>movementsPage(false),discarded:discardedPage,alerts:alertsPage,equipment:equipmentPage,reports:reportsPage,settings:settingsPage,notifications:notificationsPage}[page]();main.innerHTML=html;ensureAccessibleControlNames(main);if(page==='settings')setTimeout(refreshNotificationPermissionStatus,0);if(page==='settings'&&authSession?.user){renderCloudControls()}if(page==='inventory'){const q=$('#inventorySearch');q.addEventListener('input',e=>{inventorySearch=e.target.value;const pos=e.target.selectionStart;render();const nq=$('#inventorySearch');nq.focus();nq.setSelectionRange(pos,pos)});$('#inventoryFilter').value=inventoryFilter;$('#inventoryFilter').addEventListener('change',e=>{inventoryFilter=e.target.value;render()});const categorySelect=$('#inventoryCategoryFilter');const categoryOptions=[...new Set(state.products.map(p=>String(p.category||'Other').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));categorySelect.innerHTML='<option value="all">All categories</option>'+categoryOptions.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');categorySelect.value=inventoryCategoryFilter;categorySelect.addEventListener('change',e=>{inventoryCategoryFilter=e.target.value;render()});$('#liveStockImportFile').addEventListener('change',importLiveStock)}if(page==='alerts'){$('#alertFilter').value=alertFilter;$('#alertFilter').addEventListener('change',e=>{alertFilter=e.target.value;render()});$('#expiryWindowFilter').value=expiryWindow;$('#expiryWindowFilter').addEventListener('change',e=>{expiryWindow=e.target.value;render()});$('#expirySort').value=expirySort;$('#expirySort').addEventListener('change',e=>{expirySort=e.target.value;render()})}if(page==='discarded'){$('#discardReasonFilter').value=discardedReasonFilter;$('#discardReasonFilter').addEventListener('change',e=>{discardedReasonFilter=e.target.value;render()});$('#discardSort').value=discardedSort;$('#discardSort').addEventListener('change',e=>{discardedSort=e.target.value;render()});$('#discardSearch').addEventListener('input',e=>{discardedSearch=e.target.value;render();const q=$('#discardSearch');q.focus();q.setSelectionRange(q.value.length,q.value.length)});$('#discardFrom').addEventListener('change',e=>{discardedFrom=e.target.value;render()});$('#discardTo').addEventListener('change',e=>{discardedTo=e.target.value;render()})}if(page==='settings'){$('#settingsForm').addEventListener('submit',saveSettings);$('#restoreFile').addEventListener('change',restoreBackup);$('#excelImportFile').addEventListener('change',importExcel);$('#excelImportFileSample').addEventListener('change',importExcel);const crashOptIn=$('#crashReportsOptIn');if(crashOptIn){crashOptIn.checked=isCrashReportingEnabled();crashOptIn.addEventListener('change',()=>setCrashReportingEnabled(crashOptIn.checked))}}if(page==='notifications'){$('#notificationFilter').value=notificationFilter;$('#notificationFilter').addEventListener('change',e=>{notificationFilter=e.target.value;render()})}}
-  function openModal(html,small=false){stopTourSpeech();$('#modal').classList.toggle('small',small);$('#modal').innerHTML=html;ensureAccessibleControlNames($('#modal'));$('#modalBackdrop').classList.add('open')}
-  function closeModal(){stopTourSpeech();$('#modalBackdrop').classList.remove('open');$('#modal').innerHTML=''}
+  let modalReturnFocus=null;
+  let modalHeadingIdSequence=0;
+  function modalFocusableElements(){
+    const modal=$('#modal');
+    if(!modal)return [];
+    return Array.from(modal.querySelectorAll('a[href],button:not([disabled]),input:not([type="hidden"]):not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'))
+      .filter(element=>element.getAttribute('aria-hidden')!=='true'&&(!element.getClientRects||element.getClientRects().length>0));
+  }
+  function openModal(html,small=false){
+    stopTourSpeech();
+    const backdrop=$('#modalBackdrop'),modal=$('#modal');
+    if(!backdrop.classList.contains('open'))modalReturnFocus=document.activeElement;
+    modal.classList.toggle('small',small);
+    modal.innerHTML=html;
+    ensureAccessibleControlNames(modal);
+    const heading=modal.querySelector('h1,h2,h3');
+    if(heading){
+      if(!heading.id)heading.id='medstock-dialog-title-'+(++modalHeadingIdSequence);
+      backdrop.setAttribute('aria-labelledby',heading.id);
+      backdrop.removeAttribute('aria-label');
+      heading.setAttribute('tabindex','-1');
+    }else{
+      backdrop.removeAttribute('aria-labelledby');
+      backdrop.setAttribute('aria-label','Dialog');
+    }
+    backdrop.setAttribute('aria-modal','true');
+    modal.setAttribute('tabindex','-1');
+    backdrop.classList.add('open');
+    const initialFocus=heading||modal.querySelector('[autofocus]')||modalFocusableElements()[0]||modal;
+    try{initialFocus.focus({preventScroll:true})}catch{initialFocus.focus?.()}
+  }
+  function closeModal(){
+    stopTourSpeech();
+    const backdrop=$('#modalBackdrop');
+    backdrop.classList.remove('open');
+    backdrop.removeAttribute('aria-labelledby');
+    backdrop.setAttribute('aria-label','Dialog');
+    $('#modal').innerHTML='';
+    const returnTarget=modalReturnFocus;
+    modalReturnFocus=null;
+    if(returnTarget?.isConnected&&typeof returnTarget.focus==='function'){
+      try{returnTarget.focus({preventScroll:true})}catch{returnTarget.focus()}
+    }
+  }
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Tab'||!$('#modalBackdrop')?.classList.contains('open'))return;
+    const modal=$('#modal'),focusable=modalFocusableElements(),active=document.activeElement;
+    if(!focusable.length){event.preventDefault();modal?.focus();return}
+    const first=focusable[0],last=focusable[focusable.length-1];
+    if(event.shiftKey&&(active===first||active===modal||!modal.contains(active))){
+      event.preventDefault();last.focus();
+    }else if(!event.shiftKey&&(active===last||active===modal||!modal.contains(active))){
+      event.preventDefault();first.focus();
+    }
+  });
+  function announcePageChange(){
+    const live=$('#pageAnnouncement');
+    if(!live)return;
+    const names={dashboard:'Dashboard',inventory:'Live inventory',movements:'Stock history',discarded:'Discarded history',alerts:'Expiry alerts',notifications:'Notification centre',equipment:'Equipment care',reports:'Reports',settings:'Settings and backup'};
+    live.textContent=(names[page]||'App')+' page loaded.';
+  }
 
   const PRIVACY_POLICY_ACCEPTANCE_KEY='medstock_privacy_policy_acceptance_v1';
   const LEGAL_CONSENT_VERSION='2026-12-27-terms-v2';
