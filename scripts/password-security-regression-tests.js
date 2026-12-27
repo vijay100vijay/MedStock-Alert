@@ -58,6 +58,7 @@ async function main(){
 
   assert.ok(html.includes("authMode==='signup'&&!(await verifyNewPassword(password))"),'Sign-up must run the breach check.');
   assert.ok(html.includes("authMode==='signin'&&!password"),'Normal sign-in only checks that a password was entered and must not run HIBP.');
+  assert.ok(html.includes("signup?'10':'1'"),'Normal sign-in must not enforce the new-password minimum on existing users.');
   assert.ok(html.includes("This password has appeared in a data breach. Choose a different one."));
   assert.ok(html.includes("headers:{'Add-Padding':'true'}"));
   for(const p of ['index.html','www/index.html','public/index.html'])assert.equal(fs.readFileSync(path.join(root,p),'utf8'),html,p+' must match the tested entrypoint.');
