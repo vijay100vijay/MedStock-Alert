@@ -258,6 +258,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       .tour-guide-footer{padding:9px 11px}
     }
     @media(prefers-reduced-motion:reduce){.tour-guide-panel{animation:none}}
+
+    .password-strength{border:1px solid var(--line);border-radius:11px;padding:12px;background:var(--paper);color:var(--ink);display:grid;gap:9px}.password-strength-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px}.password-strength-head strong{color:var(--ink)}.password-strength-head [data-password-strength-label]{font-weight:800}.password-strength-track{height:8px;border-radius:20px;background:var(--line);overflow:hidden}.password-strength-track span{display:block;height:100%;width:25%;border-radius:20px;transition:width .18s ease,background-color .18s ease}.password-strength[data-level="red"] .password-strength-head [data-password-strength-label]{color:var(--red)}.password-strength[data-level="red"] .password-strength-track span{background:var(--red)}.password-strength[data-level="yellow"] .password-strength-head [data-password-strength-label]{color:var(--amber)}.password-strength[data-level="yellow"] .password-strength-track span{background:var(--amber)}.password-strength[data-level="green"] .password-strength-head [data-password-strength-label]{color:var(--green)}.password-strength[data-level="green"] .password-strength-track span{background:var(--green)}.password-strength-rules{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:10px;color:var(--muted)}.password-strength-rules span{line-height:1.4}.password-strength-rules span.complete{color:var(--green);font-weight:700}.password-strength-message,.password-match-message{font-size:10px;line-height:1.4;color:var(--muted);margin:0}.password-match-message:empty{display:none}html[data-theme="dark"] .password-strength{background:#182633;border-color:var(--line);color:var(--ink)}html[data-theme="dark"] .password-strength-rules{color:#b7c7d1}html[data-theme="dark"] .password-strength-rules span.complete{color:#72d4a6}@media(max-width:620px){.password-strength-rules{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1041,7 +1043,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(error)throw error;
       authSession=data.session;
       client.auth.onAuthStateChange((event,session)=>{
-        if(event==='PASSWORD_RECOVERY'){authSession=session;setTimeout(showPasswordUpdateModal,0)}
+        if(event==='PASSWORD_RECOVERY'){authSession=session;setTimeout(()=>showPasswordUpdateModal(true),0)}
         if(session?.user&&!isGoogleAuthSession(session)){
           authSession=null;updateAuthButtons();client.auth.signOut().catch(()=>{});
           setTimeout(()=>toast('Access denied. Sign in with Google to use MedStock cloud services.'),0);
@@ -1100,21 +1102,125 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }
   }
   function authRedirectUrl(){return shouldUseNativeGoogleOAuth()?'com.medstock.alert://login-callback':window.location.origin}
-  function showPasswordUpdateModal(){openModal('<div class="modal-head"><div><h2>Set a new password</h2><p>Enter and confirm your new account password.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><form id="passwordUpdateForm" style="display:grid;gap:12px"><div><label>New password *</label><input class="field" name="password" type="password" minlength="10" required autocomplete="new-password" placeholder="10+ characters, uppercase, lowercase and number"></div><div><label>Confirm new password *</label><input class="field" name="confirmPassword" type="password" minlength="10" required autocomplete="new-password" placeholder="Repeat your new password"></div><button class="btn btn-primary" type="submit">Update password</button></form></div>',true)}
-  async function submitPasswordUpdate(e){e.preventDefault();if(!authSession?.user){toast('You are signed out. Sign in again or request another password reset email.');return}const f=new FormData(e.target),password=String(f.get('password')||''),confirmPassword=String(f.get('confirmPassword')||'');if(!(await verifyNewPassword(password)))return;if(password!==confirmPassword){toast('The new password entries do not match.');return}try{const client=await getSupabaseClient();const {error}=await client.auth.updateUser({password});if(error)throw error;closeModal();toast('Your password was updated successfully.')}catch(error){toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error.message||'Could not update your password.'))}}
+  function showPasswordUpdateModal(isRecovery=false){
+    openModal('<div class="modal-head"><div><h2>'+(isRecovery?'Reset your password':'Change your password')+'</h2><p>Choose a strong password for your MedStock account.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><form id="passwordUpdateForm" data-password-meter="true" style="display:grid;gap:12px"><div><label>New password *</label><input class="field" name="password" type="password" minlength="10" required autocomplete="new-password" placeholder="Enter a new password"></div><div><label>Confirm new password *</label><input class="field" name="confirmPassword" type="password" minlength="10" required autocomplete="new-password" placeholder="Repeat your new password"></div>'+passwordStrengthMeterMarkup()+'<button class="btn btn-primary" data-password-submit type="submit" disabled>Update password</button></form></div>',true);
+    initializePasswordStrengthForm($('#passwordUpdateForm'));
+  }
+  async function submitPasswordUpdate(e){
+    e.preventDefault();
+    if(!authSession?.user){toast('You are signed out. Sign in again or request another password reset email.');return}
+    if(!isPasswordStrengthReady(e.target)){refreshPasswordStrength(e.target);toast('Choose a strong password and make sure both password fields match.');return}
+    const f=new FormData(e.target),password=String(f.get('password')||'');
+    try{
+      const client=await getSupabaseClient();
+      const {error}=await client.auth.updateUser({password});
+      if(error)throw error;
+      closeModal();toast('Your password was updated successfully.');
+    }catch(error){toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error.message||'Could not update your password.'))}
+  }
   function changePassword(){if(!authSession?.user){toast('You are signed out. Sign in first, or choose Forgot password and enter your account email address.');authModal('signin');return}showPasswordUpdateModal()}
   function authModal(mode='signin'){
     authMode=mode==='signup'?'signup':'signin';
     if(!readAuthConfig().url||!readAuthConfig().anonKey){openModal('<div class="modal-head"><div><h2>Account service unavailable</h2><p>MedStock could not load its secure sign-in service.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><div class="note warning-note">Check your internet connection and reopen the app. Account credentials are never stored in the app.</div></div>',true);return}
     const signup=authMode==='signup';
-    openModal('<div class="modal-head"><div><div class="eyebrow">SECURE ACCOUNT ACCESS</div><h2>'+(signup?'Create your MedStock account':'Welcome to MedStock Alert')+'</h2><p>Continue with Google, then complete the authenticator verification step when prompted.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><button class="btn btn-dark" style="width:100%;justify-content:center;margin-bottom:12px" type="button" data-action="auth-google">G &nbsp; Continue with Google</button><div class="section-label">OR USE EMAIL</div><form id="authForm" style="display:grid;gap:10px;margin-top:12px">'+(signup?'<div><label>Your full name *</label><input class="field" name="fullName" required maxlength="100" autocomplete="name" placeholder="Enter your name"></div>':'')+'<div><label>Email address *</label><input class="field" name="email" type="email" required autocomplete="email" placeholder="you@example.com"></div><div><label>Password *</label><input class="field" name="password" type="password" minlength="'+(signup?'10':'1')+'" required autocomplete="'+(signup?'new-password':'current-password')+'" placeholder="'+(signup?'10+ characters, uppercase, lowercase and number':'Enter your password')+'"></div><button class="btn btn-primary" type="submit">'+(signup?'Create account':'Sign in with email')+'</button></form><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">'+(signup?'<button class="link-btn" type="button" data-action="auth-mode-signin">Already have an account? Sign in</button>':'<button class="link-btn" type="button" data-action="auth-mode-signup">Create an account</button><button class="link-btn" type="button" data-action="auth-forgot-password">Forgot password?</button>')+'</div><div class="hint" style="margin-top:10px">New email accounts may need address verification. Email OTP and magic-link sign-in are not used. Google controls its own new-device security alerts; MedStock will not show a fake login approval request.</div></div>',true);
+    openModal('<div class="modal-head"><div><div class="eyebrow">SECURE ACCOUNT ACCESS</div><h2>'+(signup?'Create your MedStock account':'Welcome to MedStock Alert')+'</h2><p>Continue with Google, then complete the authenticator verification step when prompted.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><button class="btn btn-dark" style="width:100%;justify-content:center;margin-bottom:12px" type="button" data-action="auth-google">G &nbsp; Continue with Google</button><div class="section-label">OR USE EMAIL</div><form id="authForm" '+(signup?'data-password-meter="true" ':'')+'style="display:grid;gap:10px;margin-top:12px">'+(signup?'<div><label>Your full name *</label><input class="field" name="fullName" required maxlength="100" autocomplete="name" placeholder="Enter your name"></div>':'')+'<div><label>Email address *</label><input class="field" name="email" type="email" required autocomplete="email" placeholder="you@example.com"></div><div><label>Password *</label><input class="field" name="password" type="password" minlength="'+(signup?'10':'1')+'" required autocomplete="'+(signup?'new-password':'current-password')+'" placeholder="'+(signup?'Enter a new password':'Enter your password')+'"></div>'+(signup?'<div><label>Confirm password *</label><input class="field" name="confirmPassword" type="password" minlength="10" required autocomplete="new-password" placeholder="Repeat your password"></div>'+passwordStrengthMeterMarkup():'')+'<button class="btn btn-primary" '+(signup?'data-password-submit disabled':'')+' type="submit">'+(signup?'Create account':'Sign in with email')+'</button></form><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">'+(signup?'<button class="link-btn" type="button" data-action="auth-mode-signin">Already have an account? Sign in</button>':'<button class="link-btn" type="button" data-action="auth-mode-signup">Create an account</button><button class="link-btn" type="button" data-action="auth-forgot-password">Forgot password?</button>')+'</div><div class="hint" style="margin-top:10px">New email accounts may need address verification. Email OTP and magic-link sign-in are not used. Google controls its own new-device security alerts; MedStock will not show a fake login approval request.</div></div>',true);
+    if(signup)initializePasswordStrengthForm($('#authForm'));
   }
-  function validateMedStockPassword(password){
-    if(password.length<10)return 'Use at least 10 characters.';
-    if(!/[a-z]/.test(password))return 'Include at least one lowercase letter.';
-    if(!/[A-Z]/.test(password))return 'Include at least one uppercase letter.';
-    if(!/[0-9]/.test(password))return 'Include at least one number.';
-    return '';
+  function passwordHasCommonPattern(password){
+    const normalized=String(password||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+    return /(password|passw0rd|qwerty|123456|654321|111111|000000|121212|abcdef|abc123|letmein|welcome|iloveyou|admin|monkey)/.test(normalized);
+  }
+  function passwordMatchesEmailName(password,email){
+    const local=String(email||'').trim().toLowerCase().split('@')[0].split('+')[0].replace(/[^a-z0-9]/g,'');
+    const candidate=String(password||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+    return local.length>=3&&candidate.includes(local);
+  }
+  function passwordStrengthAssessment(password,email,breached=null){
+    const value=String(password||'');
+    const common=passwordHasCommonPattern(value);
+    const emailName=passwordMatchesEmailName(value,email);
+    const checks={
+      length:value.length>=10,
+      lowercase:/[a-z]/.test(value),
+      uppercase:/[A-Z]/.test(value),
+      number:/[0-9]/.test(value),
+      unique:!common&&!emailName,
+      notBreached:breached===false
+    };
+    const red=value.length<8||common||breached===true;
+    const green=!red&&Object.values(checks).every(Boolean);
+    return {checks,red,green,common,emailName,level:red?'red':green?'green':'yellow'};
+  }
+  function passwordStrengthMeterMarkup(){
+    return '<section class="password-strength" data-password-strength-meter data-level="red" aria-label="Password strength"><div class="password-strength-head"><strong>Password strength</strong><span data-password-strength-label>Very weak</span></div><div class="password-strength-track" role="progressbar" aria-label="Password strength" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-password-strength-fill></span></div><div class="password-strength-rules"><span data-password-rule="length">○ At least 10 characters</span><span data-password-rule="lowercase">○ Lowercase letter</span><span data-password-rule="uppercase">○ Uppercase letter</span><span data-password-rule="number">○ Number</span><span data-password-rule="unique">○ No common pattern or email name</span><span data-password-rule="notBreached">○ Not found in the breach list</span></div><p class="password-strength-message" data-password-strength-message role="status" aria-live="polite">Enter a password to check its strength.</p><p class="password-match-message" data-password-match-message aria-live="polite"></p></section>';
+  }
+  function paintPasswordStrength(form,assessment,checking=false,message=''){
+    const meter=form?.querySelector?.('[data-password-strength-meter]');
+    if(!meter)return;
+    meter.dataset.level=assessment.level;
+    const label=meter.querySelector('[data-password-strength-label]');
+    if(label)label.textContent=assessment.level==='green'?'Strong':assessment.level==='yellow'?'Weak':'Very weak';
+    const fill=meter.querySelector('[data-password-strength-fill]');
+    if(fill)fill.style.width=assessment.level==='green'?'100%':assessment.level==='yellow'?'60%':'25%';
+    const track=meter.querySelector('[role="progressbar"]');
+    if(track)track.setAttribute('aria-valuenow',assessment.level==='green'?'100':assessment.level==='yellow'?'60':'25');
+    for(const [key,text] of [['length','At least 10 characters'],['lowercase','Lowercase letter'],['uppercase','Uppercase letter'],['number','Number'],['unique','No common pattern or email name'],['notBreached','Not found in the breach list']]){
+      const rule=meter.querySelector('[data-password-rule="'+key+'"]');
+      if(rule){const complete=Boolean(assessment.checks[key]);rule.textContent=(complete?'✓ ':'○ ')+text;rule.classList.toggle('complete',complete)}
+    }
+    const status=meter.querySelector('[data-password-strength-message]');
+    if(status)status.textContent=checking?'Checking...':message;
+    const password=form.querySelector('[name="password"]')?.value||'';
+    const confirmPassword=form.querySelector('[name="confirmPassword"]')?.value||'';
+    const matches=Boolean(password)&&password===confirmPassword;
+    const matchMessage=meter.querySelector('[data-password-match-message]');
+    if(matchMessage)matchMessage.textContent=!confirmPassword?'Confirm your password.':matches?'Passwords match.':'Passwords do not match.';
+    const button=form.querySelector('[data-password-submit]');
+    const ready=assessment.level==='green'&&matches;
+    if(button)button.disabled=!ready;
+    form.dataset.passwordStrengthLevel=assessment.level;
+    form.dataset.passwordStrengthReady=ready?'true':'false';
+  }
+  async function refreshPasswordStrength(form){
+    if(!form?.matches?.('form[data-password-meter]'))return;
+    const passwordInput=form.querySelector('[name="password"]');
+    if(!passwordInput)return;
+    const password=String(passwordInput.value||'');
+    const email=form.querySelector('[name="email"]')?.value||authSession?.user?.email||'';
+    const assessment=passwordStrengthAssessment(password,email,null);
+    const requestId=(Number(form.dataset.passwordStrengthRequestId)||0)+1;
+    form.dataset.passwordStrengthRequestId=String(requestId);
+    if(form._passwordStrengthTimer){clearTimeout(form._passwordStrengthTimer);form._passwordStrengthTimer=null}
+    if(assessment.red){
+      const message=password.length<8?'Use at least 8 characters.':'This password is too common. Choose a different one.';
+      paintPasswordStrength(form,assessment,false,message);
+      return;
+    }
+    paintPasswordStrength(form,assessment,true,'Checking...');
+    form._passwordStrengthTimer=setTimeout(async()=>{
+      try{
+        const breached=await checkPasswordBreach(password);
+        if(form.isConnected===false||Number(form.dataset.passwordStrengthRequestId)!==requestId)return;
+        const result=passwordStrengthAssessment(password,email,breached);
+        const statusMessage=breached?'This password is too common. Choose a different one.':result.green?'Strong password.':'Add the remaining requirements above.';
+        paintPasswordStrength(form,result,false,statusMessage);
+      }catch{
+        if(form.isConnected===false||Number(form.dataset.passwordStrengthRequestId)!==requestId)return;
+        paintPasswordStrength(form,passwordStrengthAssessment(password,email,null),false,'Check your internet and try again');
+      }
+    },450);
+  }
+  function initializePasswordStrengthForm(form){
+    if(!form)return;
+    refreshPasswordStrength(form);
+  }
+  function isPasswordStrengthReady(form){
+    if(!form||form.dataset.passwordStrengthReady!=='true'||form.dataset.passwordStrengthLevel!=='green')return false;
+    const password=String(form.querySelector('[name="password"]')?.value||'');
+    const confirmation=String(form.querySelector('[name="confirmPassword"]')?.value||'');
+    const email=form.querySelector('[name="email"]')?.value||authSession?.user?.email||'';
+    const assessment=passwordStrengthAssessment(password,email,false);
+    return Boolean(password&&password===confirmation&&assessment.green);
   }
   async function checkPasswordBreach(password){
     try{
@@ -1134,17 +1240,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       }
       return false;
     }catch{
-      throw new Error('Password security check could not run. Check your internet connection and try again.');
+      throw new Error('Check your internet and try again');
     }
-  }
-  async function verifyNewPassword(password){
-    const policyMessage=validateMedStockPassword(password);
-    if(policyMessage){toast(policyMessage);return false}
-    try{
-      const breached=await checkPasswordBreach(password);
-      if(breached){toast('This password has appeared in a data breach. Choose a different one.');return false}
-      return true;
-    }catch(error){toast(error.message||'Password security check could not run. Check your internet connection and try again.');return false}
   }
   async function submitEmailAuth(e){
     e.preventDefault();
@@ -1158,7 +1255,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       const f=new FormData(form),email=String(f.get('email')||'').trim().toLowerCase(),password=String(f.get('password')||''),fullName=String(f.get('fullName')||'').trim();
       if(!email){toast('Enter a valid email address.');return}
       if(!requireAuthNetwork())return;
-      if(authMode==='signup'&&!(await verifyNewPassword(password)))return;
+      if(authMode==='signup'&&!isPasswordStrengthReady(form)){refreshPasswordStrength(form);toast('Choose a strong password and make sure both password fields match.');return;}
       if(authMode==='signin'&&!password){toast('Enter your password.');return}
       const client=await getSupabaseClient();
       if(authMode==='signup'){
@@ -2502,6 +2599,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshExpiryStateOnResume()});
   setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume()},15*60*1000);
   document.addEventListener('change',e=>{if(dataRecoveryRequired&&e.target.id!=='damagedRestoreFile')return;if(e.target.id==='damagedRestoreFile')restoreBackup(e);if(e.target.id==='cloudOrgSelect')switchCloudOrganisation();});
+  document.addEventListener('input',e=>{const field=e.target,form=field.closest?.('form[data-password-meter]');if(form&&['password','confirmPassword','email'].includes(field.name))refreshPasswordStrength(form)});
   document.addEventListener('submit',e=>{if(dataRecoveryRequired){e.preventDefault();return}if(e.target.id==='addStockForm')submitAddStock(e);if(e.target.id==='addEquipmentForm')submitEquipment(e);if(e.target.id==='stockActionForm')submitStockAction(e);if(e.target.id==='appUnlockForm'){e.preventDefault();unlockApp(e)}if(e.target.id==='googleMfaForm')submitGoogleMfa(e);if(e.target.id==='authForm')submitEmailAuth(e);if(e.target.id==='passwordUpdateForm')submitPasswordUpdate(e);if(e.target.id==='organisationOnboardingForm')completeOrganisationOnboarding(e)});
   appLockConfig=readAppLockConfig();if(appLockConfig&&!dataRecoveryRequired)lockApplication();/* Request Android notification permission once on first app launch; no reminder control is exposed in app Settings. */window.MedStockApp?.addListener?.('backButton',()=>{if(handleApplicationBack()==='exit')window.MedStockApp?.exitApp?.()});window.MedStockApp?.addListener?.('appStateChange',event=>{if(event?.isActive&&!dataRecoveryRequired){refreshExpiryStateOnResume();if(!notificationPermissionResumeTask){notificationPermissionResumeTask=syncNativeNotificationPermission({announce:true,reschedule:false}).finally(()=>{notificationPermissionResumeTask=null});}}});window.MedStockApp?.addListener?.('appRestoredResult',event=>{if(event?.pluginId==='BarcodeScanner'&&event?.methodName==='scan'){const value=event.data?.barcodes?.find(item=>item.rawValue)?.rawValue;if(value&&!dataRecoveryRequired){pendingRestoredBarcode=value;if(!appLockConfig){if(page==='inventory'&&!$('#addStockForm'))addStockModal();setScannedBarcode(value)}}}});if(!dataRecoveryRequired&&repairSampleProductForms())save();generateAlerts();setMobileSidebarOpen(false,false);render();if(dataRecoveryRequired)showDataRecoveryWarning();else if(!hasAcceptedPrivacyPolicy())showPrivacyAcceptance();else{initAuth();if(!appLockConfig)startNotificationPermissionFlow()}setInterval(checkCloudUpdates,45000);
   if('serviceWorker'in navigator&&location.protocol!=='file:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}
