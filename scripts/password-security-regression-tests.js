@@ -120,6 +120,7 @@ async function main(){
   assert.ok(html.includes('This password is too common. Choose a different one.'));
   assert.ok(html.includes("authMode==='signin'&&!password")&&!html.includes("authMode==='signin'&&!(await verifyNewPassword"),'Normal sign-in must not apply the strength meter or HIBP check.');
   assert.ok(html.includes("authMode==='signup'&&!isPasswordStrengthReady(form)"),'Sign-up must require green strength and matching entries.');
+  assert.ok(html.includes("submitButton.disabled=authMode==='signup'?!isPasswordStrengthReady(form):false"),'Sign-up submit must remain disabled after a failed attempt unless the password meter is green; normal sign-in remains enabled.');
   for(const p of ['index.html','www/index.html','public/index.html'])assert.equal(fs.readFileSync(path.join(root,p),'utf8'),html,p+' must match the tested entrypoint.');
   console.log('PASS flow and theme wiring: sign-up, change/reset, dark mode, no normal sign-in meter, and synchronized app entrypoints.');
 }
