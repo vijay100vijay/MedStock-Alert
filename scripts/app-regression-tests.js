@@ -587,11 +587,29 @@ async function testBackupAndOperationalGuards() {
   assert.equal(validate(good).batches.length,1);
 
   for(const unit of ['mL','L','g','kg']){
-    const fractionalStock={products:[{id:'p1',name:'Fluid'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-'+unit,expiryDate:'2027-12-31',mfgDate:'',unit,openingQty:2.5,currentQty:2.5,minStock:0.125}]};
+    const fractionalStock={products:[{id:'p1',name:'Fluid'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-'+unit,expiryDate:'2027-12-31',mfgDate:'',unit,openingQty:1.234,currentQty:2.5,minStock:0.125}]};
     assert.doesNotThrow(()=>validate(fractionalStock),'Backup restore must accept valid fractional '+unit+' quantities.');
+    const restored=validate(JSON.parse(JSON.stringify(fractionalStock)));
+    assert.equal(restored.batches[0].openingQty,1.234,unit+' opening quantity must retain all three decimal places.');
+    assert.equal(restored.batches[0].currentQty,2.5,unit+' current quantity must retain decimal values.');
+    assert.equal(restored.batches[0].minStock,0.125,unit+' minimum stock must retain decimal values.');
+    const tooPrecise=JSON.parse(JSON.stringify(fractionalStock));
+    tooPrecise.batches[0].currentQty=1.2345;
+    assert.throws(()=>validate(tooPrecise),/invalid current quantity/i,unit+' backup values with four decimal places must be rejected.');
+    const negative=JSON.parse(JSON.stringify(fractionalStock));
+    negative.batches[0].currentQty=-0.1;
+    assert.throws(()=>validate(negative),/invalid current quantity/i,unit+' negative fractional quantities must be rejected.');
   }
   const negativeLiquid={products:[{id:'p1',name:'Fluid'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-NEG',expiryDate:'2027-12-31',mfgDate:'',unit:'mL',openingQty:2.5,currentQty:-0.1}]};
   assert.throws(()=>validate(negativeLiquid),'Backup restore must still reject negative fractional mL quantities.');
+  const fractionalMovement={products:[{id:'p1',name:'Fluid'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-MOVE',expiryDate:'2027-12-31',mfgDate:'',unit:'L',openingQty:2.5,currentQty:2.5}],movements:[{id:'m1',batchId:'b1',quantity:1.234,before:2.5,after:1.266}]};
+  assert.doesNotThrow(()=>validate(fractionalMovement),'Backup restore must accept valid fractional movement history.');
+  const invalidMovement=JSON.parse(JSON.stringify(fractionalMovement));
+  invalidMovement.movements[0].quantity=1.2345;
+  assert.throws(()=>validate(invalidMovement),/invalid quantity/i,'Backup restore must reject movement values beyond three decimal places.');
+  const negativeMovement=JSON.parse(JSON.stringify(fractionalMovement));
+  negativeMovement.movements[0].quantity=-0.1;
+  assert.throws(()=>validate(negativeMovement),/invalid or negative quantity/i,'Backup restore must reject negative movement quantities.');
   const fractionalCount={products:[{id:'p1',name:'Tablet'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-S',expiryDate:'2027-12-31',mfgDate:'',unit:'strips',openingQty:2.5,currentQty:2.5}]};
   assert.throws(()=>validate(fractionalCount),/whole number/);
   const oversized={products:[{id:'p1',name:'Tablet'}],batches:[{id:'b1',productId:'p1',batchNumber:'LOT-L',expiryDate:'2027-12-31',mfgDate:'',unit:'boxes',openingQty:1000001,currentQty:1000001}]};
