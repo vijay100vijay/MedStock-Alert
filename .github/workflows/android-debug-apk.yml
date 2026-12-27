@@ -1,4 +1,4 @@
-name: Build MedStock Alert Android APK # v3.10.1 Step 1 safety verification
+name: Build MedStock Alert Android APK # v3.10.1 Step 1 safety verification - rebuild current password strength meter
 
 on:
   workflow_dispatch:
