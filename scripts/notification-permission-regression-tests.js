@@ -22,7 +22,7 @@ function permissionSourceAssertions() {
   assert.ok(html.includes('isExactNotification:false,schedule:{at:group.at,allowWhileIdle:true}'), 'Expiry reminders must explicitly use inexact alarms at the top-level notification property.');
   assert.ok(html.includes('isExactNotification:false,schedule:{on:{hour:9,minute:15}}'), 'Daily reminders must explicitly use inexact alarms at the top-level notification property.');
   assert.ok(!html.includes('schedule:{at:group.at,isExactNotification:'), 'Exact-alarm options must not be incorrectly nested inside the schedule object.');
-  assert.ok(html.includes('permission.systemDisabled'), 'A system-disabled notification setting must take the Settings path, not request a runtime permission.');
+  assert.ok(html.includes('permission?.systemDisabled'), 'A system-disabled notification setting must take the Settings path, not request a runtime permission.');
   assert.ok(html.includes("window.MedStockApp?.addListener?.('appStateChange'"), 'Returning from Android Settings must refresh permission state.');
   assert.ok(html.includes("if(firstRunTourOfferPending)return '';"), 'The App Tour invitation must remain hidden while permission is unresolved.');
   assert.ok(html.includes("finally{\n      releaseFirstRunTourOffer();"), 'The App Tour invitation must be released after permission handling completes.');
