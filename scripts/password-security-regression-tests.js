@@ -42,6 +42,7 @@ async function main(){
   assert.equal(assessment('123456','user@example.com',false).level,'red');
   assert.equal(assessment('Password123','user@example.com',false).level,'red');
   assert.equal(assessment('blue','user@example.com',false).level,'red');
+  assert.equal(assessment('Short7Abc','user@example.com',false).level,'red','Nine-character passwords must fail the ten-character minimum.');
   assert.equal(assessment('a long lowercase phrase for medstock','user@example.com',false).level,'yellow');
   assert.equal(assessment('a long lowercase phrase for medstock','user@example.com',null).level,'yellow');
   assert.equal(assessment('SecureStockRandom7Z','user@example.com',false).level,'green');
