@@ -214,7 +214,14 @@ async function testBatchQuantityRules() {
   assert.equal(quantityRules.isValidBatchQuantity('2.5','L',false),true,'L accepts up to three decimal places.');
   assert.equal(quantityRules.isValidBatchQuantity('2.5','g',false),true,'g accepts up to three decimal places.');
   assert.equal(quantityRules.isValidBatchQuantity('2.5','kg',false),true,'kg accepts up to three decimal places.');
-  assert.equal(quantityRules.isValidBatchQuantity('1.2345','mL',false),false,'mL rejects more than three decimal places.');
+  for(const unit of ['mL','L','g','kg']){
+    assert.equal(quantityRules.isValidBatchQuantity('1.234',unit,false),true,unit+' accepts exactly three decimal places.');
+    assert.equal(quantityRules.isValidBatchQuantity('1.2345',unit,false),false,unit+' rejects more than three decimal places.');
+  }
+  for(const unit of ['units','tablets','strips','bottles','vials','pieces','packs','kits','pairs','boxes']){
+    assert.equal(quantityRules.isValidBatchQuantity('2.5',unit,false),false,unit+' rejects fractional quantities.');
+    assert.equal(quantityRules.isValidBatchQuantity('2',unit,false),true,unit+' accepts whole-number quantities.');
+  }
   assert.equal(quantityRules.isValidBatchQuantity('1000000','boxes',false),true);
   assert.equal(quantityRules.isValidBatchQuantity('1000001','boxes',false),false);
   const legacyTransfer={currentQty:2.5,unit:'strips'};
