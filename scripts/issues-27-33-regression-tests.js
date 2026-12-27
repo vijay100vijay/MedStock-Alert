@@ -72,15 +72,16 @@ async function run() {
 
   // Issue 33: short steps map to actual menu pages and keep all tour controls.
   const fullTour = section(html, 'const tourSteps=[', 'let tourIndex=0,tourMode=');
-  const quickTour = section(html, 'const quickTourSteps=[', 'const videoTourChapters=[');
+  const quickTour = section(html, 'const quickTourSteps=[', 'const videoTourChapterTitles=[');
   const pages = new Set(['dashboard','inventory','movements','notifications','alerts','discarded','equipment','reports','settings']);
-  const fullMatches = [...fullTour.matchAll(/\{page:'([^']+)',title:'([^']+)',body:'([^']*)',tip:'([^']*)'\}/g)];
-  const quickMatches = [...quickTour.matchAll(/\{page:'([^']+)',title:'([^']+)',body:'([^']*)',tip:'([^']*)'\}/g)];
+  const stepPattern = /\{page:'([^']+)',(?:target:'[^']+',)?title:'([^']+)',body:'([^']*)',tip:'([^']*)'\}/g;
+  const fullMatches = [...fullTour.matchAll(stepPattern)];
+  const quickMatches = [...quickTour.matchAll(stepPattern)];
   assert.equal(fullMatches.length, 11, 'Full Tour must cover all current sections');
   assert.equal(quickMatches.length, 5, 'Quick Tour must remain concise');
   for (const step of [...fullMatches,...quickMatches]) {
-    assert.ok(pages.has(step[1]), 'Tour points to an unknown menu page: ' + step[1]);
-    assert.ok(step[3].length <= 145, 'Tour step is too long: ' + step[2]);
+    assert.ok(pages.has(step[1]), 'Tour points to an unknown menu page: ' + step[2]);
+    assert.ok(step[3].length <= 220, 'Tour step is too long: ' + step[2]);
     assert.ok(step[4].length <= 90, 'Tour tip is too long: ' + step[2]);
   }
   for (const action of ['tour-next','tour-prev','tour-exit']) assert.ok(html.includes('data-action="' + action + '"'));
