@@ -18,6 +18,8 @@ function permissionSourceAssertions() {
   assert.ok(html.includes("if(current?.display==='granted')"), 'Already-granted Android permission must be checked instead of prompting.');
   assert.ok(html.includes("window.MedStockSettings?.shouldShowNotificationPermissionRationale?.()"), 'The repeat-denial path must use Android rationale state.');
   assert.ok(html.includes("window.MedStockSettings?.openNotificationSettings"), 'A permanent denial must open the real Android app notification settings.');
+  assert.ok(html.includes("typeof plugin.areEnabled==='function'"), 'Android 12 and earlier must check whether app notifications are enabled in phone Settings.');
+  assert.ok(html.includes('permission.systemDisabled'), 'A system-disabled notification setting must take the Settings path, not request a runtime permission.');
   assert.ok(html.includes("window.MedStockApp?.addListener?.('appStateChange'"), 'Returning from Android Settings must refresh permission state.');
   assert.ok(html.includes("if(firstRunTourOfferPending)return '';"), 'The App Tour invitation must remain hidden while permission is unresolved.');
   assert.ok(html.includes("finally{\n      releaseFirstRunTourOffer();"), 'The App Tour invitation must be released after permission handling completes.');
@@ -47,6 +49,7 @@ function makePage(browser, config = {}) {
         permission: settings.permission || 'prompt',
         outcome: settings.outcome || 'denied',
         rationale: !!settings.rationale,
+        appNotificationsEnabled: settings.appNotificationsEnabled !== false,
         requestCount: 0,
         settingsOpenCount: 0,
         schedules: [],
@@ -63,6 +66,7 @@ function makePage(browser, config = {}) {
       window.Capacitor = { getPlatform: () => 'android' };
       window.MedStockLocalNotifications = {
         async checkPermissions() { return { display: stored.permission }; },
+        async areEnabled() { return { value: stored.appNotificationsEnabled }; },
         async requestPermissions() {
           stored.requestCount += 1;
           await new Promise(resolve => setTimeout(resolve, settings.promptDelay || 35));
@@ -164,6 +168,28 @@ async function testAndroid12AlreadyGrantedNoPrompt(browser) {
   } finally { await page.close(); }
 }
 
+async function testAndroid12SystemNotificationsDisabled(browser) {
+  const page = await makePage(browser, { permission: 'granted', appNotificationsEnabled: false });
+  try {
+    await waitForState(page, () => document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'Android 12 system-disabled notifications should show the banner');
+    const first = await page.evaluate(() => ({
+      requests: window.__notificationTest.requestCount,
+      enabled: JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings.deviceNotificationsEnabled
+    }));
+    assert.equal(first.requests, 0, 'Android 12 must not show a runtime permission prompt.');
+    assert.equal(first.enabled, false, 'System-disabled notifications must not be treated as allowed.');
+    await page.locator('#notificationPermissionBanner [data-action="request-notifications"]').click();
+    await waitForState(page, () => window.__notificationTest.settingsOpenCount === 1, 'Android 12 Enable reminders should open app notification settings');
+    await page.evaluate(() => {
+      window.__notificationTest.appNotificationsEnabled = true;
+      window.__notificationTest.appListeners.appStateChange({ isActive: true });
+    });
+    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === true && !document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'Returning after enabling Android notifications should schedule and hide the banner');
+    assert.ok((await page.evaluate(() => window.__notificationTest.schedules.length)) > 0);
+    console.log('PASS  Simulated Android 12 app notification setting is checked and links to Settings when disabled.');
+  } finally { await page.close(); }
+}
+
 async function testSecondDenialSettingsFallback(browser) {
   const page = await makePage(browser, { permission: 'prompt', outcome: 'denied', rationale: true });
   try {
@@ -239,6 +265,7 @@ async function run() {
     await testAndroid13FirstOpenAllowed(browser);
     await testAndroid13FirstOpenDenied(browser);
     await testAndroid12AlreadyGrantedNoPrompt(browser);
+    await testAndroid12SystemNotificationsDisabled(browser);
     await testSecondDenialSettingsFallback(browser);
     await testReturnFromAndroidSettings(browser);
     await testToggleOffOnAndPermissionRevocation(browser);
