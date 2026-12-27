@@ -78,9 +78,9 @@ function main() {
   }
   // Exact alarms are not needed: app reminders explicitly use inexact alarms.
   // Remove this permission from an existing generated Android project too.
-  manifest = manifest.split('\\n')
+  manifest = manifest.split(String.fromCharCode(10))
     .filter(line => !line.includes('android.permission.SCHEDULE_EXACT_ALARM'))
-    .join('\\n');
+    .join(String.fromCharCode(10));
   if (!manifest.includes('com.google.mlkit.vision.DEPENDENCIES')) {
     const applicationStart = manifest.indexOf('<application');
     const applicationEnd = applicationStart < 0 ? -1 : manifest.indexOf('>', applicationStart);

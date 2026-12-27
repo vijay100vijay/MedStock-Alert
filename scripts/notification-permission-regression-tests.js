@@ -39,9 +39,9 @@ function permissionSourceAssertions() {
   const bridge = fs.readFileSync(path.join(__dirname, 'native-bridge-entry.js'), 'utf8');
   assert.ok(resources.includes('android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS'), 'Native bridge must open Android notification settings.');
   assert.ok(resources.includes('shouldShowRequestPermissionRationale'), 'Native bridge must query the Android permission rationale.');
-  assert.ok(resources.includes("manifest = manifest.split('\\n').filter(line => !line.includes('android.permission.SCHEDULE_EXACT_ALARM')).join('\\n')"), 'Android build must remove any obsolete exact-alarm permission from the manifest.');
-  assert.ok(!resources.includes("'android.permission.SCHEDULE_EXACT_ALARM'"), 'Android build must not add the exact-alarm special permission.');
-  assert.ok(!resources.includes("'android.permission.SCHEDULE_EXACT_ALARM'"), 'Android build must not add the exact-alarm special permission.');
+  assert.ok(resources.includes('manifest = manifest.split(String.fromCharCode(10))'), 'Android build must remove any obsolete exact-alarm permission from the manifest.');
+  assert.ok(resources.includes(".filter(line => !line.includes('android.permission.SCHEDULE_EXACT_ALARM'))"), 'Android manifest cleanup must remove an existing exact-alarm permission.');
+  assert.ok(!resources.includes("if (!manifest.includes('android.permission.SCHEDULE_EXACT_ALARM'))"), 'Android build must not add the exact-alarm special permission.');
   assert.ok(resources.includes('this.registerPlugin(MedStockSettingsPlugin.class);'), 'Native settings plugin must be registered in MainActivity.');
   assert.ok(resources.includes('const replacement = [...beforeSuper, superCall, ...afterSuper].join'), 'Native settings plugin must register before BridgeActivity.onCreate initializes the bridge.');
   assert.ok(bridge.includes("registerPlugin('MedStockSettings')"), 'JavaScript must register the native settings plugin.');
