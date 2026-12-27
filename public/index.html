@@ -714,8 +714,10 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
 
 
   const AUTH_CONFIG_KEY='medstock-auth-public-config-v1';
-  // Preconfigure the newly created MedStock Supabase project. The publishable key is designed for client-side use; RLS remains mandatory.
-  if(!localStorage.getItem(AUTH_CONFIG_KEY)){localStorage.setItem(AUTH_CONFIG_KEY,JSON.stringify({url:'https://xvsagsfuejuzfkkysdgv.supabase.co',anonKey:'sb_publishable_XfgEEdMPGbrNOU-UoZk4QA_4TZA2PgE'}));}
+  // Public client configuration for the production MedStock Supabase project.
+  // Publishable keys are safe for client apps; database access must still be protected by RLS.
+  const DEFAULT_SUPABASE_CONFIG=Object.freeze({url:'https://xvsagsfuejuzfkkysdgv.supabase.co',anonKey:'sb_publishable_XfgEEdMPGbrNOU-UoZk4QA_4TZA2PgE'});
+  if(!localStorage.getItem(AUTH_CONFIG_KEY)){localStorage.setItem(AUTH_CONFIG_KEY,JSON.stringify(DEFAULT_SUPABASE_CONFIG));}
 
   const CLOUD_ACTIVE_ORG_KEY='medstock-cloud-active-org-v1';
   const CLOUD_SYNC_META_KEY='medstock-cloud-sync-meta-v1';
@@ -786,7 +788,20 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   async function syncCloudNow(){if(dataRecoveryRequired){toast('Cloud sync is paused. Restore or export the damaged data first.');return}if(!authSession?.user){toast('Sign in first.');return}if(!cloudOrgId){toast('Create or join an organisation first.');return}try{const snap=await pullCloudSnapshot(cloudOrgId);const resolved=await resolveCloudSnapshot(snap,true);render();if(resolved)toast('Cloud sync check completed.');else toast('Sync was paused. Local and cloud copies were not changed.')}catch(e){toast(`Cloud sync failed: ${e.message}`)}}
   async function checkCloudUpdates(){if(dataRecoveryRequired||!authSession?.user||!cloudOrgId||cloudSyncBusy||cloudApplying)return;try{const snap=await pullCloudSnapshot(cloudOrgId);if(!snap)return;const meta=readCloudMeta()[cloudOrgId];if(meta&&snap.updated_at>meta.updatedAt){const localEdit=localStorage.getItem(CLOUD_LOCAL_EDIT_KEY)||'';if(localEdit>meta.updatedAt){setCloudStatus('Another device has changed cloud stock. Open Settings and choose Sync now to resolve the conflict.');return}applyCloudPayload(snap.payload);cloudVersion=Number(snap.version||0);writeCloudMeta(cloudOrgId,cloudVersion,snap.updated_at);setCloudStatus(`Updated from another device · version ${cloudVersion}`,true);if(page!=='settings')render()}}catch(e){console.warn('Cloud update check:',e.message)}}
   
-  function readAuthConfig(){try{return JSON.parse(localStorage.getItem(AUTH_CONFIG_KEY)||'{}')}catch{return {}}}
+  function readAuthConfig(){
+    let config={};
+    try{config=JSON.parse(localStorage.getItem(AUTH_CONFIG_KEY)||'{}')||{}}catch{}
+    let hostname='';
+    try{hostname=new URL(String(config.url||'')).hostname.toLowerCase()}catch{}
+    const loopbackHosts=['localhost','127.0.0.1','0.0.0.0','::1'];
+    // Older installs may have cached a local development URL. A phone cannot reach the developer's localhost.
+    // Repair only an invalid/loopback config; never overwrite a valid user configuration.
+    if(!config.url||!config.anonKey||loopbackHosts.includes(hostname)){
+      config={...DEFAULT_SUPABASE_CONFIG};
+      try{localStorage.setItem(AUTH_CONFIG_KEY,JSON.stringify(config))}catch{}
+    }
+    return config;
+  }
   function isGoogleAuthSession(session){const meta=session?.user?.app_metadata||{};const providers=Array.isArray(meta.providers)?meta.providers:[];return ['google','email'].includes(meta.provider)&&providers.every(provider=>['google','email'].includes(provider))}
   function updateAuthButtons(){
     const signed=isGoogleAuthSession(authSession);
