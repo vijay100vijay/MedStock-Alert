@@ -113,7 +113,7 @@ async function main(){
   assert.ok(html.includes('clearTimeout(form._passwordStrengthTimer)'),'Fast typing must cancel the older pending timer.');
   assert.ok(html.includes("if(event==='PASSWORD_RECOVERY'){authSession=session;setTimeout(()=>showPasswordUpdateModal(true),0)}"),'Password recovery completion must open the strength-meter form.');
   assert.ok(html.includes("field.name==='confirmPassword'")&&html.includes('syncPasswordStrengthConfirmation(form)'));
-  assert.ok(html.includes("html[data-theme=\\"dark\\"] .password-strength"),'Dark mode styling must be present.');
+  assert.ok(html.includes('html[data-theme="dark"] .password-strength'),'Dark mode styling must be present.');
   assert.ok(!html.includes('This password has appeared in a data breach'),'No breach wording may be shown to users.');
   assert.ok(html.includes('This password is too common. Choose a different one.'));
   assert.ok(html.includes("authMode==='signin'&&!password")&&!html.includes("authMode==='signin'&&!(await verifyNewPassword"),'Normal sign-in must not apply the strength meter or HIBP check.');
