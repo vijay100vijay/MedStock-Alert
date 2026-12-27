@@ -108,7 +108,7 @@ def main():
             context = browser.new_context(viewport={"width": 1365, "height": 768}, device_scale_factor=1, service_workers="block")
             page = context.new_page()
             page.on("pageerror", lambda error: page_errors.append(str(error)))
-            page.add_init_script("localStorage.setItem('medstock-auth-public-config-v1', JSON.stringify({url:'https://xvsagsfuejuzfkkysdgv.supabase.co',anonKey:'sb_publishable_tour_preview'}));")
+            page.add_init_script("localStorage.setItem('medstock-auth-public-config-v1', JSON.stringify({url:'https://xvsagsfuejuzfkkysdgv.supabase.co',anonKey:'sb_publishable_tour_preview'})); localStorage.setItem('medstock_privacy_policy_acceptance_v1', JSON.stringify({version:'2026-12-27-terms-v1',acceptedAt:new Date().toISOString(),documents:['privacy','terms']}));")
             page.goto(url, wait_until="domcontentloaded", timeout=60000)
             page.locator(".main").wait_for(state="visible", timeout=30000)
             page.locator(".main h1").wait_for(state="visible", timeout=30000)
