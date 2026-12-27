@@ -2038,6 +2038,165 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return notifications.length-1;
   }
 
+  const NOTIFICATION_ENABLED_NOTICE_KEY='medstock-alert-reminders-enabled-notice-v1';
+  let notificationPermissionFlowStarted=false;
+  let notificationPermissionResumeTask=null;
+
+  async function cancelScheduledNativeReminders(){
+    clearTimeout(nativeNotificationTimer);
+    const plugin=getNativeLocalNotifications();
+    let previous=[];
+    try{previous=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]')}catch{}
+    const ids=[...new Set([...previous.map(Number),NOTIFICATION_TEST_ID])].filter(id=>Number.isInteger(id)&&id>0);
+    if(plugin&&ids.length){
+      try{await plugin.cancel({notifications:ids.map(id=>({id}))})}
+      catch(error){console.warn('Could not cancel scheduled MedStock reminders:',error.message)}
+    }
+    localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY);
+    localStorage.removeItem(NOTIFICATION_TEST_KEY);
+  }
+
+  function updateNotificationSettingsControls(permission){
+    const control=$('#deviceRemindersSwitch');
+    if(control)control.checked=!!state.settings.deviceNotificationsEnabled;
+    const label=$('#permissionStatus');
+    if(!label)return;
+    if(!getNativeLocalNotifications())label.textContent='Android device reminders are not available in this browser.';
+    else if(permission?.display==='granted')label.textContent=state.settings.deviceNotificationsEnabled?'Notifications allowed · reminders on':'Notifications allowed · reminders off';
+    else label.textContent='Android notification permission is off · reminders off';
+  }
+
+  function updateNotificationPermissionBanner(show,permissionGranted=false){
+    const banner=$('#notificationPermissionBanner');
+    if(!banner)return;
+    const heading=$('.notification-permission-copy strong',banner);
+    const detail=$('.notification-permission-copy span',banner);
+    const action=$('button[data-action="request-notifications"]',banner);
+    if(heading)heading.textContent='Device reminders are off';
+    if(detail)detail.textContent='Enable reminders to receive medicine expiry alerts when MedStock is closed.';
+    if(action)action.textContent='Enable reminders';
+    const visible=!!show&&localStorage.getItem(NOTIFICATION_BANNER_DISMISSED_KEY)!=='1';
+    banner.classList.toggle('show',visible);
+    document.body.classList.toggle('notification-permission-needed',visible);
+  }
+
+  async function enableNativeReminders(options={}){
+    const plugin=getNativeLocalNotifications();
+    if(!plugin)return false;
+    const permission=await plugin.checkPermissions();
+    if(permission?.display!=='granted')return false;
+    if(localStorage.getItem(NOTIFICATION_OPTOUT_KEY)==='1'&&!options.userInitiated){
+      state.settings.deviceNotificationsEnabled=false;
+      state.settings.browserNotifications=false;
+      updateNotificationPermissionBanner(false);
+      updateNotificationSettingsControls(permission);
+      return false;
+    }
+    const wasEnabled=!!state.settings.deviceNotificationsEnabled;
+    localStorage.removeItem(NOTIFICATION_OPTOUT_KEY);
+    localStorage.removeItem(NOTIFICATION_BANNER_DISMISSED_KEY);
+    localStorage.setItem(NOTIFICATION_PROMPT_KEY,'enabled');
+    state.settings.deviceNotificationsEnabled=true;
+    state.settings.browserNotifications=false;
+    if(!wasEnabled&&!save())return false;
+    if(!wasEnabled||options.reschedule){
+      clearTimeout(nativeNotificationTimer);
+      try{await scheduleNativeExpiryNotifications()}
+      catch(error){console.warn('Could not schedule expiry reminders:',error.message)}
+    }
+    updateNotificationPermissionBanner(false);
+    updateNotificationSettingsControls(permission);
+    if(options.announce&&localStorage.getItem(NOTIFICATION_ENABLED_NOTICE_KEY)!=='shown'){
+      localStorage.setItem(NOTIFICATION_ENABLED_NOTICE_KEY,'shown');
+      toast('Reminders enabled');
+    }
+    return true;
+  }
+
+  async function syncNativeNotificationPermission(options={}){
+    const plugin=getNativeLocalNotifications();
+    if(!plugin){
+      updateNotificationPermissionBanner(false);
+      updateNotificationSettingsControls(null);
+      return {display:'unsupported',remindersEnabled:false};
+    }
+    let permission;
+    try{permission=await plugin.checkPermissions()}
+    catch(error){
+      console.warn('Could not check Android notification permission:',error.message);
+      updateNotificationPermissionBanner(true);
+      updateNotificationSettingsControls({display:'denied'});
+      return {display:'denied',remindersEnabled:false};
+    }
+    if(permission?.display==='granted'){
+      if(localStorage.getItem(NOTIFICATION_OPTOUT_KEY)==='1'){
+        if(state.settings.deviceNotificationsEnabled){
+          state.settings.deviceNotificationsEnabled=false;
+          state.settings.browserNotifications=false;
+          save();
+          await cancelScheduledNativeReminders();
+        }
+        updateNotificationPermissionBanner(false);
+        updateNotificationSettingsControls(permission);
+        return {display:'granted',remindersEnabled:false};
+      }
+      const wasEnabled=!!state.settings.deviceNotificationsEnabled;
+      await enableNativeReminders({announce:options.announce!==false&&!wasEnabled,reschedule:!!options.reschedule});
+      updateNotificationSettingsControls(permission);
+      return {display:'granted',remindersEnabled:!!state.settings.deviceNotificationsEnabled};
+    }
+    if(state.settings.deviceNotificationsEnabled){
+      state.settings.deviceNotificationsEnabled=false;
+      state.settings.browserNotifications=false;
+      save();
+      await cancelScheduledNativeReminders();
+    }
+    localStorage.removeItem(NOTIFICATION_OPTOUT_KEY);
+    localStorage.removeItem(NOTIFICATION_BANNER_DISMISSED_KEY);
+    updateNotificationPermissionBanner(true);
+    updateNotificationSettingsControls(permission);
+    return {display:permission?.display||'denied',remindersEnabled:false};
+  }
+
+  async function startNotificationPermissionFlow(){
+    if(notificationPermissionFlowStarted)return;
+    notificationPermissionFlowStarted=true;
+    const plugin=getNativeLocalNotifications();
+    try{
+      if(!plugin){
+        updateNotificationPermissionBanner(false);
+        return;
+      }
+      const current=await plugin.checkPermissions();
+      if(current?.display==='granted'){
+        await syncNativeNotificationPermission({announce:true,reschedule:true});
+        return;
+      }
+      const previousPrompt=localStorage.getItem(NOTIFICATION_PROMPT_KEY);
+      if(!previousPrompt){
+        localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested');
+        const result=await plugin.requestPermissions();
+        if(result?.display==='granted'){
+          await enableNativeReminders({announce:true,reschedule:true,userInitiated:true});
+        }else{
+          localStorage.setItem(NOTIFICATION_PROMPT_KEY,'denied');
+          await syncNativeNotificationPermission({announce:false});
+        }
+      }else{
+        await syncNativeNotificationPermission({announce:false});
+      }
+    }catch(error){
+      console.warn('Could not complete first-open Android notification permission flow:',error.message);
+      updateNotificationPermissionBanner(true);
+    }finally{
+      releaseFirstRunTourOffer();
+    }
+  }
+
+  async function showNotificationOnboarding(options={}){
+    return startNotificationPermissionFlow(options);
+  }
+
   async function disableDeviceNotifications(){
     await cancelScheduledNativeReminders();
     localStorage.setItem(NOTIFICATION_OPTOUT_KEY,'1');localStorage.setItem(NOTIFICATION_PROMPT_KEY,'enabled');
@@ -2134,6 +2293,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{localStorage.setItem(FIRST_RUN_TOUR_OFFER_KEY,choice)}catch(error){console.warn('Could not save the tour choice:',error.message)}
   }
   function dashboardTourCardHtml(){
+    if(firstRunTourOfferPending)return '';
     if(firstRunTourOfferThisLaunch)return '<section class="dashboard-tour-card first-run-tour-offer" aria-label="First-open app tour invitation"><div><strong>Welcome to MedStock Alert</strong><p>Would you like a guided tour before you begin? The tour will leave the dashboard visible.</p></div><div class="dashboard-tour-actions"><button class="btn btn-primary btn-small" type="button" data-action="start-tour-first-run">Start tour</button><button class="btn btn-small" type="button" data-action="start-quick-tour-first-run">Quick tour</button><button class="btn btn-small" type="button" data-action="skip-tour-first-run">Skip</button></div></section>';
     return '<section class="dashboard-tour-card" aria-label="MedStock app introduction"><div><strong>Need help getting around?</strong><p>Explore the main app screens and controls at any time.</p></div><div class="dashboard-tour-actions"><button class="btn btn-primary btn-small" type="button" data-action="start-tour">Take app tour</button><button class="btn btn-small" type="button" data-action="start-quick-tour">Quick tour</button><button class="btn btn-small" type="button" data-action="watch-tour-video">Watch tour</button></div></section>';
   }
