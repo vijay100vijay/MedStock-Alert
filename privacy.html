@@ -76,4 +76,16 @@ nav{display:flex;gap:16px;flex-wrap:wrap;margin-top:15px}
 <h2>9. Changes and contact</h2>
 <p>This policy may be updated when the app's features or providers change. The current policy will be published on this page. For privacy questions or support, use the developer contact email shown on the official MedStock Alert Google Play listing.</p>
 <p class="muted"><small>MedStock Alert · Privacy Policy · Effective 27 December 2026</small></p>
-</section></main></body></html>
+</section></main><script src="./native-bridge.js"></script>
+<script>
+(() => {
+  const app = window.MedStockApp;
+  if (window.Capacitor?.getPlatform?.() !== 'android' || typeof app?.addListener !== 'function') return;
+  app.addListener('backButton', () => {
+    // These legal pages are opened inside the Android app WebView. Return to the
+    // app entry point instead of letting Android exit the application.
+    window.location.replace('./index.html');
+  }).catch(error => console.warn('Legal-page Android Back handler could not be registered:', error));
+})();
+</script>
+</body></html>
