@@ -32,7 +32,7 @@ function permissionSourceAssertions() {
   assert.ok(html.includes("updateNotificationPermissionBanner(true)"), 'Denied or system-disabled permission must leave the Settings recovery banner visible.');
   assert.ok(html.includes("async function getManagedNativePendingNotificationIds(") && html.includes("notification?.extra?.source==='medstock-alert'"), 'The app must inspect Android pending notifications to discover old reminders from earlier builds.');
   assert.ok(html.includes("cancelManagedNativePendingNotifications(plugin,previous,true)"), 'Old MedStock reminders must be cancelled and verified before refreshed reminders are scheduled.');
-  assert.ok(html.includes("if(permission?.systemDisabled){") && html.includes("await window.MedStockSettings?.openNotificationSettings") === false, 'System-disabled notification access must use the registered Android settings bridge.');
+  assert.ok(html.includes("if(permission?.systemDisabled){") && html.includes("await window.MedStockSettings.openNotificationSettings()"), 'System-disabled notification access must use the registered Android settings bridge.');
   assert.ok(!html.includes('id="deviceRemindersSwitch"') && !html.includes('id="deviceRemindersSettings"'), 'App Settings must not expose notification or reminder controls.');
   assert.ok(html.includes('if(!previousPrompt){') && html.includes("localStorage.setItem(NOTIFICATION_PROMPT_KEY,'denied')"), 'Android permission popup must be requested only on first app launch.');
   assert.ok(!html.includes('Protect your expiry checks.'), 'The duplicate Dashboard warning must be removed.');
