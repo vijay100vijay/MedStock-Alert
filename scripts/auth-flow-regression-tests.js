@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { configureOAuthDeepLink } = require('./add-android-resources');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -347,6 +348,7 @@ async function testEmailSignUpVerificationAndDuplicateGuard() {
           verifiedCallbackCode = code;
           return { error: null };
         },
+        getSession: async () => ({ data: { session: { user: { id: 'oauth-user' } } }, error: null }),
       },
     }),
     window: {},
@@ -445,6 +447,15 @@ async function testCachedLocalhostSupabaseConfigIsRepaired() {
 }
 
 async function run() {
+  const manifest = `<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name=".MainActivity" android:launchMode="standard"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="@string/custom_url_scheme" /></intent-filter></activity></application></manifest>`;
+  const configuredManifest = configureOAuthDeepLink(manifest);
+  assert.match(configuredManifest, /android:launchMode="singleTask"/);
+  assert.match(configuredManifest, /android:scheme="@string\/custom_url_scheme" android:host="login-callback"/);
+  assert.match(configuredManifest, /android\.intent\.action\.VIEW/);
+  assert.match(configuredManifest, /android\.intent\.category\.DEFAULT/);
+  assert.match(configuredManifest, /android\.intent\.category\.BROWSABLE/);
+  assert.equal((configuredManifest.match(/android:host="login-callback"/g) || []).length, 1);
+  console.log('PASS Android manifest: OAuth callback scheme/host, VIEW categories and singleTask launch mode are enforced.');
   assert.ok(html.includes('async function submitEmailAuth(e)') && html.includes('signInWithPassword'));
   assert.ok(html.includes('async function authGoogle()') && html.includes('signInWithOAuth'));
   assert.ok(html.includes('function authOffline()') && html.includes('function requireAuthNetwork()'));
