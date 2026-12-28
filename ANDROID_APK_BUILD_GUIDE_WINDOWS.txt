@@ -1,3 +1,19 @@
+ARCHIVED HISTORICAL GUIDE — DO NOT FOLLOW FOR THE CURRENT REPAIR BRANCH
+
+This document describes an older v3.10.9 Android debug-APK workflow. It is retained only as historical reference. The current MedStock Alert source is v3.13.0 (Capacitor 9; Android versionCode 10).
+
+The current repair-branch GitHub Actions workflow is named “Validate and package MedStock Alert source ZIP only”. It runs validation and packages a consolidated source ZIP; it does NOT build, sign, or provide an APK. The developer's current instruction is to continue source repairs only and not generate any APK.
+
+For current setup, code and release status, use:
+- README.md
+- ANDROID_DEVICE_TEST_MATRIX.md
+- PLAY_STORE_RELEASE_SETUP.md
+- SUPABASE_SOURCE_SYNC_AUDIT.md
+
+Do not use the old workflow names, versions, output paths, or commands below as current release instructions.
+
+--- ORIGINAL HISTORICAL v3.10.9 GUIDE BELOW ---
+
 MEDSTOCK ALERT 3.10.9 — DEBUG APK BUILD AND TESTING (NO RELEASE KEY)
 
 CURRENT DEBUG BUILD
