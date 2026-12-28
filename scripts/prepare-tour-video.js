@@ -21,13 +21,13 @@ const manifestPath = path.join(mediaDir, 'medstock-app-tour-chapters.json');
 
 const chapters = [
   { title: 'Dashboard overview', start: 0, text: 'Welcome to MedStock Alert. This tour shows how to review inventory, monitor expiry alerts, record stock activity, and manage organisation settings.' },
-  { title: 'Batch-wise inventory', start: 15, text: 'Search by medicine, batch, manufacturer, or supplier. Check quantities and expiry dates before recording a stock change.' },
-  { title: 'Stock history', start: 26, text: 'Stock History logs receipts, issues, returns, and adjustments. Review entries to trace stock movement.' },
+  { title: 'Batch-wise inventory', start: 15, text: 'Search by medicine, batch, manufacturer, or supplier. Check quantities and expiry dates before stock changes.' },
+  { title: 'Stock history', start: 26, text: 'Stock History logs receipts, issues, returns, and adjustments. Review entries to trace changes.' },
   { title: 'Expiry alerts', start: 36, text: 'Expiry alerts highlight batches nearing expiry. Check each batch and follow your organisation procedures.' },
   { title: 'Discarded history', start: 46, text: 'Discarded History records removed stock, including the batch, quantity, date, and reason.' },
-  { title: 'Reports and analytics', start: 56, text: 'Reports summarise stock value, product counts, and quantities by unit. Export only when permitted.' },
+  { title: 'Reports and analytics', start: 56, text: 'Reports summarise stock value, product counts, and quantities. Export reports only when permitted.' },
   { title: 'Device reminders and backups', start: 66, text: 'Settings manages organisation details, reminders, backups, and the app lock. Store exports securely.' },
-  { title: 'Google-only cloud access', start: 77, text: 'Google sign-in opens your invited organisation workspace. MedStock Alert tracks stock; it does not give medical advice or diagnosis.' }
+  { title: 'Google-only cloud access', start: 77, text: 'Google sign-in opens your organisation workspace. MedStock Alert tracks stock; it does not give medical advice or diagnosis.' }
 ];
 
 function run(command, args, options = {}) {
