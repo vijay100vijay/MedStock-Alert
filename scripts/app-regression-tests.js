@@ -91,22 +91,18 @@ async function testCatchUpAlerts() {
 }
 
 async function testNativeOneShotReminderSurvivesRefresh() {
-  const source=extractFunction("async function scheduleNativeExpiryNotifications(){","\n  async function disableDeviceNotifications()");
-  const RealDate=Date;let nowMs=RealDate.now();class FakeDate extends RealDate{constructor(...args){if(args.length)super(...args);else super(nowMs)}static now(){return nowMs}}
-  const storage=new Map(),localStorage={getItem:key=>storage.has(key)?storage.get(key):null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)};
-  let active=[];const plugin={checkPermissions:async()=>({display:'granted'}),cancel:async({notifications})=>{const ids=new Set(notifications.map(item=>Number(item.id)));active=active.filter(item=>!ids.has(Number(item.id)));return{}},schedule:async({notifications})=>{active.push(...notifications);return{}}};
-  const today=dateObj(indiaTodayISO()),expiredDate=iso(new Date(today.getTime()-86400000)),state={settings:{deviceNotificationsEnabled:true},batches:[{id:'expired-one',productId:'p1',batchNumber:'LOT-EXP',expiryDate:expiredDate,currentQty:4,unit:'strips',status:'active'}]};
-  const preferences=()=>({'1d':false,'7d':false,'30d':false,'45d':false,'90d':false}),productOf=()=>({name:'Test medicine'});
-  const nativeNotificationId=(key,used)=>{let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(!id)id=1;while(used.has(id)){id=id>=2147483646?1:id+1}used.add(id);return id};
-  const scheduler=new Function('Date','getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId','toast','ensureMedStockNotificationChannel','MEDSTOCK_NOTIFICATION_CHANNEL_ID','remainingDays',source+'; return scheduleNativeExpiryNotifications;')(
-    FakeDate,()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'one-shot-ids',nativeNotificationId,()=>{},async()=>true,'medstock-expiry-alerts-private-v2',batch=>daysBetween(dateObj(indiaTodayISO()),dateObj(batch.expiryDate))
-  );
-  await scheduler();const first=active.find(item=>item.extra?.date&&item.body.includes('EXPIRED – stop issue/dispatch'));assert.ok(first);
-  const firstAt=new Date(first.schedule.at).getTime(),markerKey='medstock-expired-notified-v2-expired-one-'+expiredDate;assert.equal(Number(localStorage.getItem(markerKey)),firstAt);
-  nowMs+=15000;await scheduler();const second=active.find(item=>item.extra?.date&&item.body.includes('EXPIRED – stop issue/dispatch'));assert.ok(second);assert.equal(new Date(second.schedule.at).getTime(),firstAt);
-  nowMs+=50000;await scheduler();assert.equal(active.some(item=>item.extra?.date&&item.body.includes('EXPIRED – stop issue/dispatch')),false);assert.equal(localStorage.getItem(markerKey),'done');
+  const buildSource=extractFunction('function buildNativeExpiryNotificationGroups(','\n  function formatNativeExpiryDate(');
+  const helpers=new Function(buildSource+';return buildNativeExpiryNotificationGroups;')();
+  const today=dateObj(indiaTodayISO());
+  const now=new Date(today.getFullYear(),today.getMonth(),today.getDate(),10,0,0,0);
+  const expiredDate=iso(new Date(today.getTime()-86400000));
+  const batch={id:'expired-one',productId:'p1',batchNumber:'LOT-EXP',expiryDate:expiredDate,currentQty:4,unit:'strips',status:'active'};
+  const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
+  const groups=helpers([batch],now,preferences,()=> 'Test medicine');
+  assert.equal(groups.length,0,'Already expired batches must remain in-app alerts and must never queue a late Android notification.');
+  const todayBatch={...batch,id:'today-one',expiryDate:iso(today)};
+  assert.equal(helpers([todayBatch],now,preferences,()=> 'Test medicine').length,0,'The 9:00 AM expiry notice must not be queued after its due time has passed.');
 }
-
 
 async function testNativeReminderGrouping() {
   const buildSource=extractFunction('function buildNativeExpiryNotificationGroups(','\n  function formatNativeExpiryDate(');
@@ -746,7 +742,7 @@ async function testNotificationChannelConfig() {
   assert.deepEqual(created[0],{
     id:'medstock-expiry-alerts-private-v2',
     name:'Medicine expiry alerts',
-    description:'Urgent expiry alerts, missed reminders and the daily MedStock stock review.',
+    description:'Expiry reminders for active medicine batches.',
     importance:5,visibility:0,vibration:true,lights:true,lightColor:'#0F8B83'
   });
   assert.equal(await ensure({}),false,'Unsupported channel APIs must safely retain the plugin default channel');
@@ -904,11 +900,10 @@ async function testSettingsAndMobileLayout() {
   const bannerIndex=html.indexOf('id="notificationPermissionBanner"'),layoutIndex=html.indexOf('<div class="layout">');
   assert.ok(bannerIndex>html.indexOf('</header>')&&bannerIndex<layoutIndex,'The permission notice must sit between the top bar and app layout, not overlay page controls.');
   assert.ok(html.includes("if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}")&&html.includes("const NOTIFICATION_BANNER_DISMISSED_KEY='medstock-alert-notification-banner-dismissed-v1'") ,'Dismissing the notice must persistently hide the banner without changing notification permission state.');
-  assert.ok(!html.includes('Exact-alarm permission is not requested by this app'));
-  assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications require an explicit user permission action');
-  assert.ok(html.includes('isExactNotification:true')&&html.includes('allowWhileIdle:true'),'Android reminders must request exact and Doze-aware scheduling.');
-  assert.ok(html.includes('changeExactNotificationSetting')&&html.includes('checkExactNotificationSetting'),'The enable-reminders action must check and request exact-alarm access.');
-  assert.ok(html.includes('Unrestricted')&&html.includes('battery saver'),'The app must explain Android battery optimization limits for reminder delivery.');
+  assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications must default to off until operating-system permission is granted.');
+  assert.ok(html.includes('isExactNotification:false')&&html.includes('allowWhileIdle:true')&&!html.includes('isExactNotification:true'),'Android reminders must use inexact, idle-aware scheduling without requesting exact-alarm access.');
+  assert.ok(!html.includes('changeExactNotificationSetting')&&html.includes('checkExactNotificationSetting'),'Settings may inspect timing access but must not request special exact-alarm permission.');
+  assert.ok(html.includes('Unrestricted')&&html.includes('battery saver')&&!html.includes('Alarms & reminders'),'The app must explain battery optimisation while avoiding an unnecessary exact-alarm permission instruction.');
   assert.ok(html.includes('.topbar{min-height:60px;height:60px'));
   const topbar=html.slice(html.indexOf('<header class="topbar">'),html.indexOf('</header>'));
   const sidebar=html.slice(html.indexOf('<aside class="sidebar" id="appSidebar"'),html.indexOf('</aside>'));
@@ -1072,7 +1067,7 @@ async function testGoogleSignInCopy() {
     ['CSV formula-injection protection preserves real numeric values',testCsvFormulaProtection],
     ['Settings Excel import skips malformed rows individually and reports row numbers',testExcelBadRowsAreSkippedIndividually],
     ['Live-stock import protects balances from blank or malformed quantities',testImportRejectsMissingOrInvalidQuantities],
-    ['One-time expired reminder survives scheduler refresh',testNativeOneShotReminderSurvivesRefresh],
+    ['Past-due and already-expired batches never queue late device notifications',testNativeOneShotReminderSurvivesRefresh],
     ['Offline XLSX workbook generation',testOfflineXlsxWriter],
     ['Backup validation and operational safety guards',testBackupAndOperationalGuards],
     ['Expired-stock dispatch block and history-preserving archive',testExpiredDispatchAndBatchArchive],
