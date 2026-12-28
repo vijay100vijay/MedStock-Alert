@@ -43,7 +43,7 @@ After the exact hosting domain is known, add the external deletion page URL to S
 
 ## Android testing build
 
-The GitHub Actions workflow **Build MedStock Alert Android APK** builds a debug APK from the `www/` bundle. Download the latest successful `MedStock-Alert-debug-APK` artifact from Actions.
+The GitHub Actions workflow **Build MedStock Alert 3.10.9 debug APK only** builds and verifies only `assembleDebug`. Download the latest successful `MedStock-Alert-v3.10.9-debug-APK` artifact from Actions. This uses Android's development debug certificate, not a Play upload key. The signed release AAB workflow is intentionally paused on the repair branch while device testing is in progress.
 
 A debug APK is for internal device testing only. It is not the file to upload to Google Play. Before release, test Google OAuth, native deep-link return, reminders, barcode scanning, data backup/restore, local app-lock behavior, and account deletion on physical Android devices.
 
