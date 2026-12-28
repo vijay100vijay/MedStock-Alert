@@ -1,11 +1,5 @@
--- Reassert Google-only account metadata and authenticated access to private RLS helpers.
--- This migration is idempotent and records the final auth trigger/grants.
 
-grant usage on schema private to authenticated;
 grant execute on function private.is_google_authenticated() to authenticated;
-grant execute on function private.is_org_member(uuid) to authenticated;
-grant execute on function private.can_manage_org(uuid) to authenticated;
-grant execute on function private.can_write_inventory(uuid) to authenticated;
 
 create or replace function private.enforce_google_auth_only()
 returns trigger

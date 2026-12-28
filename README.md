@@ -47,6 +47,10 @@ The repair-branch GitHub Actions workflow **Validate and package MedStock Alert 
 
 The signed Play Store AAB workflow is separate and restricted to the `main` branch. Do not use it until release signing, physical-device testing, privacy disclosures and Play Console requirements are ready.
 
+## Supabase source and deployment
+
+The `supabase/migrations/` directory tracks the 35 migrations currently recorded by the active MedStock Supabase project. The deployed scheduled worker source is in `supabase/functions/medstock-scheduler/`, and `supabase/config.toml` records the live JWT-verification settings for all four deployed Edge Functions. See `SUPABASE_SOURCE_SYNC_AUDIT.md` for the source-sync details and remaining Supabase dashboard advisories.
+
 ## Google Play production release
 
 A Play Store release requires a production-signed Android App Bundle (.aab), a persistent, securely backed-up upload key, a monotonically increasing version code, Play Console registration, Data safety declarations, content rating, app access instructions, screenshots, listing details, and completion of any applicable testing tracks.

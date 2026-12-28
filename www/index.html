@@ -528,6 +528,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function showWelcomeLogin(){
     if(dataRecoveryRequired||appLockConfig||!hasAcceptedPrivacyPolicy()||pinSetupOpen||$('#welcomeLogin')||$('#pinSetupForm')||$('#modalBackdrop')?.classList.contains('open'))return;
     if(authSession?.user){if(cloudOrgId)offerPinSetup();return}
+    if(hasPersistedSupabaseSession()||hasAuthCallbackPending())return;
     openModal('<div class="modal-head" id="welcomeLogin"><div><div class="eyebrow">SECURE ACCOUNT ACCESS</div><h2>Welcome to MedStock Alert</h2><p>Sign in to open your organisation workspace. Google and verified email/password accounts are supported.</p></div></div><div class="modal-body"><button class="btn btn-dark" style="width:100%;justify-content:center;margin-bottom:10px" type="button" data-action="auth-google">G &nbsp; Continue with Google</button><button class="btn btn-primary" style="width:100%;justify-content:center" type="button" data-action="auth-signin">Sign in with email or password</button><p class="hint" style="margin-top:12px">Your organisation access is controlled by its membership and role.</p></div>',true);
   }
   async function disableAppLock(){
@@ -1693,6 +1694,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         localStorage.setItem(PRIVACY_POLICY_ACCEPTANCE_KEY,JSON.stringify({version:LEGAL_CONSENT_VERSION,acceptedAt:new Date().toISOString(),documents:['privacy','terms']}));
         closeModal();
         initAuth();
+        showWelcomeLogin();
         if(!appLockConfig)startNotificationPermissionFlow();
       }catch(error){$('#privacyAcceptError').textContent='Your acceptance could not be saved on this device. Enable app storage and try again.'}
     });

@@ -1,0 +1,64 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+const expectedMigrations = [
+  "20261223045018_medstock_cloud_initial.sql",
+  "20261223045649_medstock_cloud_fk_indexes.sql",
+  "20261223050350_enable_pg_cron_and_pg_net.sql",
+  "20261223050441_secure_scheduler_secret_vault.sql",
+  "20261223050520_schedule_medstock_expiry_worker.sql",
+  "20261223050554_grant_scheduler_service_role_table_access.sql",
+  "20261223050844_medstock_scheduler_setup_v393.sql",
+  "20261223160234_google_only_auth_and_rls_hardening.sql",
+  "20261223160444_google_auth_rpc_privileges_hardening.sql",
+  "20261223161021_enforce_google_provider_only_and_grant_rls_helpers.sql",
+  "20261223161343_move_privileged_organisation_rpc_logic_to_private_schema.sql",
+  "20261224075813_prepare_account_deletion.sql",
+  "20261224080026_harden_account_deletion_cleanup.sql",
+  "20261224142356_verified_email_auth_and_organisation_profiles.sql",
+  "20261224142423_secure_organisation_profile_rpc_wrappers.sql",
+  "20261224142828_trusted_device_email_approval.sql",
+  "20261224150537_single_active_account_session_and_linked_password.sql",
+  "20261224151211_backwards_compatible_device_activation.sql",
+  "20261224151502_revoke_legacy_trusted_sessions.sql",
+  "20261224152044_approved_device_takeover.sql",
+  "20261224154316_invalidate_pending_device_approval_on_release.sql",
+  "20261224160027_require_totp_for_google_linked_accounts.sql",
+  "20261224175812_automatic_team_alert_inbox_and_acknowledgements.sql",
+  "20261224180122_backup_contact_escalation_and_notification_audit_names.sql",
+  "20261224180843_index_team_notification_backup_contact.sql",
+  "20261224185216_expand_healthcare_organisation_types.sql",
+  "20261225163204_stage1_staff_records_access_control.sql",
+  "20261226101620_grant_trusted_device_session_read_update_to_service_role.sql",
+  "20261226101654_require_verified_totp_for_google_database_access.sql",
+  "20261227180533_add_privacy_safe_crash_reports.sql",
+  "20261227180537_fix_crash_report_version_constraint.sql",
+  "20261227180541_schedule_crash_report_retention.sql",
+  "20261228100936_phase1_backup_action_categories_staff_audit.sql",
+  "20261228101220_phase1_harden_legacy_notification_action_permissions.sql",
+  "20261228102220_phase2_team_inbox_demo_escalation.sql"
+];
+const actualMigrations = fs.readdirSync(path.join(root,'supabase','migrations'))
+  .filter(name => name.endsWith('.sql')).sort();
+
+assert.deepEqual(actualMigrations, expectedMigrations, 'Tracked migrations must mirror the active MedStock database history.');
+assert.equal(read('index.html'), read('public/index.html'), 'public app HTML must match canonical HTML.');
+assert.equal(read('index.html'), read('www/index.html'), 'www app HTML must match canonical HTML.');
+assert.match(read('index.html'), /const MEDSTOCK_APP_VERSION='3\\.13\\.0';/);
+assert.equal(read('service-worker.js'), read('public/service-worker.js'));
+assert.equal(read('service-worker.js'), read('www/service-worker.js'));
+assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v17';"));
+const scheduler = read('supabase/functions/medstock-scheduler/index.ts');
+assert.ok(scheduler.includes('x-cron-secret'), 'Worker must authenticate scheduled calls.');
+assert.ok(scheduler.includes('verify_medstock_scheduler_secret'), 'Worker must use the Vault-backed verifier.');
+assert.ok(scheduler.includes('SUPABASE_SECRET_KEYS'), 'Admin credentials must come from runtime secrets.');
+const config = read('supabase/config.toml');
+for (const [slug, expected] of [['device-approval','false'],['delete-account','false'],['medstock-crash-report','true'],['medstock-scheduler','false']]) {
+  assert.ok(config.includes('[functions.'+slug+']') && config.includes('verify_jwt = '+expected), 'JWT configuration missing for '+slug+'.');
+}
+process.stdout.write('PASS Supabase migrations, scheduled function, app mirrors and service-worker cache.\\n');

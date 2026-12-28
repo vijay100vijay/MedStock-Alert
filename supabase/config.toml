@@ -1,0 +1,13 @@
+project_id = "xvsagsfuejuzfkkysdgv"
+
+[functions.device-approval]
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = false
+
+[functions.medstock-crash-report]
+verify_jwt = true
+
+[functions.medstock-scheduler]
+verify_jwt = false
