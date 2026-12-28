@@ -115,7 +115,7 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
   const nativeInitialRequest=start.indexOf('plugin.requestPermissions()');
   assert.ok(start.includes("const previousChoice=localStorage.getItem(NOTIFICATION_PROMPT_KEY)") &&
     start.includes("const optedOut=localStorage.getItem(NOTIFICATION_OPTOUT_KEY)==='1'") &&
-    start.includes('if(!previousChoice&&!optedOut)') &&
+    start.includes('if(!current?.systemDisabled&&!previousChoice&&!optedOut)') &&
     savedInitialRequest>=0 && nativeInitialRequest>savedInitialRequest &&
     start.includes('disableDeviceNotifications({permissionDenied:true,announce:false,render:false})') &&
     !start.includes('openNotificationSettings'),
