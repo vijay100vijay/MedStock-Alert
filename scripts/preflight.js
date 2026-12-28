@@ -178,6 +178,21 @@ if (!appHtml.includes("toast('Expiry reminders are on.')") ||
   errors.push('Android notifications must use the updated Allow/Deny messages, due-date grouping, short expiry text, alert tap routing and Settings-only timing status.');
 }
 if (appHtml.includes('scheduleNotificationSetupConfirmation') || appHtml.includes('NOTIFICATION_TEST_ID') || appHtml.includes('NOTIFICATION_TEST_KEY') || appHtml.includes('No test alert will be sent')) errors.push('Setup/test notifications and related scheduling identifiers must not remain in the Android notification flow.');
+if (!appHtml.includes('async function getManagedNativePendingNotificationIds(') ||
+    !appHtml.includes('cancelManagedNativePendingNotifications(plugin,previous,true)') ||
+    !appHtml.includes("notification?.extra?.source==='medstock-alert'")) {
+  errors.push('Android reminder refresh must inspect, cancel and verify old MedStock notifications in the actual pending queue before rescheduling.');
+}
+if (!appHtml.includes('updateNotificationPermissionBanner(true)') ||
+    !appHtml.includes("if(permission?.systemDisabled){") ||
+    !appHtml.includes('await window.MedStockSettings.openNotificationSettings()')) {
+  errors.push('Denied or system-disabled notification permission must leave a recovery banner and use the explicit Android Settings bridge.');
+}
+const permissionRequestBlock = appHtml.slice(appHtml.indexOf('async function requestNotifications(){'), appHtml.indexOf('function reviewAlert(id){'));
+if (permissionRequestBlock.includes("if(!enabled)toast('Reminders could not be turned on.") ||
+    permissionRequestBlock.includes("if(!enabled&&!state.settings.deviceNotificationsEnabled)toast")) {
+  errors.push('Native notification schedule failures must not show duplicate confirmation toasts.');
+}
 if (appHtml.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications")) errors.push('A duplicate startup timer must not race the app-resume reminder scheduler.');
 if (!appHtml.includes("addListener?.('appStateChange'")) errors.push('Android notification refresh must be wired to the native app-resume event.');
 if (!appHtml.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'") || !appHtml.includes('importance:5') || !appHtml.includes('visibility:0') || !appHtml.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID')) errors.push('Android reminders must use a high-importance channel with private lock-screen content.');
