@@ -1,0 +1,30 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261228100000_phase1_backup_action_categories_staff_audit.sql'),'utf8');
+const packageJson=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
+
+function has(source,needle,message){assert.ok(source.includes(needle),message||('Missing required Phase 1 element: '+needle))}
+has(html,'function cloudCanManageOrg()','Organisation manager role gate is missing.');
+has(html,'function loadCloudTeamAlerts()','Shared organisation alerts are not loaded.');
+has(html,'function recordCloudAlertAction(id,type,category,note)','Team alert actions are not recorded.');
+has(html,'data-action="cloud-seen-alert"','Team alerts do not expose a Seen action.');
+has(html,'data-action="cloud-record-alert-action"','Team alerts do not expose an action form.');
+has(html,'p_action_category:category||null','Action category is not sent to the database RPC.');
+has(html,'name="actionCategory" required','Action category is not mandatory in the UI.');
+has(html,'name="note" rows="3" minlength="3" maxlength="500" required','Action explanation is not required.');
+has(html,'function loadCloudBackupSettings()','Backup person settings are not loaded.');
+has(html,'function saveCloudBackupPerson()','Backup person assignment is not saved.');
+has(html,'backup_user_id:backupUserId','Backup person is not saved to the organisation settings row.');
+has(html,'function loadCloudStaffRecords()','Manager staff records are not loaded.');
+has(html,"from('organization_member_audit').select",'Protected staff audit history is not displayed.');
+has(html,'function renderCloudStaffRecords()','Staff records view is missing.');
+has(migration,'validate_notification_backup_user','Backup person membership validation is missing.');
+has(migration,'action_category','Action category database column is missing.');
+has(migration,'organization_member_audit_read_managers','Staff audit history is not manager-only.');
+has(migration,'revoke insert, update, delete, truncate, references, trigger','Ordinary users are not explicitly blocked from changing staff audit rows.');
+assert.ok(packageJson.scripts['test:logic'].includes('phase1-cloud-team-regression-tests.js'),'Phase 1 regression test is not included in test:logic.');
+console.log('PASS Phase 1 cloud team alert, backup assignment and staff audit source checks.');
