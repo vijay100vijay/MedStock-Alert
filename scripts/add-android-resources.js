@@ -46,6 +46,27 @@ function configureBackupProtection(manifest, appMain) {
   fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), extractionRules, 'utf8');
   return manifest;
 }
+function configureGoogleOAuthDeepLink(manifest) {
+  const desiredDataTag = '<data android:scheme="@string/custom_url_scheme" android:host="login-callback" />';
+  const existingDataTag = /^([ \t]*)<data\b(?=[^>]*android:scheme="@string\/custom_url_scheme")[^>]*\/>/m;
+  if (existingDataTag.test(manifest)) {
+    return manifest.replace(existingDataTag, (_match, indentation) => indentation + desiredDataTag);
+  }
+
+  const activityEnd = manifest.indexOf('</activity>');
+  if (activityEnd < 0) throw new Error('Could not find Android MainActivity for OAuth deep-link registration.');
+  const deepLinkFilter = [
+    '',
+    '        <intent-filter>',
+    '            <action android:name="android.intent.action.VIEW" />',
+    '            <category android:name="android.intent.category.DEFAULT" />',
+    '            <category android:name="android.intent.category.BROWSABLE" />',
+    '            ' + desiredDataTag,
+    '        </intent-filter>'
+  ].join('\n');
+  return manifest.slice(0, activityEnd) + deepLinkFilter + '\n' + manifest.slice(activityEnd);
+}
+
 function main() {
   if (!fs.existsSync(path.join(projectRoot, 'android', 'app', 'src', 'main'))) {
     throw new Error('Android platform is missing. Run npx cap add android first.');
@@ -87,19 +108,7 @@ function main() {
     if (applicationEnd < 0) throw new Error('Could not find Android application declaration for ML Kit scanner metadata.');
     manifest = manifest.slice(0, applicationEnd + 1) + '\n        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />' + manifest.slice(applicationEnd + 1);
   }
-  const deepLinkFilter = `
-        <intent-filter>
-            <action android:name="android.intent.action.VIEW" />
-            <category android:name="android.intent.category.DEFAULT" />
-            <category android:name="android.intent.category.BROWSABLE" />
-            <data android:scheme="@string/custom_url_scheme" />
-        </intent-filter>`;
-  if (!manifest.includes('android:scheme="@string/custom_url_scheme"')) {
-    const activityEnd = manifest.indexOf('</activity>');
-    if (activityEnd < 0) throw new Error('Could not find Android MainActivity for OAuth deep-link registration.');
-    manifest = manifest.slice(0, activityEnd) + deepLinkFilter + '\n' + manifest.slice(activityEnd);
-    fs.writeFileSync(manifestPath, manifest, 'utf8');
-  }
+  manifest = configureGoogleOAuthDeepLink(manifest);
 
   fs.writeFileSync(manifestPath, manifest, 'utf8');
 
@@ -218,4 +227,4 @@ if (require.main === module) {
   try { main(); } catch (error) { console.error(error.message || error); process.exitCode = 1; }
 }
 
-module.exports = { configureBackupProtection };
+module.exports = { configureBackupProtection, configureGoogleOAuthDeepLink };
