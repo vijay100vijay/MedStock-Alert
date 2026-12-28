@@ -45,7 +45,10 @@ function javascriptTreeErrors(root, entries) {
       return;
     }
     if (!stat.isFile() || !/\.js$/i.test(relative)) return;
-    const issue = javascriptSyntaxError(fs.readFileSync(fullPath, 'utf8'), relative);
+    const source = fs.readFileSync(fullPath, 'utf8');
+    // ESM bridge entry is parsed and bundled by esbuild in the build pipeline.
+    if (/^\\s*(?:import|export)\\s/m.test(source)) return;
+    const issue = javascriptSyntaxError(source, relative);
     if (issue) errors.push(issue);
   }
   for (const relative of entries) visit(relative);
