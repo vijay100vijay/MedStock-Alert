@@ -2484,7 +2484,6 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return notifications.length;
   }
 
-  const NOTIFICATION_ENABLED_NOTICE_KEY='medstock-alert-reminders-enabled-notice-v2';
   let notificationPermissionFlowStarted=false;
   let notificationPermissionResumeTask=null;
 
@@ -2585,8 +2584,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }
     updateNotificationPermissionBanner(false);
     updateNotificationSettingsControls(permission);
-    if(options.announce&&localStorage.getItem(NOTIFICATION_ENABLED_NOTICE_KEY)!=='shown'){
-      localStorage.setItem(NOTIFICATION_ENABLED_NOTICE_KEY,'shown');
+    if(options.announce&&!wasEnabled){
       toast('Expiry reminders are on.');
     }
     return true;
