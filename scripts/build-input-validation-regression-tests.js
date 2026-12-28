@@ -8,7 +8,8 @@ const {
   requiredFileErrors,
   javascriptSyntaxError,
   javascriptTreeErrors,
-  htmlScriptErrors
+  htmlScriptErrors,
+  localMediaAssetErrors
 } = require('./build-input-validation');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'medstock-build-input-check-'));
@@ -38,7 +39,18 @@ try {
   fs.writeFileSync(path.join(root, 'www/native-bridge.js'), 'const broken = ;');
   assert.ok(htmlScriptErrors(brokenExternal, path.join(root, 'www'), 'www/index.html').some(issue => issue.includes('syntax error')));
 
-  process.stdout.write('PASS build input validation detects missing files, undersized assets, broken inline JavaScript and broken local script files.\n');
+
+  fs.mkdirSync(path.join(root, 'www/media'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'www/media/tour.mp4'), 'video');
+  fs.writeFileSync(path.join(root, 'www/media/poster.jpg'), 'poster');
+  assert.deepEqual(
+    localMediaAssetErrors('<video poster="media/poster.jpg"><source src="media/tour.mp4"></video>', path.join(root, 'www'), 'www/index.html'),
+    []
+  );
+  assert.ok(localMediaAssetErrors('<img src="media/missing.png">', path.join(root, 'www'), 'www/index.html').some(issue => issue.includes('missing local media asset')));
+  assert.ok(localMediaAssetErrors('<img src="../outside.svg">', path.join(root, 'www'), 'www/index.html').some(issue => issue.includes('outside the web bundle')));
+
+  process.stdout.write('PASS build input validation detects missing files, undersized assets, broken scripts and missing or escaping media references.\n');
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }
