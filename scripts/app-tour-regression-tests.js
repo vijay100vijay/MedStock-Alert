@@ -17,7 +17,10 @@ const checks=[
   ['Guide card is capped at 30 percent of viewport height',html.includes('max-height:30vh')&&html.includes("viewportHeight*.30")&&html.includes("panel.style.maxHeight=heightLimit+'px'")],
   ['Guide card is positioned above or below the target',html.includes('const aboveSpace=')&&html.includes('const belowSpace=')&&html.includes('const placeBelow=belowSpace>=aboveSpace')],
   ['Android Back and Escape close the guided tour',html.includes("if($('#tourGuidePanel')){closeTourGuide();return 'tour'}")&&html.includes("if(event.key==='Escape'&&$('#tourGuidePanel'))")],
-  ['Tour cleanup stops speech and removes the highlight',html.includes('function closeTourGuide()')&&html.includes('stopTourSpeech();')&&html.includes("activeTourTarget.classList.remove('tour-target-highlight')")]
+  ['Tour cleanup stops speech and removes the highlight',html.includes('function closeTourGuide()')&&html.includes('stopTourSpeech();')&&html.includes("activeTourTarget.classList.remove('tour-target-highlight')")],
+  ['First-use invitation is persisted once and never repeated after being offered',html.includes("localStorage.setItem(FIRST_RUN_TOUR_OFFER_KEY,'offered')")&&html.includes("else if(savedOffer==='offered')localStorage.setItem(FIRST_RUN_TOUR_OFFER_KEY,'dismissed-on-reopen')")&&html.includes("finishFirstRunTourOffer('started')")&&html.includes("finishFirstRunTourOffer('skipped')")],
+  ['Guide card stays in separate space above or below the highlighted target',html.includes("const topBound=Math.max(8,viewportTop+8),bottomBound=viewportBottom-8,gap=10;")&&html.includes("const placeBelow=belowSpace>=aboveSpace")&&html.includes("panel.style.maxHeight=Math.min(heightLimit,availableSpace)+'px'")&&html.includes("const top=placeBelow?targetRect.bottom+gap:targetRect.top-panelHeight-gap")],
+  ['Guide card remains within horizontal viewport bounds',html.includes("const left=Math.max(12,Math.min(window.innerWidth-panelWidth-12,targetCenter-panelWidth/2))")&&html.includes("panel.style.left=Math.round(left)+'px'")]
 ];
 let failed=0;
 for(const [name,ok] of checks){process.stdout.write((ok?'PASS  ':'FAIL  ')+name+'\\n');if(!ok)failed++}
