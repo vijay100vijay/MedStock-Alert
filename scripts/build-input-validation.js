@@ -101,4 +101,41 @@ function htmlScriptErrors(html, baseDirectory, htmlLabel) {
   return errors;
 }
 
-module.exports = { requiredFileErrors, javascriptSyntaxError, javascriptTreeErrors, htmlScriptErrors };
+
+function localMediaAssetErrors(html, baseDirectory, htmlLabel) {
+  const errors = [];
+  const mediaExtension = /\.(?:mp4|webm|mov|m4v|mp3|m4a|wav|png|jpe?g|webp|gif|svg|vtt|woff2?|ttf|otf)$/i;
+  const base = path.resolve(baseDirectory);
+  const prefix = base + path.sep;
+
+  function validate(reference) {
+    const source = String(reference || '').trim();
+    if (!source || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(source)) return;
+    const relative = source.split(/[?#]/, 1)[0].replace(/^\/+/, '');
+    if (!mediaExtension.test(relative)) return;
+    const target = path.resolve(base, relative);
+    if (target !== base && !target.startsWith(prefix)) {
+      errors.push(htmlLabel + ' references a local media asset outside the web bundle: ' + source);
+      return;
+    }
+    let stat;
+    try { stat = fs.statSync(target); }
+    catch (_) {
+      errors.push(htmlLabel + ' references a missing local media asset: ' + source);
+      return;
+    }
+    if (!stat.isFile()) errors.push(htmlLabel + ' references a local media path that is not a file: ' + source);
+    else if (stat.size < 1) errors.push(htmlLabel + ' references an empty local media asset: ' + source);
+  }
+
+  const attributes = /\b(?:src|poster|href)\s*=\s*(["'])(.*?)\1/gi;
+  let match;
+  while ((match = attributes.exec(html))) validate(match[2]);
+
+  const cssUrls = /url\(\s*(?:(["'])(.*?)\1|([^)]*?))\s*\)/gi;
+  while ((match = cssUrls.exec(html))) validate(match[2] || match[3]);
+
+  return errors;
+}
+
+module.exports = { requiredFileErrors, javascriptSyntaxError, javascriptTreeErrors, htmlScriptErrors, localMediaAssetErrors };
