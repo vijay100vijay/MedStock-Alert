@@ -3,11 +3,12 @@ name: Build MedStock Alert Android APK # v3.10.1 Step 1 safety verification - re
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, repair/v3.10.7-sequential]
     paths:
       - "www/**"
       - "public/**"
       - "scripts/**"
+      - "media/**"
       - "package.json"
       - "capacitor.config.json"
       - ".github/workflows/android-debug-apk.yml"
@@ -65,7 +66,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add media/medstock-app-tour-source.mp4
             if ! git diff --cached --quiet; then
-              git commit -m "Preserve recovered source tour video for reproducible builds"
+              git commit -m "Preserve recovered source tour video for reproducible builds [skip ci]"
               git push origin "HEAD:$GITHUB_REF_NAME"
             fi
           fi
@@ -123,7 +124,7 @@ jobs:
         run: node scripts/issue-20-25-mobile-diagnostics.js --issue-20
 
       - name: Syntax-check regression tests
-        run: node --check scripts/notification-permission-regression-tests.js && node --check scripts/issue-20-25-mobile-diagnostics.js && node --check scripts/expired-batch-confirmation-regression-tests.js && node --check scripts/app-regression-tests.js && node --check scripts/issue-21-responsive-tests.js && node --check scripts/issue-37-font-size-tests.js && node --check scripts/issue-70-notification-banner-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js
+        run: node --check scripts/notification-permission-regression-tests.js && node --check scripts/native-notification-regression-tests.js && node --check scripts/issue-20-25-mobile-diagnostics.js && node --check scripts/expired-batch-confirmation-regression-tests.js && node --check scripts/app-regression-tests.js && node --check scripts/issue-21-responsive-tests.js && node --check scripts/issue-37-font-size-tests.js && node --check scripts/issue-70-notification-banner-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js
 
       - name: Test mobile header at 320px and 360px
         run: node scripts/issue-21-responsive-tests.js
