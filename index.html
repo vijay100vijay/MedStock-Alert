@@ -829,8 +829,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(result.error)throw result.error;
       await loadCloudTeamAlerts();
       updateCloudTeamAlertsPanel();
-      toast(type==='seen'?'Seen acknowledgement saved.':'Alert action recorded.');
-    }catch(error){toast('Could not save the alert action: '+(error.message||'Please try again.'))}
+      toast(type==='seen'?'Seen acknowledgement saved.':'Alert action recorded.');return true;
+    }catch(error){toast('Could not save the alert action: '+(error.message||'Please try again.'));return false}
   }
   function openCloudAlertActionModal(id){
     const item=cloudTeamAlerts.find(function(x){return x.id===id});
@@ -843,8 +843,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!category||note.length<3||note.length>500){toast('Choose an action type and enter a 3–500 character explanation.');return}
     const submit=form.querySelector('button[type="submit"]');if(submit){submit.disabled=true;submit.textContent='Saving…'}
     try{
-      await recordCloudAlertAction(id,'action_taken',category,note);
-      closeModal();
+      const saved=await recordCloudAlertAction(id,'action_taken',category,note);
+      if(saved)closeModal();
     }finally{if(submit){submit.disabled=false;submit.textContent='Save action'}}
   }
   async function loadCloudStaffRecords(){
