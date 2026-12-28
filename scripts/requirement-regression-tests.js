@@ -68,7 +68,8 @@ function testDiscardedBatchNotInExpiryRisk(){
  assert.deepEqual(active().map(x=>x.id),['expired-stock']);
  assert.ok(html.includes("const expired=active.filter(b=>expiryStatus(b).key==='expired')"));
  assert.ok(html.includes("const allBatches=activeStockBatches().filter(b=>b.expiryDate)"));
- assert.ok(html.includes("const dailyBatches=state.batches.filter(batch=>batch.status!=='inactive'&&Number(batch.currentQty||0)>0&&batch.expiryDate)"));
+ assert.ok(!html.includes('const dailyBatches=state.batches.filter('),'The removed daily stock-summary dataset must not be required for expiry risk.');
+ assert.ok(html.includes('function batchHasAvailableStock(batch)')&&html.includes("Number(batch.currentQty||0)>0"),'Expiry risk must use active batches with positive available quantity.');
 }
 
 function testExistingLocalDataAndPermanentSigningSetup(){
