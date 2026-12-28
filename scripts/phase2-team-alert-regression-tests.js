@@ -22,7 +22,7 @@ has(worker,'.eq("on_leave", false)','Escalation may target a backup member on le
 has(worker,'backup_user_id','Scheduler does not use the assigned backup person.');
 has(worker,'escalation_after_minutes','Scheduler does not respect the configured escalation window.');
 has(worker,'actionAt <= deadline','Late acknowledgement is incorrectly treated as timely.');
-has(worker,'created_at,minutes * 60000','Escalation deadline is not based on the alert creation time.');
+has(worker,'Date.parse(String(source.created_at)) + minutes * 60000','Escalation deadline is not based on the alert creation time.');
 has(migration,"m.role = 'owner'",'Database does not enforce Owner-only DEMO creation.');
 has(migration,"'demo'",'DEMO notifications are not distinguished in the database.');
 has(migration,'stock_changed','DEMO RPC does not explicitly report no stock change.');
