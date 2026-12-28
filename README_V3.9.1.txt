@@ -1,3 +1,11 @@
+ARCHIVED HISTORICAL SNAPSHOT — NOT THE CURRENT RELEASE GUIDE
+
+This file describes an early v3.9.3 package. It is not the active project README.
+
+The current MedStock Alert source is v3.13.0. For present-day code, deployment, authentication, security and test status, use README.md, SUPABASE_SOURCE_SYNC_AUDIT.md, ANDROID_DEVICE_TEST_MATRIX.md and PLAY_STORE_RELEASE_SETUP.md. Do not treat statements or setup steps below as current without rechecking them.
+
+--- HISTORICAL CONTENT BELOW ---
+
 MEDSTOCK ALERT V3.9.3
 
 This version includes scheduler reliability improvements and a local preflight check.
