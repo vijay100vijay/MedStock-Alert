@@ -1,6 +1,6 @@
 # MedStock Alert — Android multi-phone compatibility test
 
-**App/source version:** 3.10.7 (working source; current source includes tour, FAQ and password-strength updates)  
+**App/source version:** 3.10.8 (repaired source based on 3.10.7; includes tour, FAQ and password-strength updates)  
 **Test data:** Sample/demo records only. Do not use real patient, medicine or organisation inventory during this test.  
 **Current status:** Hardware testing not yet performed. Fill in every device and result field during a physical-device test.
 
