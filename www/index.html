@@ -2708,7 +2708,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
 
       const previousChoice=localStorage.getItem(NOTIFICATION_PROMPT_KEY);
       const optedOut=localStorage.getItem(NOTIFICATION_OPTOUT_KEY)==='1';
-      if(!previousChoice&&!optedOut){
+      if(!current?.systemDisabled&&!previousChoice&&!optedOut){
         // Ask Android once on first use. The OS owns the Allow / Don't allow dialog.
         // Persist the attempt before calling Android so a restart cannot loop the prompt.
         localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested');

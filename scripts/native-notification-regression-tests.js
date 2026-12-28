@@ -102,7 +102,7 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
   const settings = html.slice(html.indexOf('<section class="settings-card" aria-label="Device expiry notifications">'), html.indexOf('<section class="settings-card"><h3>App lock</h3>'));
   const savePrefs = extract('function saveReminderSettings(){', 'function restoreBatch');
   const tap = extract('async function setupNativeNotificationActionHandler(){', 'async function scheduleNativeExpiryNotificationsRun');
-  const scheduler = extract('async function scheduleNativeExpiryNotificationsRun(){','const NOTIFICATION_ENABLED_NOTICE_KEY');
+  const scheduler = extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
   const inAppStages = extract('function getAlertStages(batch){','function generateAlerts(options={})');
 
   assert.ok(enable.includes("toast('Expiry reminders are on.')") &&
@@ -177,7 +177,7 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
 async function testPreviousPendingMedStockNotificationsArePurgedBeforeScheduling() {
   const cleanupSource=extract('async function getManagedNativePendingNotificationIds(', 'async function scheduleNativeExpiryNotificationsRun');
   const cleanup=new Function('LEGACY_SETUP_NOTIFICATION_ID',cleanupSource+
-    '\\nreturn {getManagedNativePendingNotificationIds,cancelManagedNativePendingNotifications};'
+    '\nreturn {getManagedNativePendingNotificationIds,cancelManagedNativePendingNotifications};'
   )(2147482999);
   const pending=[
     {id:501,title:'Old expiry reminder',extra:{source:'medstock-alert'}},
@@ -210,7 +210,7 @@ async function testPreviousPendingMedStockNotificationsArePurgedBeforeScheduling
     cleanup.cancelManagedNativePendingNotifications(blockedPlugin,[],true),
     /Older MedStock reminders are still pending/
   );
-  const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','const NOTIFICATION_ENABLED_NOTICE_KEY');
+  const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
   assert.ok(
     scheduler.indexOf('await cancelManagedNativePendingNotifications(plugin,previous,true)') >= 0 &&
     scheduler.indexOf('await cancelManagedNativePendingNotifications(plugin,previous,true)') < scheduler.indexOf('plugin.schedule({notifications})'),
