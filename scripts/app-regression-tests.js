@@ -661,7 +661,7 @@ async function testBackupAndOperationalGuards() {
 async function testNativeGoogleAuthCallback() {
   const source=extractFunction('let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null,nativeGoogleOAuthCloseTimer=null,googleOAuthStarting=false;','\n  async function setupNativeDeepLinks()');
   const exchanged=[],shown=[],closed={value:0},messages=[],opened=[],listeners={},removals={value:0};
-  const client={auth:{exchangeCodeForSession:async code=>{exchanged.push(code);return {error:null}},setSession:async tokens=>{shown.push(tokens);return {error:null}}}};
+  const client={auth:{exchangeCodeForSession:async code=>{exchanged.push(code);return {error:null}},setSession:async tokens=>{shown.push(tokens);return {error:null}},getSession:async()=>({data:{session:{user:{id:'test-google-user'}}},error:null})}};
   const browser={
     addListener:async(name,callback)=>{listeners[name]=callback;return {remove:async()=>{removals.value++}}},
     open:async options=>{opened.push(options)},
