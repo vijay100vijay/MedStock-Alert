@@ -1,0 +1,19 @@
+MEDSTOCK ALERT 3.13.0 — SOURCE ALIGNMENT
+==========================================
+
+Release identity
+- The supplied Android APK manifest identifies application ID com.medstock.alert.
+- Its Android versionName is 3.13.0 and versionCode is 10.
+- The APK's bundled web page still reported MEDSTOCK_APP_VERSION 3.10.7, while the repository package metadata reported 3.10.9. The source release identity is now aligned to 3.13.0 and Android versionCode 10.
+
+Authentication and device PIN
+- Preserve the existing native Google OAuth, verified email/password, authenticator MFA and device-approval checks.
+- Require first-time app-PIN setup after the authenticated cloud workspace is ready.
+- Keep the repository's stricter nine-digit numeric PIN policy rather than weakening it to the APK's 4–12 digit range.
+- PINs are salted and derived with PBKDF2 (180,000 iterations); only the salt, derived hash, iteration count and PIN length are stored.
+- Existing failed-attempt throttling and lock-on-background behaviour remain in place.
+
+Source integrity
+- Keep the repository's newer stock import/export, native notification, guided tour, accessibility and regression-test code. The uploaded APK contains compiled assets, not a complete editable Android source project, and its web bundle does not contain all newer repository functions.
+- package.json JSON syntax was corrected so project preflight can parse it.
+- The repair-branch Actions workflow remains source-ZIP-only; this update does not build or provide an APK.

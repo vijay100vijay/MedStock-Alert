@@ -452,7 +452,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function persistAppLockAttempts(){try{localStorage.setItem(APP_LOCK_ATTEMPTS_STORAGE_KEY,JSON.stringify({failedAttempts:appLockFailures,lockoutUntil:appLockBlockedUntil,updatedAt:Date.now()}))}catch(error){console.warn('Could not persist PIN attempt state:',error)}}
   function resetAppLockAttempts(){appLockFailures=0;appLockBlockedUntil=0;try{localStorage.removeItem(APP_LOCK_ATTEMPTS_STORAGE_KEY)}catch{}}
   const storedAppLockAttempts=readAppLockAttempts();
-  let appLockConfig=null,appLockLocked=false,appLockNeedsReauth=false,appLockFailures=storedAppLockAttempts.failedAttempts,appLockBlockedUntil=storedAppLockAttempts.lockoutUntil,barcodeScanListener=null;
+  let appLockConfig=null,appLockLocked=false,pinSetupOpen=false,appLockNeedsReauth=false,appLockFailures=storedAppLockAttempts.failedAttempts,appLockBlockedUntil=storedAppLockAttempts.lockoutUntil,barcodeScanListener=null;
   let pendingRestoredBarcode='';
   function readAppLockConfig(){try{const value=JSON.parse(localStorage.getItem(APP_LOCK_STORAGE_KEY)||'null');return value&&value.salt&&value.hash&&Number(value.iterations)>=100000?value:null}catch{return null}}
   function bytesToBase64(bytes){let raw='';for(const byte of bytes)raw+=String.fromCharCode(byte);return btoa(raw)}
@@ -499,6 +499,31 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       const status=$('#appLockSettingsStatus');if(status)status.textContent='Nine-digit app lock is enabled on this device. It will lock when the app is reopened or sent to the background.';
       toast('Nine-digit app PIN saved as a salted, slow-to-verify hash.');lockApplication();
     }catch(error){toast('Could not set app PIN: '+(error.message||'Secure storage unavailable.'))}
+  }
+  function offerPinSetup(){
+    if(dataRecoveryRequired||!authSession?.user||!cloudOrgId||!hasAcceptedPrivacyPolicy()||appLockConfig||pinSetupOpen||$('#organisationOnboardingForm')||$('#googleMfaForm')||$('#pinSetupForm')||$('#modalBackdrop')?.classList.contains('open'))return;
+    openModal('<div class="modal-head"><div><div class="eyebrow">DEVICE SECURITY</div><h2>Set up your app PIN</h2><p>A nine-digit PIN protects MedStock when the app is reopened or returns from the background.</p></div></div><form id="pinSetupForm"><div class="modal-body"><label>New nine-digit PIN</label><input id="setupPin" class="field" type="password" inputmode="numeric" pattern="[0-9]{9}" minlength="9" maxlength="9" autocomplete="new-password" placeholder="Enter 9 digits" required><label style="display:block;margin-top:12px">Confirm nine-digit PIN</label><input id="setupPinConfirm" class="field" type="password" inputmode="numeric" pattern="[0-9]{9}" minlength="9" maxlength="9" autocomplete="new-password" placeholder="Repeat PIN" required><p class="hint" id="pinSetupStatus" role="alert"></p></div><div class="modal-foot"><button class="btn btn-primary" type="submit">Save PIN and continue</button></div></form>',true);
+    pinSetupOpen=true;
+    $('#pinSetupForm')?.addEventListener('submit',savePinSetup);
+  }
+  async function savePinSetup(e){
+    e.preventDefault();e.stopPropagation();
+    const pin=String($('#setupPin')?.value||''),again=String($('#setupPinConfirm')?.value||''),status=$('#pinSetupStatus');
+    if(!/^\d{9}$/.test(pin)){if(status)status.textContent='Enter a nine-digit numeric PIN.';return}
+    if(pin!==again){if(status)status.textContent='The two PINs do not match.';return}
+    const button=e.target.querySelector('button[type="submit"]');
+    if(button){button.disabled=true;button.textContent='Securing device…'}
+    try{
+      const saltText=bytesToBase64(crypto.getRandomValues(new Uint8Array(16))),iterations=180000;
+      const hash=await deriveAppPinHash(pin,saltText,iterations);
+      const config={salt:saltText,hash,iterations,pinLength:9,createdAt:new Date().toISOString()};
+      localStorage.setItem(APP_LOCK_STORAGE_KEY,JSON.stringify(config));
+      appLockConfig=config;resetAppLockAttempts();pinSetupOpen=false;
+      closeModal();render();toast('Your nine-digit app PIN is saved.');startNotificationPermissionFlow();
+    }catch(error){
+      if(button){button.disabled=false;button.textContent='Save PIN and continue'}
+      if(status)status.textContent='Could not save the PIN. Please try again.';
+    }
   }
   async function disableAppLock(){
     if(!appLockConfig){toast('App lock is already disabled.');return}
@@ -821,7 +846,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const AUTH_CONFIG_KEY='medstock-auth-public-config-v1';
   const CRASH_REPORTING_CONSENT_KEY='medstock-crash-reporting-consent-v1';
   const CRASH_REPORT_LAST_SENT_KEY='medstock-crash-report-last-sent-v1';
-  const MEDSTOCK_APP_VERSION='3.10.7';
+  const MEDSTOCK_APP_VERSION='3.13.0';
   // Public client configuration for the production MedStock Supabase project.
   // Publishable keys are safe for client apps; database access must still be protected by RLS.
   const DEFAULT_SUPABASE_CONFIG=Object.freeze({url:'https://xvsagsfuejuzfkkysdgv.supabase.co',anonKey:'sb_publishable_XfgEEdMPGbrNOU-UoZk4QA_4TZA2PgE'});
@@ -899,6 +924,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       try{approved=await ensureDeviceApproved()}catch(error){showGoogleMfaError(error.message||'Could not activate this device.');return}
       if(!approved)return;
       await bootstrapCloudWorkspace(false);
+      if(cloudOrgId)offerPinSetup();
     }else{
       deviceApprovalStatus='unknown';
       if(cloudOrgId||localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)){await clearRevokedCloudCache()}
@@ -1610,6 +1636,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{initialFocus.focus({preventScroll:true})}catch{initialFocus.focus?.()}
   }
   function closeModal(){
+    if(pinSetupOpen&&$('#pinSetupForm'))return;
     stopTourSpeech();
     const backdrop=$('#modalBackdrop');
     backdrop.classList.remove('open');
@@ -1621,6 +1648,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(returnTarget?.isConnected&&typeof returnTarget.focus==='function'){
       try{returnTarget.focus({preventScroll:true})}catch{returnTarget.focus()}
     }
+    if(authSession?.user&&cloudOrgId&&!appLockConfig&&!pinSetupOpen&&hasAcceptedPrivacyPolicy())setTimeout(offerPinSetup,0);
   }
   document.addEventListener('keydown',event=>{
     if(event.key!=='Tab'||!$('#modalBackdrop')?.classList.contains('open'))return;

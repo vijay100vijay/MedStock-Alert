@@ -1,4 +1,4 @@
-name: Build MedStock Alert 3.10.9 signed release APK and Play Store AAB
+name: Build MedStock Alert 3.13.0 signed release APK and Play Store AAB
 
 on:
   workflow_dispatch:
@@ -145,7 +145,7 @@ jobs:
           set -euo pipefail
           export MEDSTOCK_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
           export MEDSTOCK_VERSION_NAME=$(node -p 'require("./package.json").version')
-          test "$MEDSTOCK_VERSION_NAME" = "3.10.9"
+          test "$MEDSTOCK_VERSION_NAME" = "3.13.0"
           echo "MEDSTOCK_VERSION_CODE=$MEDSTOCK_VERSION_CODE" >> "$GITHUB_ENV"
           echo "MEDSTOCK_VERSION_NAME=$MEDSTOCK_VERSION_NAME" >> "$GITHUB_ENV"
           node scripts/configure-android-release-signing.js
@@ -175,8 +175,8 @@ jobs:
           APP_ID="$("$APKANALYZER" manifest application-id "$APK" | tr -d '\r')"
           test "$DEBUGGABLE" = "false"
           test "$APP_ID" = "com.medstock.alert"
-          test "$VERSION_NAME" = "3.10.9"
-          test "$VERSION_CODE" -ge 3
+          test "$VERSION_NAME" = "3.13.0"
+          test "$VERSION_CODE" -ge 10
           test "$TARGET_SDK" -ge 36
           MAIN_ACTIVITY="$(find android/app/src/main/java -type f -name MainActivity.java -print -quit)"
           test -n "$MAIN_ACTIVITY"
@@ -232,13 +232,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          zip -q -X -r "$RUNNER_TEMP/MedStock-Alert-v3.10.9-source.zip" . \
+          zip -q -X -r "$RUNNER_TEMP/MedStock-Alert-v3.13.0-source.zip" . \
             -x ".git/*" "node_modules/*" "android/*" "npm-audit.json"
 
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MedStock-Alert-v3.10.9-signed-release-APK
+          name: MedStock-Alert-v3.13.0-signed-release-APK
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
@@ -246,7 +246,7 @@ jobs:
       - name: Upload signed Play Store AAB
         uses: actions/upload-artifact@v4
         with:
-          name: MedStock-Alert-v3.10.9-Play-Store-AAB
+          name: MedStock-Alert-v3.13.0-Play-Store-AAB
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
@@ -254,7 +254,7 @@ jobs:
       - name: Upload prepared source ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: MedStock-Alert-v3.10.9-source
-          path: ${{ runner.temp }}/MedStock-Alert-v3.10.9-source.zip
+          name: MedStock-Alert-v3.13.0-source
+          path: ${{ runner.temp }}/MedStock-Alert-v3.13.0-source.zip
           if-no-files-found: error
           retention-days: 14
