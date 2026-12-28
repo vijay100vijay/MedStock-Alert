@@ -191,7 +191,7 @@ jobs:
           set -euo pipefail
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          SDK="\${ANDROID_SDK_ROOT:-\${ANDROID_HOME:-}}"
+          SDK="$(printenv ANDROID_SDK_ROOT || printenv ANDROID_HOME || true)"
           test -n "$SDK"
           APKANALYZER="$(find "$SDK/cmdline-tools" -type f -name apkanalyzer -print | sort -V | tail -n 1)"
           APKSIGNER="$(find "$SDK/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
