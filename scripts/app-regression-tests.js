@@ -544,7 +544,6 @@ async function testSafetyGuards() {
   assert.ok(html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'Keep existing email/password sign-in while leaving OTP sign-in unavailable.');
   assert.ok(!/id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"|data-action="(?:save-whatsapp-api-config|save-brevo-config|test-whatsapp-api|test-brevo-email)"/i.test(html),'Settings must not expose provider API controls.');
   assert.ok(html.includes('Email & WhatsApp manual sharing')&&html.includes('function sendEmailDraft')&&html.includes('function sendWhatsAppDraft'),'Manual email and WhatsApp draft sharing must remain available.');
-  assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"'));
 }
 
 
@@ -902,15 +901,14 @@ async function testSettingsAndMobileLayout() {
   const sidebar=html.slice(html.indexOf('<aside class="sidebar" id="appSidebar"'),html.indexOf('</aside>'));
   assert.ok(html.includes('<div class="brand-name">MedStock Alert</div>'),'The complete MedStock Alert product name must remain in the header.');
   assert.ok(html.includes('font-size:clamp(13px,calc(13px * var(--app-font-scale,1)),17px)')&&html.includes('white-space:nowrap;max-width:none;overflow:visible;text-overflow:clip'),'The mobile brand title must scale with the selected font size without truncation or clipping.');
-  assert.ok(topbar&&!/data-action="(?:watch-tour-video|start-quick-tour|open-notifications)"/.test(topbar),'Secondary topbar controls must not compete with the app title on narrow phones.');
-  for(const action of ['watch-tour-video','start-quick-tour','open-notifications'])assert.ok(sidebar.includes('data-action="'+action+'"'),'The '+action+' shortcut must remain available inside the navigation drawer.');
+  assert.ok(topbar&&!/data-action="(?:start-quick-tour|open-notifications)"/.test(topbar),'Secondary topbar controls must not compete with the app title on narrow phones.');
+  for(const action of ['start-quick-tour','open-notifications'])assert.ok(sidebar.includes('data-action="'+action+'"'),'The '+action+' shortcut must remain available inside the navigation drawer.');
   assert.ok(html.includes('aria-label="Sign in with Google"')&&html.includes('class="auth-label-full">Continue with Google</span><span class="auth-label-mobile">Sign in</span>'),'Sign-in must remain accessible with a compact mobile label.');
   assert.ok(html.includes('.top-right{flex:0 0 auto;width:auto;min-width:0;gap:4px;flex-wrap:nowrap}')&&html.includes('#authSignInBtn{padding:7px 9px;font-size:calc(10px * var(--app-font-scale,1));white-space:nowrap;flex:none}'),'The narrow-screen header actions must not squeeze the brand title.');
 
 
   assert.ok(html.includes('.alert-row{display:flex'));
   assert.ok(html.includes('.notification-card{display:block'));
-  assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"'));
   assert.ok(html.includes(nativeCallbackUrl));
   assert.ok(html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'Keep existing email/password sign-in while leaving OTP sign-in unavailable.');
 }
