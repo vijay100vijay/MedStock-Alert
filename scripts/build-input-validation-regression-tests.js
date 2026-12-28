@@ -26,19 +26,19 @@ try {
   assert.match(javascriptSyntaxError('function broken( {', 'broken.js'), /syntax error/);
   assert.deepEqual(javascriptTreeErrors(root, ['scripts']), []);
   fs.writeFileSync(path.join(root, 'scripts/broken.js'), 'const broken = ;\n');
-  assert.match(javascriptTreeErrors(root, ['scripts'])[0], /scripts[\\/]broken\.js has a JavaScript syntax error/);
+  assert.ok(javascriptTreeErrors(root, ['scripts']).some(issue => issue.includes('scripts/broken.js has a JavaScript syntax error')));
 
   const validHtml = '<script src="native-bridge.js"></script><script>window.appReady = true;</script>';
   assert.deepEqual(htmlScriptErrors(validHtml, path.join(root, 'www'), 'www/index.html'), []);
   const missingHtml = '<script src="missing.js"></script>';
-  assert.match(htmlScriptErrors(missingHtml, path.join(root, 'www'), 'www/index.html')[0], /missing local script/);
+  assert.ok(htmlScriptErrors(missingHtml, path.join(root, 'www'), 'www/index.html').some(issue => issue.includes('missing local script')));
   const brokenInline = '<script>function broken( {</script>';
-  assert.match(htmlScriptErrors(brokenInline, path.join(root, 'www'), 'www/index.html')[0], /syntax error/);
+  assert.ok(htmlScriptErrors(brokenInline, path.join(root, 'www'), 'www/index.html').some(issue => issue.includes('syntax error')));
   const brokenExternal = '<script src="native-bridge.js"></script>';
   fs.writeFileSync(path.join(root, 'www/native-bridge.js'), 'const broken = ;');
-  assert.match(htmlScriptErrors(brokenExternal, path.join(root, 'www'), 'www/index.html')[0], /syntax error/);
+  assert.ok(htmlScriptErrors(brokenExternal, path.join(root, 'www'), 'www/index.html').some(issue => issue.includes('syntax error')));
 
-  process.stdout.write('PASS build input validation detects missing files, undersized assets, broken inline JavaScript and broken local script files.\\n');
+  process.stdout.write('PASS build input validation detects missing files, undersized assets, broken inline JavaScript and broken local script files.\n');
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }
