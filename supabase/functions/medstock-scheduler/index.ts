@@ -245,7 +245,7 @@ Deno.serve(async (req: Request) => {
             const cutoff = new Date(Date.now() - minutes * 60000).toISOString();
             const { data: overdueAlerts, error: overdueError } = await admin
               .from("organization_notifications")
-              .select("id,batch_id,stage,scheduled_for,title,message")
+              .select("id,batch_id,stage,scheduled_for,title,message,created_at")
               .eq("org_id", org.id)
               .is("user_id", null)
               .eq("channel", "in-app")
@@ -260,12 +260,21 @@ Deno.serve(async (req: Request) => {
             if (sourceIds.length) {
               const { data: actions, error: actionError } = await admin
                 .from("organization_notification_actions")
-                .select("notification_id")
+                .select("notification_id,created_at")
                 .eq("org_id", org.id)
-                 .in("action_type", ["seen", "action_taken"])
+                .in("action_type", ["seen", "action_taken"])
                 .in("notification_id", sourceIds);
               if (actionError) throw actionError;
-              acknowledged = new Set((actions || []).map((item) => String(item.notification_id)));
+              const sourceById = new Map((overdueAlerts || []).map((item) => [String(item.id), item]));
+              for (const action of actions || []) {
+                const source = sourceById.get(String(action.notification_id));
+                if (!source) continue;
+                const actionAt = Date.parse(String(action.created_at));
+                const deadline = Date.parse(String(source.created_at)) + minutes * 60000;
+                if (Number.isFinite(actionAt) && actionAt <= deadline) {
+                  acknowledged.add(String(action.notification_id));
+                }
+              }
             }
 
             for (const source of overdueAlerts || []) {
