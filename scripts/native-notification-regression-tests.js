@@ -177,7 +177,22 @@ async function testPreviousPendingMedStockNotificationsArePurgedBeforeScheduling
   await cleanup.cancelManagedNativePendingNotifications(plugin,[500],true);
   assert.deepEqual([...cancelled].sort((a,b)=>a-b),[500,501,2147482999]);
   assert.deepEqual(pending.map(item=>item.id),[777]);
-  console.log('PASS  Android pending queue cleanup removes old MedStock alerts while preserving unrelated notifications');
+
+  const blockedPlugin={
+    async getPending(){return {notifications:[{id:601,extra:{source:'medstock-alert'}}]}},
+    async cancel(){return {}}
+  };
+  await assert.rejects(
+    cleanup.cancelManagedNativePendingNotifications(blockedPlugin,[],true),
+    /Older MedStock reminders are still pending/
+  );
+  const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','const NOTIFICATION_ENABLED_NOTICE_KEY');
+  assert.ok(
+    scheduler.indexOf('await cancelManagedNativePendingNotifications(plugin,previous,true)') >= 0 &&
+    scheduler.indexOf('await cancelManagedNativePendingNotifications(plugin,previous,true)') < scheduler.indexOf('plugin.schedule({notifications})'),
+    'New reminders must not be scheduled until pending old reminders have been cancelled and verified.'
+  );
+  console.log('PASS  Old pending MedStock alerts are cancelled, unrelated notifications preserved, and failed cleanup blocks rescheduling');
 }
 
 testSingleBatchAndExactDueDateMessages();
