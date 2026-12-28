@@ -102,6 +102,8 @@ if (pkg) {
 }
 
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
+const appVersionMatch = appHtml.match(/\\bconst MEDSTOCK_APP_VERSION=['\"]([^'\"]+)['\"]/);
+if (pkg && (!appVersionMatch || appVersionMatch[1] !== pkg.version)) errors.push('The app HTML MEDSTOCK_APP_VERSION must match package.json version before building Android.');
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
 if (!appHtml.includes('const MENU_PAGES=new Set(') || !appHtml.includes('function handleApplicationBack()') || !appHtml.includes("window.MedStockApp?.addListener?.('backButton'")) errors.push('Menu navigation and Android Back handling are required.');
 if (!appHtml.includes('function keepFocusedControlVisible(target)') || !appHtml.includes("document.addEventListener('focusin',event=>keepFocusedControlVisible(event.target))")) errors.push('Keyboard focus must scroll form fields and their Save controls into view.');
