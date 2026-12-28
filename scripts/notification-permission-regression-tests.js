@@ -26,7 +26,7 @@ function permissionSourceAssertions() {
   assert.ok(html.includes("window.MedStockApp?.addListener?.('appStateChange'"), 'Returning from Android Settings must refresh permission state.');
   assert.ok(html.includes("if(firstRunTourOfferPending)return '';"), 'The App Tour invitation must remain hidden while permission is unresolved.');
   assert.ok(html.includes("finally{\n      releaseFirstRunTourOffer();"), 'The App Tour invitation must be released after permission handling completes.');
-  assert.ok(html.includes("toast('Expiry reminders are on.')") && html.includes("if(options.announce&&!wasEnabled)"), 'Successful enablement must show one short confirmation only once.');
+  assert.ok(html.includes("toast('Expiry reminders are on.')") && html.includes("if(options.announce&&!wasEnabled)"), 'Successful enablement must show one short confirmation per off-to-on transition.');
   assert.ok(html.includes("localStorage.setItem(NOTIFICATION_OPTOUT_KEY,'1')"), 'Turning reminders off must persist an opt-out state.');
   assert.ok(html.includes("await cancelScheduledNativeReminders()"), 'Turning reminders off or losing permission must cancel scheduled reminders.');
   assert.ok(html.includes("updateNotificationPermissionBanner(true)"), 'Denied or system-disabled permission must leave the Settings recovery banner visible.');
@@ -313,7 +313,7 @@ async function testScheduleFailureKeepsRemindersOff(browser) {
     }));
     assert.equal(result.enabled, false, 'The switch must not claim reminders are enabled if scheduling fails.');
     assert.equal(result.banner, true, 'A failed schedule must leave the retry banner visible.');
-    assert.doesNotMatch(result.toast, /Reminders enabled/, 'A failed schedule must not show the success toast.');
+    assert.doesNotMatch(result.toast, /Expiry reminders are on/, 'A failed schedule must not show the success toast.');
     assert.ok(result.cancellations > 0, 'Failed scheduling must clean up any stale scheduled reminders.');
     console.log('PASS  Simulated Android scheduling failure keeps reminders off and displays the retry banner.');
   } finally { await page.close(); }
