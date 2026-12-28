@@ -48,7 +48,7 @@ assert.ok(privacy.includes('Optional crash diagnostics') && privacy.includes('30
 assert.ok(privacy.includes('does not send raw error messages, stack traces'));
 assert.ok(privacy.includes('does not send your email address or a device identifier'));
 assert.ok(privacy.includes('password-reset tokens') && privacy.includes('PIN-verification data'));
-assert.ok(privacy.includes('server rejects any unexpected field'));
+assert.ok(privacy.includes('fixed allow-listed diagnostic fields') && privacy.includes('rejects any unexpected field'));
 assert.ok(dataSafety.includes('**App info and performance / Diagnostics:**') && dataSafety.includes('retains them for 30 days'));
 assert.ok(dataSafety.includes('30 days'));
 assert.ok(pkg.scripts['test:logic'].includes('crash-reporting-regression-tests.js'));
