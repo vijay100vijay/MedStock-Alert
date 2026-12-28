@@ -769,7 +769,7 @@ async function testNotificationOnboarding() {
     'Settings Allow must retry permission when Android permits it and open Android app settings after permanent denial.');
   assert.ok(settings.includes('id="settingsAllowReminders"')&&settings.includes('id="settingsDeclineReminders"')&&settings.includes('If Android no longer shows its permission prompt'),
     'Settings must retain Allow / Don’t allow and explain the permanent-denial recovery route.');
-  const saveStages=extractFunction('async function saveReminderSettings(){','function restoreBatch');
+  const saveStages=extractFunction('function saveReminderSettings(){','function restoreBatch');
   assert.ok(!saveStages.includes('requestNotifications'),'Changing expiry reminder days must not unexpectedly open a permission dialog.');
   assert.ok(html.includes("const LEGAL_CONSENT_VERSION='2026-12-27-terms-v2'"),
     'Legal consent must be versioned to reflect the current Privacy Policy and Terms.');
