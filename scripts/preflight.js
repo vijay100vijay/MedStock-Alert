@@ -47,6 +47,8 @@ if (androidResources && (
 if (androidResources && !androidResources.includes('WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)')) errors.push('Native WebView debugging must be enabled only in debug variants.');
 if (androidResources && (!androidResources.includes('android:allowBackup') || !androidResources.includes('@xml/backup_rules') || !androidResources.includes('@xml/data_extraction_rules') || !androidResources.includes('function configureBackupProtection'))) errors.push('Android backup must be disabled and both legacy and Android 12+ data-extraction rules must be generated.');
 read('scripts/android-backup-regression-tests.js');
+read('scripts/prepare-tour-video.js');
+read('scripts/tour-video-regression-tests.js');
 read('scripts/issues-27-33-regression-tests.js');
 
 read('scripts/check-android-sdk.js');
@@ -198,8 +200,15 @@ if (fs.existsSync(path.join(root, 'WHATSAPP_API_SETUP.txt')) || !fs.existsSync(p
 if (/async function brevoApi|function saveBrevoConfig|function saveWhatsAppApiConfig|function loadBrevoStatus|function loadWhatsAppStatus|api\.brevo\.com|graph\.facebook\.com|id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"/i.test(appHtml)) errors.push('Automated email/WhatsApp provider APIs and credential fields must be removed from the app.');
 const desktopServerSource = read('server.js') || '';
 if (/api\.brevo\.com|graph\.facebook\.com/i.test(desktopServerSource) || !desktopServerSource.includes('removeLegacyProviderFiles')) errors.push('Desktop server must not send provider messages and must remove legacy credential files.');
-if (/watch-tour-video|medstockTourVideo|openVideoTour|media\/medstock-app-tour/i.test(appHtml)) {
-  errors.push('The removed video Watch Tour must not remain in the application.');
+if (!appHtml.includes('function openTourVideo()') ||
+    !appHtml.includes("if(a==='start-watch-tour')openTourVideo()") ||
+    !appHtml.includes('id="tourVideoPlayer"') ||
+    !appHtml.includes('media/medstock-app-tour-portrait.mp4') ||
+    !appHtml.includes('media/medstock-app-tour-en.vtt') ||
+    !appHtml.includes('media/medstock-app-tour-chapters.vtt') ||
+    !appHtml.includes('data-action="tour-video-chapter"') ||
+    !appHtml.includes("video.currentTime=Math.max(0,Number(btn.dataset.time)||0)")) {
+  errors.push('Watch tour must open the bundled portrait video with English captions and clickable chapter seeking.');
 }
 
 const buildRequiredFiles = [
