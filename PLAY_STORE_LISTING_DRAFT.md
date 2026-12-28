@@ -1,4 +1,4 @@
-# MedStock Alert 3.10.9 — Play Store listing and submission draft
+# MedStock Alert 3.13.0 — Play Store listing and submission draft
 
 **Status:** Draft for Play Console entry. Not yet submitted or approved. Keep the listing consistent with the actual signed AAB and public website.
 
@@ -21,11 +21,11 @@ MedStock Alert is an administrative inventory tool. It does not provide medical 
 
 Use the app for inventory records only. Do not enter patient names, prescriptions, diagnoses or other patient-identifiable health information.
 
-Local inventory and exported files are not encrypted by the six-digit app PIN. Cloud features require the appropriate account and organisation configuration.
+Local inventory and exported files are not encrypted by the nine-digit app PIN. The PIN is stored as a salted PBKDF2-derived hash (180,000 iterations); it is a device screen lock, not data encryption. Cloud features require the appropriate account and organisation configuration.
 
 ## Screenshot capture plan
 
-Capture real screenshots from the final signed 3.10.9 build on physical Android phones. Use demo/test records only, with no real names, email addresses, organisation identifiers, patient information, or live inventory.
+Capture real screenshots from the final signed 3.13.0 build on physical Android phones. Use demo/test records only, with no real names, email addresses, organisation identifiers, patient information, or live inventory.
 
 | Order | Screen to capture | Suggested caption |
 |---|---|---|
