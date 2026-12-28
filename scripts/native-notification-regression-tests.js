@@ -98,8 +98,9 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
   const savePrefs = extract('function saveReminderSettings(){', 'function restoreBatch');
   const tap = extract('async function setupNativeNotificationActionHandler(){', 'async function scheduleNativeExpiryNotificationsRun');
   const scheduler = extract('async function scheduleNativeExpiryNotificationsRun(){', 'const NOTIFICATION_ENABLED_NOTICE_KEY');
-  assert.ok(enable.includes("toast('Expiry reminders are on.')"),
-    'Allow must show the requested single confirmation message.');
+  assert.ok(enable.includes("toast('Expiry reminders are on.')") &&
+    enable.includes("localStorage.getItem(NOTIFICATION_ENABLED_NOTICE_KEY)!=='shown'"),
+    'Allow must show one short confirmation, once, after reminders are enabled.');
   assert.ok(start.includes("toast('Reminders are off. You can turn them on in Settings.')"),
     'Deny must show the requested short message.');
   assert.equal((start.match(/plugin\.requestPermissions\(\)/g) || []).length, 1,
@@ -134,9 +135,49 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
     !start.includes('openNotificationSettings'),
     'The app must not automatically open a second permission or exact-alarm screen.');
   assert.ok(sync.includes("state.settings.browserNotifications=false") &&
-    sync.includes('cancelScheduledNativeReminders()'),
-    'A denied permission must switch off browser and native reminders and cancel pending alerts.');
-  console.log('PASS  Allow/deny messages, no automatic follow-up permission screen and notification tap routing');
+    sync.includes('cancelScheduledNativeReminders()') &&
+    sync.includes('updateNotificationPermissionBanner(true)'),
+    'A denied permission must switch off reminders, cancel old alerts and leave the Settings recovery action visible.');
+  assert.ok(request.includes('await enableNativeReminders({announce:true,userInitiated:true,reschedule:true})') &&
+    !request.includes("if(!enabled)toast('Reminders could not be turned on.") &&
+    !request.includes("if(!enabled&&!state.settings.deviceNotificationsEnabled)toast"),
+    'A scheduling failure must not trigger a duplicate confirmation toast.');
+  assert.ok(start.includes("localStorage.setItem(NOTIFICATION_PROMPT_KEY,'denied')") &&
+    start.includes("toast('Reminders are off. You can turn them on in Settings.')"),
+    'Don’t allow must save the decision and show one short explanation.');
+  assert.ok(scheduler.includes('cancelManagedNativePendingNotifications(plugin,previous,true)'),
+    'A refresh must inspect and cancel old MedStock pending notifications before scheduling new reminders.');
+  console.log('PASS  Allow/deny messages, retry path, no duplicate toast, old-reminder cleanup and notification tap routing');
+}
+
+async function testPreviousPendingMedStockNotificationsArePurgedBeforeScheduling() {
+  const cleanupSource=extract('async function getManagedNativePendingNotificationIds(', 'async function scheduleNativeExpiryNotificationsRun');
+  const cleanup=new Function('LEGACY_SETUP_NOTIFICATION_ID',cleanupSource+
+    '\\nreturn {getManagedNativePendingNotificationIds,cancelManagedNativePendingNotifications};'
+  )(2147482999);
+  const pending=[
+    {id:501,title:'Old expiry reminder',extra:{source:'medstock-alert'}},
+    {id:2147482999,title:'Legacy setup alert',extra:{source:'legacy-setup'}},
+    {id:777,title:'Another app notification',extra:{source:'other-app'}}
+  ];
+  const cancelled=[];
+  const plugin={
+    async getPending(){return {notifications:pending.map(item=>({...item,extra:{...item.extra}}))}},
+    async cancel(args){
+      for(const item of args.notifications)cancelled.push(Number(item.id));
+      const ids=new Set(args.notifications.map(item=>Number(item.id)));
+      for(let i=pending.length-1;i>=0;i--)if(ids.has(Number(pending[i].id)))pending.splice(i,1);
+    }
+  };
+  const ids=await cleanup.getManagedNativePendingNotificationIds(plugin,[500]);
+  assert.ok(ids.includes(500),'Previously stored notification IDs must be cancelled.');
+  assert.ok(ids.includes(501),'Unrecorded MedStock notifications must be found in Android pending queue.');
+  assert.ok(ids.includes(2147482999),'The known legacy setup alert must be removed.');
+  assert.ok(!ids.includes(777),'Notifications owned by other app features must be preserved.');
+  await cleanup.cancelManagedNativePendingNotifications(plugin,[500],true);
+  assert.deepEqual([...cancelled].sort((a,b)=>a-b),[500,501,2147482999]);
+  assert.deepEqual(pending.map(item=>item.id),[777]);
+  console.log('PASS  Android pending queue cleanup removes old MedStock alerts while preserving unrelated notifications');
 }
 
 testSingleBatchAndExactDueDateMessages();
@@ -144,3 +185,4 @@ testSeveralBatchesAreGroupedIntoOneShortMessage();
 testNoCatchUpForOldOrPastDueReminders();
 testArchivedEmptyDeletedAndOrphanedBatchesAreExcluded();
 testPermissionMessagesTapRoutingAndNoSetupNotices();
+testPreviousPendingMedStockNotificationsArePurgedBeforeScheduling().catch(error=>{console.error(error);process.exitCode=1});
