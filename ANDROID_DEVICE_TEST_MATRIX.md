@@ -1,6 +1,6 @@
-# MedStock Alert 3.10.9 — two-phone release test matrix
+# MedStock Alert 3.13.0 — two-phone release test matrix
 
-**Build:** 3.10.9; Android versionCode must be at least 3.  
+**Build:** 3.13.0; Android versionCode: 10. Verify the final generated Android build retains this release identity.  
 **Data:** Demo/test data only. Never use real patient, medicine or organisation inventory.  
 **Status:** No physical-device tests are marked PASS until they are run and evidence is reviewed.
 
@@ -17,7 +17,7 @@ On each device, use Extra large app font and Dark theme in MedStock Settings, an
 
 | No. | Test procedure | Expected result / required proof | Phone A | Phone B |
 |---|---|---|---|---|
-| 7 | Fresh install; then install 3.10.8, add demo batches, and update over it to 3.10.9 without uninstalling | Both installs launch. Existing batches, quantities and organisation linkage remain unchanged after update. Record before/after counts. | NOT TESTED | NOT TESTED |
+| 7 | Fresh install 3.13.0, then update from the currently deployed previous release without uninstalling | Both installs launch. Existing batches, quantities and organisation linkage remain unchanged after update. Record the actual installed versions and before/after counts. | NOT TESTED | NOT TESTED |
 | 8 | Email login, Google login, wrong password, and cancel Google OAuth | Correct credentials work; wrong password is rejected; cancelling Google sign-in returns safely without creating a session or bypassing authentication. | NOT TESTED | NOT TESTED |
 | 9 | Enrol authenticator; test current correct, wrong and expired TOTP codes | Correct current code succeeds; incorrect and expired codes are rejected. Never record/share QR secrets or codes. | NOT TESTED | NOT TESTED |
 | 10 | Sign in on phone A, then sign in on phone B; attempt a protected server operation using A's old session | Server rejects A's revoked/old session. A UI-only logout is not sufficient. Save redacted server response/log evidence. | NOT TESTED | NOT TESTED |
@@ -25,6 +25,8 @@ On each device, use Extra large app font and Dark theme in MedStock Settings, an
 | 12 | Enable airplane mode; import and export a test Excel workbook; play tour video | Excel import/export works offline against local data. Video, captions and chapter navigation work without network. | NOT TESTED | NOT TESTED |
 | 13 | Test returns, negative restore, expired-stock dispatch block, PIN, Android Back and account deletion | Return balance is correct; invalid negative restore is rejected; expired stock cannot be dispatched; PIN/Back preserve protection; disposable test account is deleted server-side. | NOT TESTED | NOT TESTED |
 | 14 | Create and restore a backup containing exactly 5,000 demo batches | All 5,000 records restore with matching IDs, quantities and expiry dates; no duplicates or losses. Record counts before/after. | NOT TESTED | NOT TESTED |
+| 15 | Fresh install: accept privacy terms and observe Android notification permission on first use | On Android 13+, verify native Allow / Don't allow prompt appears once. Allow enables reminders and schedules future demo expiry alerts; Don't allow keeps reminders off. Restart must not repeatedly prompt. | NOT TESTED | NOT TESTED |
+| 16 | After denying notification permission, open Settings → Expiry reminders → Allow; test permanent denial and app-level notifications disabled | Android may show the permission prompt again when permitted, or MedStock opens its app notification settings after permanent denial. Returning to the app refreshes state; reminders enable only after OS permission is granted. On Android 12 and earlier, verify system notification state rather than expecting a runtime prompt. | NOT TESTED | NOT TESTED |
 
 ## Core install and UI checks on both phones
 
@@ -36,6 +38,7 @@ On each device, use Extra large app font and Dark theme in MedStock Settings, an
 | D04 | Quick, Full and Watch tour | Long tour text scrolls; controls remain visible; video and captions load. | NOT TESTED | NOT TESTED |
 | D05 | Keyboard and Android Back | Focused field remains visible; Back closes safe overlays without bypassing login/PIN. | NOT TESTED | NOT TESTED |
 | D06 | Dark theme and large font | Text wraps and is readable; important actions are not hidden or clipped. | NOT TESTED | NOT TESTED |
+| D07 | First-run notification prompt and later Settings recovery | Native permission choices work, denied permission does not cause repeat prompts, and Settings can restore notifications after OS permission is granted. | NOT TESTED | NOT TESTED |
 
 ## Evidence and bug log
 

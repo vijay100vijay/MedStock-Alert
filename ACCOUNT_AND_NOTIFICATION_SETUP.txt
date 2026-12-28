@@ -1,9 +1,12 @@
 MEDSTOCK ALERT – NOTIFICATION SETUP
 
 1) Android device reminders
-- Enable device notifications from the in-app prompt or Android Settings.
-- For reliable delivery, allow Alarms & reminders (where available) and set battery use to Unrestricted.
-- Android may still delay reminders because of manufacturer battery controls or Doze.
+- On first use, after the required privacy acceptance (and device PIN unlock when configured), MedStock asks Android for notification permission. On Android 13 and later, the operating system displays its native Allow / Don't allow prompt.
+- If you choose Allow, MedStock schedules future expiry reminders for active batches according to their reminder preferences.
+- If you choose Don't allow, reminders remain off. Open MedStock Settings > Expiry reminders > Allow to try again later.
+- If Android no longer displays the permission prompt after a permanent denial, the Settings Allow action opens MedStock's Android app-notification settings. Enable notifications there, then return to MedStock.
+- On Android 12 and earlier, notification access may already be enabled or disabled at app level; do not expect an Android 13 runtime permission dialog on these versions.
+- The app uses inexact reminder scheduling and does not require the special Alarms & reminders exact-alarm permission. Android or manufacturer battery controls and Doze may still delay delivery. Keep battery settings appropriate for reliable background delivery.
 
 2) Manual email and WhatsApp sharing
 - Open Settings & backup > Email & WhatsApp manual sharing.

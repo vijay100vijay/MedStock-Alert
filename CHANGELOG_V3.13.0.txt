@@ -18,3 +18,10 @@ Source integrity
 - Keep the repository's newer stock import/export, native notification, guided tour, accessibility and regression-test code. The uploaded APK contains compiled assets, not a complete editable Android source project, and its web bundle does not contain all newer repository functions.
 - package.json JSON syntax was corrected so project preflight can parse it.
 - The repair-branch Actions workflow remains source-ZIP-only; this update does not build or provide an APK.
+
+Notification permission flow
+- On first use, request Android notification permission with the native operating-system Allow / Don't allow dialog instead of relying on an in-app imitation.
+- A denial keeps expiry reminders disabled and does not cause repeated permission prompts on every launch.
+- Settings > Expiry reminders provides an Allow / Don't allow control. When Android permanently blocks a second prompt, Allow opens the app's Android notification settings; returning to MedStock re-checks permission and schedules future reminders only after access is granted.
+- Android versions before runtime notification permission rely on the app-level notification setting check.
+- Reminder scheduling remains inexact; the special exact-alarm permission is not requested.

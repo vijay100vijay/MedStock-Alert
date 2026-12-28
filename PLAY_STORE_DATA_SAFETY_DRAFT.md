@@ -1,4 +1,4 @@
-# MedStock Alert 3.10.9 — Google Play Data safety working draft
+# MedStock Alert 3.13.0 — Google Play Data safety working draft
 
 **Status: Draft only.** The Play Console owner must complete the form against the final signed AAB, every enabled app path, third-party SDKs and live backend configuration. This file is not a completed declaration or legal advice.
 
@@ -21,12 +21,13 @@ The current app is an administrative inventory tool, not a patient-record system
 - User-requested JSON/XLSX exports are saved/shared by the device and may then be stored outside MedStock.
 - Email and WhatsApp actions open a pre-filled draft in the user's chosen app; the user reviews and sends it. The MedStock client does not send these drafts through provider APIs.
 - Optional crash diagnostics are off by default and require the user to enable the Settings option while signed in. Only the fixed allow-listed fields are sent; raw error text, stack traces, passwords, reset tokens, TOTP codes, app PINs, medicine names, batch numbers, quantities, supplier details, inventory rows, patient data, email addresses and device identifiers are excluded.
+- Android device notifications are optional. On supported Android versions the operating system presents the notification permission prompt; users can deny permission and later enable notifications from MedStock Settings or Android app settings. Verify the final manifest and Play Console permission disclosures against the signed AAB.
 - Google provides OAuth identity; Supabase provides authentication, cloud database, access control and server functions. Confirm the hosting region and every SDK/provider included in the final AAB.
 
 ## Security, retention and deletion
 
 - Cloud connections use HTTPS/TLS. Verify the final transport settings.
-- The local six-digit app PIN is a screen lock, not encryption of local inventory or exported backup files. Do not claim those files are encrypted by the PIN.
+- The local nine-digit app PIN is a device screen lock, not encryption of local inventory or exported backup files. It is stored as a salted PBKDF2-derived hash (180,000 iterations). Do not claim those files are encrypted by the PIN.
 - Organisation RLS and server-side role checks protect cloud records; verify current production policies and release backend configuration before submission.
 - Optional diagnostics are automatically deleted after 30 days; account deletion also removes the account's crash reports.
 - Users can request account deletion in the app and through the externally hosted deletion page. Deletion handles account-specific memberships/invitations and transfers or removes organisation records according to membership rules. Separate local/offline copies and user-exported files cannot be remotely recalled.
