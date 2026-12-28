@@ -462,6 +462,13 @@ function testAndroidDeepLinkManifestGeneration() {
     'An existing broad custom-scheme filter must be upgraded with the expected callback host.');
   assert.equal((upgraded.match(/<intent-filter>/g) || []).length, 1,
     'Upgrading an existing filter must not create a duplicate intent filter.');
+
+  const inlineExisting = '<manifest><application><activity><intent-filter><data android:scheme="@string/custom_url_scheme" /></intent-filter></activity></application></manifest>';
+  const inlineUpgraded = configureGoogleOAuthDeepLink(inlineExisting);
+  assert.ok(inlineUpgraded.includes('<data android:scheme="@string/custom_url_scheme" android:host="login-callback" />'),
+    'An inline existing manifest filter must also be upgraded.');
+  assert.equal((inlineUpgraded.match(/<intent-filter>/g) || []).length, 1,
+    'Inline manifest upgrades must not introduce a second intent filter.');
   console.log('PASS Android deep-link manifest: exact callback host is generated and existing filters are upgraded idempotently.');
 }
 
