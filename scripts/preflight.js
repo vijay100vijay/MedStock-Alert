@@ -280,6 +280,7 @@ for (const [label, html, baseDirectory] of [
   ['www/index.html', appHtml, path.join(root, 'www')],
 ]) {
   errors.push(...buildInputValidation.htmlScriptErrors(html, baseDirectory, label));
+  errors.push(...buildInputValidation.localMediaAssetErrors(html, baseDirectory, label));
 }
 
 
