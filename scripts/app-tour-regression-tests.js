@@ -14,6 +14,7 @@ const checks=[
   ['Narration controls provide pause and resume',html.includes('data-action="tour-watch-pause"')&&html.includes('data-action="tour-watch-resume"')&&html.includes("window.speechSynthesis.pause()")&&html.includes("window.speechSynthesis.resume()")],
   ['Captions are visible to assistive technology',html.includes('class="tour-guide-body" aria-live="polite"')&&html.includes('class="tour-guide-tip"')],
   ['Guide highlights and scrolls the explained item',html.includes('tour-target-highlight')&&html.includes("target.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'})")],
+  ['Tour guide text area scrolls and long text wraps instead of clipping',html.includes('.tour-guide-panel .tour-guide-scroll{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto}')&&html.includes('.tour-guide-body,.tour-guide-tip{white-space:normal;overflow-wrap:anywhere}')],
   ['Guide card is capped at 30 percent of viewport height',html.includes('max-height:30vh')&&html.includes("viewportHeight*.30")&&html.includes("panel.style.maxHeight=heightLimit+'px'")],
   ['Guide card is positioned above or below the target',html.includes('const aboveSpace=')&&html.includes('const belowSpace=')&&html.includes('const placeBelow=belowSpace>=aboveSpace')],
   ['Android Back and Escape close the guided tour',html.includes("if($('#tourGuidePanel')){closeTourGuide();return 'tour'}")&&html.includes("if(event.key==='Escape'&&$('#tourGuidePanel'))")],
