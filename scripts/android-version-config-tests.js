@@ -47,7 +47,7 @@ try {
   let generated = fs.readFileSync(gradleFile, 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
-  assert.equal(pkg.version, '3.10.8');
+  assert.equal(pkg.version, '3.10.9');
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
   assert.match(generated, /versionCode 3\b/);
@@ -55,11 +55,11 @@ try {
   assert.match(generated, /debuggable true/);
   assert.match(generated, /minifyEnabled false/);
 
-  const override = run({ MEDSTOCK_VERSION_CODE: '234567', MEDSTOCK_VERSION_NAME: '3.10.8-rc1' });
+  const override = run({ MEDSTOCK_VERSION_CODE: '234567', MEDSTOCK_VERSION_NAME: '3.10.9-rc1' });
   assert.equal(override.status, 0, 'Release version override failed: ' + (override.stderr || override.stdout));
   generated = fs.readFileSync(gradleFile, 'utf8');
   assert.match(generated, /versionCode 234567\b/);
-  assert.ok(generated.includes('versionName "3.10.8-rc1"'));
+  assert.ok(generated.includes('versionName "3.10.9-rc1"'));
 
   const invalid = run({ MEDSTOCK_VERSION_CODE: '2' });
   assert.notEqual(invalid.status, 0, 'Previous maximum version code 2 must be rejected.');
