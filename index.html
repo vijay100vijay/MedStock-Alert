@@ -2416,6 +2416,36 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return nativeNotificationActionSetup;
   }
 
+  async function getManagedNativePendingNotificationIds(plugin,storedIds=[]){
+    const ids=new Set([LEGACY_SETUP_NOTIFICATION_ID,...storedIds.map(Number).filter(id=>Number.isInteger(id)&&id>0)]);
+    if(typeof plugin?.getPending==='function'){
+      const result=await plugin.getPending();
+      const pending=Array.isArray(result?.notifications)?result.notifications:[];
+      for(const notification of pending){
+        const id=Number(notification?.id);
+        if(Number.isInteger(id)&&id>0&&(notification?.extra?.source==='medstock-alert'||id===LEGACY_SETUP_NOTIFICATION_ID))ids.add(id);
+      }
+    }
+    return [...ids];
+  }
+
+  async function cancelManagedNativePendingNotifications(plugin,storedIds=[],verify=true){
+    if(!plugin)return true;
+    const ids=await getManagedNativePendingNotificationIds(plugin,storedIds);
+    if(ids.length)await plugin.cancel({notifications:ids.map(id=>({id}))});
+    if(verify&&typeof plugin.getPending==='function'){
+      const result=await plugin.getPending();
+      const pending=Array.isArray(result?.notifications)?result.notifications:[];
+      const idSet=new Set(ids);
+      const remaining=pending.filter(notification=>{
+        const id=Number(notification?.id);
+        return idSet.has(id)||notification?.extra?.source==='medstock-alert';
+      });
+      if(remaining.length)throw new Error('Older MedStock reminders are still pending; new reminders were not scheduled.');
+    }
+    return true;
+  }
+
   async function scheduleNativeExpiryNotificationsRun(){
     const plugin=getNativeLocalNotifications();
     if(!plugin||!state.settings.deviceNotificationsEnabled)return 0;
@@ -2431,11 +2461,10 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     );
     const used=new Set();
     let previous=[];
-    try{previous=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]')}catch{}
-    if(previous.length){
-      try{await plugin.cancel({notifications:previous.map(id=>({id:Number(id)}))})}
-      catch(error){console.warn('Could not clear old MedStock reminders:',error.message)}
-    }
+    try{const saved=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]');previous=Array.isArray(saved)?saved:[]}catch{}
+    // Inspect Android's actual pending queue as well as saved IDs. Never add
+    // the refreshed reminders until all older MedStock reminders are cleared.
+    await cancelManagedNativePendingNotifications(plugin,previous,true);
     const notifications=groups.map(group=>{
       const content=nativeExpiryNotificationContent(group);
       return {
@@ -2463,14 +2492,17 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     clearTimeout(nativeNotificationTimer);
     const plugin=getNativeLocalNotifications();
     let previous=[];
-    try{previous=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]')}catch{}
-    const ids=[...new Set([...previous.map(Number),LEGACY_SETUP_NOTIFICATION_ID])].filter(id=>Number.isInteger(id)&&id>0);
-    if(plugin&&ids.length){
-      try{await plugin.cancel({notifications:ids.map(id=>({id}))})}
-      catch(error){console.warn('Could not cancel scheduled MedStock reminders:',error.message)}
+    try{const saved=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]');previous=Array.isArray(saved)?saved:[]}catch{}
+    if(plugin){
+      try{await cancelManagedNativePendingNotifications(plugin,previous,true)}
+      catch(error){
+        console.warn('Could not safely cancel all pending MedStock reminders:',error.message);
+        return false;
+      }
     }
     localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY);
     localStorage.removeItem('medstock-alert-notification-test-v1');
+    return true;
   }
 
   async function getEffectiveNativeNotificationPermission(plugin){
@@ -2531,6 +2563,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       state.settings.deviceNotificationsEnabled=false;
       updateNotificationPermissionBanner(false);
       updateNotificationSettingsControls(permission);
+      if(options.announce)toast('Reminders could not be turned on. Check Settings and try again.');
       return false;
     }
     if(!wasEnabled||options.reschedule){
@@ -2570,7 +2603,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{permission=await getEffectiveNativeNotificationPermission(plugin)}
     catch(error){
       console.warn('Could not check Android notification permission:',error.message);
-      updateNotificationPermissionBanner(false);
+      updateNotificationPermissionBanner(true);
       updateNotificationSettingsControls({display:'denied'});
       return {display:'denied',remindersEnabled:false};
     }
@@ -2594,7 +2627,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     state.settings.browserNotifications=false;
     if(notificationStateChanged)save();
     await cancelScheduledNativeReminders();
-    updateNotificationPermissionBanner(false);
+    updateNotificationPermissionBanner(true);
     updateNotificationSettingsControls(permission);
     return {display:permission?.display||'denied',remindersEnabled:false};
   }
@@ -2636,8 +2669,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       }
     }catch(error){
       console.warn('Could not complete the Android reminder permission flow:',error.message);
-      updateNotificationPermissionBanner(false);
+      updateNotificationPermissionBanner(true);
       updateNotificationSettingsControls({display:'denied'});
+      toast('Notification permission could not be checked. Please try again in Settings.');
     }finally{
       releaseFirstRunTourOffer();
     }
@@ -2683,8 +2717,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       try{
         let permission=await getEffectiveNativeNotificationPermission(plugin);
         if(permission?.display==='granted'){
-          const enabled=await enableNativeReminders({announce:true,userInitiated:true,reschedule:true});
-          if(!enabled&&!state.settings.deviceNotificationsEnabled)toast('Reminders could not be turned on. Check Settings and try again.');
+          await enableNativeReminders({announce:true,userInitiated:true,reschedule:true});
           if(page==='settings')render();
           return;
         }
@@ -2693,8 +2726,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
           localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested');
           permission=await plugin.requestPermissions();
           if(permission?.display==='granted'){
-            const enabled=await enableNativeReminders({announce:true,userInitiated:true,reschedule:true});
-            if(!enabled)toast('Reminders could not be turned on. Check Settings and try again.');
+            await enableNativeReminders({announce:true,userInitiated:true,reschedule:true});
           }else{
             localStorage.setItem(NOTIFICATION_PROMPT_KEY,'denied');
             await syncNativeNotificationPermission({announce:false});
