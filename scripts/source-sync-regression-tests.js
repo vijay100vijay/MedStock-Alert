@@ -49,7 +49,7 @@ const actualMigrations = fs.readdirSync(path.join(root,'supabase','migrations'))
 assert.deepEqual(actualMigrations, expectedMigrations, 'Tracked migrations must mirror the active MedStock database history.');
 assert.equal(read('index.html'), read('public/index.html'), 'public app HTML must match canonical HTML.');
 assert.equal(read('index.html'), read('www/index.html'), 'www app HTML must match canonical HTML.');
-assert.match(read('index.html'), /const MEDSTOCK_APP_VERSION='3\\.13\\.0';/);
+assert.match(read('index.html'), /const MEDSTOCK_APP_VERSION='3\.13\.0';/);
 assert.equal(read('service-worker.js'), read('public/service-worker.js'));
 assert.equal(read('service-worker.js'), read('www/service-worker.js'));
 assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v17';"));
