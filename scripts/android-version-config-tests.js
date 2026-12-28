@@ -51,14 +51,14 @@ try {
   assert.match(generated, /debuggable true/);
   assert.match(generated, /minifyEnabled false/);
 
-  const override = run({ MEDSTOCK_VERSION_CODE: '234567', MEDSTOCK_VERSION_NAME: '3.10.7-rc1' });
+  const override = run({ MEDSTOCK_VERSION_CODE: '234567', MEDSTOCK_VERSION_NAME: '3.10.8-rc1' });
   assert.equal(override.status, 0, 'Release version override failed: ' + (override.stderr || override.stdout));
   generated = fs.readFileSync(gradleFile, 'utf8');
   assert.match(generated, /versionCode 234567\b/);
-  assert.ok(generated.includes('versionName "3.10.7-rc1"'));
+  assert.ok(generated.includes('versionName "3.10.8-rc1"'));
 
-  const invalid = run({ MEDSTOCK_VERSION_CODE: '1' });
-  assert.notEqual(invalid.status, 0, 'Version code 1 must be rejected.');
+  const invalid = run({ MEDSTOCK_VERSION_CODE: '2' });
+  assert.notEqual(invalid.status, 0, 'Previous maximum version code 2 must be rejected.');
 
   process.stdout.write('PASS Android version configuration uses versionCode above 1, package versionName, and supports validated release overrides.\n');
 } finally {
