@@ -525,6 +525,11 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(status)status.textContent='Could not save the PIN. Please try again.';
     }
   }
+  function showWelcomeLogin(){
+    if(dataRecoveryRequired||appLockConfig||!hasAcceptedPrivacyPolicy()||pinSetupOpen||$('#welcomeLogin')||$('#pinSetupForm')||$('#modalBackdrop')?.classList.contains('open'))return;
+    if(authSession?.user){if(cloudOrgId)offerPinSetup();return}
+    openModal('<div class="modal-head" id="welcomeLogin"><div><div class="eyebrow">SECURE ACCOUNT ACCESS</div><h2>Welcome to MedStock Alert</h2><p>Sign in to open your organisation workspace. Google and verified email/password accounts are supported.</p></div></div><div class="modal-body"><button class="btn btn-dark" style="width:100%;justify-content:center;margin-bottom:10px" type="button" data-action="auth-google">G &nbsp; Continue with Google</button><button class="btn btn-primary" style="width:100%;justify-content:center" type="button" data-action="auth-signin">Sign in with email or password</button><p class="hint" style="margin-top:12px">Your organisation access is controlled by its membership and role.</p></div>',true);
+  }
   async function disableAppLock(){
     if(!appLockConfig){toast('App lock is already disabled.');return}
     const pin=prompt('Enter the current '+(Number(appLockConfig.pinLength)||6)+'-digit app PIN to remove the lock:');if(pin===null)return;
@@ -915,6 +920,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(dataRecoveryRequired){setCloudStatus('Cloud sync paused until damaged local data is recovered.');return}
     if(session?.user&&!isGoogleAuthSession(session)){authSession=null;await clearRevokedCloudCache();setCloudStatus('Access denied. Use Google or a verified linked email/password account.');return}
     if(session?.user){
+      if($('#welcomeLogin'))closeModal();
       if(accountRequiresGoogleMfa(session)){
         let secondFactorReady=false;
         try{secondFactorReady=await ensureGoogleSecondFactor()}catch(error){showGoogleMfaError(error.message||'Could not start authenticator verification.');return}
@@ -930,6 +936,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(cloudOrgId||localStorage.getItem(CLOUD_ACTIVE_ORG_KEY)){await clearRevokedCloudCache()}
       else{cloudOrgId='';cloudOrgName='';cloudOrgRole='';cloudMemberships=[];}
       setCloudStatus('Sign in to use cloud inventory.');
+      setTimeout(showWelcomeLogin,0);
     }
   }
   function renderCloudControls(){const select=$('#cloudOrgSelect');if(select){select.innerHTML='<option value="">No organisation selected</option>'+cloudMemberships.map(m=>`<option value="${esc(m.id)}" ${m.id===cloudOrgId?'selected':''}>${esc(m.name)} · ${esc(m.role)}</option>`).join('')}const n=$('#cloudOrgName');if(n&&!n.value&&cloudOrgName)n.value=cloudOrgName;const invite=$('#cloudInviteResult');if(invite&&!cloudOrgId)invite.textContent='Create or join an organisation to enable cloud sync.'}
@@ -1636,6 +1643,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{initialFocus.focus({preventScroll:true})}catch{initialFocus.focus?.()}
   }
   function closeModal(){
+    if($('#welcomeLogin')&&!authSession?.user)return;
     if(pinSetupOpen&&$('#pinSetupForm'))return;
     stopTourSpeech();
     const backdrop=$('#modalBackdrop');
@@ -2982,10 +2990,37 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   });
   document.addEventListener('submit',e=>{if(dataRecoveryRequired){e.preventDefault();return}if(e.target.id==='addStockForm')submitAddStock(e);if(e.target.id==='addEquipmentForm')submitEquipment(e);if(e.target.id==='stockActionForm')submitStockAction(e);if(e.target.id==='appUnlockForm'){e.preventDefault();unlockApp(e)}if(e.target.id==='googleMfaForm')submitGoogleMfa(e);if(e.target.id==='authForm')submitEmailAuth(e);if(e.target.id==='passwordUpdateForm')submitPasswordUpdate(e);if(e.target.id==='organisationOnboardingForm')completeOrganisationOnboarding(e)});
   installCrashReporting();
-  appLockConfig=readAppLockConfig();if(appLockConfig&&!dataRecoveryRequired)lockApplication();/* Request Android notification permission once on first app launch; later changes are user-initiated from Settings. */window.MedStockApp?.addListener?.('backButton',()=>{if(handleApplicationBack()==='exit')window.MedStockApp?.exitApp?.()});window.MedStockApp?.addListener?.('appStateChange',event=>{if(event?.isActive&&!dataRecoveryRequired){refreshExpiryStateOnResume();if(!notificationPermissionResumeTask){notificationPermissionResumeTask=syncNativeNotificationPermission({announce:true,reschedule:false}).finally(()=>{notificationPermissionResumeTask=null});}}});window.MedStockApp?.addListener?.('appRestoredResult',event=>{if(event?.pluginId==='BarcodeScanner'&&event?.methodName==='scan'){const value=event.data?.barcodes?.find(item=>item.rawValue)?.rawValue;if(value&&!dataRecoveryRequired){pendingRestoredBarcode=value;if(!appLockConfig){if(page==='inventory'&&!$('#addStockForm'))addStockModal();setScannedBarcode(value)}}}});if(!dataRecoveryRequired&&repairSampleProductForms())save();generateAlerts();setMobileSidebarOpen(false,false);render();if(dataRecoveryRequired)showDataRecoveryWarning();else if(!hasAcceptedPrivacyPolicy())showPrivacyAcceptance();else{initAuth();if(!appLockConfig)startNotificationPermissionFlow()}setInterval(checkCloudUpdates,45000);
+  appLockConfig=readAppLockConfig();if(appLockConfig&&!dataRecoveryRequired)lockApplication();/* Request Android notification permission once on first app launch; later changes are user-initiated from Settings. */window.MedStockApp?.addListener?.('backButton',()=>{if(handleApplicationBack()==='exit')window.MedStockApp?.exitApp?.()});window.MedStockApp?.addListener?.('appStateChange',event=>{if(event?.isActive&&!dataRecoveryRequired){refreshExpiryStateOnResume();if(!notificationPermissionResumeTask){notificationPermissionResumeTask=syncNativeNotificationPermission({announce:true,reschedule:false}).finally(()=>{notificationPermissionResumeTask=null});}}});window.MedStockApp?.addListener?.('appRestoredResult',event=>{if(event?.pluginId==='BarcodeScanner'&&event?.methodName==='scan'){const value=event.data?.barcodes?.find(item=>item.rawValue)?.rawValue;if(value&&!dataRecoveryRequired){pendingRestoredBarcode=value;if(!appLockConfig){if(page==='inventory'&&!$('#addStockForm'))addStockModal();setScannedBarcode(value)}}}});if(!dataRecoveryRequired&&repairSampleProductForms())save();generateAlerts();setMobileSidebarOpen(false,false);render();if(dataRecoveryRequired)showDataRecoveryWarning();else if(!hasAcceptedPrivacyPolicy())showPrivacyAcceptance();else{initAuth();if(!appLockConfig){showWelcomeLogin();startNotificationPermissionFlow()}}setInterval(checkCloudUpdates,45000);
   setupNativeNotificationActionHandler().catch(()=>{});
   if('serviceWorker'in navigator&&location.protocol!=='file:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}
 })();
 </script>
+
+<script>
+(()=>{const PINS='#setupPin,#setupPinConfirm,#appLockNewPin,#appLockConfirmPin,#appLockOverlay input[inputmode="numeric"],#appLockOverlay input[type="password"]';
+const boxOf=i=>i.closest('form')||i.closest('section');
+function add(){document.querySelectorAll(PINS).forEach(i=>{const box=boxOf(i);if(!box||box.querySelector('.show-pin'))return;
+const all=[...box.querySelectorAll(PINS)],last=all[all.length-1],label=document.createElement('label');label.className='show-pin';
+label.style.cssText='display:flex;gap:8px;align-items:center;margin:10px 0';
+label.innerHTML='<input type="checkbox" style="width:20px;height:20px"> Show PIN';
+label.firstChild.addEventListener('change',e=>box.querySelectorAll(PINS).forEach(p=>p.type=e.target.checked?'text':'password'));
+last.insertAdjacentElement('afterend',label);});}
+document.addEventListener('submit',e=>{const c=e.target.querySelector?.('.show-pin input');if(c&&c.checked){c.checked=false;setTimeout(()=>c.dispatchEvent(new Event('change')),0)}},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)document.querySelectorAll('.show-pin input:checked').forEach(c=>c.click())});
+new MutationObserver(add).observe(document.body,{childList:true,subtree:true});add();})();
+</script>
+<script>
+(()=>{const PAIRS=[['#setupPin','#setupPinConfirm','#pinSetupForm button[type="submit"]'],['#appLockNewPin','#appLockConfirmPin','[data-action="save-app-lock"]']];
+const ALL=PAIRS.flatMap(p=>[p[0],p[1]]).join(',')+',#appUnlockPin';
+function check(){for(const [a,b,btn] of PAIRS){const x=document.querySelector(a),y=document.querySelector(b),save=document.querySelector(btn);if(!x||!y||!save)continue;
+let note=y.parentElement.querySelector('.pin-match[data-for="'+y.id+'"]');
+if(!note){note=document.createElement('p');note.className='pin-match hint';note.dataset.for=y.id;note.setAttribute('role','status');y.insertAdjacentElement('afterend',note)}
+const valid=/^\d{9}$/.test(x.value),same=valid&&x.value===y.value;
+note.textContent=same?'PINs match.':(x.value&&!valid?'PIN must be exactly 9 digits.':(y.value?'PINs do not match.':''));
+save.disabled=!same}}
+document.addEventListener('input',e=>{const t=e.target;if(!t.matches||!t.matches(ALL))return;if(t.id!=='appUnlockPin'){const v=t.value.replace(/[^0-9]/g,'');if(v!==t.value)t.value=v}check()});
+new MutationObserver(()=>{if(PAIRS.some(([a,b])=>{const y=document.querySelector(b);return y&&!y.parentElement.querySelector('.pin-match[data-for="'+y.id+'"]')}))check()}).observe(document.body,{childList:true,subtree:true});check()})();
+</script>
+
 </body>
 </html>

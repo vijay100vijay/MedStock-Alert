@@ -20,6 +20,11 @@ assert.ok(setupStart >= 0 && setupEnd > setupStart, 'First-run PIN setup functio
 const setup = app.slice(setupStart, setupEnd);
 
 assert.ok(setup.includes('function offerPinSetup()'), 'The first authenticated session must offer PIN setup.');
+assert.ok(app.includes('function showWelcomeLogin()'), 'First launch must show the secure welcome/sign-in screen.');
+assert.ok(app.includes('data-action="auth-signin">Sign in with email or password</button>'), 'The welcome screen must preserve verified email/password access.');
+assert.ok(app.includes("if($('#welcomeLogin')&&!authSession?.user)return;"), 'The first-launch welcome screen must not be dismissed before sign-in.');
+assert.ok(app.includes("const PINS='#setupPin,#setupPinConfirm,#appLockNewPin,#appLockConfirmPin"), 'PIN fields must include show/hide controls.');
+assert.ok(app.includes('PINs match.'), 'PIN confirmation feedback must be available.');
 assert.ok(setup.includes('async function savePinSetup(e)'), 'PIN setup must have a dedicated secure save handler.');
 assert.ok(setup.includes("if(!/^\\d{9}$/.test(pin))"), 'New app PINs must be exactly nine digits.');
 assert.ok(setup.includes('const hash=await deriveAppPinHash(pin,saltText,iterations);'), 'The PIN must be hashed before storage.');
@@ -31,6 +36,7 @@ const authEnd = app.indexOf('async function ', authStart + 20);
 const auth = app.slice(authStart, authEnd);
 assert.ok(auth.includes('await bootstrapCloudWorkspace(false);'), 'A cloud workspace must be bootstrapped before PIN setup.');
 assert.ok(auth.includes('if(cloudOrgId)offerPinSetup();'), 'PIN setup must follow successful cloud workspace bootstrap.');
+assert.ok(app.includes('showWelcomeLogin();startNotificationPermissionFlow()'), 'Initial launch must show account access while retaining notification setup.');
 
 assert.ok(app.includes("if(pinSetupOpen&&$('#pinSetupForm'))return;"), 'The mandatory first-run PIN dialog must not be dismissible.');
 assert.ok(app.includes('if(authSession?.user&&cloudOrgId&&!appLockConfig&&!pinSetupOpen&&hasAcceptedPrivacyPolicy())setTimeout(offerPinSetup,0);'), 'PIN setup must be retried after organisation onboarding closes.');
