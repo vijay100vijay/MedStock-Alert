@@ -3,6 +3,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const buildInputValidation = require('./build-input-validation');
 
 const root = path.resolve(__dirname, '..');
 const errors = [];
@@ -201,10 +202,42 @@ if (/watch-tour-video|medstockTourVideo|openVideoTour|media\/medstock-app-tour/i
   errors.push('The removed video Watch Tour must not remain in the application.');
 }
 
-const inlineScripts = [...appHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1]).filter(code => code.trim());
-for (let index = 0; index < inlineScripts.length; index++) {
-  try { new Function(inlineScripts[index]); }
-  catch (error) { errors.push(`Inline app JavaScript block ${index + 1} has a syntax error: ${error.message}`); }
+const buildRequiredFiles = [
+  'package-lock.json',
+  'index.html',
+  'public/index.html',
+  'www/index.html',
+  'manifest.webmanifest',
+  'public/manifest.webmanifest',
+  'www/manifest.webmanifest',
+  'service-worker.js',
+  'public/service-worker.js',
+  'www/service-worker.js',
+  'icon.svg',
+  'public/icon.svg',
+  'www/icon.svg',
+  'scripts/native-bridge-entry.js',
+  'scripts/build-native-bridge.js',
+  'scripts/build-vendor-libs.js',
+  { path: 'native-bridge.js', minimumBytes: 10000 },
+  { path: 'public/native-bridge.js', minimumBytes: 10000 },
+  { path: 'www/native-bridge.js', minimumBytes: 10000 },
+  { path: 'vendor/supabase.js', minimumBytes: 10000 },
+  { path: 'vendor/xlsx.full.min.js', minimumBytes: 10000 },
+  { path: 'public/vendor/supabase.js', minimumBytes: 10000 },
+  { path: 'public/vendor/xlsx.full.min.js', minimumBytes: 10000 },
+  { path: 'www/vendor/supabase.js', minimumBytes: 10000 },
+  { path: 'www/vendor/xlsx.full.min.js', minimumBytes: 10000 },
+];
+errors.push(...buildInputValidation.requiredFileErrors(root, buildRequiredFiles));
+errors.push(...buildInputValidation.javascriptTreeErrors(root, ['scripts', 'server.js', 'service-worker.js']));
+
+for (const [label, html, baseDirectory] of [
+  ['index.html', read('index.html') || '', root],
+  ['public/index.html', read('public/index.html') || '', path.join(root, 'public')],
+  ['www/index.html', appHtml, path.join(root, 'www')],
+]) {
+  errors.push(...buildInputValidation.htmlScriptErrors(html, baseDirectory, label));
 }
 
 
