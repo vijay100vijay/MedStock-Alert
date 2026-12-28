@@ -49,7 +49,7 @@ assert.ok(privacy.includes('does not send raw error messages, stack traces'));
 assert.ok(privacy.includes('does not send your email address or a device identifier'));
 assert.ok(privacy.includes('password-reset tokens') && privacy.includes('PIN-verification data'));
 assert.ok(privacy.includes('server rejects any unexpected field'));
-assert.ok(dataSafety.includes('App performance / diagnostics (optional)'));
+assert.ok(dataSafety.includes('**App info and performance / Diagnostics:**') && dataSafety.includes('retains them for 30 days'));
 assert.ok(dataSafety.includes('30 days'));
 assert.ok(pkg.scripts['test:logic'].includes('crash-reporting-regression-tests.js'));
 console.log('PASS  Opt-in crash reporting payload and consent guards');
