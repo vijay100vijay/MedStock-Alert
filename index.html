@@ -2721,6 +2721,11 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
           if(page==='settings')render();
           return;
         }
+        if(permission?.systemDisabled){
+          if(window.MedStockSettings?.openNotificationSettings)await window.MedStockSettings.openNotificationSettings();
+          else toast('Reminders are off. You can turn them on in Android Settings.');
+          return;
+        }
         const promptState=localStorage.getItem(NOTIFICATION_PROMPT_KEY);
         if(!promptState){
           localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested');
