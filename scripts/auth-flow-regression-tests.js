@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { configureGoogleOAuthDeepLink } = require('./add-android-resources');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -444,9 +445,30 @@ async function testCachedLocalhostSupabaseConfigIsRepaired() {
   console.log('PASS stale Supabase config: localhost/loopback URLs are repaired to the deployed project; valid remote configurations are preserved.');
 }
 
+function testAndroidDeepLinkManifestGeneration() {
+  const emptyManifest = '<manifest><application><activity></activity></application></manifest>';
+  const generated = configureGoogleOAuthDeepLink(emptyManifest);
+  assert.ok(generated.includes('<data android:scheme="@string/custom_url_scheme" android:host="login-callback" />'),
+    'Generated Android manifest must restrict the app callback to the login-callback host.');
+  assert.equal(configureGoogleOAuthDeepLink(generated), generated,
+    'Repeated Android resource generation must leave the OAuth intent filter unchanged.');
+
+  const existing = '<manifest><application><activity><intent-filter>\n' +
+    '            <action android:name="android.intent.action.VIEW" />\n' +
+    '            <data android:scheme="@string/custom_url_scheme" />\n' +
+    '        </intent-filter></activity></application></manifest>';
+  const upgraded = configureGoogleOAuthDeepLink(existing);
+  assert.ok(upgraded.includes('<data android:scheme="@string/custom_url_scheme" android:host="login-callback" />'),
+    'An existing broad custom-scheme filter must be upgraded with the expected callback host.');
+  assert.equal((upgraded.match(/<intent-filter>/g) || []).length, 1,
+    'Upgrading an existing filter must not create a duplicate intent filter.');
+  console.log('PASS Android deep-link manifest: exact callback host is generated and existing filters are upgraded idempotently.');
+}
+
 async function testAndroidGoogleRedirectConfiguration() {
   const androidResourceScript = fs.readFileSync(path.join(root, 'scripts', 'add-android-resources.js'), 'utf8');
   assert.ok(androidResourceScript.includes('android:scheme="@string/custom_url_scheme"'), 'Generated Android manifest must register the custom OAuth URL scheme.');
+  assert.ok(androidResourceScript.includes('android:host="login-callback"'), 'Generated Android manifest must restrict the OAuth callback to the login-callback host.');
   assert.ok(androidResourceScript.includes('<string name="custom_url_scheme">com.medstock.alert</string>'), 'Generated Android resources must use the production MedStock app scheme.');
 
   const redirectSandbox = {
@@ -467,6 +489,7 @@ async function run() {
   assert.ok(html.includes('async function authGoogle()') && html.includes('signInWithOAuth'));
   assert.ok(html.includes('function authOffline()') && html.includes('function requireAuthNetwork()'));
   assert.ok(html.includes('async function signOut()') && html.includes('localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY)'));
+  testAndroidDeepLinkManifestGeneration();
   await testAndroidGoogleRedirectConfiguration();
   await testAuthHandlersDoNotLogSecrets();
   await testCachedLocalhostSupabaseConfigIsRepaired();
