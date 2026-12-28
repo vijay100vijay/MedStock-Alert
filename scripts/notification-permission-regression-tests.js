@@ -211,7 +211,7 @@ async function testAndroid13FirstOpenDenied(browser) {
     const denied = await page.evaluate(() => ({
       requests: window.__notificationTest.requestCount,
       enabled: JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings.deviceNotificationsEnabled,
-      optOut: localStorage.getItem('medstock-alert-notifications-optout-v1'),
+      optOut: localStorage.getItem('medstock-alert-notification-optout-v1'),
       scheduled: window.__notificationTest.schedules.flat(),
       toast: document.querySelector('#toast')?.textContent || ''
     }));
