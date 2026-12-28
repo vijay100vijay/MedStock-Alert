@@ -46,7 +46,11 @@ try {
   assert.equal(result.status, 0, 'Default Android version setup failed: ' + (result.stderr || result.stdout));
   let generated = fs.readFileSync(gradleFile, 'utf8');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.match(generated, /versionCode 2\b/);
+  const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
+  assert.equal(pkg.version, '3.10.8');
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
+  assert.match(generated, /versionCode 3\b/);
   assert.ok(generated.includes('versionName "' + pkg.version + '"'));
   assert.match(generated, /debuggable true/);
   assert.match(generated, /minifyEnabled false/);
@@ -60,7 +64,7 @@ try {
   const invalid = run({ MEDSTOCK_VERSION_CODE: '2' });
   assert.notEqual(invalid.status, 0, 'Previous maximum version code 2 must be rejected.');
 
-  process.stdout.write('PASS Android version configuration uses versionCode above 1, package versionName, and supports validated release overrides.\n');
+  process.stdout.write('PASS Android version configuration uses versionCode 3 above previous maximum 2, matching package versionName, and validated release overrides.\n');
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }
