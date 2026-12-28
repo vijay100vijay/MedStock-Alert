@@ -869,12 +869,18 @@ async function testAndroidBuildResources() {
 }
 
 async function testSettingsAndMobileLayout() {
-  assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
-  assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'Android permission must have a persistent banner and first-launch onboarding.');
-  assert.ok(html.includes('data-action="request-notifications"')&&html.includes('data-action="dismiss-notification-banner"'),'The single notification-off banner must provide Allow and dismiss actions.');
-  assert.ok(html.includes('permissionStatus')&&html.includes('request-notifications'),'Settings must retain a way to enable notifications after dismissing the banner.');
-  assert.ok(!html.includes('allow-notifications-onboarding')&&!html.includes('dismiss-notification-onboarding'),'The duplicate first-launch notification prompt must remain removed.');
-  assert.ok(html.includes('scheduleNotificationSetupConfirmation')&&html.includes('NOTIFICATION_TEST_ID'),'Successful permission setup must schedule a visible test notification.');
+  const startup=extractFunction('async function startNotificationPermissionFlow(){','async function showNotificationOnboarding');
+  const settingsStart=html.indexOf('<section class="settings-card" aria-label="Device expiry notifications">');
+  const settingsEnd=html.indexOf('<section class="settings-card"><h3>App lock</h3>',settingsStart);
+  assert.ok(settingsStart>=0&&settingsEnd>settingsStart,'Settings must contain a dedicated device reminder section.');
+  const settings=html.slice(settingsStart,settingsEnd);
+  assert.ok(startup.includes('plugin.requestPermissions()')&&startup.includes("if(!current?.systemDisabled&&!previousChoice&&!optedOut)"),'First app use must request the Android native notification permission when permission is not already granted.');
+  assert.ok(settings.includes('id="settingsAllowReminders"')&&settings.includes('id="settingsDeclineReminders"'),'Settings must provide Allow and Don’t allow controls for later changes.');
+  assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'The app must retain its accessible in-app reminder preference banner as a fallback.');
+  assert.ok(html.includes('data-action="request-notifications"')&&html.includes('data-action="dismiss-notification-banner"'),'The reminder notice must provide Allow and dismiss actions.');
+  assert.ok(html.includes('permissionStatus')&&html.includes('request-notifications'),'Settings must retain a way to enable notifications after the first-run OS choice.');
+  assert.ok(!html.includes('allow-notifications-onboarding')&&!html.includes('dismiss-notifications-onboarding'),'Duplicate first-launch notification dialogs must remain absent.');
+  assert.ok(!html.includes('scheduleNotificationSetupConfirmation')&&!html.includes('NOTIFICATION_TEST_ID')&&!html.includes('NOTIFICATION_TEST_KEY'),'Permission success must not send a synthetic setup/test notification.');
   assert.ok(!html.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications"),'Android reminders must not be scheduled by a second startup timer.');
   assert.ok(html.includes("addListener?.('appStateChange'")&&html.includes('refreshExpiryStateOnResume();'),'Android resume must regenerate missed in-app alerts and refresh scheduled reminders.');
   assert.ok(html.includes("addEventListener('visibilitychange'")&&html.includes('setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume()}'),'Foreground browser/PWA use must run an expiry sweep after visibility changes and periodically.');
@@ -895,11 +901,10 @@ async function testSettingsAndMobileLayout() {
   const desktopServer = fs.readFileSync(path.join(root,'server.js'),'utf8');
   assert.ok(!/api\.brevo\.com|graph\.facebook\.com/i.test(desktopServer) && desktopServer.includes('removeLegacyProviderFiles'),'Desktop server must not send provider messages and must clear legacy provider credential files.');
 
-
   assert.ok(html.includes('.notification-permission-banner{display:none;position:relative')&&html.includes('data-action="dismiss-notification-banner"')&&html.includes('data-action="request-notifications"'),'The notification permission notice must be in normal page flow, dismissible, and retain its Allow action.');
   const bannerIndex=html.indexOf('id="notificationPermissionBanner"'),layoutIndex=html.indexOf('<div class="layout">');
   assert.ok(bannerIndex>html.indexOf('</header>')&&bannerIndex<layoutIndex,'The permission notice must sit between the top bar and app layout, not overlay page controls.');
-  assert.ok(html.includes("if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}")&&html.includes("const NOTIFICATION_BANNER_DISMISSED_KEY='medstock-alert-notification-banner-dismissed-v1'") ,'Dismissing the notice must persistently hide the banner without changing notification permission state.');
+  assert.ok(html.includes("if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}")&&html.includes("const NOTIFICATION_BANNER_DISMISSED_KEY='medstock-alert-notification-banner-dismissed-v1'"),'Dismissing the notice must persistently hide the banner without changing notification permission state.');
   assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications must default to off until operating-system permission is granted.');
   assert.ok(html.includes('isExactNotification:false')&&html.includes('allowWhileIdle:true')&&!html.includes('isExactNotification:true'),'Android reminders must use inexact, idle-aware scheduling without requesting exact-alarm access.');
   assert.ok(!html.includes('changeExactNotificationSetting')&&html.includes('checkExactNotificationSetting'),'Settings may inspect timing access but must not request special exact-alarm permission.');
@@ -913,7 +918,6 @@ async function testSettingsAndMobileLayout() {
   for(const action of ['start-quick-tour','open-notifications'])assert.ok(sidebar.includes('data-action="'+action+'"'),'The '+action+' shortcut must remain available inside the navigation drawer.');
   assert.ok(html.includes('aria-label="Sign in with Google"')&&html.includes('class="auth-label-full">Continue with Google</span><span class="auth-label-mobile">Sign in</span>'),'Sign-in must remain accessible with a compact mobile label.');
   assert.ok(html.includes('.top-right{flex:0 0 auto;width:auto;min-width:0;gap:4px;flex-wrap:nowrap}')&&html.includes('#authSignInBtn{padding:7px 9px;font-size:calc(10px * var(--app-font-scale,1));white-space:nowrap;flex:none}'),'The narrow-screen header actions must not squeeze the brand title.');
-
 
   assert.ok(html.includes('.alert-row{display:flex'));
   assert.ok(html.includes('.notification-card{display:block'));
