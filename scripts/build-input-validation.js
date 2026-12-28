@@ -54,14 +54,14 @@ function javascriptTreeErrors(root, entries) {
 
 function htmlScriptErrors(html, baseDirectory, htmlLabel) {
   const errors = [];
-  const tags = /<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi;
+  const tags = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
   let match;
   let index = 0;
   while ((match = tags.exec(html))) {
     index += 1;
     const attributes = match[1] || '';
-    const sourceMatch = attributes.match(/\\bsrc\\s*=\\s*(["'])(.*?)\\1/i);
-    const typeMatch = attributes.match(/\\btype\\s*=\\s*(["'])(.*?)\\1/i);
+    const sourceMatch = attributes.match(/\bsrc\s*=\s*(["'])(.*?)\1/i);
+    const typeMatch = attributes.match(/\btype\s*=\s*(["'])(.*?)\1/i);
     const scriptType = typeMatch ? typeMatch[2].toLowerCase() : '';
     if (scriptType && !['text/javascript', 'application/javascript', 'text/ecmascript', 'application/ecmascript', 'module'].includes(scriptType)) continue;
     if (!sourceMatch) {
@@ -74,8 +74,8 @@ function htmlScriptErrors(html, baseDirectory, htmlLabel) {
     }
 
     const source = sourceMatch[2].trim();
-    if (!source || /^(?:[a-z][a-z0-9+.-]*:|\\/\\/)/i.test(source)) continue;
-    const relative = source.split(/[?#]/, 1)[0].replace(/^\\/+/, '');
+    if (!source || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(source)) continue;
+    const relative = source.split(/[?#]/, 1)[0].replace(/^\/+/, '');
     const fullPath = path.resolve(baseDirectory, relative);
     const base = path.resolve(baseDirectory) + path.sep;
     if (fullPath !== path.resolve(baseDirectory) && !fullPath.startsWith(base)) {
