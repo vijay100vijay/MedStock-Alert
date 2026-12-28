@@ -1,6 +1,6 @@
 # MedStock Alert — Pharmacy User Trial Pack
 
-**App version under evaluation:** 3.10.7 source (trial build number / APK version: ____________________)  
+**App version under evaluation:** 3.10.8 source (trial build number / APK version: ____________________)  
 **Trial group:** 3–5 pharmacy users  
 **Test environment:** Dedicated test account and disposable test organisation only  
 **Data rule:** Use MedStock sample/demo records only. Do not enter patient information, real medicine stock, real batch details, staff personal data, or real supplier information.
