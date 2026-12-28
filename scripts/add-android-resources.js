@@ -20,19 +20,19 @@ const vector = `<?xml version="1.0" encoding="utf-8"?>
 `;
 
 function configureOAuthDeepLink(manifest) {
-  const activityPattern = /<activity\\b[^>]*>[\\s\\S]*?<\\/activity>/g;
+  const activityPattern = /<activity\b[^>]*>[\s\S]*?<\/activity>/g;
   const activities = [...manifest.matchAll(activityPattern)];
   const mainActivity = activities.find(match =>
-    /android\\.intent\\.action\\.MAIN/.test(match[0]) &&
-    /android\\.intent\\.category\\.LAUNCHER/.test(match[0])
+    /android\.intent\.action\.MAIN/.test(match[0]) &&
+    /android\.intent\.category\.LAUNCHER/.test(match[0])
   ) || activities.find(match => /MainActivity/.test(match[0]));
   if (!mainActivity) throw new Error('Could not find Android MainActivity for OAuth deep-link registration.');
 
   let activity = mainActivity[0];
   const openingTagEnd = activity.indexOf('>');
   let openingTag = activity.slice(0, openingTagEnd + 1);
-  if (/android:launchMode\\s*=/.test(openingTag)) {
-    openingTag = openingTag.replace(/android:launchMode\\s*=\\s*"[^"]*"/, 'android:launchMode="singleTask"');
+  if (/android:launchMode\s*=/.test(openingTag)) {
+    openingTag = openingTag.replace(/android:launchMode\s*=\s*"[^"]*"/, 'android:launchMode="singleTask"');
   } else {
     openingTag = openingTag.slice(0, -1) + ' android:launchMode="singleTask">';
   }
@@ -40,32 +40,33 @@ function configureOAuthDeepLink(manifest) {
 
   const scheme = 'android:scheme="@string/custom_url_scheme"';
   const host = 'android:host="login-callback"';
-  const filterPattern = /<intent-filter\\b[^>]*>[\\s\\S]*?<\\/intent-filter>/g;
+  const filterPattern = /<intent-filter\b[^>]*>[\s\S]*?<\/intent-filter>/g;
   let found = false;
   activity = activity.replace(filterPattern, filter => {
     if (!filter.includes(scheme)) return filter;
     found = true;
     if (!filter.includes(host)) {
-      filter = filter.replace(/<data\\b[^>]*\\/>/, '<data android:scheme="@string/custom_url_scheme" android:host="login-callback" />');
+      filter = filter.replace(/<data\b[^>]*\/>/, '<data android:scheme="@string/custom_url_scheme" android:host="login-callback" />');
     }
     for (const required of [
       '<action android:name="android.intent.action.VIEW" />',
       '<category android:name="android.intent.category.DEFAULT" />',
       '<category android:name="android.intent.category.BROWSABLE" />'
     ]) {
-      if (!filter.includes(required)) filter = filter.replace('</intent-filter>', '            ' + required + '\\n        </intent-filter>');
+      if (!filter.includes(required)) filter = filter.replace('</intent-filter>', '            ' + required + '\n        </intent-filter>');
     }
     return filter;
   });
   if (!found) {
-    const deepLinkFilter = `
-        <intent-filter>
-            <action android:name="android.intent.action.VIEW" />
-            <category android:name="android.intent.category.DEFAULT" />
-            <category android:name="android.intent.category.BROWSABLE" />
-            <data android:scheme="@string/custom_url_scheme" android:host="login-callback" />
-        </intent-filter>`;
-    activity = activity.replace('</activity>', deepLinkFilter + '\\n    </activity>');
+    const deepLinkFilter = [
+      '        <intent-filter>',
+      '            <action android:name="android.intent.action.VIEW" />',
+      '            <category android:name="android.intent.category.DEFAULT" />',
+      '            <category android:name="android.intent.category.BROWSABLE" />',
+      '            <data android:scheme="@string/custom_url_scheme" android:host="login-callback" />',
+      '        </intent-filter>'
+    ].join('\n');
+    activity = activity.replace('</activity>', deepLinkFilter + '\n    </activity>');
   }
   return manifest.slice(0, mainActivity.index) + activity + manifest.slice(mainActivity.index + mainActivity[0].length);
 }
