@@ -80,15 +80,32 @@ function makePage(browser, config = {}) {
         const expiry = new Date();
         expiry.setDate(expiry.getDate() + 8);
         const expiryDate = expiry.getFullYear() + '-' + String(expiry.getMonth() + 1).padStart(2, '0') + '-' + String(expiry.getDate()).padStart(2, '0');
+        const manufactured = new Date();
+        manufactured.setDate(manufactured.getDate() - 30);
+        const mfgDate = manufactured.getFullYear() + '-' + String(manufactured.getMonth() + 1).padStart(2, '0') + '-' + String(manufactured.getDate()).padStart(2, '0');
         localStorage.setItem('medstock-alert-v1', JSON.stringify({
-          products: [{ id: 'notification-test-product', name: 'Permission Test Medicine' }],
+          products: [{
+            id: 'notification-test-product',
+            name: 'Permission Test Medicine',
+            category: 'Medicine',
+            manufacturer: 'Test Manufacturer',
+            form: '500 mg tablet'
+          }],
           batches: [{
             id: 'notification-test-batch',
             productId: 'notification-test-product',
             batchNumber: 'PERMISSION-TEST-001',
+            mfgDate,
             expiryDate,
+            openingQty: 10,
             currentQty: 10,
-            status: 'active'
+            unit: 'strips',
+            purchasePrice: 25,
+            minStock: 2,
+            supplier: 'Test supplier',
+            warehouse: 'Test location',
+            status: 'active',
+            reminderSettings: { '1d': true, '7d': true, '30d': true, '45d': true, '90d': true }
           }]
         }));
       }
