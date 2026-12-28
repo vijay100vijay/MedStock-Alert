@@ -877,7 +877,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(startup.includes('plugin.requestPermissions()')&&startup.includes("if(!current?.systemDisabled&&!previousChoice&&!optedOut)"),'First app use must request the Android native notification permission when permission is not already granted.');
   assert.ok(settings.includes('id="settingsAllowReminders"')&&settings.includes('id="settingsDeclineReminders"'),'Settings must provide Allow and Don’t allow controls for later changes.');
   assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'The app must retain its accessible in-app reminder preference banner as a fallback.');
-  assert.ok(html.includes('data-action="request-notifications"')&&html.includes('data-action="dismiss-notification-banner"'),'The reminder notice must provide Allow and dismiss actions.');
+  assert.ok(html.includes('data-action="request-notifications"')&&html.includes('data-action="decline-notifications"'),'The reminder notice must provide explicit Allow and Don’t allow actions.');
   assert.ok(html.includes('permissionStatus')&&html.includes('request-notifications'),'Settings must retain a way to enable notifications after the first-run OS choice.');
   assert.ok(!html.includes('allow-notifications-onboarding')&&!html.includes('dismiss-notifications-onboarding'),'Duplicate first-launch notification dialogs must remain absent.');
   assert.ok(!html.includes('scheduleNotificationSetupConfirmation')&&!html.includes('NOTIFICATION_TEST_ID')&&!html.includes('NOTIFICATION_TEST_KEY'),'Permission success must not send a synthetic setup/test notification.');
@@ -901,10 +901,10 @@ async function testSettingsAndMobileLayout() {
   const desktopServer = fs.readFileSync(path.join(root,'server.js'),'utf8');
   assert.ok(!/api\.brevo\.com|graph\.facebook\.com/i.test(desktopServer) && desktopServer.includes('removeLegacyProviderFiles'),'Desktop server must not send provider messages and must clear legacy provider credential files.');
 
-  assert.ok(html.includes('.notification-permission-banner{display:none;position:relative')&&html.includes('data-action="dismiss-notification-banner"')&&html.includes('data-action="request-notifications"'),'The notification permission notice must be in normal page flow, dismissible, and retain its Allow action.');
+  assert.ok(html.includes('.notification-permission-banner{display:none;position:relative')&&html.includes('data-action="decline-notifications"')&&html.includes('data-action="request-notifications"'),'The notification permission notice must be in normal page flow and retain explicit Allow / Don’t allow actions.');
   const bannerIndex=html.indexOf('id="notificationPermissionBanner"'),layoutIndex=html.indexOf('<div class="layout">');
   assert.ok(bannerIndex>html.indexOf('</header>')&&bannerIndex<layoutIndex,'The permission notice must sit between the top bar and app layout, not overlay page controls.');
-  assert.ok(html.includes("if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}")&&html.includes("const NOTIFICATION_BANNER_DISMISSED_KEY='medstock-alert-notification-banner-dismissed-v1'"),'Dismissing the notice must persistently hide the banner without changing notification permission state.');
+  assert.ok(html.includes("if(a==='decline-notifications')disableDeviceNotifications()")&&html.includes("localStorage.setItem(NOTIFICATION_OPTOUT_KEY,'1')"),'Don’t allow must turn reminders off and persist the user choice.');
   assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications must default to off until operating-system permission is granted.');
   assert.ok(html.includes('isExactNotification:false')&&html.includes('allowWhileIdle:true')&&!html.includes('isExactNotification:true'),'Android reminders must use inexact, idle-aware scheduling without requesting exact-alarm access.');
   assert.ok(!html.includes('changeExactNotificationSetting')&&html.includes('checkExactNotificationSetting'),'Settings may inspect timing access but must not request special exact-alarm permission.');
