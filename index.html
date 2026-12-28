@@ -2680,13 +2680,14 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
 
   async function disableDeviceNotifications(){
-    await cancelScheduledNativeReminders();
+    const cancelled=await cancelScheduledNativeReminders();
     localStorage.setItem(NOTIFICATION_OPTOUT_KEY,'1');localStorage.setItem(NOTIFICATION_PROMPT_KEY,'enabled');
     state.settings.deviceNotificationsEnabled=false;state.settings.browserNotifications=false;save();
-    updateNotificationPermissionBanner(false);
+    updateNotificationPermissionBanner(!cancelled);
     const plugin=getNativeLocalNotifications();let permission={display:'denied'};
     try{if(plugin)permission=await getEffectiveNativeNotificationPermission(plugin)}catch{}
-    updateNotificationSettingsControls(permission);toast('Reminders turned off');
+    updateNotificationSettingsControls(permission);
+    toast(cancelled?'Reminders turned off':'Reminders are off in MedStock, but Android could not confirm removal of older alerts. Check Android notification settings.');
     if(page==='settings')render();
   }
 
