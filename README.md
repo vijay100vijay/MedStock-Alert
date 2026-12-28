@@ -1,6 +1,6 @@
 # MedStock Alert
 
-**Version:** 3.10.8
+**Version:** 3.10.9
 
 MedStock Alert is a batch-wise pharmacy inventory and expiry-management app. It tracks products, batches, stock movements, low-stock levels, expiry reminders, discarded stock, equipment care, reports and backups.
 
