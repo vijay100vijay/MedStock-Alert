@@ -1,44 +1,112 @@
-MEDSTOCK ALERT – ANDROID TEST BUILD AND PLAY STORE RELEASE
+MEDSTOCK ALERT 3.10.9 — DEBUG APK BUILD AND TESTING (NO RELEASE KEY)
 
-SIGNED RELEASE APK (LOCAL KEYSTORE)
-1. If this app has already been published to Google Play, use the same upload keystore that was registered for updates. Do not create a replacement key unless Play Console has approved an upload-key reset.
-2. If this app has never been published and you have no key, open PowerShell and run:
-   `keytool -genkeypair -v -keystore "$HOME\medstock-upload-key.jks" -alias medstock-upload -keyalg RSA -keysize 4096 -validity 10000`
-   Use a strong password and keep the `.jks` file plus passwords in two secure offline backups.
-3. Keep the `.jks` file and passwords on your PC or secure offline backup. They are excluded by `.gitignore`. Do not put them in GitHub, GitHub Actions secrets, or this chat.
-4. Install Android SDK Command-line Tools and Build-Tools. Set `ANDROID_SDK_ROOT` or `ANDROID_HOME`.
-5. Run: `npm run android:build:release`
-6. The command runs `assembleRelease` (never `assembleDebug`), enforces `debuggable false`, checks the APK with `apkanalyzer`, verifies the signature with `apksigner`, and compares its SHA-256 certificate fingerprint with your own keystore.
-7. Output: `android/app/build/outputs/apk/release/app-release.apk`.
+CURRENT DEBUG BUILD
+- Build only the Android debug variant while v3.10.9 is being tested.
+- Do not run assembleRelease or the signed Play Store AAB workflow.
+- A normal Android debug APK is automatically signed with the development debug certificate so Android can install it. It does not use the developer's Play upload key or release keystore.
+- Expected package: com.medstock.alert
+- Expected versionName: 3.10.9
+- Expected versionCode: 3 or higher
+- Expected output: android\app\build\outputs\apk\debug\app-debug.apk
 
-DEBUG APK FOR TESTING
-1. Open the private GitHub repository.
-2. Select Actions → Build MedStock Alert Android APK.
-3. Open the latest successful run and download the MedStock-Alert-debug-APK artifact.
-4. Extract app-debug.apk and install it on a test Android device.
-5. Use sample inventory first; do not use real customer or pharmacy records during initial tests.
+AUTOMATED DEBUG BUILD
+1. Open the private repository vijay100vijay/MedStock-Alert.
+2. Select Actions → Build MedStock Alert 3.10.9 debug APK only.
+3. Open the latest successful run and download the MedStock-Alert-v3.10.9-debug-APK artifact.
+4. Extract app-debug.apk and install it on a test Android phone.
+5. Use test/demo inventory only. Do not load real pharmacy stock during initial testing.
 
-PLAY STORE RELEASE IS A SEPARATE BUILD
-- The debug APK is not a Play Store release.
-- Google Play requires a production-signed Android App Bundle (.aab) for a new app.
-- Use a persistent, securely backed-up upload key. Never commit the .jks/.keystore file or its passwords.
-- Store signing values in GitHub Actions secrets only after the upload key has been created and safely backed up.
-- Keep versionCode strictly increasing for every Play upload.
-- Verify the final merged Android manifest and target SDK in the generated release artifact. Capacitor 9 targets API 37; current Play policy requires API 36 or higher for new apps and updates from 31 August 2026.
+If a workflow fails with runner_id 0, no runner name, zero steps and no job logs, no build command has executed. Re-running such a job does not prove that the source code failed. Check GitHub Actions and billing permissions or ask GitHub Support to investigate the hosted-runner assignment problem.
 
-ACCOUNT DELETION AND PRIVACY
-- Publish public/privacy.html and public/delete-account.html on your final HTTPS app domain.
-- Add the exact delete-account.html URL to Supabase Authentication → URL Configuration → Redirect URLs.
-- Enter the privacy URL and external deletion URL in Play Console.
-- Use the developer support contact that you control in the Play listing and privacy information.
-- Validate deletion using a separate test account and a non-production organisation. Never test by deleting the only real Supabase Auth user.
+LOCAL WINDOWS DEBUG BUILD (NO RELEASE KEY)
+Requirements:
+- Node.js 24 or newer
+- JDK 21
+- Android Studio with Android SDK Platform 37, Android SDK Build-Tools and command-line tools
+- FFmpeg, ffprobe and eSpeak available on PATH
+- PowerShell opened at the repository root
 
-REQUIRED REAL-DEVICE TESTS
-- Google sign-in and return to the Android app through its deep link.
-- Notification permission prompts, lock-screen visibility, reboot persistence, and Doze/battery-saving behavior.
-- Barcode camera permission, successful scans, and scan recovery after Android process restoration.
-- XLSX/JSON export, restore, Android file sharing, and storage-full error handling.
-- App lock, account switch, offline cache, and account deletion.
-- Small and large inventories; date/time zone changes; offline and reconnect sync conflicts.
+1. Restore the offline tour source video:
+   - Download the previous successful MedStock Alert debug APK artifact from the repository's Actions history (the artifact containing app-debug.apk).
+   - Extract app-debug.apk from the downloaded artifact ZIP.
+   - Open app-debug.apk as a ZIP archive with 7-Zip.
+   - Copy assets/public/media/medstock-app-tour.mp4 to:
+     media\medstock-app-tour-source.mp4
+   - Keep the filename exactly as shown.
 
-Never store release keys, Supabase server secrets, provider credentials, or live customer inventory in the repository.
+2. Install locked project dependencies:
+   npm ci
+
+3. Install the pinned browser libraries and browser-test runtime:
+   npm install --no-save --package-lock=false @supabase/supabase-js@2.121.0 https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz playwright@1.58.0
+   npx playwright install chromium
+
+4. Generate the offline portrait tour video, captions and chapters:
+   npm run prepare:tour-video
+
+5. Prepare the vendor libraries and real Capacitor native bridge:
+   npm run build:vendor-libs
+   npm run build:native-bridge
+
+6. Run source, syntax, accessibility, MFA, backup and application checks:
+   Get-ChildItem .\scripts\*.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $($_.Name)" } }
+   npm run preflight
+   npm run test:logic
+   node scripts/issue-20-25-mobile-diagnostics.js --baseline
+   node scripts/issue-20-25-mobile-diagnostics.js --issue-25
+   node scripts/issue-20-25-mobile-diagnostics.js --issue-24
+   node scripts/issue-20-25-mobile-diagnostics.js --issue-22
+   node scripts/issue-20-25-mobile-diagnostics.js --issue-23
+   node scripts/issue-20-25-mobile-diagnostics.js --issue-20
+   node scripts/issue-21-responsive-tests.js
+   node scripts/issue-37-font-size-tests.js
+   node scripts/issues-27-33-regression-tests.js
+   node scripts/issue-70-notification-banner-tests.js
+   node scripts/notification-permission-regression-tests.js
+
+7. Generate the Android platform once, only if the android folder does not exist:
+   npx cap add android
+
+8. Prepare and sync all Android web assets and plugins:
+   npm run android:sync
+   node scripts/check-android-sdk.js
+   node scripts/android-backup-regression-tests.js
+
+9. Build the debug APK only:
+   cd android
+   .\gradlew.bat --no-daemon assembleDebug
+   cd ..
+
+10. Install this file on a test phone:
+    android\app\build\outputs\apk\debug\app-debug.apk
+
+The debug build should be debuggable and use Android's standard debug certificate. Do not select Build > Generate Signed Bundle/APK. Do not run assembleRelease or bundleRelease. No release keystore or release signing secrets are needed for this debug build.
+
+BEFORE INSTALLING AN UPDATE
+- Preserve the existing app data when testing an update: install the prior test build, add only demo batches, and install the new debug APK over it without uninstalling.
+- Do not clear app storage between the old and new app versions.
+- Record demo batch count and quantities before and after the update.
+- A fresh-install test is a separate test and may use a separate test device/profile.
+
+PLAY STORE RELEASE IS PAUSED
+The Play Store release workflow remains separate and is restricted to main-branch use. It is not part of the current debug/testing sequence. Do not upload a debug APK to Google Play.
+
+PRIVACY AND ACCOUNT DELETION
+- Publish public/privacy.html and public/delete-account.html on the final HTTPS app domain before Play submission.
+- Add the exact external delete-account.html URL to Supabase Authentication → URL Configuration → Redirect URLs.
+- Enter the public Privacy Policy and account deletion URLs in Play Console.
+- Replace [MY EMAIL] with the real monitored support contact before publication.
+- Validate deletion using a separate test account and a non-production organisation.
+
+REAL-DEVICE ACCEPTANCE TESTS
+- Fresh install and update while preserving test stock
+- Email/Google login, wrong password and cancelled OAuth
+- Authenticator enrollment and correct/wrong/expired TOTP
+- Server rejection of the first phone's old session after second-phone sign-in
+- Notifications while app is closed and after device restart
+- Offline Excel import/export and offline tour playback
+- Returns, negative restore, expired-stock dispatch blocking, PIN and Android Back
+- Account deletion with a disposable account
+- Backup/restore containing exactly 5,000 demo batches
+
+Never store release keystores, signing passwords, Supabase service secrets, patient data or live pharmacy inventory in the repository or test evidence.
