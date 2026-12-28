@@ -99,7 +99,7 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
   const tap = extract('async function setupNativeNotificationActionHandler(){', 'async function scheduleNativeExpiryNotificationsRun');
   const scheduler = extract('async function scheduleNativeExpiryNotificationsRun(){', 'const NOTIFICATION_ENABLED_NOTICE_KEY');
   assert.ok(enable.includes("toast('Expiry reminders are on.')") &&
-    enable.includes("localStorage.getItem(NOTIFICATION_ENABLED_NOTICE_KEY)!=='shown'"),
+    enable.includes("if(options.announce&&!wasEnabled)"),
     'Allow must show one short confirmation, once, after reminders are enabled.');
   assert.ok(start.includes("toast('Reminders are off. You can turn them on in Settings.')"),
     'Deny must show the requested short message.');
