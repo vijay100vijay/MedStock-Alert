@@ -63,6 +63,8 @@ Do not commit a keystore, key password, or Supabase service-role key. MedStock d
 
 Expiry alerts and device notifications are separate from message sharing. Email and WhatsApp actions open a pre-filled draft in the user's installed app; the user reviews and sends it. MedStock does not call email or WhatsApp provider APIs, store provider tokens, send scheduled messages, or confirm message delivery. See `MANUAL_MESSAGE_SHARING.txt` for the manual workflow.
 
+On first use, after required privacy acceptance and any device PIN unlock, MedStock requests Android notification permission using the system **Allow / Don't allow** dialog. If permission is denied, expiry reminders stay off. Open **Settings → Expiry reminders** and choose **Allow** to enable them later; if Android no longer displays the permission prompt, MedStock opens its Android app settings so notifications can be enabled there. Reminders can also be turned off again from the same Settings section.
+
 The Supabase project is in EU West (Ireland); choose a different regional architecture before production if India-only data residency is required.
 
 ## Security notes

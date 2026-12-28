@@ -111,13 +111,20 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
   assert.ok(html.includes('data-action="request-notifications">Allow</button>') &&
     html.includes('data-action="decline-notifications">Don\'t allow</button>'),
     'The first-run preference must present explicit Allow and Don’t allow choices.');
-  assert.ok(start.includes('updateNotificationPermissionBanner(localStorage.getItem(NOTIFICATION_OPTOUT_KEY)!==\'1\')') &&
-    !start.includes('plugin.requestPermissions()') &&
+  const savedInitialRequest=start.indexOf("localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested')");
+  const nativeInitialRequest=start.indexOf('plugin.requestPermissions()');
+  assert.ok(start.includes("const previousChoice=localStorage.getItem(NOTIFICATION_PROMPT_KEY)") &&
+    start.includes("const optedOut=localStorage.getItem(NOTIFICATION_OPTOUT_KEY)==='1'") &&
+    start.includes('if(!previousChoice&&!optedOut)') &&
+    savedInitialRequest>=0 && nativeInitialRequest>savedInitialRequest &&
+    start.includes('disableDeviceNotifications({permissionDenied:true,announce:false,render:false})') &&
     !start.includes('openNotificationSettings'),
-    'Startup must show the in-app choices without opening the Android permission or Settings screens.');
+    'First use must request the native Android permission once, save the attempt first, and never open Android Settings automatically.');
   assert.ok(request.includes('plugin.requestPermissions()') &&
-    request.includes('await enableNativeReminders({announce:true,userInitiated:true,reschedule:true})'),
-    'The Android permission request and scheduling must happen only after the user presses Allow.');
+    request.includes('await enableNativeReminders({announce:true,userInitiated:true,reschedule:true})') &&
+    request.includes("['denied','declined'].includes(previousChoice)") &&
+    request.includes('openNotificationSettings'),
+    'Settings Allow must retry the native permission when possible or open Android app settings after a permanent denial.');
   assert.ok(decline.includes("localStorage.setItem(NOTIFICATION_OPTOUT_KEY,'1')") &&
     decline.includes("toast('Reminders are off. You can turn them on in Settings.')") &&
     decline.includes('cancelScheduledNativeReminders()') &&
@@ -126,8 +133,9 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
   assert.ok(settings.includes('id="settingsAllowReminders"') &&
     settings.includes('id="settingsDeclineReminders"') &&
     settings.includes('data-action="request-notifications"') &&
-    settings.includes('data-action="decline-notifications"'),
-    'Both choices must remain available and changeable in Settings.');
+    settings.includes('data-action="decline-notifications"') &&
+    settings.includes('If Android no longer shows its permission prompt'),
+    'Both choices and the Android app-settings recovery guidance must remain available in Settings.');
   assert.ok(sync.includes("state.settings.browserNotifications=false") &&
     sync.includes('cancelScheduledNativeReminders()') &&
     !sync.includes('openNotificationSettings'),
@@ -163,7 +171,7 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
     'Android Settings can be opened only after the user explicitly selects Allow again after a permanent denial.');
   assert.ok(scheduler.includes('cancelManagedNativePendingNotifications(plugin,previous,true)'),
     'A refresh must inspect and cancel old MedStock pending notifications before scheduling new reminders.');
-  console.log('PASS  User-controlled Allow/Don’t allow, Settings changes, no startup prompt, no setup alerts and expiry tap routing');
+  console.log('PASS  One-time Android Allow/Don’t allow prompt, Settings recovery, no setup alerts and expiry tap routing');
 }
 
 async function testPreviousPendingMedStockNotificationsArePurgedBeforeScheduling() {
