@@ -133,7 +133,7 @@ if (!appHtml.includes('.btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed
 const privacyPage = read('public/privacy.html');
 const deletionPage = read('public/delete-account.html');
 const deletionFunction = read('supabase/functions/delete-account/index.ts');
-const deletionMigration = read('supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql');
+const deletionMigration = read('supabase/migrations/20261224080026_harden_account_deletion_cleanup.sql');
 if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local browser/device storage') || !privacyPage.includes('Supabase') || !privacyPage.includes('manual sharing') || !privacyPage.includes('does not store'))) errors.push('Public privacy policy must accurately disclose local storage and manual notification sharing.');
 if (privacyPage && !privacyPage.includes('delete-account.html')) errors.push('Privacy policy must link to the external account deletion page.');
 if (appHtml && !appHtml.includes('vendor/supabase.js')) errors.push('Main app must use the bundled Supabase SDK.');
