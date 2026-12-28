@@ -100,7 +100,7 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
   const scheduler = extract('async function scheduleNativeExpiryNotificationsRun(){', 'const NOTIFICATION_ENABLED_NOTICE_KEY');
   assert.ok(enable.includes("toast('Expiry reminders are on.')") &&
     enable.includes("if(options.announce&&!wasEnabled)"),
-    'Allow must show one short confirmation, once, after reminders are enabled.');
+    'Allow must show one short confirmation on the off-to-on transition.');
   assert.ok(start.includes("toast('Reminders are off. You can turn them on in Settings.')"),
     'Deny must show the requested short message.');
   assert.equal((start.match(/plugin\.requestPermissions\(\)/g) || []).length, 1,
