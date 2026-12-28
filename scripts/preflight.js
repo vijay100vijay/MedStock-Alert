@@ -44,6 +44,7 @@ if (androidResources && (
   !androidResources.includes(".filter(line => !line.includes('android.permission.SCHEDULE_EXACT_ALARM'))")
 )) errors.push('Android resources must declare camera, notification and boot permissions, retain ML Kit barcode support and remove the exact-alarm special permission.');
 if (androidResources && !androidResources.includes('WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)')) errors.push('Native WebView debugging must be enabled only in debug variants.');
+if (androidResources && (!androidResources.includes('android:scheme="@string/custom_url_scheme"') || !androidResources.includes('android:host="login-callback"'))) errors.push('Android OAuth deep-link intent filter must restrict com.medstock.alert to the login-callback host.');
 if (androidResources && (!androidResources.includes('android:allowBackup') || !androidResources.includes('@xml/backup_rules') || !androidResources.includes('@xml/data_extraction_rules') || !androidResources.includes('function configureBackupProtection'))) errors.push('Android backup must be disabled and both legacy and Android 12+ data-extraction rules must be generated.');
 read('scripts/android-backup-regression-tests.js');
 read('scripts/issues-27-33-regression-tests.js');
