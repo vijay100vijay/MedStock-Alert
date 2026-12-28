@@ -48,7 +48,7 @@ function configureBackupProtection(manifest, appMain) {
 }
 function configureGoogleOAuthDeepLink(manifest) {
   const desiredDataTag = '<data android:scheme="@string/custom_url_scheme" android:host="login-callback" />';
-  const existingDataTag = /<data\\b(?=[^>]*android:scheme="@string\\/custom_url_scheme")[^>]*\\/>/m;
+  const existingDataTag = /<data\b(?=[^>]*android:scheme="@string\/custom_url_scheme")[^>]*\/>/m;
   if (existingDataTag.test(manifest)) {
     return manifest.replace(existingDataTag, desiredDataTag);
   }
