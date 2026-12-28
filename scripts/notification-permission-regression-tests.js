@@ -71,7 +71,7 @@ function makePage(browser, config = {}) {
       };
       window.__notificationTest = stored;
       localStorage.setItem('medstock_privacy_policy_acceptance_v1', JSON.stringify({
-        version: '2026-12-27-terms-v1',
+        version: '2026-12-27-terms-v2',
         acceptedAt: new Date().toISOString(),
         documents: ['privacy', 'terms']
       }));
