@@ -915,8 +915,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('<div class="brand-name">MedStock Alert</div>'),'The complete MedStock Alert product name must remain in the header.');
   assert.ok(html.includes('font-size:clamp(13px,calc(13px * var(--app-font-scale,1)),17px)')&&html.includes('white-space:nowrap;max-width:none;overflow:visible;text-overflow:clip'),'The mobile brand title must scale with the selected font size without truncation or clipping.');
   assert.ok(topbar&&!/data-action="(?:start-quick-tour|open-notifications)"/.test(topbar),'Secondary topbar controls must not compete with the app title on narrow phones.');
-  assert.ok(sidebar.includes('data-action="open-notifications"'),'The notification-centre shortcut must remain available inside the navigation drawer.');
-  assert.ok(!sidebar.includes('data-action="start-quick-tour"')&&html.includes('aria-label="MedStock app introduction"')&&html.includes('aria-label="Guided app tours"'),'Quick and full tour entry points must remain on Dashboard and Settings rather than crowding the navigation drawer.');
+  for(const action of ['start-quick-tour','open-notifications'])assert.ok(sidebar.includes('data-action="'+action+'"'),'The '+action+' shortcut must remain available inside the navigation drawer.');
   assert.ok(html.includes('aria-label="Sign in with Google"')&&html.includes('class="auth-label-full">Continue with Google</span><span class="auth-label-mobile">Sign in</span>'),'Sign-in must remain accessible with a compact mobile label.');
   assert.ok(html.includes('.top-right{flex:0 0 auto;width:auto;min-width:0;gap:4px;flex-wrap:nowrap}')&&html.includes('#authSignInBtn{padding:7px 9px;font-size:calc(10px * var(--app-font-scale,1));white-space:nowrap;flex:none}'),'The narrow-screen header actions must not squeeze the brand title.');
 
@@ -997,8 +996,7 @@ function testMenuNavigationAfterSignInEveryRole() {
     const $=selector=>selector==='#modalBackdrop'?{classList:{contains:()=>modalOpen}}:(nodes[selector]||null);
     const document={body,addEventListener(type,handler){if(type==='click')delegated=handler;if(type==='keydown')keyHandler=handler}};
     const window={matchMedia:query=>({matches:query==='(max-width:720px)'&&mobile})};
-    const factory=new Function('initialPage','dataRecoveryRequired','$$','$','render','closeModal','document','window','announcePageChange','let page=initialPage,pageHistory=[];'+navSource+';return {nav,goBack,handleApplicationBack,setMobileSidebarOpen,get page(){return page},get sidebarOpen(){return mobileSidebarOpen}};');
-    const app=factory('dashboard',false,$$,$,()=>renders++,()=>{closed++;modalOpen=false},document,window,()=>{});
+    const factory=new Function('initialPage','dataRecoveryRequired','$','
     app.setMobileSidebarOpen(false,false);
     const dispatch=(selector,target)=>delegated({target:{closest:value=>value===selector?target:null},preventDefault(){}});
     assert.equal(buttons.length,menuPages.length,role+' must see every page available in the existing read-only/edit permission model.');
