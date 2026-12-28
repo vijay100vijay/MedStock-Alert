@@ -20,7 +20,12 @@ const checks=[
   ['Tour cleanup stops speech and removes the highlight',html.includes('function closeTourGuide()')&&html.includes('stopTourSpeech();')&&html.includes("activeTourTarget.classList.remove('tour-target-highlight')")],
   ['First-use invitation is persisted once and never repeated after being offered',html.includes("localStorage.setItem(FIRST_RUN_TOUR_OFFER_KEY,'offered')")&&html.includes("else if(savedOffer==='offered')localStorage.setItem(FIRST_RUN_TOUR_OFFER_KEY,'dismissed-on-reopen')")&&html.includes("finishFirstRunTourOffer('started')")&&html.includes("finishFirstRunTourOffer('skipped')")],
   ['Guide card stays in separate space above or below the highlighted target',html.includes("const topBound=Math.max(8,viewportTop+8),bottomBound=viewportBottom-8,gap=10;")&&html.includes("const placeBelow=belowSpace>=aboveSpace")&&html.includes("panel.style.maxHeight=Math.min(heightLimit,availableSpace)+'px'")&&html.includes("const top=placeBelow?targetRect.bottom+gap:targetRect.top-panelHeight-gap")],
-  ['Guide card remains within horizontal viewport bounds',html.includes("const left=Math.max(12,Math.min(window.innerWidth-panelWidth-12,targetCenter-panelWidth/2))")&&html.includes("panel.style.left=Math.round(left)+'px'")]
+  ['Guide card remains within horizontal viewport bounds',html.includes("const left=Math.max(12,Math.min(window.innerWidth-panelWidth-12,targetCenter-panelWidth/2))")&&html.includes("panel.style.left=Math.round(left)+'px'")],
+  ['Dashboard and Settings Watch tour opens the narrated video player',html.includes("if(a==='start-watch-tour')openTourVideo()")&&html.includes('function openTourVideo()')&&html.includes('data-action="start-watch-tour">Watch tour')],
+  ['Watch video uses the portrait 720 by 1280 video asset',html.includes('id="tourVideoPlayer"')&&html.includes('media/medstock-app-tour-portrait.mp4')&&html.includes('aspect-ratio:9/16')&&html.includes('playsinline')],
+  ['English captions and WebVTT chapter track are enabled',html.includes('track kind="captions" src="media/medstock-app-tour-en.vtt"')&&html.includes('label="English" default')&&html.includes('track kind="chapters" src="media/medstock-app-tour-chapters.vtt"')],
+  ['Eight clickable chapter buttons seek the video to their chapter time',html.includes('const TOUR_VIDEO_CHAPTERS=')&&html.includes("data-action=\"tour-video-chapter\"")&&html.includes("video.currentTime=Math.max(0,Number(btn.dataset.time)||0)")],
+  ['Closing the video modal pauses playback',html.includes("function closeModal(){")&&html.includes("$('#tourVideoPlayer')?.pause()")]
 ];
 let failed=0;
 for(const [name,ok] of checks){process.stdout.write((ok?'PASS  ':'FAIL  ')+name+'\\n');if(!ok)failed++}
