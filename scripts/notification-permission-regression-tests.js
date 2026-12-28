@@ -14,32 +14,32 @@ const shell = html
   .replace(/<script\b[^>]*\bsrc\s*=[^>]*>[\s\S]*?<\/script>/gi, '');
 
 function permissionSourceAssertions() {
-  assert.ok(html.includes("await plugin.requestPermissions()"), 'First open must request permission through Capacitor, not an HTML imitation.');
+  const startup = html.slice(html.indexOf('async function startNotificationPermissionFlow(){'), html.indexOf('async function showNotificationOnboarding'));
+  const request = html.slice(html.indexOf('async function requestNotifications(){'), html.indexOf('function reviewAlert(id){'));
+  const settings = html.slice(html.indexOf('<section class="settings-card" aria-label="Device expiry notifications">'), html.indexOf('<section class="settings-card"><h3>App lock</h3>'));
+  assert.ok(!startup.includes('plugin.requestPermissions()'), 'App startup must not request notification permission before the user chooses Allow.');
+  assert.ok(!startup.includes('openNotificationSettings'), 'App startup must not open a second Android permission or Settings screen.');
   assert.ok(html.includes("if(current?.display==='granted')"), 'Already-granted Android permission must be checked instead of prompting.');
   assert.ok(html.includes("window.MedStockSettings?.shouldShowNotificationPermissionRationale?.()"), 'Android rationale bridge remains available for native state checks.');
-  assert.ok(html.includes("window.MedStockSettings?.openNotificationSettings"), 'A permanent denial must open the real Android app notification settings.');
+  assert.ok(html.includes("window.MedStockSettings?.openNotificationSettings"), 'A permanent denial can be changed from the explicit Allow action in app Settings.');
   assert.ok(html.includes("typeof plugin.areEnabled==='function'"), 'Android 12 and earlier must check whether app notifications are enabled in phone Settings.');
   assert.ok(html.includes('isExactNotification:false,schedule:{at:group.at,allowWhileIdle:true}'), 'Expiry reminders must explicitly use inexact alarms at the top-level notification property.');
   assert.ok(html.includes('buildNativeExpiryNotificationGroups(') && html.includes('schedule:{at:group.at,allowWhileIdle:true}'), 'Only future, grouped batch-expiry reminders should be scheduled; no daily stock reminder is required.');
   assert.ok(!html.includes('schedule:{at:group.at,isExactNotification:'), 'Exact-alarm options must not be incorrectly nested inside the schedule object.');
-  assert.ok(html.includes('permission?.systemDisabled') && html.includes("if(permission?.systemDisabled){") && html.includes('openNotificationSettings'), 'A system-disabled notification setting must open Android Settings explicitly, not request runtime permission.');
   assert.ok(html.includes("window.MedStockApp?.addListener?.('appStateChange'"), 'Returning from Android Settings must refresh permission state.');
-  assert.ok(html.includes("if(firstRunTourOfferPending)return '';"), 'The App Tour invitation must remain hidden while permission is unresolved.');
-  assert.ok(html.includes("finally{\n      releaseFirstRunTourOffer();"), 'The App Tour invitation must be released after permission handling completes.');
-  assert.ok(html.includes("toast('Expiry reminders are on.')") && html.includes("if(options.announce&&!wasEnabled)"), 'Successful enablement must show one short confirmation per off-to-on transition.');
-  assert.ok(html.includes("localStorage.setItem(NOTIFICATION_OPTOUT_KEY,'1')"), 'Turning reminders off must persist an opt-out state.');
+  assert.ok(html.includes("finally{\n      releaseFirstRunTourOffer();"), 'The App Tour offer must not remain blocked by an unanswered reminder choice.');
+  assert.ok(html.includes("toast('Expiry reminders are on.')") && html.includes("if(options.announce&&!wasEnabled)"), 'Successful Allow must show one short confirmation only on the off-to-on transition.');
+  assert.ok(html.includes("localStorage.setItem(NOTIFICATION_OPTOUT_KEY,'1')") && html.includes("localStorage.setItem(NOTIFICATION_PROMPT_KEY,options.permissionDenied?'denied':'declined')"), 'Don’t allow and native denial must persist the user choice.');
+  assert.ok(html.includes('data-action="request-notifications">Allow</button>') && html.includes('data-action="decline-notifications">Don\'t allow</button>'), 'The first-run banner must provide explicit Allow and Don’t allow actions.');
+  assert.ok(settings.includes('id="settingsAllowReminders"') && settings.includes('id="settingsDeclineReminders"'), 'App Settings must let the user change the choice later.');
+  assert.ok(request.includes('plugin.requestPermissions()') && request.includes('openNotificationSettings'), 'Only the explicit Allow action may request permission or open Android Settings after permanent denial.');
   assert.ok(html.includes("await cancelScheduledNativeReminders()"), 'Turning reminders off or losing permission must cancel scheduled reminders.');
-  assert.ok(html.includes("updateNotificationPermissionBanner(true)"), 'Denied or system-disabled permission must leave the Settings recovery banner visible.');
   assert.ok(html.includes("async function getManagedNativePendingNotificationIds(") && html.includes("notification?.extra?.source==='medstock-alert'"), 'The app must inspect Android pending notifications to discover old reminders from earlier builds.');
   assert.ok(html.includes("cancelManagedNativePendingNotifications(plugin,previous,true)"), 'Old MedStock reminders must be cancelled and verified before refreshed reminders are scheduled.');
-  assert.ok(html.includes("if(permission?.systemDisabled){") && html.includes("await window.MedStockSettings.openNotificationSettings()"), 'System-disabled notification access must use the registered Android settings bridge.');
-  assert.ok(!html.includes('id="deviceRemindersSwitch"') && !html.includes('id="deviceRemindersSettings"'), 'App Settings must not expose notification or reminder controls.');
-  assert.ok(html.includes('if(!previousPrompt){') && html.includes("localStorage.setItem(NOTIFICATION_PROMPT_KEY,'denied')"), 'Android permission popup must be requested only on first app launch.');
   assert.ok(!html.includes('Protect your expiry checks.'), 'The duplicate Dashboard warning must be removed.');
   assert.ok(!html.includes('Enable device reminders</button>'), 'The old Dashboard action must be removed.');
   assert.ok(!html.includes('♢ Enable device alerts'), 'The duplicate Expiry Alerts header action must be removed.');
-  const requestBlock = html.slice(html.indexOf('async function requestNotifications(){'), html.indexOf('function reviewAlert(id){'));
-  assert.ok(!requestBlock.includes('openModal('), 'No fake permission dialog may be displayed by the app.');
+  assert.ok(!request.includes('openModal('), 'No fake permission dialog may be displayed by the app.');
   const resources = fs.readFileSync(path.join(__dirname, 'add-android-resources.js'), 'utf8');
   const bridge = fs.readFileSync(path.join(__dirname, 'native-bridge-entry.js'), 'utf8');
   assert.ok(resources.includes('android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS'), 'Native bridge must open Android notification settings.');
@@ -53,6 +53,7 @@ function permissionSourceAssertions() {
   assert.ok(bridge.includes("registerPlugin('MedStockSettings')"), 'JavaScript must register the native settings plugin.');
   assert.ok(bridge.indexOf("import { BarcodeScanner") < bridge.indexOf("const MedStockSettings"), 'All ES module imports must appear before executable plugin registration.');
 }
+
 
 function makePage(browser, config = {}) {
   return (async () => {
@@ -168,50 +169,75 @@ async function waitForState(page, predicate, message) {
 async function testAndroid13FirstOpenAllowed(browser) {
   const page = await makePage(browser, { permission: 'prompt', outcome: 'granted', seedExpiryBatch: true });
   try {
-    await waitForState(page, () => {
-      const state = JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings;
-      return state?.deviceNotificationsEnabled === true;
-    }, 'Android 13 Allow should immediately enable reminders without requiring a notification when there are no future-due batches');
+    await waitForState(page, () =>
+      document.querySelector('#notificationPermissionBanner')?.classList.contains('show') &&
+      !!document.querySelector('#notificationPermissionBanner [data-action="request-notifications"]') &&
+      !!document.querySelector('#notificationPermissionBanner [data-action="decline-notifications"]'),
+      'First app open should show Allow and Don’t allow choices without asking Android yet');
+    const before = await page.evaluate(() => ({
+      requests: window.__notificationTest.requestCount,
+      scheduled: window.__notificationTest.schedules.flat().length
+    }));
+    assert.equal(before.requests, 0, 'Startup must not open the Android notification permission dialog.');
+    assert.equal(before.scheduled, 0, 'No notification may be scheduled before the user chooses Allow.');
+    await page.locator('#notificationPermissionBanner [data-action="request-notifications"]').click();
+    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === true, 'Allow should enable reminders after Android permission is granted');
     const result = await page.evaluate(() => ({
       requests: window.__notificationTest.requestCount,
       banner: document.querySelector('#notificationPermissionBanner').classList.contains('show'),
-      tour: document.querySelector('.first-run-tour-offer')?.textContent || '',
       toast: document.querySelector('#toast')?.textContent || '',
       promptKey: localStorage.getItem('medstock-alert-notification-onboarding-v1'),
       scheduled: window.__notificationTest.schedules.flat()
     }));
-    assert.equal(result.requests, 1, 'First install should request the Android permission exactly once.');
-    assert.equal(result.banner, false, 'Allowed permission must hide the banner.');
-    assert.match(result.tour, /Start tour[\s\S]*Skip/, 'App Tour offer must appear only after permission resolves.');
-    assert.equal(result.toast, 'Expiry reminders are on.', 'Allowed permission must show one short confirmation.');
+    assert.equal(result.requests, 1, 'Allow should request the Android permission exactly once.');
+    assert.equal(result.banner, false, 'Allowed permission must hide the choice banner.');
+    assert.equal(result.toast, 'Expiry reminders are on.', 'Allow must show exactly the short confirmation.');
     assert.equal(result.promptKey, 'enabled');
-    assert.ok(result.scheduled.length > 0, 'A future-due test batch must create at least one expiry reminder.');
-    assert.ok(result.scheduled.every(item => item.extra?.source === 'medstock-alert'), 'Only MedStock batch-expiry reminders may be scheduled; no test or daily-summary alert is allowed.');
-    assert.ok(result.scheduled.every(item => item.isExactNotification === false), 'Every scheduled notification must explicitly avoid the exact-alarm Settings flow.');
-    assert.ok(result.scheduled.every(item => !Object.prototype.hasOwnProperty.call(item.schedule || {}, 'isExactNotification')), 'Exact-alarm options must be top-level, not nested under schedule.');
-    console.log('PASS  Simulated Android 13 first-open Allow auto-enables reminders and schedules notifications without an exact-alarm prompt.');
+    assert.ok(result.scheduled.length > 0, 'Future-due batches should create expiry reminders after Allow.');
+    assert.ok(result.scheduled.every(item => item.extra?.source === 'medstock-alert'), 'Only MedStock expiry reminders may be scheduled.');
+    assert.ok(result.scheduled.every(item => item.isExactNotification === false), 'Every reminder must use inexact timing without an exact-alarm Settings flow.');
+    assert.ok(result.scheduled.every(item => !Object.prototype.hasOwnProperty.call(item.schedule || {}, 'isExactNotification')));
+    console.log('PASS  Startup waits for explicit Allow; Allow requests Android permission and schedules expiry reminders silently.');
   } finally { await page.close(); }
 }
 
+
 async function testAndroid13FirstOpenDenied(browser) {
-  const page = await makePage(browser, { permission: 'prompt', outcome: 'denied' });
+  const page = await makePage(browser, { permission: 'prompt', outcome: 'granted', seedExpiryBatch: true });
   try {
-    await waitForState(page, () => document.querySelector('#notificationPermissionBanner')?.classList.contains('show') && !!document.querySelector('.first-run-tour-offer'), 'Denied permission should show the Settings recovery banner and only then the App Tour offer');
-    const result = await page.evaluate(() => ({
+    await waitForState(page, () => document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'First app open should show the two reminder choices.');
+    await page.locator('#notificationPermissionBanner [data-action="decline-notifications"]').click();
+    await waitForState(page, () => !document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'Don’t allow should dismiss the choice banner.');
+    const denied = await page.evaluate(() => ({
       requests: window.__notificationTest.requestCount,
       enabled: JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings.deviceNotificationsEnabled,
-      bannerText: document.querySelector('#notificationPermissionBanner')?.textContent || '',
-      modalOpen: document.querySelector('#modalBackdrop')?.classList.contains('open') || false
+      optOut: localStorage.getItem('medstock-alert-notifications-optout-v1'),
+      scheduled: window.__notificationTest.schedules.flat(),
+      toast: document.querySelector('#toast')?.textContent || ''
     }));
-    assert.equal(result.requests, 1);
-    assert.equal(result.enabled, false);
-    assert.match(result.bannerText, /Manage notification settings/);
-    const toast = await page.locator('#toast').textContent();
-    assert.equal(toast, 'Reminders are off. You can turn them on in Settings.', 'Don’t allow must show one short confirmation.');
-    assert.equal(result.modalOpen, false, 'The app must not imitate the Android system dialog.');
-    console.log("PASS  Simulated Android 13 first-open Don’t allow leaves the app usable and displays the banner.");
+    assert.equal(denied.requests, 0, 'Don’t allow must not open the Android permission prompt.');
+    assert.equal(denied.enabled, false);
+    assert.equal(denied.scheduled.length, 0, 'Don’t allow must send no notifications.');
+    assert.equal(denied.toast, 'Reminders are off. You can turn them on in Settings.');
+    assert.equal(denied.optOut, '1', 'Don’t allow must persist across app restarts.');
+
+    await page.locator('.nav-btn[data-page="settings"]').click();
+    assert.equal(await page.locator('#settingsAllowReminders').textContent(), 'Allow');
+    assert.equal(await page.locator('#settingsDeclineReminders').textContent(), "Don't allow");
+    await page.locator('#settingsAllowReminders').click();
+    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === true, 'The user must be able to switch reminders back on from Settings.');
+    const enabled = await page.evaluate(() => ({
+      requests: window.__notificationTest.requestCount,
+      scheduled: window.__notificationTest.schedules.flat(),
+      toast: document.querySelector('#toast')?.textContent || ''
+    }));
+    assert.equal(enabled.requests, 1, 'The Settings Allow action should request Android permission only after the user selects it.');
+    assert.ok(enabled.scheduled.length > 0, 'Settings Allow should schedule future reminders.');
+    assert.equal(enabled.toast, 'Expiry reminders are on.');
+    console.log('PASS  Don’t allow sends no notification; the preference is saved and can later be changed in Settings.');
   } finally { await page.close(); }
 }
+
 
 async function testAndroid12AlreadyGrantedNoPrompt(browser) {
   const page = await makePage(browser, { permission: 'granted', outcome: 'granted' });
@@ -252,47 +278,72 @@ async function testAndroid12SystemNotificationsDisabled(browser) {
 }
 
 async function testSecondDenialSettingsFallback(browser) {
-  const page = await makePage(browser, { permission: 'prompt', outcome: 'denied', rationale: true });
+  const page = await makePage(browser, { permission: 'prompt', outcome: 'denied', rationale: false, seedExpiryBatch: true });
   try {
-    await waitForState(page, () => document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'Initial denial should display banner');
+    await waitForState(page, () => document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'Initial app choice should be shown.');
     await page.locator('#notificationPermissionBanner [data-action="request-notifications"]').click();
-    await waitForState(page, () => window.__notificationTest.settingsOpenCount === 1, 'After the one-time first-launch denial, later taps must open Android Settings rather than repeat the permission popup');
+    await waitForState(page, () => window.__notificationTest.requestCount === 1 && localStorage.getItem('medstock-alert-notification-onboarding-v1') === 'denied', 'An Android permission denial should be saved.');
+    await page.locator('.nav-btn[data-page="settings"]').click();
+    await page.locator('#settingsAllowReminders').click();
+    await waitForState(page, () => window.__notificationTest.settingsOpenCount === 1, 'A permanent Android denial should open system Settings only after the user selects Allow.');
     const result = await page.evaluate(() => ({
       requests: window.__notificationTest.requestCount,
       settings: window.__notificationTest.settingsOpenCount
     }));
-    assert.equal(result.requests, 1, 'Android runtime permission popup must be requested only once.');
+    assert.equal(result.requests, 1, 'The app must not repeatedly show a permanently denied system prompt.');
     assert.equal(result.settings, 1);
-    console.log('PASS  First-launch denial is not prompted again; the banner opens Android app notification Settings.');
+    console.log('PASS  Permanent denial routes to Android app settings only after an explicit Allow action.');
   } finally { await page.close(); }
 }
 
+
 async function testReturnFromAndroidSettings(browser) {
-  const page = await makePage(browser, { permission: 'prompt', outcome: 'denied', seedExpiryBatch: true });
+  const page = await makePage(browser, { permission: 'prompt', outcome: 'denied', rationale: false, seedExpiryBatch: true });
   try {
-    await waitForState(page, () => document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'Initial denial should display banner');
+    await waitForState(page, () => document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'Initial reminder choice should be shown.');
+    await page.locator('#notificationPermissionBanner [data-action="request-notifications"]').click();
+    await waitForState(page, () => window.__notificationTest.requestCount === 1, 'Allow should request Android permission.');
+    await page.locator('.nav-btn[data-page="settings"]').click();
+    await page.locator('#settingsAllowReminders').click();
+    await waitForState(page, () => window.__notificationTest.settingsOpenCount === 1, 'Explicit Allow should open Android settings after a permanent denial.');
     await page.evaluate(() => {
       window.__notificationTest.permission = 'granted';
       window.__notificationTest.appListeners.appStateChange({ isActive: true });
     });
-    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === true && !document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'Returning from settings with permission granted should enable reminders and hide banner');
+    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === true, 'Returning from Android Settings with permission granted should enable reminders.');
     const result = await page.evaluate(() => ({
       scheduled: window.__notificationTest.schedules.flat(),
-      enabled: JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings.deviceNotificationsEnabled
+      enabled: JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings.deviceNotificationsEnabled,
+      toast: document.querySelector('#toast')?.textContent || ''
     }));
+    assert.ok(result.scheduled.length > 0);
     assert.ok(result.scheduled.every(item => item.extra?.source === 'medstock-alert'));
     assert.equal(result.enabled, true);
-    console.log('PASS  Simulated return from Android Settings auto-enables reminders and hides the banner.');
+    assert.equal(result.toast, 'Expiry reminders are on.');
+    console.log('PASS  Returning from Android Settings after explicit Allow silently schedules future reminders.');
   } finally { await page.close(); }
 }
 
+
 async function testNoNotificationControlsInAppSettings(browser) {
-  const page = await makePage(browser, { permission: 'granted', outcome: 'granted' });
+  const page = await makePage(browser, { permission: 'granted', outcome: 'granted', seedExpiryBatch: true });
   try {
     await page.locator('.nav-btn[data-page="settings"]').click();
-    assert.equal(await page.locator('#deviceRemindersSwitch').count(), 0, 'App Settings must not show a notification switch.');
-    assert.equal(await page.locator('#deviceRemindersSettings').count(), 0, 'App Settings must not show a notification settings card.');
-    console.log('PASS  Notification permission is not configurable from the app Settings screen.');
+    assert.equal(await page.locator('#settingsAllowReminders').textContent(), 'Allow');
+    assert.equal(await page.locator('#settingsDeclineReminders').textContent(), "Don't allow");
+    await page.locator('#settingsDeclineReminders').click();
+    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === false, 'Settings Don’t allow should switch reminders off.');
+    const off = await page.evaluate(() => ({
+      scheduledBefore: window.__notificationTest.schedules.length,
+      cancellations: window.__notificationTest.cancellations.length,
+      toast: document.querySelector('#toast')?.textContent || ''
+    }));
+    assert.ok(off.cancellations > 0, 'Turning reminders off from Settings must cancel pending reminders.');
+    assert.equal(off.toast, 'Reminders are off. You can turn them on in Settings.');
+    await page.locator('#settingsAllowReminders').click();
+    await waitForState(page, () => JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === true, 'Settings Allow should turn reminders on again.');
+    assert.equal(await page.locator('#settingsAllowReminders').count(), 1);
+    console.log('PASS  Settings provides working Allow and Don’t allow controls that can be changed repeatedly.');
   } finally { await page.close(); }
 }
 
@@ -300,10 +351,12 @@ async function testNoNotificationControlsInAppSettings(browser) {
 async function testScheduleFailureKeepsRemindersOff(browser) {
   const page = await makePage(browser, { permission: 'prompt', outcome: 'granted', scheduleFails: true, seedExpiryBatch: true });
   try {
+    await waitForState(page, () => document.querySelector('#notificationPermissionBanner')?.classList.contains('show'), 'First-run reminder choices should appear.');
+    await page.locator('#notificationPermissionBanner [data-action="request-notifications"]').click();
     await waitForState(page, () =>
-      document.querySelector('#notificationPermissionBanner')?.classList.contains('show') &&
-      JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === false,
-      'A failed native schedule must keep reminders off and restore the banner');
+      JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings?.deviceNotificationsEnabled === false &&
+      document.querySelector('#notificationPermissionBanner')?.classList.contains('show'),
+      'A failed native schedule must keep reminders off and leave the Allow retry visible');
     const result = await page.evaluate(() => ({
       enabled: JSON.parse(localStorage.getItem('medstock-alert-v1') || '{}').settings.deviceNotificationsEnabled,
       banner: document.querySelector('#notificationPermissionBanner')?.classList.contains('show'),
@@ -311,13 +364,14 @@ async function testScheduleFailureKeepsRemindersOff(browser) {
       schedules: window.__notificationTest.schedules.length,
       cancellations: window.__notificationTest.cancellations.length
     }));
-    assert.equal(result.enabled, false, 'The switch must not claim reminders are enabled if scheduling fails.');
-    assert.equal(result.banner, true, 'A failed schedule must leave the retry banner visible.');
-    assert.doesNotMatch(result.toast, /Expiry reminders are on/, 'A failed schedule must not show the success toast.');
+    assert.equal(result.enabled, false, 'The app must not claim reminders are enabled if scheduling fails.');
+    assert.equal(result.banner, true, 'A failed schedule must leave an Allow retry visible.');
+    assert.doesNotMatch(result.toast, /^Expiry reminders are on\.$/, 'A failed schedule must not show the success toast.');
     assert.ok(result.cancellations > 0, 'Failed scheduling must clean up any stale scheduled reminders.');
-    console.log('PASS  Simulated Android scheduling failure keeps reminders off and displays the retry banner.');
+    console.log('PASS  Simulated Android scheduling failure keeps reminders off and shows a retry choice.');
   } finally { await page.close(); }
 }
+
 
 async function run() {
   permissionSourceAssertions();
