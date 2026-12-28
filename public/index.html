@@ -2561,7 +2561,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     state.settings.browserNotifications=false;
     if(!wasEnabled&&!save()){
       state.settings.deviceNotificationsEnabled=false;
-      updateNotificationPermissionBanner(false);
+      updateNotificationPermissionBanner(true);
       updateNotificationSettingsControls(permission);
       if(options.announce)toast('Reminders could not be turned on. Check Settings and try again.');
       return false;
@@ -2577,7 +2577,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         state.settings.browserNotifications=false;
         save();
         await cancelScheduledNativeReminders();
-        updateNotificationPermissionBanner(false);
+        updateNotificationPermissionBanner(true);
         updateNotificationSettingsControls(permission);
         if(options.announce)toast('Reminders could not be turned on. Check Settings and try again.');
         return false;
