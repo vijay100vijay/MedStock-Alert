@@ -1,4 +1,4 @@
-name: Build MedStock Alert 3.10.9 debug APK only
+name: Validate and package MedStock Alert source ZIP only
 
 on:
   workflow_dispatch:
@@ -45,27 +45,6 @@ jobs:
       - name: Install project dependencies
         run: npm ci
 
-      - name: Restore source tour video and prepare portrait narration, captions and chapters
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg espeak
-          mkdir -p media
-          if [ ! -s media/medstock-app-tour-source.mp4 ]; then
-            curl -fL --retry 3 \
-              -H "Accept: application/vnd.github+json" \
-              -H "Authorization: Bearer $GITHUB_TOKEN" \
-              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/17955614722/zip" \
-              -o /tmp/medstock-previous-build-artifact.zip
-            unzip -p /tmp/medstock-previous-build-artifact.zip app-debug.apk > /tmp/medstock-previous-build.apk
-            unzip -p /tmp/medstock-previous-build.apk assets/public/media/medstock-app-tour.mp4 > media/medstock-app-tour-source.mp4
-            test -s media/medstock-app-tour-source.mp4
-          fi
-          npm run prepare:tour-video
-          fi
-
       - name: Install pinned browser libraries and responsive-test browser
         run: |
           npm install --no-save --package-lock=false @supabase/supabase-js@2.121.0 https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz playwright@1.58.0
@@ -89,7 +68,7 @@ jobs:
         run: node scripts/app-tour-regression-tests.js
 
       - name: Syntax-check build validation and release scripts
-        run: node --check scripts/build-input-validation.js && node --check scripts/build-input-validation-regression-tests.js && node --check scripts/prepare-tour-video.js && node --check scripts/tour-video-regression-tests.js && node --check scripts/preflight.js && node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/configure-android-version.js && node --check scripts/android-version-config-tests.js
+        run: node --check scripts/build-input-validation.js && node --check scripts/build-input-validation-regression-tests.js && node --check scripts/preflight.js && node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/configure-android-version.js && node --check scripts/android-version-config-tests.js
 
       - name: Build native plugin bridge
         run: npm run build:native-bridge
@@ -158,81 +137,3 @@ jobs:
           path: ${{ runner.temp }}/MedStock-Alert-source.zip
           if-no-files-found: error
           retention-days: 14
-
-      - name: Add Android platform
-        run: npx cap add android
-
-      - name: Sync web app to Android
-        run: npx cap sync android
-
-      - name: Configure Android versionCode and versionName
-        run: node scripts/configure-android-version.js
-
-      - name: Verify the supported Android API target for Google Play
-        run: node scripts/check-android-sdk.js
-
-      - name: Add MedStock notification icon
-        run: node scripts/add-android-resources.js
-
-      - name: Test Android backup and data-extraction protection
-        run: node scripts/android-backup-regression-tests.js
-
-      - name: Build debug APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
-          cd ..
-          node scripts/verify-android-apk-abis.js android/app/build/outputs/apk/debug/app-debug.apk debug
-
-      - name: Verify debug-only APK, version, manifest and bundled assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          SDK="$(printenv ANDROID_SDK_ROOT || printenv ANDROID_HOME || true)"
-          test -n "$SDK"
-          APKANALYZER="$(find "$SDK/cmdline-tools" -type f -name apkanalyzer -print | sort -V | tail -n 1)"
-          APKSIGNER="$(find "$SDK/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
-          test -x "$APKANALYZER"
-          test -x "$APKSIGNER"
-          APP_ID="$("$APKANALYZER" manifest application-id "$APK" | tr -d '\r')"
-          DEBUGGABLE="$("$APKANALYZER" manifest debuggable "$APK" | tr -d '\r')"
-          VERSION_CODE="$("$APKANALYZER" manifest version-code "$APK" | tr -d '\r')"
-          VERSION_NAME="$("$APKANALYZER" manifest version-name "$APK" | tr -d '\r')"
-          TARGET_SDK="$("$APKANALYZER" manifest target-sdk "$APK" | tr -d '\r')"
-          test "$APP_ID" = "com.medstock.alert"
-          test "$DEBUGGABLE" = "true"
-          test "$VERSION_NAME" = "3.10.9"
-          test "$VERSION_CODE" -ge 3
-          test "$TARGET_SDK" -ge 36
-          MANIFEST="$("$APKANALYZER" manifest print "$APK")"
-          printf '%s\n' "$MANIFEST" | grep -Fq 'android:allowBackup="false"'
-          printf '%s\n' "$MANIFEST" | grep -Fq 'android:dataExtractionRules="@xml/data_extraction_rules"'
-          for asset in \
-            'assets/public/native-bridge.js' \
-            'assets/public/vendor/supabase.js' \
-            'assets/public/vendor/xlsx.full.min.js' \
-            'assets/public/media/medstock-app-tour-portrait.mp4' \
-            'assets/public/media/medstock-app-tour-portrait-poster.jpg' \
-            'assets/public/media/medstock-app-tour-en.vtt' \
-            'assets/public/media/medstock-app-tour-chapters.vtt' \
-            'assets/public/media/medstock-app-tour-chapters.json'; do
-            unzip -l "$APK" | grep -Fq "$asset"
-          done
-          unzip -t "$APK" >/dev/null
-          node scripts/verify-android-apk-abis.js "$APK" debug
-          SIGNATURE="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
-          printf '%s\n' "$SIGNATURE"
-          printf '%s\n' "$SIGNATURE" | grep -qi 'CN=Android Debug'
-          echo "PASS debug APK: app=$APP_ID version=$VERSION_NAME ($VERSION_CODE), targetSdk=$TARGET_SDK, debuggable=$DEBUGGABLE, development debug certificate only."
-
-      - name: Upload debug APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MedStock-Alert-v3.10.9-debug-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
