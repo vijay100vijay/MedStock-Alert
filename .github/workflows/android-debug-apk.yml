@@ -149,6 +149,21 @@ jobs:
           npm audit --json > npm-audit.json || true
           node -e "const a=require('./npm-audit.json'); const totals=a.metadata?.vulnerabilities||{}; for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==='string'?x:x.title)})); console.log('Totals:',JSON.stringify(totals)); if(Number(totals.high||0)>0||Number(totals.critical||0)>0) process.exit(1)"
 
+      - name: Archive complete tracked source tree
+        run: |
+          set -euo pipefail
+          git ls-files -co --exclude-standard > "$RUNNER_TEMP/medstock-source-files.txt"
+          zip -q -X "$RUNNER_TEMP/MedStock-Alert-source.zip" -@ < "$RUNNER_TEMP/medstock-source-files.txt"
+          test -s "$RUNNER_TEMP/MedStock-Alert-source.zip"
+
+      - name: Upload consolidated source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-source
+          path: ${{ runner.temp }}/MedStock-Alert-source.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Add Android platform
         run: npx cap add android
 
