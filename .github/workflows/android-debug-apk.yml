@@ -62,8 +62,8 @@ jobs:
       - name: Test App Tour onboarding and guide behaviour
         run: node scripts/app-tour-regression-tests.js
 
-      - name: Syntax-check release and SDK scripts
-        run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/configure-android-version.js && node --check scripts/android-version-config-tests.js
+      - name: Syntax-check build validation and release scripts
+        run: node --check scripts/build-input-validation.js && node --check scripts/build-input-validation-regression-tests.js && node --check scripts/preflight.js && node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/configure-android-version.js && node --check scripts/android-version-config-tests.js
 
       - name: Build native plugin bridge
         run: npm run build:native-bridge
