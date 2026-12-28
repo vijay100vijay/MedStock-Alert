@@ -997,7 +997,8 @@ function testMenuNavigationAfterSignInEveryRole() {
     const $=selector=>selector==='#modalBackdrop'?{classList:{contains:()=>modalOpen}}:(nodes[selector]||null);
     const document={body,addEventListener(type,handler){if(type==='click')delegated=handler;if(type==='keydown')keyHandler=handler}};
     const window={matchMedia:query=>({matches:query==='(max-width:720px)'&&mobile})};
-    const factory=new Function('initialPage','dataRecoveryRequired','$','
+    const factory=new Function('initialPage','dataRecoveryRequired','$$','$','render','closeModal','document','window','announcePageChange','let page=initialPage,pageHistory=[];'+navSource+';return {nav,goBack,handleApplicationBack,setMobileSidebarOpen,get page(){return page},get sidebarOpen(){return mobileSidebarOpen}};');
+    const app=factory('dashboard',false,$$,$,()=>renders++,()=>{closed++;modalOpen=false},document,window,()=>{});
     app.setMobileSidebarOpen(false,false);
     const dispatch=(selector,target)=>delegated({target:{closest:value=>value===selector?target:null},preventDefault(){}});
     assert.equal(buttons.length,menuPages.length,role+' must see every page available in the existing read-only/edit permission model.');
