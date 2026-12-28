@@ -444,11 +444,30 @@ async function testCachedLocalhostSupabaseConfigIsRepaired() {
   console.log('PASS stale Supabase config: localhost/loopback URLs are repaired to the deployed project; valid remote configurations are preserved.');
 }
 
+async function testAndroidGoogleRedirectConfiguration() {
+  const androidResourceScript = fs.readFileSync(path.join(root, 'scripts', 'add-android-resources.js'), 'utf8');
+  assert.ok(androidResourceScript.includes('android:scheme="@string/custom_url_scheme"'), 'Generated Android manifest must register the custom OAuth URL scheme.');
+  assert.ok(androidResourceScript.includes('<string name="custom_url_scheme">com.medstock.alert</string>'), 'Generated Android resources must use the production MedStock app scheme.');
+
+  const redirectSandbox = {
+    shouldUseNativeGoogleOAuth: () => true,
+    window: { location: { origin: 'https://medstock.example' } },
+  };
+  const redirectFn = compile(extract('function authRedirectUrl(){', 'function showPasswordUpdateModal('), redirectSandbox);
+  assert.equal(redirectFn(), 'com.medstock.alert://login-callback', 'Native Android Google OAuth must return to the exact registered app callback.');
+
+  const callbackHandler = extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()');
+  assert.ok(callbackHandler.includes("callback.protocol!=='com.medstock.alert:'"), 'Native callback handler must reject unrelated URL schemes.');
+  assert.ok(callbackHandler.includes("callback.hostname!=='login-callback'"), 'Native callback handler must require the login-callback host.');
+  console.log('PASS Android Google OAuth configuration: generated manifest scheme, exact native redirect URL and callback validation agree.');
+}
+
 async function run() {
   assert.ok(html.includes('async function submitEmailAuth(e)') && html.includes('signInWithPassword'));
   assert.ok(html.includes('async function authGoogle()') && html.includes('signInWithOAuth'));
   assert.ok(html.includes('function authOffline()') && html.includes('function requireAuthNetwork()'));
   assert.ok(html.includes('async function signOut()') && html.includes('localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY)'));
+  await testAndroidGoogleRedirectConfiguration();
   await testAuthHandlersDoNotLogSecrets();
   await testCachedLocalhostSupabaseConfigIsRepaired();
   await testSupabaseClientInitializationIsSingleFlight();
