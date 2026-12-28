@@ -359,6 +359,27 @@ async function testEmailSignUpVerificationAndDuplicateGuard() {
   assert.equal(handled, true);
   assert.equal(verifiedCallbackCode, 'email-verification-code');
   console.log('PASS email verification callback: Android app-link authorization code is exchanged for a Supabase session.');
+
+  const missingSessionSandbox = {
+    URL,
+    URLSearchParams,
+    finishNativeGoogleOAuth: () => {},
+    getSupabaseClient: async () => ({
+      auth: {
+        exchangeCodeForSession: async () => ({ error: null }),
+        getSession: async () => ({ data: { session: null }, error: null }),
+      },
+    }),
+    window: {},
+    toast: () => {},
+  };
+  const missingSessionFn = compile(extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()'), missingSessionSandbox);
+  await assert.rejects(
+    () => missingSessionFn('com.medstock.alert://login-callback?code=missing-session-test'),
+    /no authenticated session/i,
+    'The Android OAuth callback must reject a provider redirect that did not create a signed-in Supabase session.'
+  );
+  console.log('PASS missing OAuth session: callback cannot be treated as successful until Supabase returns an authenticated user.');
 }
 
 async function testSupabaseClientInitializationIsSingleFlight() {
