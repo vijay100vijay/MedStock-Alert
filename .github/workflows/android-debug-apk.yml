@@ -13,7 +13,8 @@ on:
       - ".github/workflows/android-debug-apk.yml"
 
 permissions:
-  contents: read
+  actions: read
+  contents: write
 
 concurrency:
   group: medstock-android-apk-v2-${{ github.ref }}
@@ -40,6 +41,35 @@ jobs:
       - name: Install project dependencies
         run: npm ci
 
+      - name: Restore source tour video and prepare portrait narration, captions and chapters
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak
+          mkdir -p media
+          if [ ! -s media/medstock-app-tour-source.mp4 ]; then
+            curl -fL --retry 3 \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/17955614722/zip" \
+              -o /tmp/medstock-previous-build-artifact.zip
+            unzip -p /tmp/medstock-previous-build-artifact.zip app-debug.apk > /tmp/medstock-previous-build.apk
+            unzip -p /tmp/medstock-previous-build.apk assets/public/media/medstock-app-tour.mp4 > media/medstock-app-tour-source.mp4
+            test -s media/medstock-app-tour-source.mp4
+          fi
+          npm run prepare:tour-video
+          if [ "$GITHUB_REF_NAME" = "repair/v3.10.7-sequential" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add media/medstock-app-tour-source.mp4
+            if ! git diff --cached --quiet; then
+              git commit -m "Preserve recovered source tour video for reproducible builds"
+              git push origin "HEAD:$GITHUB_REF_NAME"
+            fi
+          fi
+
       - name: Install pinned browser libraries and responsive-test browser
         run: |
           npm install --no-save --package-lock=false @supabase/supabase-js@2.121.0 https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz playwright@1.58.0
@@ -63,7 +93,7 @@ jobs:
         run: node scripts/app-tour-regression-tests.js
 
       - name: Syntax-check build validation and release scripts
-        run: node --check scripts/build-input-validation.js && node --check scripts/build-input-validation-regression-tests.js && node --check scripts/preflight.js && node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/configure-android-version.js && node --check scripts/android-version-config-tests.js
+        run: node --check scripts/build-input-validation.js && node --check scripts/build-input-validation-regression-tests.js && node --check scripts/prepare-tour-video.js && node --check scripts/tour-video-regression-tests.js && node --check scripts/preflight.js && node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/configure-android-version.js && node --check scripts/android-version-config-tests.js
 
       - name: Build native plugin bridge
         run: npm run build:native-bridge
