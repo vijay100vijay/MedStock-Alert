@@ -38,7 +38,8 @@ jobs:
           - feature-parity-and-notifications
           - inventory-safety-and-versioning
           - auth-privacy-and-settings
-          - backup-accessibility-and-deletion
+          - backup-restore
+          - accessibility-and-deletion
           - cloud-team-and-apk-alignment
     env:
       REGRESSION_GROUP: ${{ matrix.group }}
@@ -58,6 +59,7 @@ jobs:
         run: npm ci
 
       - name: Install pinned browser libraries and SheetJS
+        if: matrix.group != 'backup-restore' && matrix.group != 'accessibility-and-deletion'
         run: npm run install:browser-libraries
 
       - name: Restore and prepare offline Watch Tour media
@@ -115,8 +117,10 @@ jobs:
               node scripts/password-security-regression-tests.js
               node scripts/crash-reporting-regression-tests.js
               ;;
-            backup-accessibility-and-deletion)
+            backup-restore)
               node scripts/backup-restore-regression-tests.js
+              ;;
+            accessibility-and-deletion)
               node scripts/accessibility-regression-tests.js
               node scripts/external-deletion-page-regression-tests.js
               ;;
