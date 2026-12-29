@@ -95,7 +95,10 @@ assert.ok(debugWorkflow.includes('MedStock-Alert-v3.16.0-debug-APK'), 'The debug
 assert.ok(debugWorkflow.includes('MedStock-Alert-v3.16.0-source'), 'The debug workflow must also publish the matching complete source archive.');
 const sourceWorkflow = read('.github/workflows/medstock-source-archive.yml');
 assert.ok(sourceWorkflow.includes('source archive (no APK)'), 'The separate source archive workflow must remain source-only.');
-assert.ok(sourceWorkflow.includes('android-debug-apk.yml@repair/v3.10.7-sequential'), 'The source archive entry must call the source-only repair-branch workflow.');
+assert.ok(sourceWorkflow.includes('ref: main'), 'The source archive workflow must package the canonical main source.');
+assert.ok(sourceWorkflow.includes('npm run test:logic'), 'The main-branch source archive must run the complete regression suite.');
+assert.ok(sourceWorkflow.includes('MedStock-Alert-v3.16.0-source'), 'The source archive workflow must publish the full source ZIP artifact.');
+assert.ok(!sourceWorkflow.includes('repair/v3.10.7-sequential'), 'The source archive workflow must not select the older repair branch.');
 assert.ok(!sourceWorkflow.includes('assembleDebug') && !sourceWorkflow.includes('assembleRelease'), 'The source archive workflow must not build an APK.');
 
 const teamTests = [
