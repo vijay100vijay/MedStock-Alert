@@ -62,4 +62,36 @@ assert.ok(app.includes("if(a==='save-reminder-time')saveReminderTimePreferences(
 const plugin=fs.readFileSync(path.join(root,'android-resources/java/MedStockSettingsPlugin.java.template'),'utf8');
 assert.ok(plugin.includes('public void openBatterySettings('));
 assert.ok(plugin.includes('Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS'));
-console.log('PASS configurable reminder time, optional daily check, expiry-day switch, certificate/equipment device reminders and battery-help shortcut.');
+
+assert.ok(defaultSettings.includes("'3d':true"),'A three-day reminder stage must remain enabled by default.');
+
+const missedSource=extract('const REMINDER_LOG_KEY=', 'async function scheduleNativeExpiryNotificationsRun(){');
+const storage=new Map();
+const fakeLocalStorage={getItem:key=>storage.has(key)?storage.get(key):null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)};
+const missedState={settings:{safetyAlerts:true},products:[]};
+const missedRecords=[
+  {id:'near-expiry',recordName:'Paracetamol 500 mg',recordType:'Stock',batchNumber:'B-10',expiryDate:'2027-01-05',currentQty:20,status:'active'},
+  {id:'expired-stock',recordName:'Amoxicillin 500 mg',recordType:'Stock',batchNumber:'B-20',expiryDate:'2026-12-20',currentQty:5,status:'active'},
+  {id:'expired-cert',recordName:'Wholesale licence',recordType:'Certificate',recordEvent:'Scheme',batchNumber:'@Certificate',expiryDate:'2026-12-01',currentQty:1,status:'active'}
+];
+const missedHelpers=new Function('localStorage','state','reminderClock','reminderRecords','reminderSettingsFor',
+  missedSource+';return {planMissedReminders,readReminderLog};'
+)(fakeLocalStorage,missedState,()=>[9,0],()=>missedRecords,()=>({'90d':false,'45d':false,'30d':false,'7d':true,'3d':true,'1d':false}));
+const firstCatchup=missedHelpers.planMissedReminders(new Date(2026,11,29,10,0));
+assert.ok(firstCatchup.items.some(item=>item.kind==='missed'&&item.batchId==='near-expiry'),'A reminder missed while MedStock was closed must produce one catch-up item.');
+assert.ok(firstCatchup.items.some(item=>item.kind==='overdue'&&item.batchId==='expired-stock'),'An expired batch must trigger one overdue safety notice when enabled.');
+assert.ok(firstCatchup.items.some(item=>item.kind==='overdue'&&item.batchId==='expired-cert'),'Expired certificates must use the same overdue safety path.');
+fakeLocalStorage.setItem('medstock-alert-reminder-log-v1',JSON.stringify(firstCatchup.next));
+const secondCatchup=missedHelpers.planMissedReminders(new Date(2026,11,29,10,1));
+assert.equal(secondCatchup.items.length,0,'The same missed and overdue reminder must not be repeated on every app open.');
+missedState.settings.safetyAlerts=false;
+storage.clear();
+const noSafety=missedHelpers.planMissedReminders(new Date(2026,11,29,10,0));
+assert.ok(!noSafety.items.some(item=>item.kind==='overdue'),'Turning off safety alerts must stop overdue notifications.');
+
+const overdueCopy=native.nativeExpiryNotificationContent({items:[{kind:'overdue',recordType:'Stock',name:'Amoxicillin 500 mg',batch:'B-20',expiryDate:'2026-12-20'}]});
+assert.match(overdueCopy.body,/Do not use or dispatch/);
+const missedCopy=native.nativeExpiryNotificationContent({items:[{kind:'missed',recordType:'Stock',name:'Paracetamol 500 mg',batch:'B-10',expiryDate:'2027-01-05',daysUntilExpiry:7,missedStages:['7-day reminder']}]});
+assert.match(missedCopy.title,/Missed/);
+
+console.log('PASS configurable reminder time, missed and overdue alerts, optional daily check, expiry-day switch, certificate/equipment device reminders and battery-help shortcut.');
