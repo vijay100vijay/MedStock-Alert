@@ -8,7 +8,7 @@ assert.ok(settings.includes('mailto:medstockalert01@gmail.com'),'Support email i
 assert.ok(settings.includes('id="appTheme"')&&settings.includes('value="dark"')&&settings.includes('value="light"'));
 assert.ok(settings.includes('id="appFontSize"')&&settings.includes('id="defaultReminder3d"')&&settings.includes('id="defaultReminder90d"')&&settings.includes('id="settingsAllowReminders"'));
 assert.ok(settings.includes('reminderTimeCard()')&&app.includes('id="reminderTimeInput"')&&app.includes('id="dailyReminderInput"')&&app.includes('id="safetyAlertInput"'));
-assert.ok(settings.includes('id="appLockNewPin"')&&settings.includes('pattern="[0-9]{4,9}"')&&settings.includes('id="lockOnOpen"'));
+assert.ok(settings.includes('id="appLockNewPin"')&&settings.includes('pattern="[0-9]{4,12}"')&&settings.includes('id="lockOnOpen"'));
 assert.ok(settings.includes('id="restoreFile"')&&settings.includes('id="excelImportFile"')&&settings.includes('Certificates'));
 assert.ok(settings.includes('data-action="delete-account"')&&settings.includes('href="./privacy.html"')&&settings.includes('href="./terms.html"'));
 assert.ok(!settings.includes('id="cloudWorkspaceCard"')&&!settings.includes('id="cloudStaffRecordsCard"')&&!settings.includes('id="backupPersonControls"')&&!settings.includes('cloudCreateOrgForm'));
@@ -18,4 +18,4 @@ for(const p of ['privacy.html','terms.html','delete-account.html'])assert.ok(rea
 for(const p of ['public/index.html','www/index.html'])assert.equal(read(p),app,p+' must mirror root index.html');
 assert.ok(app.includes('async function clearData()')&&app.includes('await cancelScheduledNativeReminders()')&&app.includes('localStorage.removeItem(REMINDER_LOG_KEY)'));
 assert.ok(app.includes('async function startFreshAfterDataRecovery()'));
-console.log('PASS compact Settings retains theme, 3-day through 90-day reminders, 4–9 digit PIN, privacy, backups and safe reminder cleanup on data reset.');
+console.log('PASS compact Settings retains theme, 3-day through 90-day reminders, 4–12 digit PIN, privacy, backups and safe reminder cleanup on data reset.');
