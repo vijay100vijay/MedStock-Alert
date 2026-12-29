@@ -42,6 +42,19 @@ function testLocalCertificatesAndEquipment() {
   assert.ok(equipmentPage.includes('item.size'));
   assert.ok(equipmentPage.includes('data-action="renew-equipment"'));
   assert.ok(html.includes('function renewEquipment(id)'));
+  assert.ok(equipmentForm.includes('name="mfgDate"')&&equipmentForm.includes('name="expiryDate"'));
+  assert.ok(html.includes('function editEquipment(id)')&&html.includes('function deleteEquipment(id)'));
+  assert.ok(equipmentPage.includes('data-action="edit-equipment"')&&equipmentPage.includes('data-action="delete-equipment"'));
+  assert.ok(equipmentPage.includes('dateText(item.mfgDate)')&&equipmentPage.includes('dateText(item.expiryDate)'));
+  assert.ok(html.includes('function getRecordAlertStages('));
+  assert.ok(html.includes("addRecord('Equipment',item,'Calibration',item.calibrationDue)"));
+  assert.ok(html.includes("addRecord('Certificate',item,'Expiry',item.expiryDate)"));
+  assert.ok(html.includes('function exactAlarmAllowed(')&&html.includes('plugin.checkExactNotificationSetting()'));
+  assert.ok(html.includes('plugin.changeExactNotificationSetting()'));
+  assert.ok(html.includes('android.permission.SCHEDULE_EXACT_ALARM')===false, 'The HTML layer must not hardcode Android manifest permissions.');
+  assert.ok(html.includes('data-action="close-welcome-login"')&&html.includes('function closeWelcomeLogin()'));
+  assert.ok(html.includes('function addStockModal(){openModal('));
+
   assert.ok(html.includes('root=await decryptBackupPayload(root,password)'));
   assert.ok(html.includes('reader.onload=async()=>'));
   assert.ok(html.includes('function backupPasswordDialog(mode)'));
