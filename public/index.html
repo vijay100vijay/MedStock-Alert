@@ -2697,11 +2697,11 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       const missedStages=[];
       for(const days of offsets){
         const due=new Date(year,month-1,day-days,hour,minute,0,0).getTime();
-        const key=baseKey+'|'+days;
+        const key=baseKey+'|'+days,previous=Number(log[key]);
+        if(previous<0)continue;
         if(due>nowTime){next[key]=due;continue}
-        if(Number.isFinite(Number(log[key]))&&Number(log[key])<=nowTime){next[key]=Number(log[key]);continue}
         if(remaining>=0)missedStages.push(days+'-day reminder');
-        next[key]=nowTime;
+        next[key]=-Math.max(1,Number.isFinite(previous)&&previous>0?previous:due);
       }
       const safetyKey=baseKey+'|safety';
       if(state.settings.safetyAlerts!==false){
