@@ -24,7 +24,7 @@ Version 3.16.0 restores the Certificate page from the previously uploaded MedSto
 3. Double-click `START-MEDSTOCK.bat`.
 4. Open `http://localhost:4173` if it does not open automatically.
 
-The local-first app uses Google sign-in only, a device profile and a nine-digit PIN. Medicine expiry, low-stock, equipment and certificate alerts are gathered in one Notification Centre. The app does not provide outbound email or WhatsApp messaging.
+The local-first app uses Google sign-in only, a device profile and a 4–9 digit PIN. Medicine expiry, low-stock, equipment and certificate alerts are gathered in one Notification Centre. The app does not provide outbound email or WhatsApp messaging.
 
 ## Android Google OAuth redirect setup
 
@@ -82,7 +82,7 @@ The Supabase project is in EU West (Ireland); choose a different regional archit
 
 ## Security notes
 
-- Local inventory uses browser/device storage. The mandatory nine-digit app PIN is a device screen lock, not encryption of the inventory database or exported backups. It is stored as a salted PBKDF2-derived hash.
+- Local inventory uses browser/device storage. The mandatory 4–9 digit app PIN is a device screen lock, not encryption of the inventory database or exported backups. It is stored as a salted PBKDF2-derived hash.
 - Never put Supabase service-role/secret keys or signing keystores in browser code, source control, GitHub uploads, or chat.
 - To build a locally signed release APK without uploading signing material, run `npm run android:build:release` from Windows PowerShell. The script asks for your local keystore path, key alias, and passwords through interactive prompts, then passes credentials to Gradle only through temporary process environment variables. It verifies the final APK signature and certificate fingerprint, checks that x86/x86_64 are absent, and confirms the Google sign-in, Excel import, and offline tour assets are bundled.
 - If you do not yet have an upload key and the app has never been published, create one locally with `keytool -genkeypair -v -keystore "$HOME\medstock-upload-key.jks" -alias medstock-upload -keyalg RSA -keysize 4096 -validity 10000`. Back it up in secure offline storage. For an app already registered in Play Console, use its existing upload key or follow Play Console's upload-key reset process; do not create a replacement casually.
