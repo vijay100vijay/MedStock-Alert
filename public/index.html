@@ -2754,7 +2754,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         return '• '+detail.body;
       });
       if(items.length>8)lines.push('+'+(items.length-8)+' more items. Open MedStock to view all.');
-      return {title,body,largeBody:lines.join('\\n')};
+      return {title,body,largeBody:lines.join('\n')};
     };
     const stock=items.filter(item=>(item.recordType||'Stock')==='Stock');
     if(items.length>1){

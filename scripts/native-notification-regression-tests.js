@@ -63,6 +63,7 @@ function testSeveralBatchesAreGroupedIntoOneShortMessage() {
   assert.ok(message.largeBody.includes('Amoxicillin 500 mg, batch DEF'));
   assert.ok(message.largeBody.includes('Cetirizine 10 mg, batch GHI'));
   assert.ok(message.largeBody.includes('expires in 7 days'));
+  assert.ok(message.largeBody.includes('\\n'), 'Expanded notification details must use separate lines.');
   const overflowItems=Array.from({length:10},(_,i)=>batch('overflow-'+i,'2027-01-08',{productName:'Medicine '+i,batchNumber:'B'+i}));
   const overflowGroup=groups(overflowItems,date(2027,1,1,8,30)).find(item=>item.date==='2027-01-01');
   const overflowMessage=helpers.nativeExpiryNotificationContent(overflowGroup);
