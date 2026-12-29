@@ -1,0 +1,124 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+const expectedMigrations = [
+  "20261223045018_medstock_cloud_initial.sql",
+  "20261223045649_medstock_cloud_fk_indexes.sql",
+  "20261223050350_enable_pg_cron_and_pg_net.sql",
+  "20261223050441_secure_scheduler_secret_vault.sql",
+  "20261223050520_schedule_medstock_expiry_worker.sql",
+  "20261223050554_grant_scheduler_service_role_table_access.sql",
+  "20261223050844_medstock_scheduler_setup_v393.sql",
+  "20261223160234_google_only_auth_and_rls_hardening.sql",
+  "20261223160444_google_auth_rpc_privileges_hardening.sql",
+  "20261223161021_enforce_google_provider_only_and_grant_rls_helpers.sql",
+  "20261223161343_move_privileged_organisation_rpc_logic_to_private_schema.sql",
+  "20261224075813_prepare_account_deletion.sql",
+  "20261224080026_harden_account_deletion_cleanup.sql",
+  "20261224142356_verified_email_auth_and_organisation_profiles.sql",
+  "20261224142423_secure_organisation_profile_rpc_wrappers.sql",
+  "20261224142828_trusted_device_email_approval.sql",
+  "20261224150537_single_active_account_session_and_linked_password.sql",
+  "20261224151211_backwards_compatible_device_activation.sql",
+  "20261224151502_revoke_legacy_trusted_sessions.sql",
+  "20261224152044_approved_device_takeover.sql",
+  "20261224154316_invalidate_pending_device_approval_on_release.sql",
+  "20261224160027_require_totp_for_google_linked_accounts.sql",
+  "20261224175812_automatic_team_alert_inbox_and_acknowledgements.sql",
+  "20261224180122_backup_contact_escalation_and_notification_audit_names.sql",
+  "20261224180843_index_team_notification_backup_contact.sql",
+  "20261224185216_expand_healthcare_organisation_types.sql",
+  "20261225163204_stage1_staff_records_access_control.sql",
+  "20261226101620_grant_trusted_device_session_read_update_to_service_role.sql",
+  "20261226101654_require_verified_totp_for_google_database_access.sql",
+  "20261227180533_add_privacy_safe_crash_reports.sql",
+  "20261227180537_fix_crash_report_version_constraint.sql",
+  "20261227180541_schedule_crash_report_retention.sql",
+  "20261228100936_phase1_backup_action_categories_staff_audit.sql",
+  "20261228101220_phase1_harden_legacy_notification_action_permissions.sql",
+  "20261228102220_phase2_team_inbox_demo_escalation.sql"
+];
+const actualMigrations = fs.readdirSync(path.join(root,'supabase','migrations'))
+  .filter(name => name.endsWith('.sql')).sort();
+
+assert.deepEqual(actualMigrations, expectedMigrations, 'Tracked migrations must mirror the active MedStock database history.');
+assert.equal(read('index.html'), read('public/index.html'), 'public app HTML must match canonical HTML.');
+assert.equal(read('index.html'), read('www/index.html'), 'www app HTML must match canonical HTML.');
+assert.match(read('index.html'), /const MEDSTOCK_APP_VERSION='3\.16\.0';/);
+assert.equal(read('service-worker.js'), read('public/service-worker.js'));
+assert.equal(read('service-worker.js'), read('www/service-worker.js'));
+assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v21';"));
+const capacitor = JSON.parse(read('capacitor.config.json'));
+assert.equal(capacitor.android.zoomEnabled, true, 'Android WebView zoom must remain enabled as in the 3.16.0 APK.');
+for (const resource of [
+  'android-resources/mipmap-xxxhdpi/ic_launcher.webp',
+  'android-resources/mipmap-xxxhdpi/ic_launcher_round.webp',
+  'android-resources/drawable/medstock_brand_mark.xml',
+  'android-resources/drawable/medstock_splash_mark.xml',
+  'android-resources/drawable/splash.xml',
+  'android-resources/mipmap-anydpi-v26/ic_launcher.xml',
+  'android-resources/mipmap-anydpi-v26/ic_launcher_round.xml',
+  'android-resources/values/medstock_icon_colors.xml',
+  'android-resources/drawable/ic_stat_medstock.xml',
+  'android-resources/xml/backup_rules.xml',
+  'android-resources/xml/data_extraction_rules.xml',
+  'android-resources/java/MedStockSettingsPlugin.java.template'
+]) assert.ok(fs.existsSync(path.join(root, resource)), 'Missing tracked Android branding resource: ' + resource);
+assert.ok(read('scripts/add-android-resources.js').includes('installBrandingResources(appMain)'), 'Android resource generation must install the tracked launcher and splash assets.');
+assert.ok(read('scripts/add-android-resources.js').includes("path.join(androidResourcesRoot, 'java', 'MedStockSettingsPlugin.java.template')"), 'The custom Java notification-settings plugin must be installed from a tracked source template.');
+assert.ok(read('android-resources/java/MedStockSettingsPlugin.java.template').includes('shouldShowNotificationPermissionRationale'), 'The editable Java plugin source must contain the notification rationale method.');
+assert.ok(read('android-resources/xml/backup_rules.xml').includes('<full-backup-content>'), 'Android backup exclusion rules must be tracked as source XML.');
+assert.ok(read('android-resources/xml/data_extraction_rules.xml').includes('<device-transfer>'), 'Android data extraction rules must be tracked as source XML.');
+assert.ok(read('android-resources/drawable/ic_stat_medstock.xml').includes('android:pathData='), 'Android notification icon vector must be tracked as source XML.');
+assert.ok(!read('scripts/add-android-resources.js').includes('const settingsPluginSource = `package ${packageName};'), 'Custom Java plugin code must not exist only as an inline generator string.');
+assert.ok(read('APK_3.16.0_SOURCE_ALIGNMENT_AUDIT.md').includes('14 DEX files'), 'APK audit must include the inspected DEX class inventory.');
+assert.ok(read('docs/APK_3.16.0_RECOVERY_INVENTORY.md').includes('No separate app-authored Java/Kotlin business-logic class'), 'APK inventory must distinguish DEX runtime dependencies from first-party source.');
+assert.ok(read('android-resources/drawable/medstock_brand_mark.xml').includes('android:scaleX="0.70"'), 'Adaptive launcher mark must fit inside the Android mask safe zone.');
+assert.ok(read('android-resources/drawable/splash.xml').includes('android:width="140dp"'), 'Splash mark must use the source-scaled layout.');
+const apkAudit = read('APK_3.16.0_SOURCE_ALIGNMENT_AUDIT.md');
+assert.ok(apkAudit.includes('56d6ce8834aa4415d119ef7a91b7307ee4cf8ba4e6acfa5dbee4fcac0c34a579'), 'APK audit must identify the exact inspected 3.16.0 APK.');
+assert.ok(apkAudit.includes("MEDSTOCK_APP_VERSION='3.10.7'"), 'APK audit must preserve the bundled HTML version mismatch.');
+const apkInventory = read('docs/APK_3.16.0_RECOVERY_INVENTORY.md');
+assert.ok(apkInventory.includes('assets/public/index.html'), 'APK recovery inventory must cover the embedded web application.');
+assert.ok(apkInventory.includes('scripts/native-bridge-entry.js'), 'APK recovery inventory must map generated bridge code to editable source.');
+assert.ok(apkInventory.includes('DEX bytecode'), 'APK recovery inventory must distinguish compiled bytecode from editable source.');
+const sourceWorkflow = read('.github/workflows/android-debug-apk.yml');
+assert.ok(sourceWorkflow.includes('Validate and package MedStock Alert source ZIP only'), 'Repair workflow must remain source-ZIP-only.');
+assert.ok(sourceWorkflow.includes('MedStock-Alert-source'), 'Repair workflow must publish the consolidated source artifact.');
+assert.ok(sourceWorkflow.includes('workflow_call:'), 'Default-branch source archive entry must be able to call the repair workflow.');
+assert.ok(sourceWorkflow.includes('ref: repair/v3.10.7-sequential'), 'Source workflow must explicitly archive the 3.16.0 repair branch.');
+assert.ok(!sourceWorkflow.includes('assembleDebug') && !sourceWorkflow.includes('assembleRelease'), 'Repair source workflow must not build an APK.');
+
+const teamTests = [
+  'scripts/phase1-cloud-team-regression-tests.js',
+  'scripts/phase2-team-alert-regression-tests.js',
+  'scripts/phase3-realtime-regression-tests.js'
+];
+for (const file of teamTests) assert.ok(fs.existsSync(path.join(root,file)), 'Missing cloud-team regression test: '+file);
+const appSource = read('index.html');
+for (const feature of [
+  'function loadCloudTeamAlerts()',
+  'function setupCloudTeamRealtime()',
+  'function createCloudDemoAlert()',
+  'function recordCloudAlertAction(id,type,category,note)',
+  'function loadCloudStaffRecords()',
+  'function saveCloudBackupPerson()',
+  'id="cloudTeamAlertsPanel"',
+  'id="cloudStaffRecordsCard"',
+  'id="backupPersonControls"'
+]) assert.ok(appSource.includes(feature), 'Missing Phase 1–3 cloud team feature: '+feature);
+for (const file of teamTests) assert.ok(JSON.parse(read('package.json')).scripts['test:logic'].includes(file), 'Cloud-team regression test missing from test:logic: '+file);
+const scheduler = read('supabase/functions/medstock-scheduler/index.ts');
+assert.ok(scheduler.includes('x-cron-secret'), 'Worker must authenticate scheduled calls.');
+assert.ok(scheduler.includes('verify_medstock_scheduler_secret'), 'Worker must use the Vault-backed verifier.');
+assert.ok(scheduler.includes('SUPABASE_SECRET_KEYS'), 'Admin credentials must come from runtime secrets.');
+const config = read('supabase/config.toml');
+for (const [slug, expected] of [['device-approval','false'],['delete-account','false'],['medstock-crash-report','true'],['medstock-scheduler','false']]) {
+  assert.ok(config.includes('[functions.'+slug+']') && config.includes('verify_jwt = '+expected), 'JWT configuration missing for '+slug+'.');
+}
+process.stdout.write('PASS Supabase migrations, scheduled function, app mirrors and service-worker cache.\\n');

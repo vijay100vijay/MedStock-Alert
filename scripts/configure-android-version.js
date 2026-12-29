@@ -6,11 +6,11 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const gradleFile = path.resolve(process.argv[2] || path.join(root, 'android', 'app', 'build.gradle'));
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const versionCode = process.env.MEDSTOCK_VERSION_CODE || '2';
+const versionCode = process.env.MEDSTOCK_VERSION_CODE || '13';
 const versionName = process.env.MEDSTOCK_VERSION_NAME || pkg.version;
 
-if (!/^\d+$/.test(versionCode) || Number(versionCode) < 2 || Number(versionCode) > 2100000000) {
-  throw new Error('Android versionCode must be an integer from 2 to 2,100,000,000.');
+if (!/^\d+$/.test(versionCode) || Number(versionCode) < 10 || Number(versionCode) > 2100000000) {
+  throw new Error('Android versionCode must be an integer from 10 to 2,100,000,000.');
 }
 if (!/^[0-9A-Za-z][0-9A-Za-z._+-]{0,49}$/.test(versionName)) {
   throw new Error('Android versionName contains unsupported characters.');

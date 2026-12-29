@@ -4,20 +4,59 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const projectRoot = path.resolve(__dirname, '..');
-const drawableDir = path.join(projectRoot, 'android', 'app', 'src', 'main', 'res', 'drawable');
-const iconFile = path.join(drawableDir, 'ic_stat_medstock.xml');
+const androidResourcesRoot = path.join(projectRoot, 'android-resources');
 
-const vector = `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M4,20V4h3.2L12,11.1 16.8,4H20v16h-3.2V9.4L12,16.5 7.2,9.4V20z" />
-</vector>
-`;
+function configureOAuthDeepLink(manifest) {
+  const activityPattern = /<activity\b[^>]*>[\s\S]*?<\/activity>/g;
+  const activities = [...manifest.matchAll(activityPattern)];
+  const mainActivity = activities.find(match =>
+    /android\.intent\.action\.MAIN/.test(match[0]) &&
+    /android\.intent\.category\.LAUNCHER/.test(match[0])
+  ) || activities.find(match => /MainActivity/.test(match[0]));
+  if (!mainActivity) throw new Error('Could not find Android MainActivity for OAuth deep-link registration.');
+
+  let activity = mainActivity[0];
+  const openingTagEnd = activity.indexOf('>');
+  let openingTag = activity.slice(0, openingTagEnd + 1);
+  if (/android:launchMode\s*=/.test(openingTag)) {
+    openingTag = openingTag.replace(/android:launchMode\s*=\s*"[^"]*"/, 'android:launchMode="singleTask"');
+  } else {
+    openingTag = openingTag.slice(0, -1) + ' android:launchMode="singleTask">';
+  }
+  activity = openingTag + activity.slice(openingTagEnd + 1);
+
+  const scheme = 'android:scheme="@string/custom_url_scheme"';
+  const host = 'android:host="login-callback"';
+  const filterPattern = /<intent-filter\b[^>]*>[\s\S]*?<\/intent-filter>/g;
+  let found = false;
+  activity = activity.replace(filterPattern, filter => {
+    if (!filter.includes(scheme)) return filter;
+    found = true;
+    if (!filter.includes(host)) {
+      filter = filter.replace(/<data\b[^>]*\/>/, '<data android:scheme="@string/custom_url_scheme" android:host="login-callback" />');
+    }
+    for (const required of [
+      '<action android:name="android.intent.action.VIEW" />',
+      '<category android:name="android.intent.category.DEFAULT" />',
+      '<category android:name="android.intent.category.BROWSABLE" />'
+    ]) {
+      if (!filter.includes(required)) filter = filter.replace('</intent-filter>', '            ' + required + '\n        </intent-filter>');
+    }
+    return filter;
+  });
+  if (!found) {
+    const deepLinkFilter = [
+      '        <intent-filter>',
+      '            <action android:name="android.intent.action.VIEW" />',
+      '            <category android:name="android.intent.category.DEFAULT" />',
+      '            <category android:name="android.intent.category.BROWSABLE" />',
+      '            <data android:scheme="@string/custom_url_scheme" android:host="login-callback" />',
+      '        </intent-filter>'
+    ].join('\n');
+    activity = activity.replace('</activity>', deepLinkFilter + '\n    </activity>');
+  }
+  return manifest.slice(0, mainActivity.index) + activity + manifest.slice(mainActivity.index + mainActivity[0].length);
+}
 
 function configureBackupProtection(manifest, appMain) {
   const applicationStart = manifest.indexOf('<application');
@@ -36,45 +75,41 @@ function configureBackupProtection(manifest, appMain) {
     } else applicationTag = applicationTag.slice(0, -1) + ' ' + name + '="' + value + '">';
   }
   manifest = manifest.slice(0, applicationStart) + applicationTag + manifest.slice(applicationEnd + 1);
-  const xmlDir = path.join(appMain, 'res', 'xml');
-  fs.mkdirSync(xmlDir, { recursive: true });
-  const domains = ['root', 'file', 'database', 'sharedpref', 'external'];
-  const backupRules = ['<?xml version="1.0" encoding="utf-8"?>', '<full-backup-content>', ...domains.map(domain => '    <exclude domain="' + domain + '" path="." />'), '</full-backup-content>', ''].join('\n');
-  const exclusionLines = domains.map(domain => '        <exclude domain="' + domain + '" path="." />');
-  const extractionRules = ['<?xml version="1.0" encoding="utf-8"?>', '<data-extraction-rules>', '    <cloud-backup>', ...exclusionLines, '    </cloud-backup>', '    <device-transfer>', ...exclusionLines, '    </device-transfer>', '</data-extraction-rules>', ''].join('\n');
-  fs.writeFileSync(path.join(xmlDir, 'backup_rules.xml'), backupRules, 'utf8');
-  fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), extractionRules, 'utf8');
   return manifest;
 }
-function configureGoogleOAuthDeepLink(manifest) {
-  const desiredDataTag = '<data android:scheme="@string/custom_url_scheme" android:host="login-callback" />';
-  const existingDataTag = /<data\b(?=[^>]*android:scheme="@string\/custom_url_scheme")[^>]*\/>/m;
-  if (existingDataTag.test(manifest)) {
-    return manifest.replace(existingDataTag, desiredDataTag);
-  }
-
-  const activityEnd = manifest.indexOf('</activity>');
-  if (activityEnd < 0) throw new Error('Could not find Android MainActivity for OAuth deep-link registration.');
-  const deepLinkFilter = [
-    '',
-    '        <intent-filter>',
-    '            <action android:name="android.intent.action.VIEW" />',
-    '            <category android:name="android.intent.category.DEFAULT" />',
-    '            <category android:name="android.intent.category.BROWSABLE" />',
-    '            ' + desiredDataTag,
-    '        </intent-filter>'
-  ].join('\n');
-  return manifest.slice(0, activityEnd) + deepLinkFilter + '\n' + manifest.slice(activityEnd);
-}
-
 function main() {
   if (!fs.existsSync(path.join(projectRoot, 'android', 'app', 'src', 'main'))) {
     throw new Error('Android platform is missing. Run npx cap add android first.');
   }
-  fs.mkdirSync(drawableDir, { recursive: true });
-  fs.writeFileSync(iconFile, vector, 'utf8');
+function installBrandingResources(appMain) {
+  const sourceRoot = androidResourcesRoot;
+  const resources = [
+    ['mipmap-xxxhdpi/ic_launcher.webp', 'mipmap-xxxhdpi/ic_launcher.webp'],
+    ['mipmap-xxxhdpi/ic_launcher_round.webp', 'mipmap-xxxhdpi/ic_launcher_round.webp'],
+    ['drawable/medstock_brand_mark.xml', 'drawable/medstock_brand_mark.xml'],
+    ['drawable/medstock_splash_mark.xml', 'drawable/medstock_splash_mark.xml'],
+    ['drawable/splash.xml', 'drawable/splash.xml'],
+    ['mipmap-anydpi-v26/ic_launcher.xml', 'mipmap-anydpi-v26/ic_launcher.xml'],
+    ['mipmap-anydpi-v26/ic_launcher_round.xml', 'mipmap-anydpi-v26/ic_launcher_round.xml'],
+    ['values/medstock_icon_colors.xml', 'values/medstock_icon_colors.xml'],
+    ['drawable/ic_stat_medstock.xml', 'drawable/ic_stat_medstock.xml'],
+    ['xml/backup_rules.xml', 'xml/backup_rules.xml'],
+    ['xml/data_extraction_rules.xml', 'xml/data_extraction_rules.xml']
+  ];
+
+  for (const [sourceRelative, targetRelative] of resources) {
+    const source = path.join(sourceRoot, sourceRelative);
+    if (!fs.existsSync(source)) {
+      throw new Error('Required MedStock Android branding source is missing: ' + sourceRelative);
+    }
+    const target = path.join(appMain, 'res', targetRelative);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(source, target);
+  }
+}
 
   const appMain = path.join(projectRoot, 'android', 'app', 'src', 'main');
+  installBrandingResources(appMain);
   const manifestPath = path.join(appMain, 'AndroidManifest.xml');
   let manifest = fs.readFileSync(manifestPath, 'utf8');
   manifest = configureBackupProtection(manifest, appMain);
@@ -108,7 +143,7 @@ function main() {
     if (applicationEnd < 0) throw new Error('Could not find Android application declaration for ML Kit scanner metadata.');
     manifest = manifest.slice(0, applicationEnd + 1) + '\n        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />' + manifest.slice(applicationEnd + 1);
   }
-  manifest = configureGoogleOAuthDeepLink(manifest);
+  manifest = configureOAuthDeepLink(manifest);
 
   fs.writeFileSync(manifestPath, manifest, 'utf8');
 
@@ -131,43 +166,15 @@ function main() {
   const packageName = packageMatch[1];
   const packageDirectory = path.dirname(mainActivityPath);
   const settingsPluginPath = path.join(packageDirectory, 'MedStockSettingsPlugin.java');
-  const settingsPluginSource = `package ${packageName};
-
-@com.getcapacitor.annotation.CapacitorPlugin(name = "MedStockSettings")
-public class MedStockSettingsPlugin extends com.getcapacitor.Plugin {
-    @com.getcapacitor.PluginMethod
-    public void shouldShowNotificationPermissionRationale(com.getcapacitor.PluginCall call) {
-        boolean shouldShow = false;
-        if (android.os.Build.VERSION.SDK_INT >= 33 && getActivity() != null) {
-            shouldShow = getActivity().shouldShowRequestPermissionRationale(
-                android.Manifest.permission.POST_NOTIFICATIONS
-            );
-        }
-        com.getcapacitor.JSObject result = new com.getcapacitor.JSObject();
-        result.put("shouldShowRationale", shouldShow);
-        call.resolve(result);
-    }
-
-    @com.getcapacitor.PluginMethod
-    public void openNotificationSettings(com.getcapacitor.PluginCall call) {
-        try {
-            android.content.Intent intent;
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                intent = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-                intent.putExtra("android.provider.extra.APP_PACKAGE", getContext().getPackageName());
-            } else {
-                intent = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                intent.setData(android.net.Uri.parse("package:" + getContext().getPackageName()));
-            }
-            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(intent);
-            call.resolve();
-        } catch (Exception error) {
-            call.reject("Could not open Android notification settings.", error);
-        }
-    }
-}
-`;
+  const pluginTemplatePath = path.join(androidResourcesRoot, 'java', 'MedStockSettingsPlugin.java.template');
+  if (!fs.existsSync(pluginTemplatePath)) {
+    throw new Error('Tracked MedStockSettings Java source template is missing.');
+  }
+  const settingsPluginSource = fs.readFileSync(pluginTemplatePath, 'utf8')
+    .replaceAll('__PACKAGE_NAME__', packageName);
+  if (settingsPluginSource.includes('__PACKAGE_NAME__')) {
+    throw new Error('Could not substitute the generated Android package in MedStockSettingsPlugin.java.');
+  }
   fs.writeFileSync(settingsPluginPath, settingsPluginSource, 'utf8');
 
   const webViewDebugPolicy = 'android.webkit.WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);';
@@ -220,11 +227,11 @@ public class MedStockSettingsPlugin extends com.getcapacitor.Plugin {
     strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert</string>\n</resources>');
   }
   fs.writeFileSync(stringsPath, strings, 'utf8');
-  console.log('MedStock Android resources, Google OAuth deep link and build-type WebView debugging policy configured.');
+  console.log('MedStock Android branding, notification resources, Google OAuth deep link and build-type WebView debugging policy configured.');
 }
 
 if (require.main === module) {
   try { main(); } catch (error) { console.error(error.message || error); process.exitCode = 1; }
 }
 
-module.exports = { configureBackupProtection, configureGoogleOAuthDeepLink };
+module.exports = { configureBackupProtection, configureOAuthDeepLink };

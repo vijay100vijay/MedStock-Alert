@@ -51,8 +51,9 @@ async function testCloudVersionConflictStopsOverwrite(){
  const src=extract('async function pushCloudSnapshot(){','\n  function scheduleCloudSync()'),sql=fs.readFileSync(path.join(root,'supabase/migrations/20261223161343_move_privileged_organisation_rpc_logic_to_private_schema.sql'),'utf8');
  const calls=[],statuses=[],writes=[],local={products:[{id:'p',name:'Local'}]};
  const client={rpc:async(name,args)=>{calls.push({name,args});return {data:{ok:false,conflict:true,current_version:9},error:null}}};
- const push=new Function('dataRecoveryRequired','authSession','cloudOrgId','cloudSyncBusy','getSupabaseClient','setCloudStatus','cloudPayload','cloudResponseValue','cloudVersion','writeCloudMeta',src+';return pushCloudSnapshot;')(
-  false,{user:{id:'u'}},'org',false,async()=>client,s=>statuses.push(s),()=>JSON.parse(JSON.stringify(local)),x=>x,8,(...x)=>writes.push(x)
+ const estimateCloudSnapshotBytes=payload=>new TextEncoder().encode(JSON.stringify(payload)).byteLength+131072;
+ const push=new Function('dataRecoveryRequired','authSession','cloudOrgId','cloudSyncBusy','getSupabaseClient','setCloudStatus','cloudPayload','cloudResponseValue','cloudVersion','writeCloudMeta','CLOUD_SNAPSHOT_MAX_BYTES','estimateCloudSnapshotBytes',src+';return pushCloudSnapshot;')(
+  false,{user:{id:'u'}},'org',false,async()=>client,s=>statuses.push(s),()=>JSON.parse(JSON.stringify(local)),x=>x,8,(...x)=>writes.push(x),8000000,estimateCloudSnapshotBytes
  );
  assert.equal(await push(),false);assert.equal(calls[0].name,'save_inventory_snapshot');assert.equal(calls[0].args.p_expected_version,8);
  assert.equal(local.products[0].name,'Local');assert.equal(writes.length,0);assert.ok(statuses.some(x=>x.includes('Cloud conflict detected')));
@@ -67,7 +68,8 @@ function testDiscardedBatchNotInExpiryRisk(){
  assert.deepEqual(active().map(x=>x.id),['expired-stock']);
  assert.ok(html.includes("const expired=active.filter(b=>expiryStatus(b).key==='expired')"));
  assert.ok(html.includes("const allBatches=activeStockBatches().filter(b=>b.expiryDate)"));
- assert.ok(html.includes("const dailyBatches=state.batches.filter(batch=>batch.status!=='inactive'&&Number(batch.currentQty||0)>0&&batch.expiryDate)"));
+ assert.ok(!html.includes('const dailyBatches=state.batches.filter('),'The removed daily stock-summary dataset must not be required for expiry risk.');
+ assert.ok(html.includes('function batchHasAvailableStock(batch)')&&html.includes("Number(batch.currentQty||0)>0"),'Expiry risk must use active batches with positive available quantity.');
 }
 
 function testExistingLocalDataAndPermanentSigningSetup(){
@@ -78,7 +80,7 @@ function testExistingLocalDataAndPermanentSigningSetup(){
  const state=load();assert.deepEqual(state.products,saved.products);assert.deepEqual(state.batches,saved.batches);assert.deepEqual(state.movements,saved.movements);
  assert.ok(extract('function load(){','\n  function save()').includes('localStorage.getItem(KEY)'));assert.ok(html.includes("const KEY='medstock-alert-v1'"));
  const serviceWorker=fs.readFileSync(path.join(root,'service-worker.js'),'utf8');
- assert.ok(serviceWorker.includes("const CACHE='medstock-alert-v13'"),'The lazy-vendor startup release must invalidate older offline caches.');
+ assert.ok(serviceWorker.includes("const CACHE='medstock-alert-v18'"),'The lazy-vendor startup release must invalidate older offline caches.');
  assert.ok(!serviceWorker.includes("'./vendor/supabase.js'")&&!serviceWorker.includes("'./vendor/xlsx.full.min.js'"),'Large vendor bundles must not be precached before a user requests authentication or Excel.');
  const ignore=fs.readFileSync(path.join(root,'.gitignore'),'utf8').split(/\r?\n/);
  for(const x of ['*.jks','*.keystore','*.p12','*.pfx','key.properties'])assert.ok(ignore.includes(x));

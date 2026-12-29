@@ -30,8 +30,8 @@ const shell = source
             const banner = document.querySelector('#notificationPermissionBanner');
             banner.classList.add('show');
             const layout = document.querySelector('.layout');
-            const close = banner.querySelector('[data-action="dismiss-notification-banner"]');
             const allow = banner.querySelector('[data-action="request-notifications"]');
+            const deny = banner.querySelector('[data-action="decline-notifications"]');
             const bannerRect = banner.getBoundingClientRect();
             const layoutRect = layout.getBoundingClientRect();
             return {
@@ -42,11 +42,12 @@ const shell = source
               bannerWidth: bannerRect.width,
               viewportWidth: window.innerWidth,
               documentWidth: document.documentElement.scrollWidth,
-              closeExists: !!close,
-              closeIsDirectChild: close?.parentElement === banner,
               allowExists: !!allow,
-              closeAccessibleName: close?.getAttribute('aria-label') || '',
-              allowText: allow?.textContent.trim() || ''
+              denyExists: !!deny,
+              allowText: allow?.textContent.trim() || '',
+              denyText: deny?.textContent.trim() || '',
+              allowAccessible: allow?.type === 'button',
+              denyAccessible: deny?.type === 'button'
             };
           }, { themeName: theme, fontScale: scale });
 
@@ -56,14 +57,14 @@ const shell = source
           assert.ok(result.bannerBottom <= result.layoutTop + 1, context + ': app navigation and page content must start after the notice, never underneath it.');
           assert.ok(result.bannerWidth <= result.viewportWidth, context + ': notice must fit the viewport.');
           assert.ok(result.documentWidth <= width, context + ': notice must not cause horizontal page overflow.');
-          assert.ok(result.closeExists && result.closeIsDirectChild && result.closeAccessibleName, context + ': notice must expose an accessible dismiss button outside the decorative bell icon.');
-          assert.ok(result.allowExists && /enable reminders/i.test(result.allowText), context + ': the small reminder banner must expose the Enable reminders action.');
+          assert.ok(result.allowExists && result.allowAccessible && result.allowText === 'Allow', context + ': reminder banner must expose a clear Allow button.');
+          assert.ok(result.denyExists && result.denyAccessible && result.denyText === "Don't allow", context + ': reminder banner must expose a clear Don\'t allow button.');
         }
       }
     }
 
     console.log('PASS: Notification permission banner stays in page flow at 320px, 360px, 768px and 1024px across light/dark themes and four font scales.');
-    console.log('PASS: No content overlap or horizontal overflow; accessible dismiss and Allow actions remain available.');
+    console.log('PASS: No content overlap or horizontal overflow; accessible Allow and Don’t allow actions remain available.');
   } finally {
     await browser.close();
   }

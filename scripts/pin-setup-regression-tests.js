@@ -1,0 +1,47 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+const app = read('index.html');
+const web = read('www/index.html');
+const publicApp = read('public/index.html');
+
+assert.equal(app, web, 'www/index.html must match the canonical app HTML.');
+assert.equal(app, publicApp, 'public/index.html must match the canonical app HTML.');
+assert.match(app, /const MEDSTOCK_APP_VERSION='3\.13\.0';/, 'App diagnostics must report version 3.13.0.');
+
+const setupStart = app.indexOf('function offerPinSetup()');
+const setupEnd = app.indexOf('async function disableAppLock()', setupStart);
+assert.ok(setupStart >= 0 && setupEnd > setupStart, 'First-run PIN setup functions must exist before the existing PIN removal handler.');
+const setup = app.slice(setupStart, setupEnd);
+
+assert.ok(setup.includes('function offerPinSetup()'), 'The first authenticated session must offer PIN setup.');
+assert.ok(app.includes('function showWelcomeLogin()'), 'First launch must show the secure welcome/sign-in screen.');
+assert.ok(app.includes('if(hasPersistedSupabaseSession()||hasAuthCallbackPending())return;'), 'Do not flash the welcome screen over a saved session or OAuth callback.');
+assert.ok(app.includes('data-action="auth-signin">Sign in with email or password</button>'), 'The welcome screen must preserve verified email/password access.');
+assert.ok(app.includes("if($('#welcomeLogin')&&!authSession?.user)return;"), 'The first-launch welcome screen must not be dismissed before sign-in.');
+assert.ok(app.includes("const PINS='#setupPin,#setupPinConfirm,#appLockNewPin,#appLockConfirmPin"), 'PIN fields must include show/hide controls.');
+assert.ok(app.includes('PINs match.'), 'PIN confirmation feedback must be available.');
+assert.ok(setup.includes('async function savePinSetup(e)'), 'PIN setup must have a dedicated secure save handler.');
+assert.ok(setup.includes("if(!/^\\d{9}$/.test(pin))"), 'New app PINs must be exactly nine digits.');
+assert.ok(setup.includes('const hash=await deriveAppPinHash(pin,saltText,iterations);'), 'The PIN must be hashed before storage.');
+assert.ok(setup.includes('const config={salt:saltText,hash,iterations,pinLength:9,createdAt:new Date().toISOString()};'), 'Only the salt, derived hash, iteration count and PIN length are persisted.');
+assert.ok(!setup.includes('localStorage.setItem(APP_LOCK_STORAGE_KEY,pin)'), 'Plaintext PINs must never be stored.');
+
+const authStart = app.indexOf('async function handleCloudAuthChange(');
+const authEnd = app.indexOf('async function ', authStart + 20);
+const auth = app.slice(authStart, authEnd);
+assert.ok(auth.includes('await bootstrapCloudWorkspace(false);'), 'A cloud workspace must be bootstrapped before PIN setup.');
+assert.ok(auth.includes('if(cloudOrgId)offerPinSetup();'), 'PIN setup must follow successful cloud workspace bootstrap.');
+assert.ok(app.includes('showWelcomeLogin();startNotificationPermissionFlow()'), 'Initial launch must show account access while retaining notification setup.');
+assert.ok(app.includes('initAuth();\n        showWelcomeLogin();\n        if(!appLockConfig)startNotificationPermissionFlow();'), 'Accepting the privacy terms must continue to account sign-in.');
+
+assert.ok(app.includes("if(pinSetupOpen&&$('#pinSetupForm'))return;"), 'The mandatory first-run PIN dialog must not be dismissible.');
+assert.ok(app.includes('if(authSession?.user&&cloudOrgId&&!appLockConfig&&!pinSetupOpen&&hasAcceptedPrivacyPolicy())setTimeout(offerPinSetup,0);'), 'PIN setup must be retried after organisation onboarding closes.');
+assert.ok(app.includes('appLockConfig=readAppLockConfig();if(appLockConfig&&!dataRecoveryRequired)lockApplication();'), 'Existing device PINs must continue to lock the app at startup.');
+
+process.stdout.write('PASS first-authentication PIN onboarding, nine-digit PBKDF2 hashing, modal protection and app-start lock behaviour.\\n');

@@ -1,0 +1,2 @@
+create index if not exists organization_notification_settings_backup_user_id_idx
+  on public.organization_notification_settings(backup_user_id);

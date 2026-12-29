@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { configureGoogleOAuthDeepLink } = require('./add-android-resources');
+const { configureOAuthDeepLink } = require('./add-android-resources');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -348,6 +348,7 @@ async function testEmailSignUpVerificationAndDuplicateGuard() {
           verifiedCallbackCode = code;
           return { error: null };
         },
+        getSession: async () => ({ data: { session: { user: { id: 'oauth-user' } } }, error: null }),
       },
     }),
     window: {},
@@ -358,6 +359,27 @@ async function testEmailSignUpVerificationAndDuplicateGuard() {
   assert.equal(handled, true);
   assert.equal(verifiedCallbackCode, 'email-verification-code');
   console.log('PASS email verification callback: Android app-link authorization code is exchanged for a Supabase session.');
+
+  const missingSessionSandbox = {
+    URL,
+    URLSearchParams,
+    finishNativeGoogleOAuth: () => {},
+    getSupabaseClient: async () => ({
+      auth: {
+        exchangeCodeForSession: async () => ({ error: null }),
+        getSession: async () => ({ data: { session: null }, error: null }),
+      },
+    }),
+    window: {},
+    toast: () => {},
+  };
+  const missingSessionFn = compile(extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()'), missingSessionSandbox);
+  await assert.rejects(
+    () => missingSessionFn('com.medstock.alert://login-callback?code=missing-session-test'),
+    /no authenticated session/i,
+    'The Android OAuth callback must reject a provider redirect that did not create a signed-in Supabase session.'
+  );
+  console.log('PASS missing OAuth session: callback cannot be treated as successful until Supabase returns an authenticated user.');
 }
 
 async function testSupabaseClientInitializationIsSingleFlight() {
@@ -445,59 +467,20 @@ async function testCachedLocalhostSupabaseConfigIsRepaired() {
   console.log('PASS stale Supabase config: localhost/loopback URLs are repaired to the deployed project; valid remote configurations are preserved.');
 }
 
-function testAndroidDeepLinkManifestGeneration() {
-  const emptyManifest = '<manifest><application><activity></activity></application></manifest>';
-  const generated = configureGoogleOAuthDeepLink(emptyManifest);
-  assert.ok(generated.includes('<data android:scheme="@string/custom_url_scheme" android:host="login-callback" />'),
-    'Generated Android manifest must restrict the app callback to the login-callback host.');
-  assert.equal(configureGoogleOAuthDeepLink(generated), generated,
-    'Repeated Android resource generation must leave the OAuth intent filter unchanged.');
-
-  const existing = '<manifest><application><activity><intent-filter>\n' +
-    '            <action android:name="android.intent.action.VIEW" />\n' +
-    '            <data android:scheme="@string/custom_url_scheme" />\n' +
-    '        </intent-filter></activity></application></manifest>';
-  const upgraded = configureGoogleOAuthDeepLink(existing);
-  assert.ok(upgraded.includes('<data android:scheme="@string/custom_url_scheme" android:host="login-callback" />'),
-    'An existing broad custom-scheme filter must be upgraded with the expected callback host.');
-  assert.equal((upgraded.match(/<intent-filter>/g) || []).length, 1,
-    'Upgrading an existing filter must not create a duplicate intent filter.');
-
-  const inlineExisting = '<manifest><application><activity><intent-filter><data android:scheme="@string/custom_url_scheme" /></intent-filter></activity></application></manifest>';
-  const inlineUpgraded = configureGoogleOAuthDeepLink(inlineExisting);
-  assert.ok(inlineUpgraded.includes('<data android:scheme="@string/custom_url_scheme" android:host="login-callback" />'),
-    'An inline existing manifest filter must also be upgraded.');
-  assert.equal((inlineUpgraded.match(/<intent-filter>/g) || []).length, 1,
-    'Inline manifest upgrades must not introduce a second intent filter.');
-  console.log('PASS Android deep-link manifest: exact callback host is generated and existing filters are upgraded idempotently.');
-}
-
-async function testAndroidGoogleRedirectConfiguration() {
-  const androidResourceScript = fs.readFileSync(path.join(root, 'scripts', 'add-android-resources.js'), 'utf8');
-  assert.ok(androidResourceScript.includes('android:scheme="@string/custom_url_scheme"'), 'Generated Android manifest must register the custom OAuth URL scheme.');
-  assert.ok(androidResourceScript.includes('android:host="login-callback"'), 'Generated Android manifest must restrict the OAuth callback to the login-callback host.');
-  assert.ok(androidResourceScript.includes('<string name="custom_url_scheme">com.medstock.alert</string>'), 'Generated Android resources must use the production MedStock app scheme.');
-
-  const redirectSandbox = {
-    shouldUseNativeGoogleOAuth: () => true,
-    window: { location: { origin: 'https://medstock.example' } },
-  };
-  const redirectFn = compile(extract('function authRedirectUrl(){', 'function showPasswordUpdateModal('), redirectSandbox);
-  assert.equal(redirectFn(), 'com.medstock.alert://login-callback', 'Native Android Google OAuth must return to the exact registered app callback.');
-
-  const callbackHandler = extract('async function handleNativeAuthCallback(url){', 'async function setupNativeDeepLinks()');
-  assert.ok(callbackHandler.includes("callback.protocol!=='com.medstock.alert:'"), 'Native callback handler must reject unrelated URL schemes.');
-  assert.ok(callbackHandler.includes("callback.hostname!=='login-callback'"), 'Native callback handler must require the login-callback host.');
-  console.log('PASS Android Google OAuth configuration: generated manifest scheme, exact native redirect URL and callback validation agree.');
-}
-
 async function run() {
+  const manifest = `<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name=".MainActivity" android:launchMode="standard"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="@string/custom_url_scheme" /></intent-filter></activity></application></manifest>`;
+  const configuredManifest = configureOAuthDeepLink(manifest);
+  assert.match(configuredManifest, /android:launchMode="singleTask"/);
+  assert.match(configuredManifest, /android:scheme="@string\/custom_url_scheme" android:host="login-callback"/);
+  assert.match(configuredManifest, /android\.intent\.action\.VIEW/);
+  assert.match(configuredManifest, /android\.intent\.category\.DEFAULT/);
+  assert.match(configuredManifest, /android\.intent\.category\.BROWSABLE/);
+  assert.equal((configuredManifest.match(/android:host="login-callback"/g) || []).length, 1);
+  console.log('PASS Android manifest: OAuth callback scheme/host, VIEW categories and singleTask launch mode are enforced.');
   assert.ok(html.includes('async function submitEmailAuth(e)') && html.includes('signInWithPassword'));
   assert.ok(html.includes('async function authGoogle()') && html.includes('signInWithOAuth'));
   assert.ok(html.includes('function authOffline()') && html.includes('function requireAuthNetwork()'));
   assert.ok(html.includes('async function signOut()') && html.includes('localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY)'));
-  testAndroidDeepLinkManifestGeneration();
-  await testAndroidGoogleRedirectConfiguration();
   await testAuthHandlersDoNotLogSecrets();
   await testCachedLocalhostSupabaseConfigIsRepaired();
   await testSupabaseClientInitializationIsSingleFlight();

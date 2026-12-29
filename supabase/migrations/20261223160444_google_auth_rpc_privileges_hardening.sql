@@ -1,33 +1,20 @@
--- Permit private Google-auth helpers for authenticated RLS checks.
+
 grant usage on schema private to authenticated;
-grant execute on function private.is_google_authenticated() to authenticated;
 grant execute on function private.is_org_member(uuid) to authenticated;
 grant execute on function private.can_manage_org(uuid) to authenticated;
 grant execute on function private.can_write_inventory(uuid) to authenticated;
 
--- A user account may only be created or updated with Google as its sole provider.
-create or replace function private.enforce_google_auth_only()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  v_provider text;
-  v_providers jsonb;
-begin
-  v_provider := coalesce(new.raw_app_meta_data->>'provider','');
-  v_providers := coalesce(new.raw_app_meta_data->'providers','[]'::jsonb);
-  if v_provider <> 'google' or v_providers <> '["google"]'::jsonb then
-    raise exception 'MedStock account access requires Google authentication only.';
-  end if;
-  return new;
-end;
-$function$;
+revoke all on function public.create_organisation(text) from public, anon;
+grant execute on function public.create_organisation(text) to authenticated;
 
-drop trigger if exists medstock_google_auth_only on auth.users;
-create trigger medstock_google_auth_only
-before insert or update of raw_app_meta_data on auth.users
-for each row execute function private.enforce_google_auth_only();
+revoke all on function public.create_organisation_invite(uuid,text,text) from public, anon;
+grant execute on function public.create_organisation_invite(uuid,text,text) to authenticated;
 
-revoke all on function private.enforce_google_auth_only() from public, anon, authenticated;
+revoke all on function public.accept_organisation_invite(text) from public, anon;
+grant execute on function public.accept_organisation_invite(text) to authenticated;
+
+revoke all on function public.save_inventory_snapshot(uuid,jsonb,bigint) from public, anon;
+grant execute on function public.save_inventory_snapshot(uuid,jsonb,bigint) to authenticated;
+
+revoke all on function public.verify_medstock_scheduler_secret(text) from public, anon, authenticated;
+grant execute on function public.verify_medstock_scheduler_secret(text) to service_role;

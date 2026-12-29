@@ -32,8 +32,9 @@ async function testPhaseOneSafetyRequirements() {
   assert.ok(html.includes('function getAlertStages(batch)'),'Missed and expired alert stage generation must exist');
   assert.ok(html.includes("const catchupKey='catchup_'+iso(latest.due)")&&html.includes("result.push({key:'expired'"),'Missed reminder cycles and expired event types must be generated');
   assert.ok(html.includes('function generateAlerts(options={})')&&html.includes('function render(){generateAlerts();')&&html.includes('generateAlerts({suppressExternal:true})'),'Alert events must be generated on startup, after cloud downloads and whenever a page renders');
-  assert.ok(html.includes("const dailySummaryBody='Daily stock summary: '+dailyBatches.length"),'Daily reminder must summarize every active batch');
-  assert.ok(html.includes('group.items.slice(0,8)')&&html.includes("more+' more batch(es). Open MedStock to review all.'"),'Large grouped reminders must summarise excess batches and direct users to the complete in-app list.');
+  assert.ok(html.includes('function nativeExpiryNotificationContent(group)')&&html.includes('buildNativeExpiryNotificationGroups(')&&!html.includes('Daily stock summary')&&!html.includes('daily-review'),
+    'Device notifications must send expiry reminders only and must not schedule a recurring daily stock summary.');
+  assert.ok(html.includes("if(items.length>1)return {title:'Medicine expiry reminders',body:items.length+' batches need attention. Tap to view.'}")&&html.includes("const notification=event?.notification||event?.notificationRequest||{}"),'Large grouped reminders must produce one concise message and route users to full in-app expiry details when tapped.');
   assert.ok(html.includes("const expiryDays=remainingDays(b),expired=expiryDays!==null&&expiryDays<=0;")&&html.includes("if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type))"),'Expired batches and stock expiring today must block ordinary receive/return/dispatch/issue transactions');
   assert.ok(html.includes("function excelDate(v,role='expiry')")&&html.includes('const day=+m[1],mo=+m[2],y=+m[3]')&&html.includes('v.getUTCFullYear()'),'Indian CSV day/month text and Excel date cells must retain the correct calendar day');
 }
@@ -90,49 +91,44 @@ async function testCatchUpAlerts() {
 }
 
 async function testNativeOneShotReminderSurvivesRefresh() {
-  const source=extractFunction("async function scheduleNativeExpiryNotifications(){","\n  async function disableDeviceNotifications()");
-  const RealDate=Date;let nowMs=RealDate.now();class FakeDate extends RealDate{constructor(...args){if(args.length)super(...args);else super(nowMs)}static now(){return nowMs}}
-  const storage=new Map(),localStorage={getItem:key=>storage.has(key)?storage.get(key):null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)};
-  let active=[];const plugin={checkPermissions:async()=>({display:'granted'}),cancel:async({notifications})=>{const ids=new Set(notifications.map(item=>Number(item.id)));active=active.filter(item=>!ids.has(Number(item.id)));return{}},schedule:async({notifications})=>{active.push(...notifications);return{}}};
-  const today=dateObj(indiaTodayISO()),expiredDate=iso(new Date(today.getTime()-86400000)),state={settings:{deviceNotificationsEnabled:true},batches:[{id:'expired-one',productId:'p1',batchNumber:'LOT-EXP',expiryDate:expiredDate,currentQty:4,unit:'strips',status:'active'}]};
-  const preferences=()=>({'1d':false,'7d':false,'30d':false,'45d':false,'90d':false}),productOf=()=>({name:'Test medicine'});
-  const nativeNotificationId=(key,used)=>{let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(!id)id=1;while(used.has(id)){id=id>=2147483646?1:id+1}used.add(id);return id};
-  const scheduler=new Function('Date','getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId','toast','ensureMedStockNotificationChannel','MEDSTOCK_NOTIFICATION_CHANNEL_ID','remainingDays',source+'; return scheduleNativeExpiryNotifications;')(
-    FakeDate,()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'one-shot-ids',nativeNotificationId,()=>{},async()=>true,'medstock-expiry-alerts-private-v2',batch=>daysBetween(dateObj(indiaTodayISO()),dateObj(batch.expiryDate))
-  );
-  await scheduler();const first=active.find(item=>item.extra?.date&&item.body.includes('EXPIRED – stop issue/dispatch'));assert.ok(first);
-  const firstAt=new Date(first.schedule.at).getTime(),markerKey='medstock-expired-notified-v2-expired-one-'+expiredDate;assert.equal(Number(localStorage.getItem(markerKey)),firstAt);
-  nowMs+=15000;await scheduler();const second=active.find(item=>item.extra?.date&&item.body.includes('EXPIRED – stop issue/dispatch'));assert.ok(second);assert.equal(new Date(second.schedule.at).getTime(),firstAt);
-  nowMs+=50000;await scheduler();assert.equal(active.some(item=>item.extra?.date&&item.body.includes('EXPIRED – stop issue/dispatch')),false);assert.equal(localStorage.getItem(markerKey),'done');
+  const buildSource=extractFunction('function buildNativeExpiryNotificationGroups(','\n  function formatNativeExpiryDate(');
+  const helpers=new Function(buildSource+';return buildNativeExpiryNotificationGroups;')();
+  const today=dateObj(indiaTodayISO());
+  const now=new Date(today.getFullYear(),today.getMonth(),today.getDate(),10,0,0,0);
+  const expiredDate=iso(new Date(today.getTime()-86400000));
+  const batch={id:'expired-one',productId:'p1',batchNumber:'LOT-EXP',expiryDate:expiredDate,currentQty:4,unit:'strips',status:'active'};
+  const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
+  const groups=helpers([batch],now,preferences,()=> 'Test medicine');
+  assert.equal(groups.length,0,'Already expired batches must remain in-app alerts and must never queue a late Android notification.');
+  const todayBatch={...batch,id:'today-one',expiryDate:iso(today)};
+  assert.equal(helpers([todayBatch],now,preferences,()=> 'Test medicine').length,0,'The 9:00 AM expiry notice must not be queued after its due time has passed.');
 }
-
 
 async function testNativeReminderGrouping() {
-  const source=extractFunction("async function scheduleNativeExpiryNotifications(){","\n  async function disableDeviceNotifications()");
-  const storage=new Map(),localStorage={getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
-  let scheduled=[];
-  const plugin={checkPermissions:async()=>({display:'granted'}),cancel:async()=>({}),schedule:async options=>{scheduled=options.notifications;return {}}};
-  const expiry=iso(new Date(dateObj(indiaTodayISO()).getTime()+14*86400000));
-  const state={settings:{deviceNotificationsEnabled:true},batches:Array.from({length:500},(_,i)=>({id:'b'+i,productId:'p'+i,batchNumber:'LOT-'+i,expiryDate:expiry,currentQty:100,unit:'strips',status:'active'}))};
+  const buildSource=extractFunction('function buildNativeExpiryNotificationGroups(','\n  function formatNativeExpiryDate(');
+  const formatSource=extractFunction('function formatNativeExpiryDate(','\n  function nativeExpiryNotificationContent(');
+  const contentSource=extractFunction('function nativeExpiryNotificationContent(','\n\n  let nativeNotificationActionListener');
+  const helpers=new Function(buildSource+'\n'+formatSource+'\n'+contentSource+
+    ';return {buildNativeExpiryNotificationGroups,nativeExpiryNotificationContent};')();
+  const today=dateObj(indiaTodayISO());
+  const now=new Date(today.getFullYear(),today.getMonth(),today.getDate(),8,0,0,0);
+  const expiry=iso(new Date(today.getTime()+14*86400000));
+  const batches=Array.from({length:500},(_,i)=>({
+    id:'b'+i,productId:'p'+i,batchNumber:'LOT-'+i,expiryDate:expiry,
+    currentQty:100,unit:'strips',status:'active'
+  }));
   const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
-  const productOf=b=>({name:'Medicine '+b.id});
-  const nativeNotificationId=(key,used)=>{let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(!id)id=1;while(used.has(id))id=id>=2147483646?1:id+1;used.add(id);return id};
-  const scheduler=new Function('getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId','ensureMedStockNotificationChannel','MEDSTOCK_NOTIFICATION_CHANNEL_ID','remainingDays',
-    source+'; return scheduleNativeExpiryNotifications;')(()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'test-ids',nativeNotificationId,async()=>true,'medstock-expiry-alerts-private-v2',batch=>daysBetween(dateObj(indiaTodayISO()),dateObj(batch.expiryDate)));
-  await scheduler();
-  const digests=scheduled.filter(item=>item.extra&&item.extra.date);
-  assert.ok(digests.length<=5,'500 batches sharing an expiry must create a handful of date digests, not 500 notifications');
-  assert.ok(digests.some(item=>item.extra.batchCount===500),'A digest must include all 500 batches');
-  const daily=scheduled.find(item=>item.extra&&item.extra.stage==='daily-review');
-  assert.ok(daily,'A daily all-batch stock summary must always be scheduled.');
-  assert.equal(daily.extra.batchCount,500,'The daily summary must account for all 500 active batches.');
-  assert.equal(daily.extra.dueWithin30Count,500,'The daily summary must include every batch due within 30 days.');
-  assert.ok(daily.body.includes('500 active batches')&&daily.body.includes('500 due within 30 days'),'The daily notification must show the actual batch totals.');
-
-  assert.ok(scheduled.every(item=>item.channelId==='medstock-expiry-alerts-private-v2'),'Every Android reminder must use the dedicated high-importance channel.');
-  assert.equal(new Set(scheduled.map(item=>item.id)).size,scheduled.length,'Notification IDs must be unique');
+  const groups=helpers.buildNativeExpiryNotificationGroups(batches,now,preferences,batch=>'Medicine '+batch.id);
+  assert.equal(groups.length,3,'500 batches sharing an expiry should be grouped into the three future reminder dates.');
+  assert.ok(groups.every(group=>group.items.length===500),'Each date digest must retain all 500 batch details.');
+  assert.ok(groups.every(group=>group.at.getHours()===9&&group.at.getMinutes()===0),'Expiry reminders must be planned for 9:00 AM local time.');
+  assert.ok(groups.every(group=>group.items.length>0&&group.items.every(item=>item.batchId)),'Every digest must retain all batch IDs for in-app navigation.');
+  assert.ok(groups.every(group=>{
+    const message=helpers.nativeExpiryNotificationContent(group);
+    return message.title==='Medicine expiry reminders'&&message.body==='500 batches need attention. Tap to view.';
+  }),'A large same-date batch group must create one concise notification, not a separate notification per medicine.');
+  assert.ok(!html.includes('Daily stock summary')&&!html.includes('daily-review'),'Device notifications must remain focused on expiry reminders, not daily inventory summaries.');
 }
-
 
 async function testAddStockGuards() {
   const source=extractFunction("function submitAddStock(e){","\n  function stockActionModal(id)");
@@ -544,38 +540,34 @@ async function testSafetyGuards() {
   assert.ok(html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'Keep existing email/password sign-in while leaving OTP sign-in unavailable.');
   assert.ok(!/id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"|data-action="(?:save-whatsapp-api-config|save-brevo-config|test-whatsapp-api|test-brevo-email)"/i.test(html),'Settings must not expose provider API controls.');
   assert.ok(html.includes('Email & WhatsApp manual sharing')&&html.includes('function sendEmailDraft')&&html.includes('function sendWhatsAppDraft'),'Manual email and WhatsApp draft sharing must remain available.');
-  assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"'));
 }
 
 
 async function test200BatchNotificationCoverage() {
-  const source=extractFunction("async function scheduleNativeExpiryNotifications(){","\n  async function disableDeviceNotifications()");
-  const storage=new Map(),localStorage={getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
-  let scheduled=[];
-  const warningMessages=[];
-  const plugin={checkPermissions:async()=>({display:'granted'}),cancel:async()=>({}),schedule:async options=>{scheduled=options.notifications;return {warning:{message:'Exact alarm permission denied'}}}};
+  const buildSource=extractFunction('function buildNativeExpiryNotificationGroups(','\n  function formatNativeExpiryDate(');
+  const formatSource=extractFunction('function formatNativeExpiryDate(','\n  function nativeExpiryNotificationContent(');
+  const contentSource=extractFunction('function nativeExpiryNotificationContent(','\n\n  let nativeNotificationActionListener');
+  const helpers=new Function(buildSource+'\n'+formatSource+'\n'+contentSource+
+    ';return {buildNativeExpiryNotificationGroups,nativeExpiryNotificationContent};')();
   const today=dateObj(indiaTodayISO());
-  const batches=Array.from({length:200},(_,i)=>({id:'wide-'+i,productId:'p'+i,batchNumber:'LOT-'+i,expiryDate:iso(new Date(today.getTime()+(100+i)*86400000)),currentQty:20,unit:'strips',status:'active'}));
-  const state={settings:{deviceNotificationsEnabled:true},batches};
+  const now=new Date(today.getFullYear(),today.getMonth(),today.getDate(),8,0,0,0);
+  const batches=Array.from({length:200},(_,i)=>({
+    id:'wide-'+i,productId:'p'+i,batchNumber:'LOT-'+i,
+    expiryDate:iso(new Date(today.getTime()+(100+i)*86400000)),
+    currentQty:20,unit:'strips',status:'active'
+  }));
   const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
-  const productOf=b=>({name:'Medicine '+b.id});
-  const nativeNotificationId=(key,used)=>{let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(!id)id=1;while(used.has(id)){id=id>=2147483646?1:id+1}used.add(id);return id};
-  const scheduler=new Function('getNativeLocalNotifications','state','todayISO','daysBetween','dateObj','reminderSettingsFor','productOf','dayLabel','iso','localStorage','NATIVE_NOTIFICATION_IDS_KEY','nativeNotificationId','toast','ensureMedStockNotificationChannel','MEDSTOCK_NOTIFICATION_CHANNEL_ID','remainingDays',
-    source+'; return scheduleNativeExpiryNotifications;')(()=>plugin,state,indiaTodayISO,daysBetween,dateObj,preferences,productOf,dayLabel,iso,localStorage,'wide-ids',nativeNotificationId,message=>warningMessages.push(message),async()=>true,'medstock-expiry-alerts-private-v2',batch=>daysBetween(dateObj(indiaTodayISO()),dateObj(batch.expiryDate)));
-  await scheduler();
-  const digests=scheduled.filter(item=>item.extra&&item.extra.date);
-  const batchEvents=digests.reduce((sum,item)=>sum+Number(item.extra.batchCount||0),0);
-  assert.equal(batchEvents,1200,'All six events for each of 200 batches must be represented in date digests');
-  assert.ok(digests.every(item=>item.schedule.allowWhileIdle===true),'One-shot reminders must request delivery during Doze');
-  assert.ok(digests.every(item=>item.schedule.isExactNotification===true),'Expiry reminders must request exact alarm scheduling.');
-  assert.ok(scheduled.every(item=>item.channelId==='medstock-expiry-alerts-private-v2'),'One-shot and daily notifications must use the dedicated channel.');
-  const daily=scheduled.find(item=>item.extra&&item.extra.stage==='daily-review');
-  assert.ok(daily,'The 200-batch schedule must include the recurring daily stock summary.');
-  assert.equal(daily.extra.batchCount,200,'The daily summary must account for all 200 active batches.');
-  assert.equal(daily.extra.dueWithin30Count,0,'The daily summary must distinguish later-dated batches from the 30-day risk window.');
-  assert.ok(daily.body.includes('200 active batches')&&daily.body.includes('0 due within 30 days'));
-  assert.ok(digests.length<449,'The 200-batch schedule must stay within the app notification budget');
-  assert.ok(warningMessages.some(message=>message.includes('inexact mode')&&message.includes('Alarms & reminders')),'Users must be warned when Android falls back to inexact alarms.');
+  const groups=helpers.buildNativeExpiryNotificationGroups(batches,now,preferences,batch=>'Medicine '+batch.id);
+  const eventCount=groups.reduce((sum,group)=>sum+group.items.length,0);
+  assert.equal(eventCount,1200,'All six future reminder stages for each of 200 batches must be represented in date digests.');
+  assert.ok(groups.every(group=>group.at.getTime()>now.getTime()),'Only future reminders may be scheduled.');
+  assert.ok(groups.every(group=>group.at.getHours()===9&&group.at.getMinutes()===0),'Every reminder must use the planned local 9:00 AM time.');
+  assert.ok(groups.length<449,'Grouping must keep 200-batch schedules within a manageable date-digest count.');
+  assert.ok(groups.every(group=>group.items.length>0&&group.items.every(item=>item.batchId)),'Every grouped reminder must preserve the source batch IDs.');
+  const scheduler=extractFunction('async function scheduleNativeExpiryNotificationsRun(){','\n  let notificationPermissionFlowStarted=false;');
+  assert.ok(scheduler.includes('isExactNotification:false')&&scheduler.includes('schedule:{at:group.at,allowWhileIdle:true}'),'Android reminders must use inexact scheduling and allow delivery while idle.');
+  assert.ok(!scheduler.includes('daily-review')&&!scheduler.includes('Daily stock summary'),'The Android scheduler must not send recurring daily stock summaries.');
+  assert.ok(scheduler.includes('MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'All expiry alerts must use the dedicated Android notification channel.');
 }
 
 async function testBackupAndOperationalGuards() {
@@ -669,7 +661,7 @@ async function testBackupAndOperationalGuards() {
 async function testNativeGoogleAuthCallback() {
   const source=extractFunction('let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null,nativeGoogleOAuthCloseTimer=null,googleOAuthStarting=false;','\n  async function setupNativeDeepLinks()');
   const exchanged=[],shown=[],closed={value:0},messages=[],opened=[],listeners={},removals={value:0};
-  const client={auth:{exchangeCodeForSession:async code=>{exchanged.push(code);return {error:null}},setSession:async tokens=>{shown.push(tokens);return {error:null}}}};
+  const client={auth:{exchangeCodeForSession:async code=>{exchanged.push(code);return {error:null}},setSession:async tokens=>{shown.push(tokens);return {error:null}},getSession:async()=>({data:{session:{user:{id:'test-google-user'}}},error:null})}};
   const browser={
     addListener:async(name,callback)=>{listeners[name]=callback;return {remove:async()=>{removals.value++}}},
     open:async options=>{opened.push(options)},
@@ -750,26 +742,42 @@ async function testNotificationChannelConfig() {
   assert.deepEqual(created[0],{
     id:'medstock-expiry-alerts-private-v2',
     name:'Medicine expiry alerts',
-    description:'Urgent expiry alerts, missed reminders and the daily MedStock stock review.',
+    description:'Expiry reminders for active medicine batches.',
     importance:5,visibility:0,vibration:true,lights:true,lightColor:'#0F8B83'
   });
   assert.equal(await ensure({}),false,'Unsupported channel APIs must safely retain the plugin default channel');
 }
 
 async function testNotificationOnboarding() {
-  assert.ok(!html.includes("setTimeout(()=>{if(!appLockLocked&&!dataRecoveryRequired)showNotificationOnboarding({showPrompt:true})"),'First launch must not request or prompt for notification permission');
-  assert.ok(!html.includes("showNotificationOnboarding({showPrompt:false})"),'App resume must not trigger notification onboarding');
-  assert.ok(html.includes('data-action="request-notifications"'),'Settings must retain an explicit notification permission action');
-  assert.ok(html.includes("async function saveReminderSettings()")&&html.includes("await requestNotifications();"),'Saving enabled reminder stages must initiate the first-time opt-in permission flow');
-  assert.ok(html.includes("permission=await plugin.requestPermissions()"),'Android OS permission must be requested only after an explicit user action');
-  assert.ok(html.includes("MedStock will continue to work; enable them later"),'Declining notification permission must not block app access');
-  assert.ok(html.includes("updateNotificationPermissionBanner(false);toast('Notifications were not allowed."),'Denied permission must not keep prompting through the banner');
-  assert.ok(html.includes("const LEGAL_CONSENT_VERSION='2026-12-27-terms-v1'"),'Legal consent must be versioned so material document changes can require renewed consent');
-  assert.ok(html.includes('data-action="privacy-reject"')&&html.includes("if(a==='privacy-reject')rejectPrivacyAcceptance()"),'The first-launch legal screen must provide a working reject-and-exit action');
-  assert.ok(html.includes('I confirm that I have read and agree to the Privacy Policy and Terms of Use.'),'Legal acceptance must cover both documents');
-  assert.ok(html.includes('href="./terms.html"'),'Terms of Use must remain accessible from Settings');
-  assert.ok(html.includes("app.exitApp()"),'Rejecting legal consent must close the native Android application');
-  assert.ok(!html.includes('showNotificationOnboarding({showPrompt:true})'),'Legacy automatic notification onboarding must not be invoked');
+  const startup=extractFunction('async function startNotificationPermissionFlow(){','async function showNotificationOnboarding');
+  const request=extractFunction('async function requestNotifications(){','function reviewAlert(id){');
+  const settingsStart=html.indexOf('<section class="settings-card" aria-label="Device expiry notifications">');
+  const settingsEnd=html.indexOf('<section class="settings-card"><h3>App lock</h3>',settingsStart);
+  assert.ok(settingsStart>=0&&settingsEnd>settingsStart,'Settings must contain a dedicated device reminder section.');
+  const settings=html.slice(settingsStart,settingsEnd);
+  const promptSave=startup.indexOf("localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested')");
+  const nativeRequest=startup.indexOf('plugin.requestPermissions()');
+  assert.ok(startup.includes('if(!current?.systemDisabled&&!previousChoice&&!optedOut)')&&promptSave>=0&&nativeRequest>promptSave,
+    'First use must request the Android permission once and persist the attempt before showing the native prompt.');
+  assert.ok(startup.includes('disableDeviceNotifications({permissionDenied:true,announce:false,render:false})'),
+    'A native Don’t allow decision must persist the denial and keep reminders disabled.');
+  assert.ok(!startup.includes('openNotificationSettings'),
+    'App startup must never open Android app settings automatically.');
+  assert.ok(startup.includes("if(current?.display==='granted')")&&startup.includes('enableNativeReminders({announce:false,reschedule:true})'),
+    'An existing allowed choice must be restored silently without showing another permission prompt.');
+  assert.ok(request.includes('plugin.requestPermissions()')&&request.includes('openNotificationSettings')&&request.includes("['denied','declined'].includes(previousChoice)"),
+    'Settings Allow must retry permission when Android permits it and open Android app settings after permanent denial.');
+  assert.ok(settings.includes('id="settingsAllowReminders"')&&settings.includes('id="settingsDeclineReminders"')&&settings.includes('If Android no longer shows its permission prompt'),
+    'Settings must retain Allow / Don’t allow and explain the permanent-denial recovery route.');
+  const saveStages=extractFunction('function saveReminderSettings(){','function restoreBatch');
+  assert.ok(!saveStages.includes('requestNotifications'),'Changing expiry reminder days must not unexpectedly open a permission dialog.');
+  assert.ok(html.includes("const LEGAL_CONSENT_VERSION='2026-12-27-terms-v2'"),
+    'Legal consent must be versioned to reflect the current Privacy Policy and Terms.');
+  assert.ok(html.includes('data-action="privacy-reject"')&&html.includes("if(a==='privacy-reject')rejectPrivacyAcceptance()"),
+    'The first-launch legal screen must provide a working reject-and-exit action.');
+  assert.ok(html.includes('I confirm that I have read and agree to the Privacy Policy and Terms of Use.')&&html.includes('href="./terms.html"'),
+    'Legal acceptance must cover both documents and keep the Terms accessible.');
+  assert.ok(html.includes('app.exitApp()'),'Rejecting legal consent must close the native Android application.');
 }
 
 async function testOfflineXlsxWriter() {
@@ -807,7 +815,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(deletionPromptMatch,'Account deletion must retain its existing permanent-deletion confirmation prompt.');
   const deletionPrompt=new Function("return '"+deletionPromptMatch[1]+"'")();
   assert.equal(deletionPrompt.split('\n')[0],'PERMANENT ACCOUNT DELETION','The confirmation heading must remain unchanged.');
-  assert.ok(deletionPrompt.includes('\nThis removes your MedStock Google account and its cloud membership.'),'The account-deletion explanation must start on a real new line.');
+  assert.ok(deletionPrompt.includes('\nThis permanently deletes your MedStock account and its cloud membership.'),'The account-deletion explanation must start on a real new line and match the current deletion disclosure.');
   assert.ok(deletionPrompt.includes('\n\nType DELETE ACCOUNT to continue:'),'The required typed confirmation must remain after a blank line.');
   assert.ok(!deletionPrompt.includes('\\n'),'The prompt must not display literal backslash-n text.');
   assert.ok(html.includes("if(phrase!=='DELETE ACCOUNT')"),'Account deletion must continue requiring the exact DELETE ACCOUNT confirmation.');
@@ -835,13 +843,13 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
     const content=fs.readFileSync(file,'utf8');
     assert.ok(content.includes('DELETE ACCOUNT')&&content.includes("functions.invoke('delete-account'"),'External deletion page must require confirmation and call the deletion service.');
     assert.ok(content.includes('signInWithOAuth')&&content.includes("provider: 'google'"),'External deletion must authenticate the same Google account.');
-    assert.ok(content.includes('./vendor/supabase.js'),'The external deletion page uses the local Supabase SDK.');
+    assert.ok(content.includes('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js'),'The external deletion page must use its pinned CDN SDK rather than depending on an ignored local vendor bundle.');
   }
   const edge=fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
   assert.ok(edge.includes('admin.auth.getUser(token)')&&edge.includes('admin.auth.admin.deleteUser(user.id)'),'Deletion service must authenticate the bearer token and delete only that user.');
   assert.ok(edge.includes("!['google', 'email'].includes(provider)")&&edge.includes("providers.some((item: string) => !['google', 'email'].includes(item))"),'Deletion service must allow only verified Google/email account providers.');
   assert.ok(edge.includes(".from('trusted_device_sessions')")&&edge.includes(".from('medstock_active_sessions')")&&edge.includes('trustedSession.revoked_at')&&edge.includes('activeSession.session_id !== sessionId'),'Deletion service must reject unapproved or replaced device sessions.');
-  const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql'),'utf8');
+  const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261224080026_harden_account_deletion_cleanup.sql'),'utf8');
   assert.ok(migration.includes('ownership_transferred')&&migration.includes('empty_organisations_deleted')&&migration.includes('to service_role'),'Cleanup must preserve shared organisations and be service-role-only.');
 }
 
@@ -861,12 +869,18 @@ async function testAndroidBuildResources() {
 }
 
 async function testSettingsAndMobileLayout() {
-  assert.ok(html.includes('Enable device reminders'),'The dashboard must visibly prompt users to enable Android reminders');
-  assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'Android permission must have a persistent banner and first-launch onboarding.');
-  assert.ok(html.includes('data-action="request-notifications"')&&html.includes('data-action="dismiss-notification-banner"'),'The single notification-off banner must provide Allow and dismiss actions.');
-  assert.ok(html.includes('permissionStatus')&&html.includes('request-notifications'),'Settings must retain a way to enable notifications after dismissing the banner.');
-  assert.ok(!html.includes('allow-notifications-onboarding')&&!html.includes('dismiss-notification-onboarding'),'The duplicate first-launch notification prompt must remain removed.');
-  assert.ok(html.includes('scheduleNotificationSetupConfirmation')&&html.includes('NOTIFICATION_TEST_ID'),'Successful permission setup must schedule a visible test notification.');
+  const startup=extractFunction('async function startNotificationPermissionFlow(){','async function showNotificationOnboarding');
+  const settingsStart=html.indexOf('<section class="settings-card" aria-label="Device expiry notifications">');
+  const settingsEnd=html.indexOf('<section class="settings-card"><h3>App lock</h3>',settingsStart);
+  assert.ok(settingsStart>=0&&settingsEnd>settingsStart,'Settings must contain a dedicated device reminder section.');
+  const settings=html.slice(settingsStart,settingsEnd);
+  assert.ok(startup.includes('plugin.requestPermissions()')&&startup.includes("if(!current?.systemDisabled&&!previousChoice&&!optedOut)"),'First app use must request the Android native notification permission when permission is not already granted.');
+  assert.ok(settings.includes('id="settingsAllowReminders"')&&settings.includes('id="settingsDeclineReminders"'),'Settings must provide Allow and Don’t allow controls for later changes.');
+  assert.ok(html.includes('id="notificationPermissionBanner"')&&html.includes('function showNotificationOnboarding'),'The app must retain its accessible in-app reminder preference banner as a fallback.');
+  assert.ok(html.includes('data-action="request-notifications"')&&html.includes('data-action="decline-notifications"'),'The reminder notice must provide explicit Allow and Don’t allow actions.');
+  assert.ok(html.includes('permissionStatus')&&html.includes('request-notifications'),'Settings must retain a way to enable notifications after the first-run OS choice.');
+  assert.ok(!html.includes('allow-notifications-onboarding')&&!html.includes('dismiss-notifications-onboarding'),'Duplicate first-launch notification dialogs must remain absent.');
+  assert.ok(!html.includes('scheduleNotificationSetupConfirmation')&&!html.includes('NOTIFICATION_TEST_ID')&&!html.includes('NOTIFICATION_TEST_KEY'),'Permission success must not send a synthetic setup/test notification.');
   assert.ok(!html.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications"),'Android reminders must not be scheduled by a second startup timer.');
   assert.ok(html.includes("addListener?.('appStateChange'")&&html.includes('refreshExpiryStateOnResume();'),'Android resume must regenerate missed in-app alerts and refresh scheduled reminders.');
   assert.ok(html.includes("addEventListener('visibilitychange'")&&html.includes('setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume()}'),'Foreground browser/PWA use must run an expiry sweep after visibility changes and periodically.');
@@ -887,30 +901,27 @@ async function testSettingsAndMobileLayout() {
   const desktopServer = fs.readFileSync(path.join(root,'server.js'),'utf8');
   assert.ok(!/api\.brevo\.com|graph\.facebook\.com/i.test(desktopServer) && desktopServer.includes('removeLegacyProviderFiles'),'Desktop server must not send provider messages and must clear legacy provider credential files.');
 
-
-  assert.ok(html.includes('.notification-permission-banner{display:none;position:relative')&&html.includes('data-action="dismiss-notification-banner"')&&html.includes('data-action="request-notifications"'),'The notification permission notice must be in normal page flow, dismissible, and retain its Allow action.');
+  assert.ok(html.includes('.notification-permission-banner{display:none;position:relative')&&html.includes('data-action="decline-notifications"')&&html.includes('data-action="request-notifications"'),'The notification permission notice must be in normal page flow and retain explicit Allow / Don’t allow actions.');
   const bannerIndex=html.indexOf('id="notificationPermissionBanner"'),layoutIndex=html.indexOf('<div class="layout">');
   assert.ok(bannerIndex>html.indexOf('</header>')&&bannerIndex<layoutIndex,'The permission notice must sit between the top bar and app layout, not overlay page controls.');
-  assert.ok(html.includes("if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}")&&html.includes("const NOTIFICATION_BANNER_DISMISSED_KEY='medstock-alert-notification-banner-dismissed-v1'") ,'Dismissing the notice must persistently hide the banner without changing notification permission state.');
-  assert.ok(!html.includes('Exact-alarm permission is not requested by this app'));
-  assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications require an explicit user permission action');
-  assert.ok(html.includes('isExactNotification:true')&&html.includes('allowWhileIdle:true'),'Android reminders must request exact and Doze-aware scheduling.');
-  assert.ok(html.includes('changeExactNotificationSetting')&&html.includes('checkExactNotificationSetting'),'The enable-reminders action must check and request exact-alarm access.');
-  assert.ok(html.includes('Unrestricted')&&html.includes('battery saver'),'The app must explain Android battery optimization limits for reminder delivery.');
+  assert.ok(html.includes("if(a==='decline-notifications')disableDeviceNotifications()")&&html.includes("localStorage.setItem(NOTIFICATION_OPTOUT_KEY,'1')"),'Don’t allow must turn reminders off and persist the user choice.');
+  assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications must default to off until operating-system permission is granted.');
+  assert.ok(html.includes('isExactNotification:false')&&html.includes('allowWhileIdle:true')&&!html.includes('isExactNotification:true'),'Android reminders must use inexact, idle-aware scheduling without requesting exact-alarm access.');
+  assert.ok(!html.includes('changeExactNotificationSetting')&&html.includes('checkExactNotificationSetting'),'Settings may inspect timing access but must not request special exact-alarm permission.');
+  assert.ok(html.includes('Unrestricted')&&html.includes('battery saver')&&!html.includes('Alarms & reminders'),'The app must explain battery optimisation while avoiding an unnecessary exact-alarm permission instruction.');
   assert.ok(html.includes('.topbar{min-height:60px;height:60px'));
   const topbar=html.slice(html.indexOf('<header class="topbar">'),html.indexOf('</header>'));
   const sidebar=html.slice(html.indexOf('<aside class="sidebar" id="appSidebar"'),html.indexOf('</aside>'));
   assert.ok(html.includes('<div class="brand-name">MedStock Alert</div>'),'The complete MedStock Alert product name must remain in the header.');
   assert.ok(html.includes('font-size:clamp(13px,calc(13px * var(--app-font-scale,1)),17px)')&&html.includes('white-space:nowrap;max-width:none;overflow:visible;text-overflow:clip'),'The mobile brand title must scale with the selected font size without truncation or clipping.');
-  assert.ok(topbar&&!/data-action="(?:watch-tour-video|start-quick-tour|open-notifications)"/.test(topbar),'Secondary topbar controls must not compete with the app title on narrow phones.');
-  for(const action of ['watch-tour-video','start-quick-tour','open-notifications'])assert.ok(sidebar.includes('data-action="'+action+'"'),'The '+action+' shortcut must remain available inside the navigation drawer.');
+  assert.ok(topbar&&!/data-action="(?:start-quick-tour|open-notifications)"/.test(topbar),'Secondary topbar controls must not compete with the app title on narrow phones.');
+  assert.ok(sidebar.includes('data-action="open-notifications"'),'The notification-centre shortcut must remain available inside the navigation drawer.');
+  assert.ok(!sidebar.includes('data-action="start-quick-tour"')&&html.includes('aria-label="MedStock app introduction"')&&html.includes('aria-label="Guided app tours"'),'Quick and full tour entry points must remain on Dashboard and Settings rather than crowding the navigation drawer.');
   assert.ok(html.includes('aria-label="Sign in with Google"')&&html.includes('class="auth-label-full">Continue with Google</span><span class="auth-label-mobile">Sign in</span>'),'Sign-in must remain accessible with a compact mobile label.');
   assert.ok(html.includes('.top-right{flex:0 0 auto;width:auto;min-width:0;gap:4px;flex-wrap:nowrap}')&&html.includes('#authSignInBtn{padding:7px 9px;font-size:calc(10px * var(--app-font-scale,1));white-space:nowrap;flex:none}'),'The narrow-screen header actions must not squeeze the brand title.');
 
-
   assert.ok(html.includes('.alert-row{display:flex'));
   assert.ok(html.includes('.notification-card{display:block'));
-  assert.ok(html.includes('src="media/medstock-app-tour.mp4"')&&html.includes('poster="media/medstock-app-tour-poster.png"'));
   assert.ok(html.includes(nativeCallbackUrl));
   assert.ok(html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'Keep existing email/password sign-in while leaving OTP sign-in unavailable.');
 }
@@ -986,8 +997,8 @@ function testMenuNavigationAfterSignInEveryRole() {
     const $=selector=>selector==='#modalBackdrop'?{classList:{contains:()=>modalOpen}}:(nodes[selector]||null);
     const document={body,addEventListener(type,handler){if(type==='click')delegated=handler;if(type==='keydown')keyHandler=handler}};
     const window={matchMedia:query=>({matches:query==='(max-width:720px)'&&mobile})};
-    const factory=new Function('initialPage','dataRecoveryRequired','$$','$','render','closeModal','document','window','let page=initialPage,pageHistory=[];'+navSource+';return {nav,goBack,handleApplicationBack,setMobileSidebarOpen,get page(){return page},get sidebarOpen(){return mobileSidebarOpen}};');
-    const app=factory('dashboard',false,$$,$,()=>renders++,()=>{closed++;modalOpen=false},document,window);
+    const factory=new Function('initialPage','dataRecoveryRequired','$$','$','render','closeModal','document','window','announcePageChange','let page=initialPage,pageHistory=[];'+navSource+';return {nav,goBack,handleApplicationBack,setMobileSidebarOpen,get page(){return page},get sidebarOpen(){return mobileSidebarOpen}};');
+    const app=factory('dashboard',false,$$,$,()=>renders++,()=>{closed++;modalOpen=false},document,window,()=>{});
     app.setMobileSidebarOpen(false,false);
     const dispatch=(selector,target)=>delegated({target:{closest:value=>value===selector?target:null},preventDefault(){}});
     assert.equal(buttons.length,menuPages.length,role+' must see every page available in the existing read-only/edit permission model.');
@@ -1061,7 +1072,7 @@ async function testGoogleSignInCopy() {
     ['CSV formula-injection protection preserves real numeric values',testCsvFormulaProtection],
     ['Settings Excel import skips malformed rows individually and reports row numbers',testExcelBadRowsAreSkippedIndividually],
     ['Live-stock import protects balances from blank or malformed quantities',testImportRejectsMissingOrInvalidQuantities],
-    ['One-time expired reminder survives scheduler refresh',testNativeOneShotReminderSurvivesRefresh],
+    ['Past-due and already-expired batches never queue late device notifications',testNativeOneShotReminderSurvivesRefresh],
     ['Offline XLSX workbook generation',testOfflineXlsxWriter],
     ['Backup validation and operational safety guards',testBackupAndOperationalGuards],
     ['Expired-stock dispatch block and history-preserving archive',testExpiredDispatchAndBatchArchive],

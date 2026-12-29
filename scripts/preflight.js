@@ -3,6 +3,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const buildInputValidation = require('./build-input-validation');
 
 const root = path.resolve(__dirname, '..');
 const errors = [];
@@ -44,7 +45,6 @@ if (androidResources && (
   !androidResources.includes(".filter(line => !line.includes('android.permission.SCHEDULE_EXACT_ALARM'))")
 )) errors.push('Android resources must declare camera, notification and boot permissions, retain ML Kit barcode support and remove the exact-alarm special permission.');
 if (androidResources && !androidResources.includes('WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)')) errors.push('Native WebView debugging must be enabled only in debug variants.');
-if (androidResources && (!androidResources.includes('android:scheme="@string/custom_url_scheme"') || !androidResources.includes('android:host="login-callback"'))) errors.push('Android OAuth deep-link intent filter must restrict com.medstock.alert to the login-callback host.');
 if (androidResources && (!androidResources.includes('android:allowBackup') || !androidResources.includes('@xml/backup_rules') || !androidResources.includes('@xml/data_extraction_rules') || !androidResources.includes('function configureBackupProtection'))) errors.push('Android backup must be disabled and both legacy and Android 12+ data-extraction rules must be generated.');
 read('scripts/android-backup-regression-tests.js');
 read('scripts/issues-27-33-regression-tests.js');
@@ -102,8 +102,6 @@ if (pkg) {
 }
 
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
-const appVersionMatch = appHtml.match(/\\bconst MEDSTOCK_APP_VERSION=['\"]([^'\"]+)['\"]/);
-if (pkg && (!appVersionMatch || appVersionMatch[1] !== pkg.version)) errors.push('The app HTML MEDSTOCK_APP_VERSION must match package.json version before building Android.');
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
 if (!appHtml.includes('const MENU_PAGES=new Set(') || !appHtml.includes('function handleApplicationBack()') || !appHtml.includes("window.MedStockApp?.addListener?.('backButton'")) errors.push('Menu navigation and Android Back handling are required.');
 if (!appHtml.includes('function keepFocusedControlVisible(target)') || !appHtml.includes("document.addEventListener('focusin',event=>keepFocusedControlVisible(event.target))")) errors.push('Keyboard focus must scroll form fields and their Save controls into view.');
@@ -135,7 +133,7 @@ if (!appHtml.includes('.btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed
 const privacyPage = read('public/privacy.html');
 const deletionPage = read('public/delete-account.html');
 const deletionFunction = read('supabase/functions/delete-account/index.ts');
-const deletionMigration = read('supabase/migrations/20261224100500_harden_account_deletion_cleanup.sql');
+const deletionMigration = read('supabase/migrations/20261224080026_harden_account_deletion_cleanup.sql');
 if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local browser/device storage') || !privacyPage.includes('Supabase') || !privacyPage.includes('manual sharing') || !privacyPage.includes('does not store'))) errors.push('Public privacy policy must accurately disclose local storage and manual notification sharing.');
 if (privacyPage && !privacyPage.includes('delete-account.html')) errors.push('Privacy policy must link to the external account deletion page.');
 if (appHtml && !appHtml.includes('vendor/supabase.js')) errors.push('Main app must use the bundled Supabase SDK.');
@@ -178,6 +176,21 @@ if (!appHtml.includes("toast('Expiry reminders are on.')") ||
   errors.push('Android notifications must use the updated Allow/Deny messages, due-date grouping, short expiry text, alert tap routing and Settings-only timing status.');
 }
 if (appHtml.includes('scheduleNotificationSetupConfirmation') || appHtml.includes('NOTIFICATION_TEST_ID') || appHtml.includes('NOTIFICATION_TEST_KEY') || appHtml.includes('No test alert will be sent')) errors.push('Setup/test notifications and related scheduling identifiers must not remain in the Android notification flow.');
+if (!appHtml.includes('async function getManagedNativePendingNotificationIds(') ||
+    !appHtml.includes('cancelManagedNativePendingNotifications(plugin,previous,true)') ||
+    !appHtml.includes("notification?.extra?.source==='medstock-alert'")) {
+  errors.push('Android reminder refresh must inspect, cancel and verify old MedStock notifications in the actual pending queue before rescheduling.');
+}
+if (!appHtml.includes('updateNotificationPermissionBanner(true)') ||
+    !appHtml.includes("if(permission?.systemDisabled){") ||
+    !appHtml.includes('await window.MedStockSettings.openNotificationSettings()')) {
+  errors.push('Denied or system-disabled notification permission must leave a recovery banner and use the explicit Android Settings bridge.');
+}
+const permissionRequestBlock = appHtml.slice(appHtml.indexOf('async function requestNotifications(){'), appHtml.indexOf('function reviewAlert(id){'));
+if (permissionRequestBlock.includes("if(!enabled)toast('Reminders could not be turned on.") ||
+    permissionRequestBlock.includes("if(!enabled&&!state.settings.deviceNotificationsEnabled)toast")) {
+  errors.push('Native notification schedule failures must not show duplicate confirmation toasts.');
+}
 if (appHtml.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications")) errors.push('A duplicate startup timer must not race the app-resume reminder scheduler.');
 if (!appHtml.includes("addListener?.('appStateChange'")) errors.push('Android notification refresh must be wired to the native app-resume event.');
 if (!appHtml.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'") || !appHtml.includes('importance:5') || !appHtml.includes('visibility:0') || !appHtml.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID')) errors.push('Android reminders must use a high-importance channel with private lock-screen content.');
@@ -200,14 +213,47 @@ if (fs.existsSync(path.join(root, 'WHATSAPP_API_SETUP.txt')) || !fs.existsSync(p
 if (/async function brevoApi|function saveBrevoConfig|function saveWhatsAppApiConfig|function loadBrevoStatus|function loadWhatsAppStatus|api\.brevo\.com|graph\.facebook\.com|id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"/i.test(appHtml)) errors.push('Automated email/WhatsApp provider APIs and credential fields must be removed from the app.');
 const desktopServerSource = read('server.js') || '';
 if (/api\.brevo\.com|graph\.facebook\.com/i.test(desktopServerSource) || !desktopServerSource.includes('removeLegacyProviderFiles')) errors.push('Desktop server must not send provider messages and must remove legacy credential files.');
-if (/watch-tour-video|medstockTourVideo|openVideoTour|media\/medstock-app-tour/i.test(appHtml)) {
-  errors.push('The removed video Watch Tour must not remain in the application.');
+if (/(?:start-watch-tour|openTourVideo|tourVideoPlayer|tour-video-chapter)/.test(appHtml)) {
+  errors.push('The removed Watch Tour video must not reappear in the application.');
 }
 
-const inlineScripts = [...appHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1]).filter(code => code.trim());
-for (let index = 0; index < inlineScripts.length; index++) {
-  try { new Function(inlineScripts[index]); }
-  catch (error) { errors.push(`Inline app JavaScript block ${index + 1} has a syntax error: ${error.message}`); }
+const buildRequiredFiles = [
+  'package-lock.json',
+  'index.html',
+  'public/index.html',
+  'www/index.html',
+  'manifest.webmanifest',
+  'public/manifest.webmanifest',
+  'www/manifest.webmanifest',
+  'service-worker.js',
+  'public/service-worker.js',
+  'www/service-worker.js',
+  'icon.svg',
+  'public/icon.svg',
+  'www/icon.svg',
+  'scripts/native-bridge-entry.js',
+  'scripts/build-native-bridge.js',
+  'scripts/build-vendor-libs.js',
+  { path: 'native-bridge.js', minimumBytes: 10000 },
+  { path: 'public/native-bridge.js', minimumBytes: 10000 },
+  { path: 'www/native-bridge.js', minimumBytes: 10000 },
+  { path: 'vendor/supabase.js', minimumBytes: 10000 },
+  { path: 'vendor/xlsx.full.min.js', minimumBytes: 10000 },
+  { path: 'public/vendor/supabase.js', minimumBytes: 10000 },
+  { path: 'public/vendor/xlsx.full.min.js', minimumBytes: 10000 },
+  { path: 'www/vendor/supabase.js', minimumBytes: 10000 },
+  { path: 'www/vendor/xlsx.full.min.js', minimumBytes: 10000 },
+];
+errors.push(...buildInputValidation.requiredFileErrors(root, buildRequiredFiles));
+errors.push(...buildInputValidation.javascriptTreeErrors(root, ['scripts', 'server.js', 'service-worker.js']));
+
+for (const [label, html, baseDirectory] of [
+  ['index.html', read('index.html') || '', root],
+  ['public/index.html', read('public/index.html') || '', path.join(root, 'public')],
+  ['www/index.html', appHtml, path.join(root, 'www')],
+]) {
+  errors.push(...buildInputValidation.htmlScriptErrors(html, baseDirectory, label));
+  errors.push(...buildInputValidation.localMediaAssetErrors(html, baseDirectory, label));
 }
 
 

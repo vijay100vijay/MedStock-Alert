@@ -13,7 +13,7 @@ OPTION B – GIT INTEGRATION
 1. Connect the GitHub repository vijay100vijay/MedStock-Alert.
 2. Set the framework preset to None.
 3. Set the build command to: `npm ci && npm run install:browser-libraries && npm run build:vendor-libs`.
-4. Set the build output directory to `public`. The build generates `public/vendor/supabase.js` and `public/vendor/xlsx.full.min.js`, which are required by the locally bundled app and account-deletion page.
+4. Set the build output directory to `public`. The build generates `public/vendor/supabase.js` and `public/vendor/xlsx.full.min.js`, which are required by the locally bundled app. The external account-deletion page intentionally loads the pinned Supabase CDN SDK so it does not depend on an ignored local vendor bundle.
 5. Deploy and record the assigned HTTPS URL.
 
 AFTER DEPLOYMENT – REQUIRED BEFORE PLAY SUBMISSION

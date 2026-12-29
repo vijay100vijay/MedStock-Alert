@@ -15,6 +15,21 @@ const response = (body: Record<string, unknown>, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
+// Current Supabase projects expose named key maps; retain legacy variables for
+// projects that have not migrated yet. Never return or log these values.
+function getDefaultKey(mapEnv: string, legacyEnv: string): string {
+  const rawMap = Deno.env.get(mapEnv);
+  if (rawMap) {
+    try {
+      const keys = JSON.parse(rawMap);
+      if (keys && typeof keys.default === "string" && keys.default) return keys.default;
+    } catch {
+      // Fall back to the legacy single-key environment variable.
+    }
+  }
+  return Deno.env.get(legacyEnv) || "";
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return response({ error: "Method not allowed" }, 405);
@@ -54,8 +69,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const anonKey = getDefaultKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
+  const serviceKey = getDefaultKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !anonKey || !serviceKey) {
     return response({ error: "Crash reporting is not configured" }, 503);
   }

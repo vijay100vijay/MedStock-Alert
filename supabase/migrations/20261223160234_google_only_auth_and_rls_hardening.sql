@@ -1,7 +1,3 @@
--- Google-only authentication and organisation-level RLS hardening.
--- Requires the original MedStock Cloud schema migration first.
-
-create schema if not exists private;
 
 create or replace function private.is_google_authenticated()
 returns boolean

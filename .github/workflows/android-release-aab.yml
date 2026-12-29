@@ -1,4 +1,4 @@
-name: Build MedStock Alert signed release APK and Play Store AAB
+name: Build MedStock Alert 3.16.0 signed release APK and Play Store AAB
 
 on:
   workflow_dispatch:
@@ -6,11 +6,18 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/android-release-aab.yml"
-      - "scripts/configure-android-release-signing.js"
-      - "scripts/add-android-resources.js"
-      - "scripts/release-signing-config-tests.js"
+      - "scripts/**"
+      - "android-resources/**"
+      - "www/**"
+      - "public/**"
+      - "media/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "capacitor.config.json"
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -19,8 +26,9 @@ concurrency:
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -45,6 +53,7 @@ jobs:
       - name: Check release signing secrets
         shell: bash
         run: |
+          set -euo pipefail
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             if [ -z "${!name}" ]; then
               echo "::error::Missing GitHub Actions secret: $name"
@@ -55,34 +64,77 @@ jobs:
       - name: Install project dependencies
         run: npm ci
 
-      - name: Install pinned browser libraries
-        run: npm run install:browser-libraries && npm run build:vendor-libs
-
-      - name: Build native plugin bridge
-        run: npm run build:native-bridge
-
-      - name: Validate app and regression suite
+      - name: Restore and prepare the complete offline tour media
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
         run: |
-          npm run preflight
-          npm run test:logic
-          npm audit --json > npm-audit.json || true
-          node -e "const a=require('./npm-audit.json'); const v=a.metadata?.vulnerabilities||{}; console.log('Dependency audit:',JSON.stringify(v)); if(Number(v.high||0)>0||Number(v.critical||0)>0) process.exit(1)"
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak
+          mkdir -p media
+          if [ ! -s media/medstock-app-tour-source.mp4 ]; then
+            curl -fL --retry 3 \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/17955614722/zip" \
+              -o /tmp/medstock-previous-build-artifact.zip
+            unzip -p /tmp/medstock-previous-build-artifact.zip app-debug.apk > /tmp/medstock-previous-build.apk
+            unzip -p /tmp/medstock-previous-build.apk assets/public/media/medstock-app-tour.mp4 > media/medstock-app-tour-source.mp4
+          fi
+          test -s media/medstock-app-tour-source.mp4
+          npm run prepare:tour-video
+          for asset in \
+            media/medstock-app-tour-portrait.mp4 \
+            media/medstock-app-tour-portrait-poster.jpg \
+            media/medstock-app-tour-en.vtt \
+            media/medstock-app-tour-chapters.vtt \
+            media/medstock-app-tour-chapters.json \
+            public/media/medstock-app-tour-portrait.mp4 \
+            public/media/medstock-app-tour-portrait-poster.jpg \
+            public/media/medstock-app-tour-en.vtt \
+            public/media/medstock-app-tour-chapters.vtt \
+            public/media/medstock-app-tour-chapters.json \
+            www/media/medstock-app-tour-portrait.mp4 \
+            www/media/medstock-app-tour-portrait-poster.jpg \
+            www/media/medstock-app-tour-en.vtt \
+            www/media/medstock-app-tour-chapters.vtt \
+            www/media/medstock-app-tour-chapters.json; do
+            test -s "$asset"
+          done
 
       - name: Generate Capacitor Android project
         run: npx cap add android
 
-      - name: Sync Android web assets and plugins
-        run: npx cap sync android
+      - name: Build browser libraries and real native bridge, then Capacitor sync
+        run: npm run android:sync
 
-      - name: Verify Google Play target SDK
+      - name: Run full build preflight and regression tests
+        run: |
+          set -euo pipefail
+          npm run preflight
+          npm run test:logic
+          node --check scripts/preflight.js
+          node --check scripts/build-input-validation.js
+          node --check scripts/build-input-validation-regression-tests.js
+
+      - name: Verify Google Play Android target API
         run: node scripts/check-android-sdk.js
 
-      - name: Add MedStock Android resources
-        run: node scripts/add-android-resources.js
+      - name: Verify Android backup and data-extraction exclusions
+        run: node scripts/android-backup-regression-tests.js
 
-      - name: Decode release upload key
+      - name: Audit dependencies and block high or critical vulnerabilities
         shell: bash
         run: |
+          set -euo pipefail
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json');const v=a.metadata?.vulnerabilities||{};console.log('Dependency audit:',JSON.stringify(v));if(Number(v.high||0)>0||Number(v.critical||0)>0)process.exit(1)"
+
+      - name: Decode the private upload keystore on the runner
+        shell: bash
+        run: |
+          set -euo pipefail
           mkdir -p android/app
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$MEDSTOCK_KEYSTORE_FILE"
           test -s "$MEDSTOCK_KEYSTORE_FILE"
@@ -91,19 +143,21 @@ jobs:
       - name: Set increasing version code and configure release signing
         shell: bash
         run: |
+          set -euo pipefail
           export MEDSTOCK_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
           export MEDSTOCK_VERSION_NAME=$(node -p 'require("./package.json").version')
+          test "$MEDSTOCK_VERSION_NAME" = "3.16.0"
           echo "MEDSTOCK_VERSION_CODE=$MEDSTOCK_VERSION_CODE" >> "$GITHUB_ENV"
           echo "MEDSTOCK_VERSION_NAME=$MEDSTOCK_VERSION_NAME" >> "$GITHUB_ENV"
           node scripts/configure-android-release-signing.js
 
-      - name: Build signed Android release APK and App Bundle
+      - name: Build signed release APK and Android App Bundle
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease bundleRelease
 
-      - name: Verify signed APK, release debuggable flag and WebView inspection policy
+      - name: Verify release APK version, target API, assets, non-debuggable flag and signature
         shell: bash
         run: |
           set -euo pipefail
@@ -116,50 +170,92 @@ jobs:
           test -x "$APKANALYZER"
           test -x "$APKSIGNER"
           DEBUGGABLE="$("$APKANALYZER" manifest debuggable "$APK" | tr -d '\r')"
-          test "$DEBUGGABLE" = "false"
+          VERSION_CODE="$("$APKANALYZER" manifest version-code "$APK" | tr -d '\r')"
+          VERSION_NAME="$("$APKANALYZER" manifest version-name "$APK" | tr -d '\r')"
+          TARGET_SDK="$("$APKANALYZER" manifest target-sdk "$APK" | tr -d '\r')"
           APP_ID="$("$APKANALYZER" manifest application-id "$APK" | tr -d '\r')"
+          test "$DEBUGGABLE" = "false"
           test "$APP_ID" = "com.medstock.alert"
+          test "$VERSION_NAME" = "3.16.0"
+          test "$VERSION_CODE" -ge 10
+          test "$TARGET_SDK" -ge 36
           MAIN_ACTIVITY="$(find android/app/src/main/java -type f -name MainActivity.java -print -quit)"
           test -n "$MAIN_ACTIVITY"
           grep -Fq 'android.webkit.WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);' "$MAIN_ACTIVITY"
+          for asset in \
+            'assets/public/native-bridge.js' \
+            'assets/public/vendor/supabase.js' \
+            'assets/public/vendor/xlsx.full.min.js' \
+            'assets/public/media/medstock-app-tour-portrait.mp4' \
+            'assets/public/media/medstock-app-tour-portrait-poster.jpg' \
+            'assets/public/media/medstock-app-tour-en.vtt' \
+            'assets/public/media/medstock-app-tour-chapters.vtt' \
+            'assets/public/media/medstock-app-tour-chapters.json'; do
+            unzip -l "$APK" | grep -Fq "$asset"
+          done
           keytool -exportcert -keystore "$MEDSTOCK_KEYSTORE_FILE" -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD -file release-upload-cert.der
           EXPECTED_CERT="$(sha256sum release-upload-cert.der | awk '{print $1}')"
           SIGNATURE="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
           printf '%s\n' "$SIGNATURE"
           if printf '%s\n' "$SIGNATURE" | grep -qi 'CN=Android Debug'; then
-            echo 'APK must not be signed with the Android debug certificate.' >&2
+            echo 'Release APK must not be signed with the Android debug certificate.' >&2
             exit 1
           fi
           ACTUAL_CERT="$(printf '%s\n' "$SIGNATURE" | sed -nE 's/^[[:space:]]*Signer #1 certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+)[[:space:]]*$/\1/p' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           test -n "$ACTUAL_CERT"
           test "$ACTUAL_CERT" = "$EXPECTED_CERT"
           unzip -t "$APK" >/dev/null
-          unzip -l "$APK" | grep -q 'assets/public/vendor/supabase.js'
-          unzip -l "$APK" | grep -q 'assets/public/vendor/xlsx.full.min.js'
           rm -f release-upload-cert.der
-          echo "Signed release APK verified: applicationId=$APP_ID debuggable=$DEBUGGABLE signerSha256=$ACTUAL_CERT"
+          echo "PASS: app=$APP_ID version=$VERSION_NAME ($VERSION_CODE), targetSdk=$TARGET_SDK, debuggable=$DEBUGGABLE, signerSha256=$ACTUAL_CERT"
 
-      - name: Verify AAB signature and archive
+      - name: Verify signed AAB and required bundled media and libraries
         shell: bash
         run: |
+          set -euo pipefail
           AAB="android/app/build/outputs/bundle/release/app-release.aab"
           test -s "$AAB"
-          unzip -t "$AAB"
+          unzip -t "$AAB" >/dev/null
           jarsigner -verify -verbose -certs "$AAB" > aab-signature-check.txt
           grep -E "jar verified|jar is signed" aab-signature-check.txt
+          for asset in \
+            'base/assets/public/native-bridge.js' \
+            'base/assets/public/vendor/supabase.js' \
+            'base/assets/public/vendor/xlsx.full.min.js' \
+            'base/assets/public/media/medstock-app-tour-portrait.mp4' \
+            'base/assets/public/media/medstock-app-tour-portrait-poster.jpg' \
+            'base/assets/public/media/medstock-app-tour-en.vtt' \
+            'base/assets/public/media/medstock-app-tour-chapters.vtt' \
+            'base/assets/public/media/medstock-app-tour-chapters.json'; do
+            unzip -l "$AAB" | grep -Fq "$asset"
+          done
 
-      - name: Upload signed Android release APK
+      - name: Create one prepared source ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip -q -X -r "$RUNNER_TEMP/MedStock-Alert-v3.16.0-source.zip" . \
+            -x ".git/*" "node_modules/*" "android/*" "npm-audit.json"
+
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MedStock-Alert-signed-release-APK
+          name: MedStock-Alert-v3.16.0-signed-release-APK
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload signed Android App Bundle
+      - name: Upload signed Play Store AAB
         uses: actions/upload-artifact@v4
         with:
-          name: MedStock-Alert-Play-Store-AAB
+          name: MedStock-Alert-v3.16.0-Play-Store-AAB
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload prepared source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-v3.16.0-source
+          path: ${{ runner.temp }}/MedStock-Alert-v3.16.0-source.zip
+          if-no-files-found: error
+          retention-days: 14

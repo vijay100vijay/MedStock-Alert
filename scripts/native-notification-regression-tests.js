@@ -83,6 +83,9 @@ function testArchivedEmptyDeletedAndOrphanedBatchesAreExcluded() {
     batch('deleted-status', '2027-01-08', { status: 'deleted' }),
     batch('deleted-at', '2027-01-08', { deletedAt: '2026-12-01T00:00:00Z' }),
     batch('deleted-flag', '2027-01-08', { deleted: true }),
+    batch('archived-flag', '2027-01-08', { archived: true }),
+    batch('archived-property', '2027-01-08', { isArchived: true }),
+    batch('archived-at', '2027-01-08', { archivedAt: '2026-12-01T00:00:00Z' }),
     batch('empty', '2027-01-08', { currentQty: 0 }),
     batch('no-name', '2027-01-08', { productName: '' })
   ];
@@ -95,23 +98,50 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
   const start = extract('async function startNotificationPermissionFlow(){', 'async function showNotificationOnboarding');
   const sync = extract('async function syncNativeNotificationPermission(options={}){', 'async function startNotificationPermissionFlow');
   const request = extract('async function requestNotifications(){', 'function reviewAlert');
+  const decline = extract('async function disableDeviceNotifications(options={}){', 'async function refreshNotificationPermissionStatus');
+  const settings = html.slice(html.indexOf('<section class="settings-card" aria-label="Device expiry notifications">'), html.indexOf('<section class="settings-card"><h3>App lock</h3>'));
   const savePrefs = extract('function saveReminderSettings(){', 'function restoreBatch');
   const tap = extract('async function setupNativeNotificationActionHandler(){', 'async function scheduleNativeExpiryNotificationsRun');
-  const scheduler = extract('async function scheduleNativeExpiryNotificationsRun(){', 'const NOTIFICATION_ENABLED_NOTICE_KEY');
-  assert.ok(enable.includes("toast('Expiry reminders are on.')"),
-    'Allow must show the requested single confirmation message.');
-  assert.ok(start.includes("toast('Reminders are off. You can turn them on in Settings.')"),
-    'Deny must show the requested short message.');
-  assert.equal((start.match(/plugin\.requestPermissions\(\)/g) || []).length, 1,
-    'Startup can request the Android permission only once.');
-  assert.ok(!start.includes('openNotificationSettings'),
-    'Startup must never open a second Settings or permission screen automatically.');
-  assert.ok(!sync.includes('openNotificationSettings'),
-    'Permission synchronization must not open Android Settings automatically.');
-  assert.ok(request.includes('openNotificationSettings'),
-    'The Settings action can still let the user open Android notification settings explicitly.');
+  const scheduler = extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
+  const inAppStages = extract('function getAlertStages(batch){','function generateAlerts(options={})');
+
+  assert.ok(enable.includes("toast('Expiry reminders are on.')") &&
+    enable.includes("if(options.announce&&!wasEnabled)"),
+    'Allow must show one short confirmation on the off-to-on transition.');
+  assert.ok(html.includes('data-action="request-notifications">Allow</button>') &&
+    html.includes('data-action="decline-notifications">Don\'t allow</button>'),
+    'The first-run preference must present explicit Allow and Don’t allow choices.');
+  const savedInitialRequest=start.indexOf("localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested')");
+  const nativeInitialRequest=start.indexOf('plugin.requestPermissions()');
+  assert.ok(start.includes("const previousChoice=localStorage.getItem(NOTIFICATION_PROMPT_KEY)") &&
+    start.includes("const optedOut=localStorage.getItem(NOTIFICATION_OPTOUT_KEY)==='1'") &&
+    start.includes('if(!current?.systemDisabled&&!previousChoice&&!optedOut)') &&
+    savedInitialRequest>=0 && nativeInitialRequest>savedInitialRequest &&
+    start.includes('disableDeviceNotifications({permissionDenied:true,announce:false,render:false})') &&
+    !start.includes('openNotificationSettings'),
+    'First use must request the native Android permission once, save the attempt first, and never open Android Settings automatically.');
+  assert.ok(request.includes('plugin.requestPermissions()') &&
+    request.includes('await enableNativeReminders({announce:true,userInitiated:true,reschedule:true})') &&
+    request.includes("['denied','declined'].includes(previousChoice)") &&
+    request.includes('openNotificationSettings'),
+    'Settings Allow must retry the native permission when possible or open Android app settings after a permanent denial.');
+  assert.ok(decline.includes("localStorage.setItem(NOTIFICATION_OPTOUT_KEY,'1')") &&
+    decline.includes("toast('Reminders are off. You can turn them on in Settings.')") &&
+    decline.includes('cancelScheduledNativeReminders()') &&
+    !decline.includes('requestPermissions'),
+    'Don’t allow must persist the opt-out, cancel pending reminders, show one short message and never request permission.');
+  assert.ok(settings.includes('id="settingsAllowReminders"') &&
+    settings.includes('id="settingsDeclineReminders"') &&
+    settings.includes('data-action="request-notifications"') &&
+    settings.includes('data-action="decline-notifications"') &&
+    settings.includes('If Android no longer shows its permission prompt'),
+    'Both choices and the Android app-settings recovery guidance must remain available in Settings.');
+  assert.ok(sync.includes("state.settings.browserNotifications=false") &&
+    sync.includes('cancelScheduledNativeReminders()') &&
+    !sync.includes('openNotificationSettings'),
+    'Permission synchronization must stop reminders after permission is lost without opening another screen.');
   assert.ok(!savePrefs.includes('requestNotifications'),
-    'Saving reminder preferences must not open a permission screen.');
+    'Saving expiry reminder days must not open a permission screen.');
   assert.ok(tap.includes("addListener('localNotificationActionPerformed'") && tap.includes("nav('alerts')"),
     'Tapping an app expiry notification must open Expiry alerts.');
   assert.ok(scheduler.includes('nativeExpiryNotificationContent(group)') &&
@@ -124,19 +154,69 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
     !html.includes('NOTIFICATION_TEST_ID') &&
     !html.includes('NOTIFICATION_TEST_KEY'),
     'Test/setup notification language and notification scheduling IDs must be absent.');
+  assert.ok(inAppStages.includes("['inactive','archived','deleted']") &&
+    inAppStages.includes('batch.archivedAt') && inAppStages.includes('batch.deletedAt') &&
+    inAppStages.includes('Number(batch.currentQty)<=0'),
+    'Archived, deleted and empty batches must also be excluded from in-app expiry alerts.');
   const refresh = extract('async function refreshNotificationPermissionStatus(){', 'async function requestNotifications');
   assert.ok(html.includes('id="notificationTimingStatus"') &&
     refresh.includes('checkExactNotificationSetting') &&
     refresh.includes("exact?.value===false") &&
-    refresh.includes("Android may deliver reminders later than 9:00 AM."),
+    refresh.includes('Android may deliver reminders later than 9:00 AM.'),
     'When exact timing is unavailable, a simple explanation must appear in Settings only.');
   assert.ok(!start.includes('changeExactNotificationSetting') &&
     !start.includes('openNotificationSettings'),
     'The app must not automatically open a second permission or exact-alarm screen.');
-  assert.ok(sync.includes("state.settings.browserNotifications=false") &&
-    sync.includes('cancelScheduledNativeReminders()'),
-    'A denied permission must switch off browser and native reminders and cancel pending alerts.');
-  console.log('PASS  Allow/deny messages, no automatic follow-up permission screen and notification tap routing');
+  assert.ok(request.includes('openNotificationSettings'),
+    'Android Settings can be opened only after the user explicitly selects Allow again after a permanent denial.');
+  assert.ok(scheduler.includes('cancelManagedNativePendingNotifications(plugin,previous,true)'),
+    'A refresh must inspect and cancel old MedStock pending notifications before scheduling new reminders.');
+  console.log('PASS  One-time Android Allow/Don’t allow prompt, Settings recovery, no setup alerts and expiry tap routing');
+}
+
+async function testPreviousPendingMedStockNotificationsArePurgedBeforeScheduling() {
+  const cleanupSource=extract('async function getManagedNativePendingNotificationIds(', 'async function scheduleNativeExpiryNotificationsRun');
+  const cleanup=new Function('LEGACY_SETUP_NOTIFICATION_ID',cleanupSource+
+    '\nreturn {getManagedNativePendingNotificationIds,cancelManagedNativePendingNotifications};'
+  )(2147482999);
+  const pending=[
+    {id:501,title:'Old expiry reminder',extra:{source:'medstock-alert'}},
+    {id:2147482999,title:'Legacy setup alert',extra:{source:'legacy-setup'}},
+    {id:777,title:'Another app notification',extra:{source:'other-app'}}
+  ];
+  const cancelled=[];
+  const plugin={
+    async getPending(){return {notifications:pending.map(item=>({...item,extra:{...item.extra}}))}},
+    async cancel(args){
+      for(const item of args.notifications)cancelled.push(Number(item.id));
+      const ids=new Set(args.notifications.map(item=>Number(item.id)));
+      for(let i=pending.length-1;i>=0;i--)if(ids.has(Number(pending[i].id)))pending.splice(i,1);
+    }
+  };
+  const ids=await cleanup.getManagedNativePendingNotificationIds(plugin,[500]);
+  assert.ok(ids.includes(500),'Previously stored notification IDs must be cancelled.');
+  assert.ok(ids.includes(501),'Unrecorded MedStock notifications must be found in Android pending queue.');
+  assert.ok(ids.includes(2147482999),'The known legacy setup alert must be removed.');
+  assert.ok(!ids.includes(777),'Notifications owned by other app features must be preserved.');
+  await cleanup.cancelManagedNativePendingNotifications(plugin,[500],true);
+  assert.deepEqual([...cancelled].sort((a,b)=>a-b),[500,501,2147482999]);
+  assert.deepEqual(pending.map(item=>item.id),[777]);
+
+  const blockedPlugin={
+    async getPending(){return {notifications:[{id:601,extra:{source:'medstock-alert'}}]}},
+    async cancel(){return {}}
+  };
+  await assert.rejects(
+    cleanup.cancelManagedNativePendingNotifications(blockedPlugin,[],true),
+    /Older MedStock reminders are still pending/
+  );
+  const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
+  assert.ok(
+    scheduler.indexOf('await cancelManagedNativePendingNotifications(plugin,previous,true)') >= 0 &&
+    scheduler.indexOf('await cancelManagedNativePendingNotifications(plugin,previous,true)') < scheduler.indexOf('plugin.schedule({notifications})'),
+    'New reminders must not be scheduled until pending old reminders have been cancelled and verified.'
+  );
+  console.log('PASS  Old pending MedStock alerts are cancelled, unrelated notifications preserved, and failed cleanup blocks rescheduling');
 }
 
 testSingleBatchAndExactDueDateMessages();
@@ -144,3 +224,4 @@ testSeveralBatchesAreGroupedIntoOneShortMessage();
 testNoCatchUpForOldOrPastDueReminders();
 testArchivedEmptyDeletedAndOrphanedBatchesAreExcluded();
 testPermissionMessagesTapRoutingAndNoSetupNotices();
+testPreviousPendingMedStockNotificationsArePurgedBeforeScheduling().catch(error=>{console.error(error);process.exitCode=1});

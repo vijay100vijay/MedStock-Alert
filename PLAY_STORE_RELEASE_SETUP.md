@@ -54,6 +54,6 @@ The app must be registered in Play Console under the same package/application ID
 - Test OAuth, barcode scanning, Android notifications, app deletion, restore, and offline behavior on physical devices.
 
 The production workflow is intentionally manual and protected. A successful debug build is not a Play Store release.
-## Android scheduled alarm permission
+## Android notification and reminder timing
 
-MedStock requests the user-granted `SCHEDULE_EXACT_ALARM` permission for more accurate local expiry reminders. Android may deny it by default or revoke it. The app must detect permission status and continue with inexact reminders when denied. In Play Console, complete the Alarms & reminders permission declaration accurately; do not switch to `USE_EXACT_ALARM` because MedStock is not an alarm-clock or calendar app. Test the experience with exact-alarm access granted and denied on Android 13/14+.
+MedStock requests the standard Android notification permission on first use where the operating system requires it. Expiry reminders use inexact, idle-aware scheduling (`allowWhileIdle`) and do not request `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM`. Do not declare the special Alarms & reminders permission for this implementation. Android may delay inexact reminders because of Doze, battery saver, and manufacturer background limits; the app explains the option to set MedStock battery use to Unrestricted. Test the native Allow / Don't allow prompt, later re-enablement from Settings, denied/system-disabled states, app-closed delivery, and reboot behaviour on physical Android devices.

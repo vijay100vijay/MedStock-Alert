@@ -8,8 +8,10 @@ const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const page = read('delete-account.html');
 const publicPage = read('public/delete-account.html');
+const wwwPage = read('www/delete-account.html');
 
 assert.equal(publicPage, page, 'Root and public deletion pages must remain identical.');
+assert.equal(wwwPage, page, 'Root, public and www deletion pages must remain identical.');
 assert.ok(page.includes('signInWithOAuth'), 'Google OAuth sign-in must remain available.');
 assert.ok(page.includes('signInWithPassword({ email, password })'), 'Email/password sign-in must be available.');
 assert.ok(page.includes('id="emailAddress"') && page.includes('id="emailPassword"'), 'Email and password controls must exist.');
@@ -23,8 +25,14 @@ assert.ok(page.includes('mailto:solevijay100@gmail.com'), 'Support link must use
 assert.ok(page.includes('DELETE ACCOUNT'), 'Typed deletion confirmation must remain.');
 assert.ok(page.includes('window.confirm('), 'Deletion must still require explicit confirmation.');
 assert.ok(page.includes('client.auth.signOut()'), 'Successful deletion must sign out.');
+assert.ok(page.includes('currently approved MedStock device session'), 'The page must explain approved-device session requirements.');
+assert.ok(page.includes('six-digit authenticator-app verification (TOTP)'), 'The page must explain Google-linked authenticator verification.');
+assert.ok(page.includes('server-side deletion function'), 'The page must explain server-side privileged deletion.');
+assert.ok(page.includes("app.addListener('backButton'"), 'Android Back must return to the app entry point.');
+assert.ok(page.includes("window.location.replace('./index.html')"), 'Android Back must navigate to the app entry point.');
 console.log('PASS  Google and email/password sign-in controls');
 console.log('PASS  Existing authenticated deletion function and confirmation retained');
 console.log('PASS  Privacy, Terms and app links resolve to repository files');
 console.log('PASS  Supabase browser SDK is loaded from a pinned CDN instead of ignored local vendor path');
 console.log('PASS  Support link, typed confirmation and sign-out retained');
+console.log('PASS  Root/public/www deletion-page parity and Android Back navigation');

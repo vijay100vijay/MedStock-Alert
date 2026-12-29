@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261228100000_phase1_backup_action_categories_staff_audit.sql'),'utf8');
+const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261228100936_phase1_backup_action_categories_staff_audit.sql'),'utf8');
 const packageJson=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 
 function has(source,needle,message){assert.ok(source.includes(needle),message||('Missing required Phase 1 element: '+needle))}

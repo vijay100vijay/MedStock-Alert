@@ -5,7 +5,7 @@ const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const worker=fs.readFileSync(path.join(root,'supabase/functions/medstock-scheduler/index.ts'),'utf8');
-const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261228120000_phase2_team_inbox_demo_escalation.sql'),'utf8');
+const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261228102220_phase2_team_inbox_demo_escalation.sql'),'utf8');
 const packageJson=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 function has(source,needle,message){assert.ok(source.includes(needle),message||('Missing Phase 2 element: '+needle))}
 has(html,"function cloudCanSendDemoAlert(){return !!authSession?.user&&cloudOrgRole==='owner'}",'DEMO alert is not restricted to the Owner role.');

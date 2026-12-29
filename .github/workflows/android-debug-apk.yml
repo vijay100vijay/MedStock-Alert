@@ -1,19 +1,24 @@
-name: Build MedStock Alert Android APK # v3.10.1 Step 1 safety verification - rebuild current password strength meter
+name: Validate and package MedStock Alert source ZIP only
 
 on:
   workflow_dispatch:
+  workflow_call:
   push:
-    branches: [main]
+    branches: [main, repair/v3.10.7-sequential]
     paths:
+      - "index.html"
+      - "package-lock.json"
       - "www/**"
       - "public/**"
-      - "index.html"
       - "scripts/**"
+      - "android-resources/**"
+      - "media/**"
       - "package.json"
       - "capacitor.config.json"
       - ".github/workflows/android-debug-apk.yml"
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -23,17 +28,20 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Check out project
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
+        with:
+          ref: repair/v3.10.7-sequential
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
           node-version: 24
 
       - name: Set up Java
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
@@ -63,8 +71,8 @@ jobs:
       - name: Test App Tour onboarding and guide behaviour
         run: node scripts/app-tour-regression-tests.js
 
-      - name: Syntax-check release and SDK scripts
-        run: node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/configure-android-version.js && node --check scripts/android-version-config-tests.js
+      - name: Syntax-check build validation and release scripts
+        run: node --check scripts/build-input-validation.js && node --check scripts/build-input-validation-regression-tests.js && node --check scripts/preflight.js && node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/configure-android-version.js && node --check scripts/android-version-config-tests.js
 
       - name: Build native plugin bridge
         run: npm run build:native-bridge
@@ -94,7 +102,7 @@ jobs:
         run: node scripts/issue-20-25-mobile-diagnostics.js --issue-20
 
       - name: Syntax-check regression tests
-        run: node --check scripts/notification-permission-regression-tests.js && node --check scripts/issue-20-25-mobile-diagnostics.js && node --check scripts/expired-batch-confirmation-regression-tests.js && node --check scripts/app-regression-tests.js && node --check scripts/issue-21-responsive-tests.js && node --check scripts/issue-37-font-size-tests.js && node --check scripts/issue-70-notification-banner-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js
+        run: node --check scripts/notification-permission-regression-tests.js && node --check scripts/native-notification-regression-tests.js && node --check scripts/issue-20-25-mobile-diagnostics.js && node --check scripts/expired-batch-confirmation-regression-tests.js && node --check scripts/app-regression-tests.js && node --check scripts/issue-21-responsive-tests.js && node --check scripts/issue-37-font-size-tests.js && node --check scripts/issue-70-notification-banner-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js
 
       - name: Test mobile header at 320px and 360px
         run: node scripts/issue-21-responsive-tests.js
@@ -119,51 +127,17 @@ jobs:
           npm audit --json > npm-audit.json || true
           node -e "const a=require('./npm-audit.json'); const totals=a.metadata?.vulnerabilities||{}; for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==='string'?x:x.title)})); console.log('Totals:',JSON.stringify(totals)); if(Number(totals.high||0)>0||Number(totals.critical||0)>0) process.exit(1)"
 
-      - name: Add Android platform
-        run: npx cap add android
-
-      - name: Configure release-only Android ABI filters
-        run: node scripts/configure-android-abis.js
-
-      - name: Test Android ABI configuration
-        run: node scripts/android-abi-regression-tests.js
-
-      - name: Sync web app to Android
-        run: npx cap sync android
-
-      - name: Configure Android versionCode and versionName
-        run: node scripts/configure-android-version.js
-
-      - name: Verify the supported Android API target for Google Play
-        run: node scripts/check-android-sdk.js
-
-      - name: Add MedStock notification icon
-        run: node scripts/add-android-resources.js
-
-      - name: Test Android backup and data-extraction protection
-        run: node scripts/android-backup-regression-tests.js
-
-      - name: Build debug APK
+      - name: Archive complete tracked source tree
         run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease
-          cd ..
-          node scripts/verify-android-apk-abis.js android/app/build/outputs/apk/debug/app-debug.apk debug
-          node scripts/verify-android-apk-abis.js android/app/build/outputs/apk/release/app-release-unsigned.apk release
+          set -euo pipefail
+          git ls-files -co --exclude-standard > "$RUNNER_TEMP/medstock-source-files.txt"
+          zip -q -X "$RUNNER_TEMP/MedStock-Alert-source.zip" -@ < "$RUNNER_TEMP/medstock-source-files.txt"
+          test -s "$RUNNER_TEMP/MedStock-Alert-source.zip"
 
-      - name: Upload APK artifact
+      - name: Upload consolidated source ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: MedStock-Alert-debug-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload ARM-only release APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MedStock-Alert-arm-release-APK-unsigned
-          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          name: MedStock-Alert-source
+          path: ${{ runner.temp }}/MedStock-Alert-source.zip
           if-no-files-found: error
           retention-days: 14

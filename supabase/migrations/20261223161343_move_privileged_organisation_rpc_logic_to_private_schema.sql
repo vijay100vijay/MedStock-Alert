@@ -1,5 +1,3 @@
--- Move privileged organisation operations into the non-exposed private schema.
--- Public RPCs remain SECURITY INVOKER wrappers so PostgREST does not expose SECURITY DEFINER logic.
 
 create or replace function private.create_organisation_impl(p_name text)
 returns jsonb
