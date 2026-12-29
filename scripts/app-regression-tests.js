@@ -908,9 +908,9 @@ async function testSettingsAndMobileLayout() {
   assert.ok(bannerIndex>html.indexOf('</header>')&&bannerIndex<layoutIndex,'The permission notice must sit between the top bar and app layout, not overlay page controls.');
   assert.ok(html.includes("if(a==='decline-notifications')disableDeviceNotifications()")&&html.includes("localStorage.setItem(NOTIFICATION_OPTOUT_KEY,'1')"),'Don’t allow must turn reminders off and persist the user choice.');
   assert.ok(html.includes('deviceNotificationsEnabled:false'),'Notifications must default to off until operating-system permission is granted.');
-  assert.ok(html.includes('isExactNotification:false')&&html.includes('allowWhileIdle:true')&&!html.includes('isExactNotification:true'),'Android reminders must use inexact, idle-aware scheduling without requesting exact-alarm access.');
-  assert.ok(!html.includes('changeExactNotificationSetting')&&html.includes('checkExactNotificationSetting'),'Settings may inspect timing access but must not request special exact-alarm permission.');
-  assert.ok(html.includes('Unrestricted')&&html.includes('battery saver')&&!html.includes('Alarms & reminders'),'The app must explain battery optimisation while avoiding an unnecessary exact-alarm permission instruction.');
+  assert.ok(html.includes('isExactNotification:exactAlarm')&&html.includes('const exactAlarm=await exactAlarmAllowed(plugin)')&&html.includes('allowWhileIdle:true'),'Android reminders must use exact, idle-aware scheduling only when Android grants the user-controlled access.');
+  assert.ok(html.includes('changeExactNotificationSetting')&&html.includes('checkExactNotificationSetting')&&html.includes('data-action="open-exact-alarm-settings"'),'Settings must provide a user-initiated Alarms & reminders setup action.');
+  assert.ok(html.includes('Unrestricted')&&html.includes('battery saver')&&html.includes('Alarms & reminders'),'The app must explain battery optimisation and the optional exact-alarm access flow.');
   assert.ok(html.includes('.topbar{min-height:60px;height:60px'));
   const topbar=html.slice(html.indexOf('<header class="topbar">'),html.indexOf('</header>'));
   const sidebar=html.slice(html.indexOf('<aside class="sidebar" id="appSidebar"'),html.indexOf('</aside>'));
