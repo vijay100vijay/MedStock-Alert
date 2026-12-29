@@ -2,15 +2,71 @@ name: MedStock Alert 3.16.0 source archive (no APK)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "public/index.html"
+      - "www/index.html"
+      - "scripts/**"
+      - "android-resources/**"
+      - "supabase/**"
+      - "docs/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/medstock-source-archive.yml"
 
 permissions:
-  actions: read
   contents: read
 
 jobs:
   package-source:
-    name: Validate and package 3.16.0 repair-branch source
-    uses: vijay100vijay/MedStock-Alert/.github/workflows/android-debug-apk.yml@repair/v3.10.7-sequential
-    permissions:
-      actions: read
-      contents: read
+    name: Validate and package current main source (no APK)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out current main source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked project dependencies
+        run: npm ci
+
+      - name: Install pinned browser libraries
+        run: npm run install:browser-libraries
+
+      - name: Build bundled Supabase and SheetJS libraries
+        run: npm run build:vendor-libs
+
+      - name: Build native Capacitor plugin bridge
+        run: npm run build:native-bridge
+
+      - name: Validate source mirrors and required app inputs
+        run: npm run preflight
+
+      - name: Run full application, security and data regression suite
+        run: npm run test:logic
+
+      - name: Package complete current main source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          git ls-files -co --exclude-standard > "$RUNNER_TEMP/medstock-source-files.txt"
+          zip -q -X "$RUNNER_TEMP/MedStock-Alert-v3.16.0-source.zip" -@ < "$RUNNER_TEMP/medstock-source-files.txt"
+          test -s "$RUNNER_TEMP/MedStock-Alert-v3.16.0-source.zip"
+          unzip -t "$RUNNER_TEMP/MedStock-Alert-v3.16.0-source.zip" >/dev/null
+
+      - name: Upload complete current 3.16.0 source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-v3.16.0-source
+          path: ${{ runner.temp }}/MedStock-Alert-v3.16.0-source.zip
+          if-no-files-found: error
+          retention-days: 14
