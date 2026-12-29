@@ -32,3 +32,13 @@ Still to verify outside this source commit
 - Vaccine cold-chain handling (temperature logs/excursions, VVM and open-vial tracking) remains a separate product-development gap; it was not established by this APK inspection.
 
 This is a source-only change. No APK or AAB was built or signed.
+
+
+CLOUD TEAM / STAFF SOURCE RECONCILIATION
+- Integrated shared organisation team inbox with All, Unread, Seen and Resolved filters.
+- Added Owner-only DEMO alerts with explicit no-stock-change labelling.
+- Added per-alert Seen acknowledgements and audited action recording.
+- Added Owner/Admin backup-person assignment and staff directory/audit view.
+- Added organisation-scoped Supabase Realtime refresh and channel cleanup on workspace changes.
+- Added Phase 1, Phase 2 and Phase 3 cloud-team regression tests to test:logic.
+- Preserved 3.16.0 account/device security, app PIN, notification permission and damaged-data recovery code.

@@ -64,3 +64,10 @@ Use the repair branch `repair/v3.10.7-sequential` with the workflow `Validate an
 ## Result
 
 The APK was checked against the repair branch. No missing first-party editable JavaScript, HTML, TypeScript, Kotlin, or Java source was identified that could be restored from this binary. The current 3.16.0 source is retained as the canonical project; the older HTML and legal-page copies inside the APK are not substituted for it. See `APK_3.16.0_SOURCE_ALIGNMENT_AUDIT.md` and `CHANGELOG_V3.16.0.txt` for the full reconciliation notes.
+
+
+## GitHub branch reconciliation and current source scope
+
+The repair branch has been reconciled with the collaboration features that were present on the repository's newer `main` branch but missing from the earlier repair snapshot. Current editable source includes shared team inbox, Owner-only DEMO alerts, action acknowledgements, backup-person assignment, protected manager staff/audit view and organisation-scoped Realtime updates. Matching migrations and the scheduled Edge Function were already tracked. Three dedicated regression scripts now run through `npm run test:logic`.
+
+This section records source completeness across GitHub branches. It does not assert that these collaboration features were present in the uploaded APK; the embedded APK HTML is older and a build from the merged source would be a newer app.
