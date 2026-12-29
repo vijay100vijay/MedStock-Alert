@@ -7,7 +7,7 @@ assert.ok(settings.includes('id="settingsFaqTitle"')&&settings.includes('id="set
 assert.ok(settings.includes('mailto:medstockalert01@gmail.com'),'Support email is not a sign-in method.');
 assert.ok(settings.includes('id="appTheme"')&&settings.includes('value="dark"')&&settings.includes('value="light"'));
 assert.ok(settings.includes('id="appFontSize"')&&settings.includes('id="defaultReminder90d"')&&settings.includes('id="settingsAllowReminders"'));
-assert.ok(settings.includes('id="appLockNewPin"')&&settings.includes('pattern="[0-9]{4,9}"'));
+assert.ok(settings.includes('id="appLockNewPin"')&&settings.includes('pattern="[0-9]{4,9}"')&&settings.includes('id="lockOnOpen"'));
 assert.ok(settings.includes('id="restoreFile"')&&settings.includes('id="excelImportFile"')&&settings.includes('Certificates'));
 assert.ok(settings.includes('data-action="delete-account"')&&settings.includes('href="./privacy.html"')&&settings.includes('href="./terms.html"'));
 assert.ok(!settings.includes('id="cloudWorkspaceCard"')&&!settings.includes('id="cloudStaffRecordsCard"')&&!settings.includes('id="backupPersonControls"')&&!settings.includes('cloudCreateOrgForm'));
