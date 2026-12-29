@@ -74,7 +74,7 @@ function testLocalCertificatesAndEquipment() {
 
 
 function testNextFiveReferenceFeatures() {
-  const certificatePage = section('function certificatesPage(){', 'function equipmentModal(item=null){');
+  const certificatePage = section('function certificatesPage(){', 'function addCertificateModal(){');
   const equipmentPage = section('function equipmentPage(){', 'function unitBreakdown');
   const stockForm = section('function addStockModal(){', 'function submitAddStock(e){');
   const stockSubmit = section('function submitAddStock(e){', 'function returnableQuantityForBatch');
