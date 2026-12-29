@@ -27,9 +27,9 @@ assert.ok(app.includes("if($('#welcomeLogin')&&!authSession?.user)return;"), 'Th
 assert.ok(app.includes("const PINS='#setupPin,#setupPinConfirm,#appLockNewPin,#appLockConfirmPin"), 'PIN fields must include show/hide controls.');
 assert.ok(app.includes('PINs match.'), 'PIN confirmation feedback must be available.');
 assert.ok(setup.includes('async function savePinSetup(e)'), 'PIN setup must have a dedicated secure save handler.');
-assert.ok(setup.includes("if(!/^\\d{9}$/.test(pin))"), 'New app PINs must be exactly nine digits.');
+assert.ok(setup.includes("if(!/^\\d{4,9}$/.test(pin))"), 'New app PINs must be between four and nine digits.');
 assert.ok(setup.includes('const hash=await deriveAppPinHash(pin,saltText,iterations);'), 'The PIN must be hashed before storage.');
-assert.ok(setup.includes('const config={salt:saltText,hash,iterations,pinLength:9,createdAt:new Date().toISOString()};'), 'Only the salt, derived hash, iteration count and PIN length are persisted.');
+assert.ok(setup.includes('const config={salt:saltText,hash,iterations,pinLength:pin.length,createdAt:new Date().toISOString()};'), 'Only the salt, derived hash, iteration count and PIN length are persisted.');
 assert.ok(!setup.includes('localStorage.setItem(APP_LOCK_STORAGE_KEY,pin)'), 'Plaintext PINs must never be stored.');
 
 const authStart = app.indexOf('async function handleCloudAuthChange(');
@@ -45,4 +45,4 @@ assert.ok(setup.includes('id="setupName"')&&setup.includes('state.settings.userN
 assert.ok(app.includes('function editProfileModal()'), 'Sidebar profile name must remain editable.');
 assert.ok(app.includes('appLockConfig=readAppLockConfig();if(appLockConfig&&!dataRecoveryRequired)lockApplication();'), 'Existing device PINs must continue to lock the app at startup.');
 
-process.stdout.write('PASS first-authentication PIN onboarding, nine-digit PBKDF2 hashing, modal protection and app-start lock behaviour.\\n');
+process.stdout.write('PASS first-authentication PIN onboarding, 4–9 digit PBKDF2 hashing, modal protection and app-start lock behaviour.\\n');
