@@ -4,6 +4,12 @@ const root=path.resolve(__dirname,'..'),app=fs.readFileSync(path.join(root,'inde
 assert.ok(app.includes("function isGoogleAuthSession(session){const meta=session?.user?.app_metadata||{};return meta.provider==='google'}"));
 assert.ok(app.includes("signInWithOAuth({provider:'google'")&&!app.includes('signInWithPassword(')&&!app.includes('submitEmailAuth('));
 assert.ok(app.includes('id="sidebarProfileName"')&&app.includes('function editProfileModal()')&&app.includes('data-action="edit-profile"'));
+assert.ok(app.includes('function profilePage()')&&app.includes('function profileDob()')&&app.includes('function saveProfile(event)'));
+assert.ok(app.includes('id="profileForm"')&&app.includes('id="profileOrg"')&&app.includes('id="profileName"')&&app.includes('id="profileDob"')&&app.includes('id="profileEmail"'));
+assert.ok(app.includes("const MENU_PAGES=new Set(['profile'")&&app.includes('profile:profilePage'));
+assert.ok(app.includes("if(page==='profile')$('#profileForm')?.addEventListener('submit',saveProfile)"));
+assert.ok(app.includes('async function forgotAppPin()')&&app.includes('data-action="forgot-pin"')&&app.includes('Export a JSON backup first.'));
+assert.ok(app.includes('id="lockOnOpen"')&&app.includes('state.settings.lockOnOpen!==false'));
 assert.ok(app.includes('function profilePage()')&&app.includes('function saveProfile(event)')&&app.includes('id="profileForm"')&&app.includes('id="profileDob"')&&app.includes('id="profileEmail"'));
 assert.ok(app.includes("const MENU_PAGES=new Set(['profile'")&&app.includes('profile:profilePage')&&app.includes("if(page==='profile')$('#profileForm')?.addEventListener('submit',saveProfile)"));
 assert.ok(app.includes('async function forgotAppPin()')&&app.includes('data-action="forgot-pin"')&&app.includes('Export a JSON backup first.'));
