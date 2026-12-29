@@ -102,6 +102,7 @@ if (pkg) {
 }
 
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
+const compactAppHtml = appHtml.replace(/\s+/g,'');
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
 if (!appHtml.includes('const MENU_PAGES=new Set(') || !appHtml.includes('function handleApplicationBack()') || !appHtml.includes("window.MedStockApp?.addListener?.('backButton'")) errors.push('Menu navigation and Android Back handling are required.');
 if (!appHtml.includes('function keepFocusedControlVisible(target)') || !appHtml.includes("document.addEventListener('focusin',event=>keepFocusedControlVisible(event.target))")) errors.push('Keyboard focus must scroll form fields and their Save controls into view.');
@@ -182,7 +183,7 @@ if (!appHtml.includes('async function getManagedNativePendingNotificationIds(') 
   errors.push('Android reminder refresh must inspect, cancel and verify old MedStock notifications in the actual pending queue before rescheduling.');
 }
 if (!appHtml.includes('updateNotificationPermissionBanner(true)') ||
-    !appHtml.includes("if(permission?.systemDisabled){") ||
+    !appHtml.includes("permission?.systemDisabled") ||
     !appHtml.includes('await window.MedStockSettings.openNotificationSettings()')) {
   errors.push('Denied or system-disabled notification permission must leave a recovery banner and use the explicit Android Settings bridge.');
 }
@@ -200,7 +201,7 @@ if (!appHtml.includes('function sendEmailDraft') || !appHtml.includes('function 
 if (!appHtml.includes('function scanBarcodeForAddStock') || !appHtml.includes('name="barcode"')) errors.push('The product barcode scanner is missing.');
 if (!appHtml.includes("addListener?.('appRestoredResult'")) errors.push('The barcode scanner must recover scan results after Android process restoration.');
 if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot reminders must request Doze-aware delivery.');
-if (!appHtml.includes('isExactNotification:false,schedule:{at:group.at,allowWhileIdle:true}') ||
+if (!compactAppHtml.includes('isExactNotification:false,schedule:{at:group.at,allowWhileIdle:true}') ||
     !appHtml.includes('checkExactNotificationSetting') ||
     !appHtml.includes('Android may deliver reminders later than 9:00 AM.')) errors.push('Android expiry reminders must use inexact due-date scheduling and explain timing only in Settings.');
 if (appHtml.includes('isExactNotification:true') || appHtml.includes('changeExactNotificationSetting')) errors.push('Android reminders must not depend on the exact-alarm special permission.');

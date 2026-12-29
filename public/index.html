@@ -2980,7 +2980,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
           // Never launch Android Settings during normal startup.
           localStorage.removeItem(NOTIFICATION_OPTOUT_KEY);
           localStorage.setItem(NOTIFICATION_PROMPT_KEY,'requested-settings');
-          updateNotificationPermissionBanner(false);
+          updateNotificationPermissionBanner(true);
           if(window.MedStockSettings?.openNotificationSettings){
             await window.MedStockSettings.openNotificationSettings();
           }else{
