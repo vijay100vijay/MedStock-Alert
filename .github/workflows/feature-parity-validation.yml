@@ -16,6 +16,9 @@ on:
       - "README.md"
       - "CHANGELOG_V3.16.0.txt"
       - ".github/workflows/feature-parity-validation.yml"
+      - ".github/workflows/medstock-source-archive.yml"
+      - ".github/workflows/android-debug-apk.yml"
+      - ".github/workflows/quantity-regression.yml"
 
 permissions:
   contents: read

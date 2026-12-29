@@ -2,29 +2,17 @@ name: MedStock Alert 3.16.0 source archive (no APK)
 
 on:
   workflow_dispatch:
-  push:
+  workflow_run:
+    workflows: ["MedStock Alert parallel feature and security regression"]
+    types: [completed]
     branches: [main]
-    paths:
-      - "index.html"
-      - "public/index.html"
-      - "www/index.html"
-      - "scripts/**"
-      - "android-resources/**"
-      - "supabase/**"
-      - "docs/**"
-      - "package.json"
-      - "package-lock.json"
-      - "README.md"
-      - "CHANGELOG_V3.16.0.txt"
-      - "SOURCE_ARCHIVE_WORKFLOW.md"
-      - ".github/workflows/medstock-source-archive.yml"
-      - ".github/workflows/android-debug-apk.yml"
 
 permissions:
   contents: read
 
 jobs:
   package-source:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     name: Validate and package current main source (no APK)
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -32,7 +20,7 @@ jobs:
       - name: Check out current main source
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
 
       - name: Set up Node.js 24
         uses: actions/setup-node@v4
@@ -67,9 +55,6 @@ jobs:
 
       - name: Validate source mirrors and required app inputs
         run: npm run preflight
-
-      - name: Run full application, security and data regression suite
-        run: npm run test:logic:parallel
 
       - name: Generate the Capacitor Android project for the source archive
         run: npx cap add android

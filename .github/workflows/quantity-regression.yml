@@ -2,16 +2,6 @@ name: MedStock Alert quantity and logic regression
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, "repair/**"]
-    paths:
-      - "index.html"
-      - "public/index.html"
-      - "www/index.html"
-      - "scripts/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/quantity-regression.yml"
 
 permissions:
   contents: read

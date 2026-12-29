@@ -2,25 +2,10 @@ name: Build MedStock Alert 3.16.0 Debug APK from selected branch
 
 on:
   workflow_dispatch:
-  push:
+  workflow_run:
+    workflows: ["MedStock Alert parallel feature and security regression"]
+    types: [completed]
     branches: [main]
-    paths:
-      - "index.html"
-      - "package.json"
-      - "package-lock.json"
-      - "capacitor.config.json"
-      - "manifest.webmanifest"
-      - "service-worker.js"
-      - "icon.svg"
-      - "privacy.html"
-      - "delete-account.html"
-      - "terms.html"
-      - "public/**"
-      - "www/**"
-      - "scripts/**"
-      - "android-resources/**"
-      - "supabase/**"
-      - ".github/workflows/android-debug-apk.yml"
 
 permissions:
   contents: read
@@ -32,6 +17,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     name: Build and validate 3.16.0 debug APK
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -39,7 +25,7 @@ jobs:
       - name: Check out selected source branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
           fetch-depth: 1
 
       - name: Set up Node.js 24
@@ -87,9 +73,6 @@ jobs:
 
       - name: Validate source mirrors and required app inputs
         run: npm run preflight
-
-      - name: Run application, security and data regression tests
-        run: npm run test:logic:parallel
 
       - name: Generate the Capacitor Android project
         run: npx cap add android
@@ -197,18 +180,3 @@ jobs:
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "com.medstock.alert"
 
 
-      - name: Package complete current source tree
-        shell: bash
-        run: |
-          set -euo pipefail
-          git ls-files -co --exclude-standard > "$RUNNER_TEMP/medstock-source-files.txt"
-          zip -q -X "$RUNNER_TEMP/MedStock-Alert-v3.16.0-source.zip" -@ < "$RUNNER_TEMP/medstock-source-files.txt"
-          test -s "$RUNNER_TEMP/MedStock-Alert-v3.16.0-source.zip"
-
-      - name: Upload complete 3.16.0 source ZIP
-        uses: actions/upload-artifact@v4
-        with:
-          name: MedStock-Alert-v3.16.0-source
-          path: ${{ runner.temp }}/MedStock-Alert-v3.16.0-source.zip
-          if-no-files-found: error
-          retention-days: 14
