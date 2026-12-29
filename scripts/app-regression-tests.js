@@ -843,7 +843,8 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
     const content=fs.readFileSync(file,'utf8');
     assert.ok(content.includes('DELETE ACCOUNT')&&content.includes("functions.invoke('delete-account'"),'External deletion page must require confirmation and call the deletion service.');
     assert.ok(content.includes('signInWithOAuth')&&content.includes("provider: 'google'"),'External deletion must authenticate the same Google account.');
-    assert.ok(content.includes('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js'),'The external deletion page must use its pinned CDN SDK rather than depending on an ignored local vendor bundle.');
+    assert.ok(content.includes('<script src="./vendor/supabase.js"></script>'),'The external deletion page must use the locally bundled, pinned Supabase SDK.');
+    assert.ok(!content.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'),'The external deletion page must not depend on a runtime CDN SDK download.');
   }
   const edge=fs.readFileSync(path.join(root,'supabase/functions/delete-account/index.ts'),'utf8');
   assert.ok(edge.includes('admin.auth.getUser(token)')&&edge.includes('admin.auth.admin.deleteUser(user.id)'),'Deletion service must authenticate the bearer token and delete only that user.');
