@@ -87,12 +87,16 @@ const apkInventory = read('docs/APK_3.16.0_RECOVERY_INVENTORY.md');
 assert.ok(apkInventory.includes('assets/public/index.html'), 'APK recovery inventory must cover the embedded web application.');
 assert.ok(apkInventory.includes('scripts/native-bridge-entry.js'), 'APK recovery inventory must map generated bridge code to editable source.');
 assert.ok(apkInventory.includes('DEX bytecode'), 'APK recovery inventory must distinguish compiled bytecode from editable source.');
-const sourceWorkflow = read('.github/workflows/android-debug-apk.yml');
-assert.ok(sourceWorkflow.includes('Validate and package MedStock Alert source ZIP only'), 'Repair workflow must remain source-ZIP-only.');
-assert.ok(sourceWorkflow.includes('MedStock-Alert-source'), 'Repair workflow must publish the consolidated source artifact.');
-assert.ok(sourceWorkflow.includes('workflow_call:'), 'Default-branch source archive entry must be able to call the repair workflow.');
-assert.ok(sourceWorkflow.includes('ref: repair/v3.10.7-sequential'), 'Source workflow must explicitly archive the 3.16.0 repair branch.');
-assert.ok(!sourceWorkflow.includes('assembleDebug') && !sourceWorkflow.includes('assembleRelease'), 'Repair source workflow must not build an APK.');
+const debugWorkflow = read('.github/workflows/android-debug-apk.yml');
+assert.ok(debugWorkflow.includes('Build MedStock Alert 3.16.0 Debug APK from Main'), 'The main workflow must build the current 3.16.0 Android debug APK.');
+assert.ok(debugWorkflow.includes('ref: main'), 'The debug APK workflow must build the canonical main source.');
+assert.ok(debugWorkflow.includes('assembleDebug'), 'The 3.16.0 debug workflow must assemble a debug APK.');
+assert.ok(debugWorkflow.includes('MedStock-Alert-v3.16.0-debug-APK'), 'The debug workflow must publish the verified 3.16.0 APK artifact.');
+assert.ok(debugWorkflow.includes('MedStock-Alert-v3.16.0-source'), 'The debug workflow must also publish the matching complete source archive.');
+const sourceWorkflow = read('.github/workflows/medstock-source-archive.yml');
+assert.ok(sourceWorkflow.includes('source archive (no APK)'), 'The separate source archive workflow must remain source-only.');
+assert.ok(sourceWorkflow.includes('android-debug-apk.yml@repair/v3.10.7-sequential'), 'The source archive entry must call the source-only repair-branch workflow.');
+assert.ok(!sourceWorkflow.includes('assembleDebug') && !sourceWorkflow.includes('assembleRelease'), 'The source archive workflow must not build an APK.');
 
 const teamTests = [
   'scripts/phase1-cloud-team-regression-tests.js',
