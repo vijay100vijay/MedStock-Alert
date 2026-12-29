@@ -147,9 +147,9 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
   assert.ok(scheduler.includes('nativeExpiryNotificationContent(group)') &&
     scheduler.includes("route:'notifications'") && scheduler.includes('plugin.schedule({notifications})'),
     'Native notifications must carry the single Notification Centre route.');
-  assert.ok(!scheduler.includes('missedCount') && !scheduler.includes('catchup') &&
-    !scheduler.includes('daily-review') && !scheduler.includes('Daily stock summary'),
-    'Native scheduling must not send catch-up or daily-summary notifications.');
+  assert.ok(scheduler.includes('planMissedReminders(new Date())') && scheduler.includes('medstock-catchup-') &&
+    !scheduler.includes('missedCount') && !scheduler.includes('daily-review') && !scheduler.includes('Daily stock summary'),
+    'Native scheduling must send a logged one-time missed/overdue catch-up, without an unsolicited daily summary.');
   assert.ok(!html.includes('No test alert will be sent') &&
     !html.includes('NOTIFICATION_TEST_ID') &&
     !html.includes('NOTIFICATION_TEST_KEY'),
