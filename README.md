@@ -2,7 +2,7 @@
 
 **Version:** 3.16.0
 
-MedStock Alert is a batch-wise pharmacy inventory and expiry-management app. It tracks products, batches, stock movements, low-stock levels, expiry reminders, discarded stock, equipment care, reports and backups.
+MedStock Alert is a batch-wise pharmacy inventory and expiry-management app. It tracks products, batches, stock movements, low-stock levels, expiry reminders, discarded stock, equipment care, certificates for schemes and equipment, reports and backups.
 
 ## Android APK and source alignment — 3.16.0
 
@@ -12,6 +12,10 @@ The inspected APK manifest identifies `com.medstock.alert`, versionName `3.16.0`
 ## Measured APK similarity
 
 The original APK-to-source comparison is documented in [`APK_SIMILARITY_AND_SOURCE_COVERAGE.md`](APK_SIMILARITY_AND_SOURCE_COVERAGE.md). The measured file-count match is 62.5% (including a semantically equivalent Capacitor config); the remaining differences are deliberate 3.16.0 improvements over the APK's embedded 3.10.7 app page and older legal pages. Source coverage and generated dependency handling are documented separately.
+
+## Certificate tracking
+
+Version 3.16.0 restores the Certificate page from the previously uploaded MedStock-Alert-3_16_0-digest-debug.apk reference. It tracks Scheme and Equipment certificates, issue dates, selectable 6/12/24/36/60-month renewal periods or manual expiry dates, expiry status, renewal history, and delete/renew actions. Expired certificates and certificates due within 90 days are surfaced in the Expiry alerts page. Certificate records are included in JSON backup/restore and the Certificates worksheet in Excel import/export. The feature is a record-keeping aid and does not verify certificate authenticity or determine regulatory renewal requirements. See docs/CERTIFICATE_MODULE_RECOVERY.md.
 
 ## Run on Windows
 
