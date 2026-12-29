@@ -9,5 +9,29 @@ assert.ok(app.includes('pattern="[0-9]{4,9}"')&&app.includes('pinLength:pin.leng
 assert.ok(app.includes('APP_LOCK_STORAGE_KEY,JSON.stringify(config)')&&!app.includes('APP_LOCK_STORAGE_KEY,pin'));
 assert.ok(app.includes("const input=$('#appUnlockPin'),length=Number(appLockConfig.pinLength)||9;"),'Unlock must honor the saved PIN length, with nine digits only as the legacy fallback.');
 assert.ok(app.includes('async function verifyAppPin(pin)')&&app.includes('function lockApplication(focus=true)'));
+const pinRule=/^\\d{4,9}$/;
+assert.equal(pinRule.test('1234'),true,'Four-digit PINs must be accepted.');
+assert.equal(pinRule.test('123456789'),true,'Nine-digit PINs must be accepted.');
+assert.equal(pinRule.test('123'),false,'Three-digit PINs must be rejected.');
+assert.equal(pinRule.test('1234567890'),false,'Ten-digit PINs must be rejected.');
+const lockStart=app.indexOf('function lockApplication(focus=true){'),lockEnd=app.indexOf('async function unlockApp(e){',lockStart);
+assert.ok(lockStart>=0&&lockEnd>lockStart,'App lock handler must exist.');
+const lockSource=app.slice(lockStart,lockEnd);
+for(const length of [4,9]){
+  const input={value:'123',minLength:0,maxLength:0,pattern:'',attributes:{},setAttribute(name,value){this.attributes[name]=value}};
+  const copy={textContent:''},overlay={classList:{added:false,add(){this.added=true}}},message={textContent:''};
+  const nodes={'#appUnlockPin':input,'#appLockOverlay p':copy,'#appLockOverlay':overlay,'#appLockMessage':message};
+  const factory=new Function('assert.ok(app.includes("dataset.theme=state?.settings?.theme==='dark'?'dark':'light'"));
+console.log('PASS Google-only authentication, salted PBKDF2 4–9 digit device PIN, unlock guard and theme retention.');
+,'appLockConfig','toast','setTimeout','let appLockLocked=false;'+lockSource+';return {lockApplication,get locked(){return appLockLocked}};');
+  const appLock=factory(selector=>nodes[selector]||null,{pinLength:length},()=>{},fn=>fn());
+  appLock.lockApplication(false);
+  assert.equal(input.minLength,length,'Unlock minimum must match saved PIN length.');
+  assert.equal(input.maxLength,length,'Unlock maximum must match saved PIN length.');
+  assert.equal(input.pattern,'[0-9]{'+length+'}','Unlock pattern must match saved PIN length.');
+  assert.ok(copy.textContent.includes(length+'-digit app PIN'));
+  assert.equal(overlay.classList.added,true);
+  assert.equal(appLock.locked,true);
+}
 assert.ok(app.includes("dataset.theme=state?.settings?.theme==='dark'?'dark':'light'"));
 console.log('PASS Google-only authentication, salted PBKDF2 4–9 digit device PIN, unlock guard and theme retention.');
