@@ -1091,7 +1091,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       <div class="note warning-note">Local reminder cards are generated while MedStock is open. Android device reminders are scheduled on this phone when notification permission is enabled. Review expired medicine before dispatch; never issue expired stock.</div>`;
   }
   function viewNotification(id){const a=state.alerts.find(x=>x.id===id);if(!a)return;const b=state.batches.find(x=>x.id===a.batchId);const p=b?productOf(b):{name:'Removed product'};const fullMessage=b?`${batchAlertText(b,a.title||'Expiry reminder')}\n\nGenerated: ${new Date(a.createdAt).toLocaleString('en-IN')}`:(a.message||'No message text saved.');openModal(`<div class="modal-head"><div><div class="eyebrow">In-app notification · Full message</div><h2>${esc(p.name)} · ${esc(a.title||'Inventory alert')}</h2><p>${new Date(a.createdAt).toLocaleString('en-IN')} · ${a.status==='new'?'Unread':'Read'}</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><div class="message-box">${esc(fullMessage)}</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px">${notificationDeliveryLabel()}</div></div><div class="modal-foot"><button class="btn" data-close>Close</button>${a.status==='new'?`<button class="btn btn-primary" data-action="read-notification" data-id="${a.id}">Mark as read</button>`:''}</div>`,true)}
-  function profileDob(){const value=String(state.settings.dob||'');return /^\\d{4}-\\d{2}-\\d{2}$/.test(value)?value:''}
+  function profileDob(){const value=String(state.settings.dob||'');return /^\d{4}-\d{2}-\d{2}$/.test(value)?value:''}
   function profilePage(){
     const email=String(authSession?.user?.email||'').trim();
     return `${pageHead('Profile','Your organisation and personal details.')}
@@ -1118,7 +1118,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!organisation||organisation.length>100){toast('Enter an organisation name up to 100 characters.');return}
     if(!name||name.length>60){toast('Enter your name (up to 60 characters).');return}
     if(dob){
-      const parts=dob.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+      const parts=dob.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       const parsed=parts?new Date(Number(parts[1]),Number(parts[2])-1,Number(parts[3])):null;
       if(!parts||parsed.getFullYear()!==Number(parts[1])||parsed.getMonth()!==Number(parts[2])-1||parsed.getDate()!==Number(parts[3])||dob<'1900-01-01'||dob>todayISO()){
         toast('Enter a valid date of birth between 1 January 1900 and today.');return;
