@@ -71,6 +71,8 @@ FOLLOW-UP REFERENCE PARITY ALIGNMENT — 30 DECEMBER 2026
 - Clarified the privacy policy that the app does not send manual or automated email/WhatsApp messages from within the app. Privacy policy copies in root, public and www are synchronized.
 - Updated build preflight to reflect optional Android exact-alarm permission: exact timing is used only when Android grants the user-controlled access; otherwise reminders remain inexact.
 
+- CI regression execution is split into six parallel groups to reduce runner time; the original sequential `npm run test:logic` command remains available for local testing.
+
 Verification status at this update
 ----------------------------------
 - Source preflight passed on main after the Watch Tour media was prepared.

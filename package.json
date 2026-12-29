@@ -14,7 +14,8 @@
     "install:browser-libraries": "npm install --no-save --package-lock=false @supabase/supabase-js@2.121.0 https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "build:vendor-libs": "node scripts/build-vendor-libs.js",
     "android:build:release": "powershell -ExecutionPolicy Bypass -File scripts/build-signed-release-apk.ps1",
-    "prepare:tour-video": "node scripts/prepare-tour-video.js"
+    "prepare:tour-video": "node scripts/prepare-tour-video.js",
+    "test:logic:parallel": "node scripts/run-regression-suite.js"
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",

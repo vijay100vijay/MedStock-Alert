@@ -33,6 +33,7 @@ if (pkgText) {
   catch (error) { errors.push(`package.json is invalid JSON: ${error.message}`); }
 }
 
+read('scripts/run-regression-suite.js');
 read('scripts/build-native-bridge.js');
 const bridgeEntry = read('scripts/native-bridge-entry.js');
 if (bridgeEntry && !bridgeEntry.includes('window.MedStockBarcodeScanner')) errors.push('The native bridge must expose the ML Kit barcode scanner.');
@@ -100,6 +101,7 @@ if (pkg) {
   if (!pkg.scripts || !pkg.scripts.preflight) {
     errors.push('package.json must expose the preflight script.');
   }
+  if (!pkg.scripts['test:logic:parallel'] || !pkg.scripts['test:logic:parallel'].includes('run-regression-suite.js')) errors.push('CI must expose the parallel regression suite runner.');
 }
 
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';

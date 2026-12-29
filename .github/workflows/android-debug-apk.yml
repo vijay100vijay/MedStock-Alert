@@ -89,7 +89,7 @@ jobs:
         run: npm run preflight
 
       - name: Run application, security and data regression tests
-        run: npm run test:logic
+        run: npm run test:logic:parallel
 
       - name: Generate the Capacitor Android project
         run: npx cap add android
