@@ -42,3 +42,8 @@ CLOUD TEAM / STAFF SOURCE RECONCILIATION
 - Added organisation-scoped Supabase Realtime refresh and channel cleanup on workspace changes.
 - Added Phase 1, Phase 2 and Phase 3 cloud-team regression tests to test:logic.
 - Preserved 3.16.0 account/device security, app PIN, notification permission and damaged-data recovery code.
+
+
+## Certificate module restored
+
+Restored the Certificate page from the uploaded 3.16.0 reference APK. Supports Scheme and Equipment certificates, issue dates, renewal intervals, manual expiry dates, renewal history, delete/renew actions, alert review, JSON backup/restore and Excel import/export. Added a dedicated regression test and CI coverage.
