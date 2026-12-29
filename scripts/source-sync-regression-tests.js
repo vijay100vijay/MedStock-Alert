@@ -55,6 +55,17 @@ assert.equal(read('service-worker.js'), read('www/service-worker.js'));
 assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v21';"));
 const capacitor = JSON.parse(read('capacitor.config.json'));
 assert.equal(capacitor.android.zoomEnabled, true, 'Android WebView zoom must remain enabled as in the 3.16.0 APK.');
+for (const resource of [
+  'android-resources/mipmap-xxxhdpi/ic_launcher.webp',
+  'android-resources/mipmap-xxxhdpi/ic_launcher_round.webp',
+  'android-resources/drawable/medstock_brand_mark.xml',
+  'android-resources/drawable/medstock_splash_mark.xml',
+  'android-resources/drawable/splash.xml',
+  'android-resources/mipmap-anydpi-v26/ic_launcher.xml',
+  'android-resources/mipmap-anydpi-v26/ic_launcher_round.xml',
+  'android-resources/values/medstock_icon_colors.xml'
+]) assert.ok(fs.existsSync(path.join(root, resource)), 'Missing tracked Android branding resource: ' + resource);
+assert.ok(read('scripts/add-android-resources.js').includes('installBrandingResources(appMain)'), 'Android resource generation must install the tracked launcher and splash assets.');
 const scheduler = read('supabase/functions/medstock-scheduler/index.ts');
 assert.ok(scheduler.includes('x-cron-secret'), 'Worker must authenticate scheduled calls.');
 assert.ok(scheduler.includes('verify_medstock_scheduler_secret'), 'Worker must use the Vault-backed verifier.');

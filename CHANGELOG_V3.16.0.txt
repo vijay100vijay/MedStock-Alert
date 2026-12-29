@@ -15,6 +15,7 @@ Source updates
 - Synchronized the root, public and www index.html mirrors.
 - Synchronized all three service-worker copies to cache generation v21.
 - Restored `android.zoomEnabled: true` from the supplied APK's Capacitor configuration and added a regression assertion.
+- Added the APK's launcher and round-icon artwork as tracked WebP assets, editable adaptive-icon vectors and a matching gradient splash drawable; the Android resource script installs them in generated builds.
 - Updated Android version regression expectations, source-mirror checks, device-test documentation and the future signed-release workflow's version assertion/artifact labels.
 
 Source-preservation decisions

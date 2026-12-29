@@ -105,7 +105,32 @@ function main() {
   fs.mkdirSync(drawableDir, { recursive: true });
   fs.writeFileSync(iconFile, vector, 'utf8');
 
+function installBrandingResources(appMain) {
+  const sourceRoot = path.join(projectRoot, 'android-resources');
+  const resources = [
+    ['mipmap-xxxhdpi/ic_launcher.webp', 'mipmap-xxxhdpi/ic_launcher.webp'],
+    ['mipmap-xxxhdpi/ic_launcher_round.webp', 'mipmap-xxxhdpi/ic_launcher_round.webp'],
+    ['drawable/medstock_brand_mark.xml', 'drawable/medstock_brand_mark.xml'],
+    ['drawable/medstock_splash_mark.xml', 'drawable/medstock_splash_mark.xml'],
+    ['drawable/splash.xml', 'drawable/splash.xml'],
+    ['mipmap-anydpi-v26/ic_launcher.xml', 'mipmap-anydpi-v26/ic_launcher.xml'],
+    ['mipmap-anydpi-v26/ic_launcher_round.xml', 'mipmap-anydpi-v26/ic_launcher_round.xml'],
+    ['values/medstock_icon_colors.xml', 'values/medstock_icon_colors.xml']
+  ];
+
+  for (const [sourceRelative, targetRelative] of resources) {
+    const source = path.join(sourceRoot, sourceRelative);
+    if (!fs.existsSync(source)) {
+      throw new Error('Required MedStock Android branding source is missing: ' + sourceRelative);
+    }
+    const target = path.join(appMain, 'res', targetRelative);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(source, target);
+  }
+}
+
   const appMain = path.join(projectRoot, 'android', 'app', 'src', 'main');
+  installBrandingResources(appMain);
   const manifestPath = path.join(appMain, 'AndroidManifest.xml');
   let manifest = fs.readFileSync(manifestPath, 'utf8');
   manifest = configureBackupProtection(manifest, appMain);
@@ -251,7 +276,7 @@ public class MedStockSettingsPlugin extends com.getcapacitor.Plugin {
     strings = strings.replace('</resources>', '    <string name="custom_url_scheme">com.medstock.alert</string>\n</resources>');
   }
   fs.writeFileSync(stringsPath, strings, 'utf8');
-  console.log('MedStock Android resources, Google OAuth deep link and build-type WebView debugging policy configured.');
+  console.log('MedStock Android branding, notification resources, Google OAuth deep link and build-type WebView debugging policy configured.');
 }
 
 if (require.main === module) {

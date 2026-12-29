@@ -29,14 +29,9 @@ Although the APK manifest says 3.16.0, `assets/public/index.html` declares `MEDS
 
 The APK copy of `privacy.html` and `delete-account.html` differs from the tracked source versions. Those files describe legacy desktop/provider behaviour that is not an accurate substitute for the current app's legal disclosures. They were therefore preserved. Re-review the legal text against the actual production feature set before a public Play release.
 
-## Remaining source asset gap
+## Android branding resources restored
 
-The APK contains branded Android launcher and splash resources that are not present in the tracked source tree:
-
-- Launcher icon: `ic_launcher.png`, `ic_launcher_round.png` and `ic_launcher_foreground.png` for mdpi, hdpi, xhdpi, xxhdpi and xxxhdpi.
-- Splash screens: portrait and landscape variants for mdpi, hdpi, xhdpi, xxhdpi and xxxhdpi, plus `res/drawable/splash.png`.
-
-These were confirmed in the APK's `res/` tree. The repository currently tracks `icon.svg` for the web app, but that SVG is not the same artwork as the APK's blue shield/medical-cross/red-bell Android launcher icon. The extracted PNGs are compiled resources, not editable vector artwork. They still need to be added to a tracked Android resource-source folder and copied into the generated Android project by the resource-generation script. Until that is done, do not claim the branded Android icon and splash are reproducible from the source repository.
+The APK's launcher and round-icon artwork are tracked under `android-resources/mipmap-xxxhdpi/` as WebP assets. Editable Android vector XML recreates the blue shield, medical cross and red bell for adaptive icons. The startup screen is source-controlled as a resolution-independent gradient layer-list and matching vector brand mark. `scripts/add-android-resources.js` copies these resources into the generated Android project after Capacitor sync. The web favicon `icon.svg` remains separate. Density-specific splash PNG variants are not stored; the source splash drawable scales at runtime.
 
 ## Not proven by the APK
 
