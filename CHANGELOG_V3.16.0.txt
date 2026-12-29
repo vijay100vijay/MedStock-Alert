@@ -52,8 +52,30 @@ Restored the Certificate page from the uploaded 3.16.0 reference APK. Supports S
 Google-only and local-first app experience
 -----------------------------------------
 - Google OAuth is the only sign-in method inside the Android app; email/password and email OTP controls are removed.
-- First-use setup stores a sidebar profile name and a 4–9 digit PBKDF2-hashed device PIN.
+- First-use setup stores a sidebar profile name and a 4–12 digit PBKDF2-hashed device PIN.
 - One Notification Centre brings together medicine expiry, low-stock, equipment and certificate alerts, plus shared team-alert actions when available.
 - Settings are simplified while retaining Light/Dark theme, font size, reminders, app lock, privacy, backups, Excel portability and sample-data tools.
 - Normal sign-out preserves local inventory, certificates and backups. Explicit server-confirmed account deletion remains the only account action that clears local app data.
 - Manual email/WhatsApp delivery controls and their obsolete setup guide are removed; privacy wording now matches the app.
+
+
+
+FOLLOW-UP REFERENCE PARITY ALIGNMENT — 30 DECEMBER 2026
+======================================================
+
+- Expanded the local device PIN range to 4–12 digits across first-run setup, unlock, Settings, FAQ and regression tests. The saved PIN length remains honoured for existing installations; older configurations without a length retain the legacy nine-digit fallback.
+- Restored Watch Tour on the Dashboard and in Settings. Its offline portrait video is reproducibly prepared from the versioned source video, with slow English narration, captions and eight clickable chapters. The guided tour still has eleven in-app steps and the first-run invitation retains its Skip action.
+- Restored custom MedStock blue-shield splash resolution by removing generated Capacitor portrait/landscape density PNGs that overrode the custom splash resource.
+- Expanded grouped Android notifications with individual names and due-date details, expired-medicine safety wording, and a limit/overflow message while preserving a single grouped notification.
+- Expanded Settings help to 15 searchable answers covering Watch Tour, local-only use, equipment/certificates, MRP, reminders and backups. Corrected the default reminder stages in the FAQ to include 3 days.
+- Clarified the privacy policy that the app does not send manual or automated email/WhatsApp messages from within the app. Privacy policy copies in root, public and www are synchronized.
+- Updated build preflight to reflect optional Android exact-alarm permission: exact timing is used only when Android grants the user-controlled access; otherwise reminders remain inexact.
+
+Verification status at this update
+----------------------------------
+- Source preflight passed on main after the Watch Tour media was prepared.
+- Focused App Tour and portrait-video checks passed, including all eleven guided-tour steps, video playback source, English captions and eight chapters.
+- Feature-parity checks passed, including all ten portrait/landscape splash density overrides, and the PIN, notification, local workspace, Settings and privacy regression checks reported pass in the Actions logs.
+- The full GitHub Actions regression job was cancelled by a runner shutdown during its later backup/restore tail. It is therefore recorded as interrupted, not as a complete suite pass.
+- A verified 3.16.0 debug APK has not yet been produced by the current workflow run. APK packaging, manifest verification and emulator launch remain pending.
+- Physical Android checks are still required for permission changes in Android Settings, reminder delivery with the app closed and after reboot, and preserving live local data during an upgrade.
