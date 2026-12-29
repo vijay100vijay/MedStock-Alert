@@ -52,7 +52,7 @@ Restored the Certificate page from the uploaded 3.16.0 reference APK. Supports S
 Google-only and local-first app experience
 -----------------------------------------
 - Google OAuth is the only sign-in method inside the Android app; email/password and email OTP controls are removed.
-- First-use setup stores a sidebar profile name and a nine-digit PBKDF2-hashed device PIN.
+- First-use setup stores a sidebar profile name and a 4–9 digit PBKDF2-hashed device PIN.
 - One Notification Centre brings together medicine expiry, low-stock, equipment and certificate alerts, plus shared team-alert actions when available.
 - Settings are simplified while retaining Light/Dark theme, font size, reminders, app lock, privacy, backups, Excel portability and sample-data tools.
 - Normal sign-out preserves local inventory, certificates and backups. Explicit server-confirmed account deletion remains the only account action that clears local app data.
