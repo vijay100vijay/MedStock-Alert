@@ -12,7 +12,7 @@ const publicApp = read('public/index.html');
 
 assert.equal(app, web, 'www/index.html must match the canonical app HTML.');
 assert.equal(app, publicApp, 'public/index.html must match the canonical app HTML.');
-assert.match(app, /const MEDSTOCK_APP_VERSION='3\.13\.0';/, 'App diagnostics must report version 3.13.0.');
+assert.match(app, /const MEDSTOCK_APP_VERSION='3\.16\.0';/, 'App diagnostics must report version 3.16.0.');
 
 const setupStart = app.indexOf('function offerPinSetup()');
 const setupEnd = app.indexOf('async function disableAppLock()', setupStart);
