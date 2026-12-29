@@ -1,0 +1,16 @@
+name: MedStock Alert 3.16.0 source archive (no APK)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  package-source:
+    name: Validate and package 3.16.0 repair-branch source
+    uses: vijay100vijay/MedStock-Alert/.github/workflows/android-debug-apk.yml@repair/v3.10.7-sequential
+    permissions:
+      actions: read
+      contents: read

@@ -2,6 +2,9 @@
 
 **Version:** 3.10.7
 
+> **Current 3.16.0 source:** The maintained 3.16.0 project source is on branch `repair/v3.10.7-sequential`. Switch to that branch to browse the current files. From the Actions tab, run **MedStock Alert 3.16.0 source archive (no APK)** to validate and package that branch's source. This source archive workflow does not build an APK. The main branch is an older 3.10.x snapshot and is not the current 3.16.0 source.
+
+
 MedStock Alert is a batch-wise pharmacy inventory and expiry-management app. It tracks products, batches, stock movements, low-stock levels, expiry reminders, discarded stock, equipment care, reports and backups.
 
 ## Run on Windows
