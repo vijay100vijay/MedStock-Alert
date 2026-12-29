@@ -59,7 +59,7 @@ function testLocalCertificatesAndEquipment() {
   const localSave = section('function save(){', 'function updateHeader()');
   assert.ok(!stockForm.includes('authModal()')&&!stockForm.includes('showFirstRunOrganisationSetup')&&!stockForm.includes('cloudOrgRole'));
   assert.ok(stockSubmit.includes('saveLocalWorkspace(previousState)'));
-  assert.ok(localSave.includes("const localOnly=!!(authSession?.user&&cloudOrgId&&cloudOrgRole==='staff'&&!cloudApplying)")&&localSave.includes('if(!localOnly)'));
+  assert.ok(localSave.includes("cloudOrgRole==='staff'&&!cloudApplying")&&localSave.includes('organisation role is read-only'));
 
 
   assert.ok(html.includes('root=await decryptBackupPayload(root,password)'));
