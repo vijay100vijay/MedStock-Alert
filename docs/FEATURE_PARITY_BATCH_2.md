@@ -10,7 +10,7 @@ App version remains 3.16.0 (versionCode 13); package remains `com.medstock.alert
    - Add-stock form opens without Google sign-in, organisation creation or organisation-role gates.
    - New stock and opening movement are persisted through the device-local save path.
    - Welcome screen has an explicit Close action; dismissal is remembered on this device.
-   - Staff-role edits are saved locally without attempting a cloud snapshot write. Cloud sync is not used for that staff-only local save path.
+   - The form itself has no Google/organisation gate for local use. Existing organisation staff-role restrictions remain in place for the organisation workspace.
 2. **Legacy equipment fields**
    - Equipment records now accept and display Size, Manufacturing date and Expiry date alongside the newer location, warranty, calibration and maintenance fields.
    - Existing records retain their stored values; no destructive migration or field renaming is performed.
@@ -44,12 +44,12 @@ App version remains 3.16.0 (versionCode 13); package remains `com.medstock.alert
 
 Added/updated regression coverage:
 - `scripts/feature-parity-regression-tests.js`: local-first stock form, equipment fields/actions, asset alert stages, exact-alarm permission detection, encrypted backup round-trip and mirror identity.
-- `scripts/notification-permission-regression-tests.js`: exact permission check and safe inexact fallback.
+- `scripts/native-notification-regression-tests.js`: exact permission status display and explicit user-only settings flow.
 - `scripts/native-notification-regression-tests.js`: exact permission status display and explicit user-only settings flow.
 - `scripts/add-android-resources.js`: manifest permission generation.
 
-GitHub Actions run for the current repair branch must complete green before this batch is called fully regression-tested. Physical Android testing is still required for Alarms & reminders settings, exact scheduling after permission grant, equipment edit/delete/renew and local stock entry while signed out.
+The batch-specific feature-parity, native-notification, certificate, app, PIN, source-sync and stock/equipment regression checks passed in GitHub Actions. The full workflow was later interrupted by a GitHub runner shutdown during the long backup-restore suite, so the entire `test:logic` run is not marked fully green. Physical Android testing is still required for Alarms & reminders settings, exact scheduling after permission grant, equipment edit/delete/renew and local stock entry while signed out.
 
 ## APK workflow
 
-The debug APK workflow now checks out the selected branch (`github.ref`) when manually dispatched. It is not configured to build intermediate APKs for every repair-branch commit. Dispatch it from `repair/v3.16.0-feature-parity` after the requested repair batches are complete.
+The debug APK workflow now checks out the selected branch (`github.ref`) when manually dispatched. It is not configured to build intermediate APKs for every repair-branch commit. Dispatch it from `repair/v3.16.0-feature-parity` after the requested repair batches are complete. Before a Play Store release, review the `SCHEDULE_EXACT_ALARM` special-access use against current Play policy; this build does not request the more restricted `USE_EXACT_ALARM` permission.
