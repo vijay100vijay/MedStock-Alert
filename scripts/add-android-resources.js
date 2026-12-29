@@ -155,8 +155,8 @@ function main() {
     if (manifestOpen < 0) throw new Error('Could not find Android manifest root element.');
     manifest = manifest.slice(0, manifestOpen + 1) + '\n    <uses-permission android:name="android.permission.CAMERA" />' + manifest.slice(manifestOpen + 1);
   }
-  // Exact-alarm access is user-controlled special app access. Never request USE_EXACT_ALARM;
-  // add SCHEDULE_EXACT_ALARM and check the user's grant before scheduling exact reminders.
+  // Exact-alarm access is user-controlled special app access. Add its separate manifest declaration;
+  // never request the restricted always-on exact-alarm permission.
   if (!manifest.includes('android.permission.SCHEDULE_EXACT_ALARM')) {
     const manifestTag = manifest.indexOf('<manifest');
     const manifestOpen = manifestTag < 0 ? -1 : manifest.indexOf('>', manifestTag);
