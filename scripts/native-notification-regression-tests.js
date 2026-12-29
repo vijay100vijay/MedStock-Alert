@@ -161,8 +161,8 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
   const refresh = extract('async function refreshNotificationPermissionStatus(){', 'async function requestNotifications');
   assert.ok(html.includes('id="notificationTimingStatus"') &&
     refresh.includes('checkExactNotificationSetting') &&
-    refresh.includes("exact?.value===false") &&
-    refresh.includes('Android may deliver reminders later than 9:00 AM.'),
+    refresh.includes("exact?.exact_alarm==='denied'") &&
+    refresh.includes('Enable Alarms & reminders for precise scheduling.'),
     'When exact timing is unavailable, a simple explanation must appear in Settings only.');
   assert.ok(!start.includes('changeExactNotificationSetting') &&
     !start.includes('openNotificationSettings'),
