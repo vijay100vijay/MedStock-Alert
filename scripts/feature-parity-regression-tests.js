@@ -42,6 +42,8 @@ function testLocalCertificatesAndEquipment() {
   assert.ok(equipmentPage.includes('item.size'));
   assert.ok(equipmentPage.includes('data-action="renew-equipment"'));
   assert.ok(html.includes('function renewEquipment(id)'));
+  assert.ok(html.includes('root=await decryptBackupPayload(root,password)'));
+  assert.ok(html.includes('reader.onload=async()=>'));
   assert.ok(html.includes("if(!saveLocalWorkspace(previousState))return;closeModal();render();toast('Certificate saved on this device.')"));
   console.log('PASS  Equipment size, local-only save and care-date renewal; certificates save locally');
 }
