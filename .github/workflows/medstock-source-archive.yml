@@ -18,6 +18,7 @@ on:
       - "CHANGELOG_V3.16.0.txt"
       - "SOURCE_ARCHIVE_WORKFLOW.md"
       - ".github/workflows/medstock-source-archive.yml"
+      - ".github/workflows/android-debug-apk.yml"
 
 permissions:
   contents: read
