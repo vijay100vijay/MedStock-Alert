@@ -47,6 +47,10 @@ The repository keeps one canonical app HTML file and verifies that its `public/`
 | `assets/public/vendor/supabase.js` | `5476ec810ed4e97522aea554794b8218e89b4cefc6e1dcf6402c363efb959818` | Generated from pinned `@supabase/supabase-js` dependency. |
 | `assets/public/vendor/xlsx.full.min.js` | `cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41` | Generated from pinned SheetJS dependency. |
 
+## DEX and native runtime inventory
+
+The uploaded APK has 14 DEX files. The app package contributes generated `R` resource classes and the standard `com.medstock.alert.MainActivity`; the business/application logic is the bundled web app. No separate app-authored Java/Kotlin business-logic class was found in DEX. The current repair branch's `MedStockSettingsPlugin.java.template` belongs to the newer source tree and was not found as a class in this APK. The six Capacitor plugins listed by the APK are represented by pinned dependencies in `package.json`; ML Kit `.so` libraries and `.tflite` models are dependency-provided runtime files.
+
 ## Compiled APK contents are not editable source
 
 The APK also contains DEX bytecode, a compiled Android manifest and resource table, AndroidX/Capacitor/plugin classes, ABI-specific native libraries, and ML Kit model files. These are generated or third-party runtime artifacts. Decompiling DEX can produce approximations, not the original Java/Kotlin source, comments, Gradle project, or Git history. The editable Capacitor configuration, plugin dependencies, Android resource sources, scripts, web source and backend source are already tracked in this branch.

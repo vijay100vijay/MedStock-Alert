@@ -75,6 +75,9 @@ assert.ok(read('android-resources/java/MedStockSettingsPlugin.java.template').in
 assert.ok(read('android-resources/xml/backup_rules.xml').includes('<full-backup-content>'), 'Android backup exclusion rules must be tracked as source XML.');
 assert.ok(read('android-resources/xml/data_extraction_rules.xml').includes('<device-transfer>'), 'Android data extraction rules must be tracked as source XML.');
 assert.ok(read('android-resources/drawable/ic_stat_medstock.xml').includes('android:pathData='), 'Android notification icon vector must be tracked as source XML.');
+assert.ok(!read('scripts/add-android-resources.js').includes('const settingsPluginSource = `package ${packageName};'), 'Custom Java plugin code must not exist only as an inline generator string.');
+assert.ok(read('APK_3.16.0_SOURCE_ALIGNMENT_AUDIT.md').includes('14 DEX files'), 'APK audit must include the inspected DEX class inventory.');
+assert.ok(read('docs/APK_3.16.0_RECOVERY_INVENTORY.md').includes('No separate app-authored Java/Kotlin business-logic class'), 'APK inventory must distinguish DEX runtime dependencies from first-party source.');
 assert.ok(read('android-resources/drawable/medstock_brand_mark.xml').includes('android:scaleX="0.70"'), 'Adaptive launcher mark must fit inside the Android mask safe zone.');
 assert.ok(read('android-resources/drawable/splash.xml').includes('android:width="140dp"'), 'Splash mark must use the source-scaled layout.');
 const apkAudit = read('APK_3.16.0_SOURCE_ALIGNMENT_AUDIT.md');

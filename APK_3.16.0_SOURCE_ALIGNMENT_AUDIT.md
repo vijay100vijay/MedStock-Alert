@@ -35,6 +35,10 @@ The editable launcher and round-icon artwork is tracked under `android-resources
 
 
 
+## APK DEX / native-code inventory
+
+The supplied APK contains 14 DEX files. A class-definition scan found only the app package's generated `R` resource classes and `com.medstock.alert.MainActivity`; no MedStock business-logic Java/Kotlin class is present in the DEX set. The JavaScript application and app logic are bundled in `assets/public/index.html`. The APK's Capacitor plugin registry lists the six pinned plugins in `package.json`; the barcode-scanning native libraries and ML Kit `.tflite` models are dependency/runtime payloads, not MedStock-authored source. The current repair branch also tracks a separate `MedStockSettingsPlugin` template for its newer Android notification-settings integration; that custom class was not found in the supplied 3.16.0 APK and must not be described as an original class recovered from this APK.
+
 ## Native Android source files made explicit
 
 The custom `MedStockSettingsPlugin` Java implementation is now a standalone tracked template at `android-resources/java/MedStockSettingsPlugin.java.template`. The Android resource installer substitutes the generated package name and copies it into Capacitor's generated Java package. Android backup exclusion XML, device-transfer exclusion XML and notification-icon vector XML are also tracked as editable files under `android-resources/`, rather than being embedded only as strings in the generator script. Capacitor's own framework/plugin Java and Kotlin classes remain third-party generated dependencies and are restored through pinned npm/Gradle dependencies.
