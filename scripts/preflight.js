@@ -214,8 +214,14 @@ if (fs.existsSync(path.join(root, 'WHATSAPP_API_SETUP.txt')) || fs.existsSync(pa
 if (/async function brevoApi|function saveBrevoConfig|function saveWhatsAppApiConfig|function loadBrevoStatus|function loadWhatsAppStatus|api\.brevo\.com|graph\.facebook\.com|id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"/i.test(appHtml)) errors.push('Automated email/WhatsApp provider APIs and credential fields must be removed from the app.');
 const desktopServerSource = read('server.js') || '';
 if (/api\.brevo\.com|graph\.facebook\.com/i.test(desktopServerSource) || !desktopServerSource.includes('removeLegacyProviderFiles')) errors.push('Desktop server must not send provider messages and must remove legacy credential files.');
-if (/(?:start-watch-tour|openTourVideo|tourVideoPlayer|tour-video-chapter)/.test(appHtml)) {
-  errors.push('The removed Watch Tour video must not reappear in the application.');
+if (!appHtml.includes('function openTourVideo()') ||
+    !appHtml.includes("if(a==='start-watch-tour')openTourVideo()") ||
+    !appHtml.includes('data-action="start-watch-tour">Watch tour') ||
+    !appHtml.includes('media/medstock-app-tour-portrait.mp4')) {
+  errors.push('Watch Tour must remain available with its portrait offline video player and navigation actions.');
+}
+if (!pkg?.scripts?.['prepare:tour-video'] || !pkg.scripts['test:logic']?.includes('tour-video-regression-tests.js')) {
+  errors.push('Watch Tour video preparation and asset regression tests must be part of the reproducible build.');
 }
 
 const buildRequiredFiles = [

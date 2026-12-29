@@ -71,12 +71,8 @@ jobs:
           mkdir -p media
           if [ ! -s media/medstock-app-tour-source.mp4 ]; then
             curl -fL --retry 3 \
-              -H "Accept: application/vnd.github+json" \
-              -H "Authorization: Bearer $GITHUB_TOKEN" \
-              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/17955614722/zip" \
-              -o /tmp/medstock-previous-build-artifact.zip
-            unzip -p /tmp/medstock-previous-build-artifact.zip app-debug.apk > /tmp/medstock-previous-build.apk
-            unzip -p /tmp/medstock-previous-build.apk assets/public/media/medstock-app-tour.mp4 > media/medstock-app-tour-source.mp4
+              "https://github.com/vijay100vijay/MedStock-Alert/releases/download/medstock-tour-v3.9.9/medstock-app-tour.mp4" \
+              -o media/medstock-app-tour-source.mp4
           fi
           test -s media/medstock-app-tour-source.mp4
           npm run prepare:tour-video

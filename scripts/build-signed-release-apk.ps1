@@ -51,46 +51,40 @@ try {
   npm run build:native-bridge
   if ($LASTEXITCODE -ne 0) { throw 'Native bridge build failed.' }
 
-  # Restore the versioned source media to a temporary folder and compress it
-  # once, at the same 720p/AAC settings as CI. This avoids recompressing an
-  # already-compressed local copy and never removes the tour feature.
+  # Restore the versioned offline tour source and generate the same portrait video,
+  # English narration, captions and eight chapter markers used by CI.
   if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     throw 'Install GitHub CLI and run gh auth login to restore the versioned offline tour assets.'
   }
-  if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue) -or -not (Get-Command ffprobe -ErrorAction SilentlyContinue)) {
-    throw 'Install FFmpeg (ffmpeg and ffprobe) and add its bin folder to PATH before building the signed APK.'
+  if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue) -or -not (Get-Command ffprobe -ErrorAction SilentlyContinue) -or -not (Get-Command espeak -ErrorAction SilentlyContinue)) {
+    throw 'Install FFmpeg (ffmpeg and ffprobe) and eSpeak, then add their bin folders to PATH before building the signed APK.'
   }
   $TourWorkDir = Join-Path $env:TEMP ('medstock-release-media-' + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Force -Path $TourWorkDir | Out-Null
-  gh release download medstock-tour-v3.9.9 --repo vijay100vijay/MedStock-Alert --dir $TourWorkDir --pattern medstock-app-tour.mp4 --pattern medstock-app-tour-poster.png
-  if ($LASTEXITCODE -ne 0) { throw 'Could not restore the offline tour assets. Check gh auth status.' }
+  gh release download medstock-tour-v3.9.9 --repo vijay100vijay/MedStock-Alert --dir $TourWorkDir --pattern medstock-app-tour.mp4
+  if ($LASTEXITCODE -ne 0) { throw 'Could not restore the offline Watch Tour source video. Check gh auth status.' }
   $TourVideoSource = Join-Path $TourWorkDir 'medstock-app-tour.mp4'
-  $TourPoster = Join-Path $TourWorkDir 'medstock-app-tour-poster.png'
-  $TourCompressed = Join-Path $TourWorkDir 'medstock-app-tour-compressed.mp4'
-  foreach ($TourAsset in @($TourVideoSource,$TourPoster)) {
-    if (-not (Test-Path $TourAsset) -or (Get-Item $TourAsset).Length -lt 10000) {
-      throw "Required offline tour asset is missing or incomplete: $TourAsset"
+  if (-not (Test-Path $TourVideoSource) -or (Get-Item $TourVideoSource).Length -lt 100000) {
+    throw 'Required offline Watch Tour source video is missing or incomplete.'
+  }
+  $MediaDir = Join-Path $Root 'media'
+  New-Item -ItemType Directory -Force -Path $MediaDir | Out-Null
+  Copy-Item -Force $TourVideoSource -Destination (Join-Path $MediaDir 'medstock-app-tour-source.mp4')
+  npm run prepare:tour-video
+  if ($LASTEXITCODE -ne 0) { throw 'Portrait Watch Tour video, narration, captions or chapters could not be generated.' }
+  foreach ($Asset in @(
+    'media/medstock-app-tour-portrait.mp4',
+    'media/medstock-app-tour-portrait-poster.jpg',
+    'media/medstock-app-tour-en.vtt',
+    'media/medstock-app-tour-chapters.vtt',
+    'media/medstock-app-tour-chapters.json',
+    'www/media/medstock-app-tour-portrait.mp4',
+    'public/media/medstock-app-tour-portrait.mp4'
+  )) {
+    if (-not (Test-Path (Join-Path $Root $Asset)) -or (Get-Item (Join-Path $Root $Asset)).Length -lt 100) {
+      throw "Generated Watch Tour asset is missing or incomplete: $Asset"
     }
   }
-  $TourOriginalBytes = (Get-Item $TourVideoSource).Length
-  & ffmpeg -hide_banner -loglevel error -y -i $TourVideoSource -map 0:v:0 -map '0:a?' -c:v libx264 -preset medium -crf 26 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart $TourCompressed
-  if ($LASTEXITCODE -ne 0 -or -not (Test-Path $TourCompressed)) { throw 'Tour video compression failed.' }
-  $TourCompressedBytes = (Get-Item $TourCompressed).Length
-  if ($TourCompressedBytes -ge $TourOriginalBytes) { throw 'Compressed tour video is not smaller than its versioned source.' }
-  $TourDimensions = (& ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 $TourCompressed).Trim()
-  $TourAudioCodec = (& ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1:nokey=1 $TourCompressed).Trim()
-  if ($LASTEXITCODE -ne 0 -or $TourDimensions -ne '1280x720' -or $TourAudioCodec -ne 'aac') {
-    throw "Tour video integrity check failed. Dimensions=$TourDimensions, audio=$TourAudioCodec"
-  }
-  foreach ($Destination in @('www/media','public/media')) {
-    $Directory = Join-Path $Root $Destination
-    New-Item -ItemType Directory -Force -Path $Directory | Out-Null
-    Copy-Item -Force $TourCompressed -Destination (Join-Path $Directory 'medstock-app-tour.mp4')
-    Copy-Item -Force $TourPoster -Destination $Directory
-  }
-  $TourSavedBytes = $TourOriginalBytes - $TourCompressedBytes
-  $TourSavedPercent = [math]::Round(($TourSavedBytes / $TourOriginalBytes) * 100, 1)
-  Write-Host ("Tour video: {0:N0} -> {1:N0} bytes (saved {2:N0} bytes / {3}%)" -f $TourOriginalBytes,$TourCompressedBytes,$TourSavedBytes,$TourSavedPercent)
 
   if (-not (Test-Path (Join-Path $Root 'android/app/build.gradle'))) {
     npx cap add android
@@ -112,7 +106,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Preflight checks failed.' }
   npm run test:logic
   if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed.' }
-  node scripts/tour-asset-regression-tests.js
+  node scripts/tour-video-regression-tests.js
   if ($LASTEXITCODE -ne 0) { throw 'Tour asset regression tests failed.' }
   node scripts/issue-21-responsive-tests.js
   if ($LASTEXITCODE -ne 0) { throw 'Responsive header tests failed.' }
