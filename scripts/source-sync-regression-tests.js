@@ -113,6 +113,9 @@ for (const feature of [
   'id="backupPersonControls"'
 ]) assert.ok(appSource.includes(feature), 'Missing Phase 1–3 cloud team feature: '+feature);
 for (const file of teamTests) assert.ok(JSON.parse(read('package.json')).scripts['test:logic'].includes(file), 'Cloud-team regression test missing from test:logic: '+file);
+const apkAlignmentTest = 'scripts/apk-source-alignment-regression-tests.js';
+assert.ok(fs.existsSync(path.join(root, apkAlignmentTest)), 'APK/source alignment regression test is missing.');
+assert.ok(JSON.parse(read('package.json')).scripts['test:logic'].includes(apkAlignmentTest), 'APK/source alignment test must run from test:logic.');
 const scheduler = read('supabase/functions/medstock-scheduler/index.ts');
 assert.ok(scheduler.includes('x-cron-secret'), 'Worker must authenticate scheduled calls.');
 assert.ok(scheduler.includes('verify_medstock_scheduler_secret'), 'Worker must use the Vault-backed verifier.');
