@@ -12,7 +12,7 @@ function extract(start,end){const a=html.indexOf(start),b=html.indexOf(end,a+sta
 function actual(source,sandbox){return vm.runInNewContext('('+source+')',sandbox);}
 async function run(){
   assert.ok(html.includes("function accountRequiresGoogleMfa(session=authSession){return false}"),"Local-first Google-only app access must not force authenticator setup.");
-  assert.ok(html.includes('await ensureGoogleSecondFactor()')&&html.includes('await ensureDeviceApproved()'));
+  const localAuthStart=html.indexOf('async function handleCloudAuthChange(session){'),localAuthEnd=html.indexOf('function renderCloudControls()',localAuthStart);const localAuth=html.slice(localAuthStart,localAuthEnd);assert.ok(localAuth.includes("deviceApprovalStatus='not-required'")&&!localAuth.includes('ensureGoogleSecondFactor()')&&!localAuth.includes('ensureDeviceApproved()'),"The APK-aligned local workspace must not require cloud device approval or TOTP for local inventory.");
   assert.ok(edge.includes('const requiresTotp = providers.includes("google")')&&edge.includes('assuranceLevel !== "aal2"')&&edge.includes('status: "mfa_required"'));
   assert.ok(edge.includes('userClient.auth.mfa.listFactors()')&&edge.includes('hasVerifiedTotpForSession(url, jwt)'),'Device activation must verify a currently enrolled TOTP factor, not only trust a possibly stale AAL2 claim.');
   const factorHelperStart=edge.indexOf('function hasVerifiedTotp(factors: unknown): boolean {');
