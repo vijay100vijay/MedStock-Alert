@@ -29,7 +29,7 @@ async function testEncryptedBackupRoundTrip() {
 }
 
 function testLocalCertificatesAndEquipment() {
-  assert.ok(html.includes('function saveLocalWorkspace()'));
+  assert.ok(html.includes('function saveLocalWorkspace(rollbackState=null)'));
   assert.ok(html.includes('function canManageCertificates(){return true;}'));
   const equipmentForm = section('function addEquipmentModal(){', 'function isValidEquipmentCareDate');
   assert.ok(equipmentForm.includes('name="size"'));
@@ -37,12 +37,12 @@ function testLocalCertificatesAndEquipment() {
   assert.ok(!equipmentForm.includes('showFirstRunOrganisationSetup'));
   const equipmentSubmit = section('function submitEquipment(e){', 'function renewEquipment(id)');
   assert.ok(equipmentSubmit.includes("size:value('size')"));
-  assert.ok(equipmentSubmit.includes('saveLocalWorkspace()'));
+  assert.ok(equipmentSubmit.includes('saveLocalWorkspace(previousState)'));
   const equipmentPage = section('function equipmentPage(){', 'function unitBreakdown');
   assert.ok(equipmentPage.includes('item.size'));
   assert.ok(equipmentPage.includes('data-action="renew-equipment"'));
   assert.ok(html.includes('function renewEquipment(id)'));
-  assert.ok(html.includes("if(!saveLocalWorkspace())return;closeModal();render();toast('Certificate saved on this device.')"));
+  assert.ok(html.includes("if(!saveLocalWorkspace(previousState))return;closeModal();render();toast('Certificate saved on this device.')"));
   console.log('PASS  Equipment size, local-only save and care-date renewal; certificates save locally');
 }
 
