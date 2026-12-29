@@ -58,6 +58,17 @@ jobs:
       - name: Run full application, security and data regression suite
         run: npm run test:logic
 
+      - name: Generate the Capacitor Android project for the source archive
+        run: npx cap add android
+
+      - name: Configure Android ABIs and sync the complete app
+        run: |
+          node scripts/configure-android-abis.js
+          npx cap sync android
+          node scripts/add-android-resources.js
+          node scripts/configure-android-version.js
+          node scripts/android-backup-regression-tests.js
+
       - name: Package complete current main source tree
         shell: bash
         run: |
