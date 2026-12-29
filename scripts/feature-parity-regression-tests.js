@@ -2,6 +2,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
+const { installBrandingResources } = require('./add-android-resources');
 const { webcrypto } = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -26,6 +28,34 @@ async function testEncryptedBackupRoundTrip() {
   const tampered = { ...envelope, ciphertext: envelope.ciphertext.slice(0, -4) + 'AAAA' };
   await assert.rejects(() => helpers.decryptBackupPayload(tampered, 'Correct-Horse-Battery-42'));
   console.log('PASS  AES-256-GCM password-protected backup round-trip, wrong-password and tamper rejection');
+}
+
+function testMedStockOrientationSplashBranding() {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'medstock-splash-branding-'));
+  const appMain = path.join(temporary, 'app', 'src', 'main');
+  const densities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'];
+  try {
+    for (const orientation of ['port', 'land']) {
+      for (const density of densities) {
+        const folder = path.join(appMain, 'res', 'drawable-' + orientation + '-' + density);
+        fs.mkdirSync(folder, { recursive: true });
+        fs.writeFileSync(path.join(folder, 'splash.png'), 'capacitor-default');
+      }
+    }
+    installBrandingResources(appMain);
+    for (const orientation of ['port', 'land']) {
+      for (const density of densities) {
+        const generated = path.join(appMain, 'res', 'drawable-' + orientation + '-' + density, 'splash.png');
+        assert.ok(!fs.existsSync(generated), 'Generated Capacitor splash must be removed: ' + generated);
+      }
+    }
+    const splash = fs.readFileSync(path.join(appMain, 'res', 'drawable', 'splash.xml'), 'utf8');
+    assert.ok(splash.includes('@drawable/medstock_splash_mark'));
+    assert.ok(fs.existsSync(path.join(appMain, 'res', 'drawable', 'medstock_splash_mark.xml')));
+    console.log('PASS  All 10 orientation/density Capacitor splash images are replaced by the MedStock blue-shield splash.');
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
 }
 
 function testLocalCertificatesAndEquipment() {
@@ -136,6 +166,7 @@ function testUnifiedAlertsAndSidebarShortcuts() {
 }
 
 (async () => {
+  testMedStockOrientationSplashBranding();
   testLocalCertificatesAndEquipment();
   testUnifiedAlertsAndSidebarShortcuts();
   testNextFiveReferenceFeatures();
