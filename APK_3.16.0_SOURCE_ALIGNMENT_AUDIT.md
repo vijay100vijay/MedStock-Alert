@@ -31,7 +31,13 @@ The APK copy of `privacy.html` and `delete-account.html` differs from the tracke
 
 ## Android branding resources restored
 
-The APK's launcher and round-icon artwork are tracked under `android-resources/mipmap-xxxhdpi/` as WebP assets. Editable Android vector XML recreates the blue shield, medical cross and red bell for adaptive icons. The startup screen is source-controlled as a resolution-independent gradient layer-list and matching vector brand mark. `scripts/add-android-resources.js` copies these resources into the generated Android project after Capacitor sync. The web favicon `icon.svg` remains separate. Density-specific splash PNG variants are not stored; the source splash drawable scales at runtime.
+The editable launcher and round-icon artwork is tracked under `android-resources/mipmap-xxxhdpi/` as WebP assets. Editable Android vector XML recreates the blue shield, medical cross and red bell for adaptive icons. The startup screen is source-controlled as a resolution-independent gradient layer-list and matching vector brand mark. `scripts/add-android-resources.js` installs these files into the generated Android project after Capacitor sync. The Android notification small-icon vector is tracked at `android-resources/drawable/ic_stat_medstock.xml`. The web favicon `icon.svg` remains separate. The APK also contains density-specific generated launcher/splash PNG outputs; the repository keeps the scalable source resources and regenerates build resources rather than storing every generated density output as independent hand-edited files.
+
+
+
+## Native Android source files made explicit
+
+The custom `MedStockSettingsPlugin` Java implementation is now a standalone tracked template at `android-resources/java/MedStockSettingsPlugin.java.template`. The Android resource installer substitutes the generated package name and copies it into Capacitor's generated Java package. Android backup exclusion XML, device-transfer exclusion XML and notification-icon vector XML are also tracked as editable files under `android-resources/`, rather than being embedded only as strings in the generator script. Capacitor's own framework/plugin Java and Kotlin classes remain third-party generated dependencies and are restored through pinned npm/Gradle dependencies.
 
 ## Not proven by the APK
 

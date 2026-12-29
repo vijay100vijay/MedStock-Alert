@@ -1,0 +1,36 @@
+package __PACKAGE_NAME__;
+
+@com.getcapacitor.annotation.CapacitorPlugin(name = "MedStockSettings")
+public class MedStockSettingsPlugin extends com.getcapacitor.Plugin {
+    @com.getcapacitor.PluginMethod
+    public void shouldShowNotificationPermissionRationale(com.getcapacitor.PluginCall call) {
+        boolean shouldShow = false;
+        if (android.os.Build.VERSION.SDK_INT >= 33 && getActivity() != null) {
+            shouldShow = getActivity().shouldShowRequestPermissionRationale(
+                android.Manifest.permission.POST_NOTIFICATIONS
+            );
+        }
+        com.getcapacitor.JSObject result = new com.getcapacitor.JSObject();
+        result.put("shouldShowRationale", shouldShow);
+        call.resolve(result);
+    }
+
+    @com.getcapacitor.PluginMethod
+    public void openNotificationSettings(com.getcapacitor.PluginCall call) {
+        try {
+            android.content.Intent intent;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                intent = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra("android.provider.extra.APP_PACKAGE", getContext().getPackageName());
+            } else {
+                intent = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(android.net.Uri.parse("package:" + getContext().getPackageName()));
+            }
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("Could not open Android notification settings.", error);
+        }
+    }
+}

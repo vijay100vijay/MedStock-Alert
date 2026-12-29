@@ -4,20 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const projectRoot = path.resolve(__dirname, '..');
-const drawableDir = path.join(projectRoot, 'android', 'app', 'src', 'main', 'res', 'drawable');
-const iconFile = path.join(drawableDir, 'ic_stat_medstock.xml');
-
-const vector = `<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M4,20V4h3.2L12,11.1 16.8,4H20v16h-3.2V9.4L12,16.5 7.2,9.4V20z" />
-</vector>
-`;
+const androidResourcesRoot = path.join(projectRoot, 'android-resources');
 
 function configureOAuthDeepLink(manifest) {
   const activityPattern = /<activity\b[^>]*>[\s\S]*?<\/activity>/g;
@@ -88,25 +75,14 @@ function configureBackupProtection(manifest, appMain) {
     } else applicationTag = applicationTag.slice(0, -1) + ' ' + name + '="' + value + '">';
   }
   manifest = manifest.slice(0, applicationStart) + applicationTag + manifest.slice(applicationEnd + 1);
-  const xmlDir = path.join(appMain, 'res', 'xml');
-  fs.mkdirSync(xmlDir, { recursive: true });
-  const domains = ['root', 'file', 'database', 'sharedpref', 'external'];
-  const backupRules = ['<?xml version="1.0" encoding="utf-8"?>', '<full-backup-content>', ...domains.map(domain => '    <exclude domain="' + domain + '" path="." />'), '</full-backup-content>', ''].join('\n');
-  const exclusionLines = domains.map(domain => '        <exclude domain="' + domain + '" path="." />');
-  const extractionRules = ['<?xml version="1.0" encoding="utf-8"?>', '<data-extraction-rules>', '    <cloud-backup>', ...exclusionLines, '    </cloud-backup>', '    <device-transfer>', ...exclusionLines, '    </device-transfer>', '</data-extraction-rules>', ''].join('\n');
-  fs.writeFileSync(path.join(xmlDir, 'backup_rules.xml'), backupRules, 'utf8');
-  fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), extractionRules, 'utf8');
   return manifest;
 }
 function main() {
   if (!fs.existsSync(path.join(projectRoot, 'android', 'app', 'src', 'main'))) {
     throw new Error('Android platform is missing. Run npx cap add android first.');
   }
-  fs.mkdirSync(drawableDir, { recursive: true });
-  fs.writeFileSync(iconFile, vector, 'utf8');
-
 function installBrandingResources(appMain) {
-  const sourceRoot = path.join(projectRoot, 'android-resources');
+  const sourceRoot = androidResourcesRoot;
   const resources = [
     ['mipmap-xxxhdpi/ic_launcher.webp', 'mipmap-xxxhdpi/ic_launcher.webp'],
     ['mipmap-xxxhdpi/ic_launcher_round.webp', 'mipmap-xxxhdpi/ic_launcher_round.webp'],
@@ -115,7 +91,10 @@ function installBrandingResources(appMain) {
     ['drawable/splash.xml', 'drawable/splash.xml'],
     ['mipmap-anydpi-v26/ic_launcher.xml', 'mipmap-anydpi-v26/ic_launcher.xml'],
     ['mipmap-anydpi-v26/ic_launcher_round.xml', 'mipmap-anydpi-v26/ic_launcher_round.xml'],
-    ['values/medstock_icon_colors.xml', 'values/medstock_icon_colors.xml']
+    ['values/medstock_icon_colors.xml', 'values/medstock_icon_colors.xml'],
+    ['drawable/ic_stat_medstock.xml', 'drawable/ic_stat_medstock.xml'],
+    ['xml/backup_rules.xml', 'xml/backup_rules.xml'],
+    ['xml/data_extraction_rules.xml', 'xml/data_extraction_rules.xml']
   ];
 
   for (const [sourceRelative, targetRelative] of resources) {
@@ -187,43 +166,15 @@ function installBrandingResources(appMain) {
   const packageName = packageMatch[1];
   const packageDirectory = path.dirname(mainActivityPath);
   const settingsPluginPath = path.join(packageDirectory, 'MedStockSettingsPlugin.java');
-  const settingsPluginSource = `package ${packageName};
-
-@com.getcapacitor.annotation.CapacitorPlugin(name = "MedStockSettings")
-public class MedStockSettingsPlugin extends com.getcapacitor.Plugin {
-    @com.getcapacitor.PluginMethod
-    public void shouldShowNotificationPermissionRationale(com.getcapacitor.PluginCall call) {
-        boolean shouldShow = false;
-        if (android.os.Build.VERSION.SDK_INT >= 33 && getActivity() != null) {
-            shouldShow = getActivity().shouldShowRequestPermissionRationale(
-                android.Manifest.permission.POST_NOTIFICATIONS
-            );
-        }
-        com.getcapacitor.JSObject result = new com.getcapacitor.JSObject();
-        result.put("shouldShowRationale", shouldShow);
-        call.resolve(result);
-    }
-
-    @com.getcapacitor.PluginMethod
-    public void openNotificationSettings(com.getcapacitor.PluginCall call) {
-        try {
-            android.content.Intent intent;
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                intent = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-                intent.putExtra("android.provider.extra.APP_PACKAGE", getContext().getPackageName());
-            } else {
-                intent = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                intent.setData(android.net.Uri.parse("package:" + getContext().getPackageName()));
-            }
-            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(intent);
-            call.resolve();
-        } catch (Exception error) {
-            call.reject("Could not open Android notification settings.", error);
-        }
-    }
-}
-`;
+  const pluginTemplatePath = path.join(androidResourcesRoot, 'java', 'MedStockSettingsPlugin.java.template');
+  if (!fs.existsSync(pluginTemplatePath)) {
+    throw new Error('Tracked MedStockSettings Java source template is missing.');
+  }
+  const settingsPluginSource = fs.readFileSync(pluginTemplatePath, 'utf8')
+    .replaceAll('__PACKAGE_NAME__', packageName);
+  if (settingsPluginSource.includes('__PACKAGE_NAME__')) {
+    throw new Error('Could not substitute the generated Android package in MedStockSettingsPlugin.java.');
+  }
   fs.writeFileSync(settingsPluginPath, settingsPluginSource, 'utf8');
 
   const webViewDebugPolicy = 'android.webkit.WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);';

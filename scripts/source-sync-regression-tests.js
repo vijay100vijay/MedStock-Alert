@@ -63,9 +63,18 @@ for (const resource of [
   'android-resources/drawable/splash.xml',
   'android-resources/mipmap-anydpi-v26/ic_launcher.xml',
   'android-resources/mipmap-anydpi-v26/ic_launcher_round.xml',
-  'android-resources/values/medstock_icon_colors.xml'
+  'android-resources/values/medstock_icon_colors.xml',
+  'android-resources/drawable/ic_stat_medstock.xml',
+  'android-resources/xml/backup_rules.xml',
+  'android-resources/xml/data_extraction_rules.xml',
+  'android-resources/java/MedStockSettingsPlugin.java.template'
 ]) assert.ok(fs.existsSync(path.join(root, resource)), 'Missing tracked Android branding resource: ' + resource);
 assert.ok(read('scripts/add-android-resources.js').includes('installBrandingResources(appMain)'), 'Android resource generation must install the tracked launcher and splash assets.');
+assert.ok(read('scripts/add-android-resources.js').includes("path.join(androidResourcesRoot, 'java', 'MedStockSettingsPlugin.java.template')"), 'The custom Java notification-settings plugin must be installed from a tracked source template.');
+assert.ok(read('android-resources/java/MedStockSettingsPlugin.java.template').includes('shouldShowNotificationPermissionRationale'), 'The editable Java plugin source must contain the notification rationale method.');
+assert.ok(read('android-resources/xml/backup_rules.xml').includes('<full-backup-content>'), 'Android backup exclusion rules must be tracked as source XML.');
+assert.ok(read('android-resources/xml/data_extraction_rules.xml').includes('<device-transfer>'), 'Android data extraction rules must be tracked as source XML.');
+assert.ok(read('android-resources/drawable/ic_stat_medstock.xml').includes('android:pathData='), 'Android notification icon vector must be tracked as source XML.');
 assert.ok(read('android-resources/drawable/medstock_brand_mark.xml').includes('android:scaleX="0.70"'), 'Adaptive launcher mark must fit inside the Android mask safe zone.');
 assert.ok(read('android-resources/drawable/splash.xml').includes('android:width="140dp"'), 'Splash mark must use the source-scaled layout.');
 const apkAudit = read('APK_3.16.0_SOURCE_ALIGNMENT_AUDIT.md');

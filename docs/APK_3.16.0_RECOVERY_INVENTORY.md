@@ -22,12 +22,14 @@ This inventory records the exact uploaded APK and where its editable source live
 | Plugin and pinned dependency definitions | `package.json`, `package-lock.json` |
 | Vendor bundle generation | `scripts/build-vendor-libs.js` |
 | Android app resources and branding source | `android-resources/**`, `scripts/add-android-resources.js` |
+| Custom native Android notification settings plugin | `android-resources/java/MedStockSettingsPlugin.java.template` |
+| Android backup/data-extraction rules and notification icon | `android-resources/xml/**`, `android-resources/drawable/ic_stat_medstock.xml` |
 | Android version and ABI configuration | `scripts/configure-android-version.js`, `scripts/configure-android-abis.js` |
 | Legal and external account pages | `privacy.html`, `delete-account.html`, `terms.html` and their `public/` / `www/` mirrors |
 | Backend functions and database schema history | `supabase/functions/**`, `supabase/migrations/**` |
 | Build, validation and regression coverage | `scripts/**`, `.github/workflows/**` |
 
-The repository keeps one canonical app HTML file and verifies that its `public/` and `www/` mirrors match it. Vendor JavaScript and the generated native bridge are rebuilt from the pinned npm dependencies and editable bridge entry source; they are build outputs, not the original authoring files.
+The repository keeps one canonical app HTML file and verifies that its `public/` and `www/` mirrors match it. Vendor JavaScript and the generated native bridge are rebuilt from the pinned npm dependencies and editable bridge entry source; they are build outputs, not the original authoring files. The MedStock-owned Java notification-settings plugin, backup/data-extraction XML and notification small-icon vector are now separate tracked source files; the Capacitor setup script copies them into the generated Android project.
 
 ## APK payload findings
 
