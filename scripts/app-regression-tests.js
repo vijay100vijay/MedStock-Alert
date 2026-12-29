@@ -815,7 +815,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(deletionPromptMatch,'Account deletion must retain its existing permanent-deletion confirmation prompt.');
   const deletionPrompt=new Function("return '"+deletionPromptMatch[1]+"'")();
   assert.equal(deletionPrompt.split('\n')[0],'PERMANENT ACCOUNT DELETION','The confirmation heading must remain unchanged.');
-  assert.ok(deletionPrompt.includes('\\nThis permanently deletes your MedStock Google account.'),'Account deletion prompt must describe Google account deletion.');
+  assert.ok(deletionPrompt.includes('\nThis permanently deletes your MedStock Google account.'),'Account deletion prompt must describe Google account deletion.');
   assert.ok(deletionPrompt.includes('\n\nType DELETE ACCOUNT to continue:'),'The required typed confirmation must remain after a blank line.');
   assert.ok(!deletionPrompt.includes('\\n'),'The prompt must not display literal backslash-n text.');
   assert.ok(html.includes("if(phrase!=='DELETE ACCOUNT')"),'Account deletion must continue requiring the exact DELETE ACCOUNT confirmation.');
@@ -829,7 +829,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   const revokedHandler=html.slice(html.indexOf('async function clearRevokedCloudCache()'),html.indexOf('async function clearLocalDeviceDataAfterPinReset()')); assert.ok(revokedHandler.includes('clearLegacyCloudWorkspaceState()')&&!revokedHandler.includes('localStorage.removeItem(KEY)'),'Expired Google sessions must preserve local inventory.'); assert.ok(html.includes('async function clearLocalDeviceDataAfterPinReset()')&&html.includes('localStorage.removeItem(KEY)'),'Only explicit local-data reset clears saved inventory.');
   assert.ok(html.includes("return !!ok}")&&html.includes('if(!backupCreated){toast('),'Account deletion must stop if the user requested an inventory backup but it could not be created.');
   assert.ok(html.includes('cancelScheduledNativeReminders()')&&html.includes('localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY)'),'Explicit local reset must cancel device reminders.');
-  assert.ok(html.includes('localStorage.removeItem(APP_LOCK_STORAGE_KEY)')&&html.includes('localStorage.removeItem(NOTIFICATION_PROMPT_KEY')),'Explicit local reset must clear the device PIN and notification prompt state.');
+  assert.ok(html.includes('localStorage.removeItem(APP_LOCK_STORAGE_KEY)')&&html.includes('localStorage.removeItem(NOTIFICATION_PROMPT_KEY)'), 'Explicit local reset must clear the device PIN and notification prompt state.');
   for(const relative of ['privacy.html','www/privacy.html','public/privacy.html']){
     const file=path.join(root,relative);
     assert.ok(fs.existsSync(file),'Missing public privacy policy: '+relative);

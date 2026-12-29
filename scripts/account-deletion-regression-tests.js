@@ -172,16 +172,16 @@ async function testServerFailureDoesNotClearLocalData() {
 async function testLocalCleanupRevokesSessionAndReminders() {
   const cleanup = extractFunction(
     html,
-    'async function clearRevokedCloudCache(){',
+    'async function clearLocalDeviceDataAfterPinReset(){',
     '\n  async function verifyCloudAccountSession()'
   );
   assert.ok(cleanup.includes("supabaseClient?.auth?.signOut({scope:'local'})"),
     'Cleanup must locally sign out even if the deleted Auth user cannot be reached.');
-  assert.ok(cleanup.includes('plugin.cancel({notifications:ids.map(id=>({id}))})'),
+  assert.ok(cleanup.includes('cancelScheduledNativeReminders()'),
     'Cleanup must cancel scheduled native reminders.');
   assert.ok(cleanup.includes('localStorage.removeItem(APP_LOCK_STORAGE_KEY)'),
     'Cleanup must remove the local app PIN.');
-  assert.ok(deletionFlow.includes('await clearRevokedCloudCache()'),
+  assert.ok(deletionFlow.includes('await clearLocalDeviceDataAfterPinReset()'),
     'Successful account deletion must invoke the local cleanup routine.');
   assert.ok(deletionFlow.includes('localStorage.clear();'),
     'Successful account deletion must remove remaining local app settings and data.');

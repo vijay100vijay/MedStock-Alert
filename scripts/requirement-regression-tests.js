@@ -55,6 +55,37 @@ async function testCloudVersionConflictStopsOverwrite(){
   assert.ok(migration.includes('revoke all on function')&&migration.includes('inventory_snapshots'));
   assert.ok(migration.includes('organization_members'),'Authenticated access to shared workspace data must be revoked.');
 }
+function testDiscardedBatchNotInExpiryRisk(){
+ const src=extract('function batchHasAvailableStock(batch){','\n  function remainingDays');
+ const active=new Function('state',src+';return activeStockBatches;')({batches:[
+  {id:'discarded-expired',status:'active',currentQty:0},{id:'expired-stock',status:'active',currentQty:2},{id:'inactive',status:'inactive',currentQty:8}
+ ]});
+ assert.deepEqual(active().map(x=>x.id),['expired-stock']);
+ assert.ok(html.includes("const expired=active.filter(b=>expiryStatus(b).key==='expired')"));
+ assert.ok(html.includes("const allBatches=activeStockBatches().filter(b=>b.expiryDate)"));
+ assert.ok(!html.includes('const dailyBatches=state.batches.filter('),'The removed daily stock-summary dataset must not be required for expiry risk.');
+ assert.ok(html.includes('function batchHasAvailableStock(batch)')&&html.includes("Number(batch.currentQty||0)>0"),'Expiry risk must use active batches with positive available quantity.');
+}
+
+function testExistingLocalDataAndPermanentSigningSetup(){
+ const saved={products:[{id:'keep',name:'Keep me'}],batches:[{id:'lot',productId:'keep',currentQty:11}],movements:[{id:'movement',quantity:11}]};
+ const load=new Function('localStorage','KEY','defaultState',extract('function load(){','\n  function save()')+';return load;')(
+  {getItem:k=>k==='medstock-alert-v1'?JSON.stringify(saved):null},'medstock-alert-v1',()=>({products:[],batches:[],movements:[],settings:{}})
+ );
+ const state=load();assert.deepEqual(state.products,saved.products);assert.deepEqual(state.batches,saved.batches);assert.deepEqual(state.movements,saved.movements);
+ assert.ok(extract('function load(){','\n  function save()').includes('localStorage.getItem(KEY)'));assert.ok(html.includes("const KEY='medstock-alert-v1'"));
+ const serviceWorker=fs.readFileSync(path.join(root,'service-worker.js'),'utf8');
+ assert.ok(serviceWorker.includes("const CACHE='medstock-alert-v21'"),'The lazy-vendor startup release must invalidate older offline caches.');
+ assert.ok(!serviceWorker.includes("'./vendor/supabase.js'")&&!serviceWorker.includes("'./vendor/xlsx.full.min.js'"),'Large vendor bundles must not be precached before a user requests authentication or Excel.');
+ const ignore=fs.readFileSync(path.join(root,'.gitignore'),'utf8').split(/\r?\n/);
+ for(const x of ['*.jks','*.keystore','*.p12','*.pfx','key.properties'])assert.ok(ignore.includes(x));
+ const wf=fs.readFileSync(path.join(root,'.github/workflows/android-release-aab.yml'),'utf8');
+ for(const x of ['ANDROID_KEYSTORE_BASE64','ANDROID_KEYSTORE_PASSWORD','ANDROID_KEY_ALIAS','ANDROID_KEY_PASSWORD'])assert.ok(wf.includes('secrets.'+x));
+ assert.ok(wf.includes('bundleRelease')&&wf.includes('jarsigner -verify')&&wf.includes('MEDSTOCK_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))'));
+ assert.ok(!fs.existsSync(path.join(root,'android/app/medstock-upload-key.jks')));
+ assert.match(JSON.parse(fs.readFileSync(path.join(root,'capacitor.config.json'),'utf8')).appId,/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/);
+}
+
 (async()=>{
  testMissedCatchupShowsEveryStage();process.stdout.write('PASS  Every missed reminder is listed on catch-up\n');
  testCsvSkipReportAndTransactionalRowValidation();process.stdout.write('PASS  CSV DD/MM/YYYY, row-specific skip report and no partial writes\n');
