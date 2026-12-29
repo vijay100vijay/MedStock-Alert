@@ -41,7 +41,8 @@ const expectedMigrations = [
   "20261227180541_schedule_crash_report_retention.sql",
   "20261228100936_phase1_backup_action_categories_staff_audit.sql",
   "20261228101220_phase1_harden_legacy_notification_action_permissions.sql",
-  "20261228102220_phase2_team_inbox_demo_escalation.sql"
+  "20261228102220_phase2_team_inbox_demo_escalation.sql",
+  "20261230030000_disable_local_only_cloud_features.sql"
 ];
 const actualMigrations = fs.readdirSync(path.join(root,'supabase','migrations'))
   .filter(name => name.endsWith('.sql')).sort();
@@ -120,37 +121,26 @@ assert.ok(sourceWorkflow.includes('MedStock-Alert-v3.16.0-source'), 'The source 
 assert.ok(!sourceWorkflow.includes('repair/v3.10.7-sequential'), 'The source archive workflow must not select the older repair branch.');
 assert.ok(!sourceWorkflow.includes('assembleDebug') && !sourceWorkflow.includes('assembleRelease'), 'The source archive workflow must not build an APK.');
 
-const teamTests = [
-  'scripts/phase1-cloud-team-regression-tests.js',
-  'scripts/phase2-team-alert-regression-tests.js',
-  'scripts/phase3-realtime-regression-tests.js'
-];
-for (const file of teamTests) assert.ok(fs.existsSync(path.join(root,file)), 'Missing cloud-team regression test: '+file);
-const appSource = read('index.html');
-for (const feature of [
-  'function loadCloudTeamAlerts()',
-  'function setupCloudTeamRealtime()',
-  'function createCloudDemoAlert()',
-  'function recordCloudAlertAction(id,type,category,note)',
-  'function loadCloudStaffRecords()',
-  'function saveCloudBackupPerson()',
-  'function notificationsPage()',
-  'function lowStockAlertPanel()'
-]) assert.ok(appSource.includes(feature), 'Missing Phase 1–3 app or Notification Centre feature: '+feature);
+const localOnlyTests = ['scripts/phase1-cloud-team-regression-tests.js','scripts/phase2-team-alert-regression-tests.js','scripts/phase3-realtime-regression-tests.js'];
+for(const file of localOnlyTests)assert.ok(fs.existsSync(path.join(root,file)),'Missing local-only regression test: '+file);
+const appSource=read('index.html');
+assert.ok(appSource.includes('const LOCAL_ONLY_WORKSPACE=true'));
+for(const retired of ['function showFirstRunOrganisationSetup()','function createCloudOrganisation(','function joinCloudOrganisation(','function inviteCloudMember(','function switchCloudOrganisation(','function loadCloudTeamAlerts(','function createCloudDemoAlert(','function loadCloudStaffRecords(','function saveCloudBackupPerson(','function pushCloudSnapshot(','function scheduleCloudSync(','cloudOrgSelect','organisationOnboardingForm'])assert.ok(!appSource.includes(retired),'Retired cloud/team feature remains: '+retired);
 const notificationsSource=appSource.slice(appSource.indexOf('function notificationsPage(){'),appSource.indexOf('function viewNotification(id)'));
-assert.ok(notificationsSource.includes('lowStockAlertPanel()')&&notificationsSource.includes('equipmentDuePanel()')&&notificationsSource.includes('certificateDuePanel()')&&notificationsSource.includes('alertsPage(false)'),'One Notification Centre must contain expiry, low-stock, equipment and certificate alert sections.');
-const simplifiedSettings=appSource.slice(appSource.indexOf('function settingsPage(){'),appSource.indexOf('const AUTH_CONFIG_KEY'));
-assert.ok(!simplifiedSettings.includes('cloudStaffRecordsCard')&&!simplifiedSettings.includes('backupPersonControls')&&!simplifiedSettings.includes('cloudCreateOrgForm')&&!simplifiedSettings.includes('cloudWorkspaceCard'),'Cloud organisation and staff controls must not appear in compact local-first Settings.');
-for (const file of teamTests) assert.ok(JSON.parse(read('package.json')).scripts['test:logic'].includes(file), 'Cloud-team regression test missing from test:logic: '+file);
+assert.ok(notificationsSource.includes('lowStockAlertPanel()')&&notificationsSource.includes('equipmentDuePanel()')&&notificationsSource.includes('certificateDuePanel()')&&notificationsSource.includes('alertsPage(false)'));
+const settingsSource=appSource.slice(appSource.indexOf('function settingsPage(){'),appSource.indexOf('const CLOUD_ACTIVE_ORG_KEY'));
+assert.ok(!settingsSource.includes('cloudStaffRecordsCard')&&!settingsSource.includes('backupPersonControls')&&!settingsSource.includes('cloudCreateOrgForm')&&!settingsSource.includes('cloudWorkspaceCard'));
+for(const file of localOnlyTests)assert.ok(JSON.parse(read('package.json')).scripts['test:logic'].includes(file));
 const apkAlignmentTest = 'scripts/apk-source-alignment-regression-tests.js';
 assert.ok(fs.existsSync(path.join(root, apkAlignmentTest)), 'APK/source alignment regression test is missing.');
 assert.ok(JSON.parse(read('package.json')).scripts['test:logic'].includes(apkAlignmentTest), 'APK/source alignment test must run from test:logic.');
 const scheduler = read('supabase/functions/medstock-scheduler/index.ts');
-assert.ok(scheduler.includes('x-cron-secret'), 'Worker must authenticate scheduled calls.');
-assert.ok(scheduler.includes('verify_medstock_scheduler_secret'), 'Worker must use the Vault-backed verifier.');
-assert.ok(scheduler.includes('SUPABASE_SECRET_KEYS'), 'Admin credentials must come from runtime secrets.');
+assert.ok(scheduler.includes('status:410')&&scheduler.includes('local-only app'));
+assert.ok(!scheduler.includes('createClient')&&!scheduler.includes('organization_notifications')&&!scheduler.includes('backup_user_id'));
+const localOnlyMigration=read('supabase/migrations/20261230030000_disable_local_only_cloud_features.sql');
+assert.ok(localOnlyMigration.includes('cron.unschedule(r.jobid)')&&localOnlyMigration.includes('inventory_snapshots')&&localOnlyMigration.includes('organization_members'));
 const config = read('supabase/config.toml');
-for (const [slug, expected] of [['device-approval','false'],['delete-account','false'],['medstock-crash-report','true'],['medstock-scheduler','false']]) {
+for (const [slug, expected] of [['device-approval','false'],['delete-account','false'],['medstock-crash-report','true'],['medstock-scheduler','true']]) {
   assert.ok(config.includes('[functions.'+slug+']') && config.includes('verify_jwt = '+expected), 'JWT configuration missing for '+slug+'.');
 }
 process.stdout.write('PASS Supabase migrations, scheduled function, app mirrors and service-worker cache.\\n');
