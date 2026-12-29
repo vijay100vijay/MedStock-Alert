@@ -135,7 +135,7 @@ const privacyPage = read('public/privacy.html');
 const deletionPage = read('public/delete-account.html');
 const deletionFunction = read('supabase/functions/delete-account/index.ts');
 const deletionMigration = read('supabase/migrations/20261224080026_harden_account_deletion_cleanup.sql');
-if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local browser/device storage') || !privacyPage.includes('Supabase') || !privacyPage.includes('manual sharing') || !privacyPage.includes('does not store'))) errors.push('Public privacy policy must accurately disclose local storage and manual notification sharing.');
+if (privacyPage && (!privacyPage.includes('Privacy Policy') || !privacyPage.includes('local browser/device storage') || !privacyPage.includes('Supabase') || !privacyPage.includes('does not provide manual or automated email or WhatsApp messaging') || !privacyPage.includes('does not store'))) errors.push('Public privacy policy must disclose local storage, Google sign-in and disabled outbound messaging.');
 if (privacyPage && !privacyPage.includes('delete-account.html')) errors.push('Privacy policy must link to the external account deletion page.');
 if (appHtml && !appHtml.includes('vendor/supabase.js')) errors.push('Main app must use the bundled Supabase SDK.');
 if (deletionPage && !deletionPage.includes('./vendor/supabase.js')) errors.push('External deletion page must use the bundled Supabase SDK.');
@@ -163,7 +163,7 @@ for (const token of googleOnlyTokens) {
 if (!appHtml.includes("client.auth.signInWithOAuth({provider:'google'")) {
   errors.push('Google OAuth sign-in must remain available.');
 }
-if (!appHtml.includes('client.auth.signInWithPassword({email,password}')) errors.push('The existing email/password sign-in path must remain available.');
+if (!appHtml.includes("client.auth.signInWithOAuth({provider:'google'") || appHtml.includes('client.auth.signInWithPassword(') || appHtml.includes('async function submitEmailAuth(e)')) errors.push('The app must offer Google OAuth only and remove email/password sign-in.');
 if (!appHtml.includes('function lockApplication') || !appHtml.includes('appLockOverlay')) errors.push('The local app PIN lock is missing.');
 if (!appHtml.includes('function showNotificationOnboarding') || !appHtml.includes('notificationPermissionBanner') || !appHtml.includes('data-action="request-notifications"') || appHtml.includes('allow-notifications-onboarding') || appHtml.includes('function openNotificationSetupPrompt')) errors.push('A single persistent notification permission banner and Settings enable action are required; duplicate first-launch permission modals must be absent.');
 
@@ -197,7 +197,7 @@ if (!appHtml.includes("addListener?.('appStateChange'")) errors.push('Android no
 if (!appHtml.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'") || !appHtml.includes('importance:5') || !appHtml.includes('visibility:0') || !appHtml.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID')) errors.push('Android reminders must use a high-importance channel with private lock-screen content.');
 if (appHtml.includes('Daily stock summary: ') || appHtml.includes('daily-review') || appHtml.includes('missedCount')) errors.push('Daily summary and catch-up push notifications must not be scheduled.');
 if (/id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"|data-action="(?:save-whatsapp-api-config|save-brevo-config|test-whatsapp-api|test-brevo-email)"/i.test(appHtml)) errors.push('Removed email/WhatsApp provider settings must not remain in the app interface.');
-if (!appHtml.includes('function sendEmailDraft') || !appHtml.includes('function sendWhatsAppDraft')) errors.push('Manual email and WhatsApp sharing must remain available.');
+if (appHtml.includes('function sendEmailDraft') || appHtml.includes('function sendWhatsAppDraft') || appHtml.includes('function saveNotificationChannels')) errors.push('Retired manual email/WhatsApp actions must remain removed from the simplified local-first app.');
 if (!appHtml.includes('function scanBarcodeForAddStock') || !appHtml.includes('name="barcode"')) errors.push('The product barcode scanner is missing.');
 if (!appHtml.includes("addListener?.('appRestoredResult'")) errors.push('The barcode scanner must recover scan results after Android process restoration.');
 if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot reminders must request Doze-aware delivery.');
@@ -210,7 +210,7 @@ if (!desktopSidebar || !/position:fixed/.test(desktopSidebar[0]) || !/top:60px/.
 if (!appHtml.includes('position:fixed;left:0;right:0;top:56px;bottom:auto;width:100%;z-index:35') || !appHtml.includes('overflow-x:auto') || !appHtml.includes('aria-label="Main navigation"')) errors.push('Mobile sidebar must remain fixed and horizontally scrollable below the header.');
 if (!appHtml.includes('function sendEmailDraft') || !appHtml.includes('function sendWhatsAppDraft')) errors.push('Manual email and WhatsApp draft sharing must remain available.');
 if (fs.existsSync(path.join(root, 'index.before-wrap-fix.html'))) errors.push('Remove the obsolete HTML backup because it contains removed notification-provider code.');
-if (fs.existsSync(path.join(root, 'WHATSAPP_API_SETUP.txt')) || !fs.existsSync(path.join(root, 'MANUAL_MESSAGE_SHARING.txt'))) errors.push('Use the manual-sharing guide; obsolete API setup documentation must be removed.');
+if (fs.existsSync(path.join(root, 'WHATSAPP_API_SETUP.txt')) || fs.existsSync(path.join(root, 'MANUAL_MESSAGE_SHARING.txt'))) errors.push('Obsolete WhatsApp API and manual-message setup guides must be removed.');
 if (/async function brevoApi|function saveBrevoConfig|function saveWhatsAppApiConfig|function loadBrevoStatus|function loadWhatsAppStatus|api\.brevo\.com|graph\.facebook\.com|id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"/i.test(appHtml)) errors.push('Automated email/WhatsApp provider APIs and credential fields must be removed from the app.');
 const desktopServerSource = read('server.js') || '';
 if (/api\.brevo\.com|graph\.facebook\.com/i.test(desktopServerSource) || !desktopServerSource.includes('removeLegacyProviderFiles')) errors.push('Desktop server must not send provider messages and must remove legacy credential files.');

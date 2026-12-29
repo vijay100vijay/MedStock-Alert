@@ -22,7 +22,7 @@ const setup = app.slice(setupStart, setupEnd);
 assert.ok(setup.includes('function offerPinSetup()'), 'The first authenticated session must offer PIN setup.');
 assert.ok(app.includes('function showWelcomeLogin()'), 'First launch must show the secure welcome/sign-in screen.');
 assert.ok(app.includes('if(hasPersistedSupabaseSession()||hasAuthCallbackPending())return;'), 'Do not flash the welcome screen over a saved session or OAuth callback.');
-assert.ok(app.includes('data-action="auth-signin">Sign in with email or password</button>'), 'The welcome screen must preserve verified email/password access.');
+assert.ok(app.includes('data-action="auth-google">G &nbsp; Continue with Google</button>')&&!app.includes('signInWithPassword('), 'The welcome screen must use Google sign-in only.');
 assert.ok(app.includes("if($('#welcomeLogin')&&!authSession?.user)return;"), 'The first-launch welcome screen must not be dismissed before sign-in.');
 assert.ok(app.includes("const PINS='#setupPin,#setupPinConfirm,#appLockNewPin,#appLockConfirmPin"), 'PIN fields must include show/hide controls.');
 assert.ok(app.includes('PINs match.'), 'PIN confirmation feedback must be available.');
@@ -35,13 +35,14 @@ assert.ok(!setup.includes('localStorage.setItem(APP_LOCK_STORAGE_KEY,pin)'), 'Pl
 const authStart = app.indexOf('async function handleCloudAuthChange(');
 const authEnd = app.indexOf('async function ', authStart + 20);
 const auth = app.slice(authStart, authEnd);
-assert.ok(auth.includes('await bootstrapCloudWorkspace(false);'), 'A cloud workspace must be bootstrapped before PIN setup.');
-assert.ok(auth.includes('if(cloudOrgId)offerPinSetup();'), 'PIN setup must follow successful cloud workspace bootstrap.');
+assert.ok(auth.includes('offerPinSetup();'), 'PIN setup must follow successful Google sign-in without a cloud organisation.');
+assert.ok(auth.includes('localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY)'), 'The local-first flow must not silently attach an old cloud organisation.');
 assert.ok(app.includes('showWelcomeLogin();startNotificationPermissionFlow()'), 'Initial launch must show account access while retaining notification setup.');
 assert.ok(app.includes('initAuth();\n        showWelcomeLogin();\n        if(!appLockConfig)startNotificationPermissionFlow();'), 'Accepting the privacy terms must continue to account sign-in.');
 
 assert.ok(app.includes("if(pinSetupOpen&&$('#pinSetupForm'))return;"), 'The mandatory first-run PIN dialog must not be dismissible.');
-assert.ok(app.includes('if(authSession?.user&&cloudOrgId&&!appLockConfig&&!pinSetupOpen&&hasAcceptedPrivacyPolicy())setTimeout(offerPinSetup,0);'), 'PIN setup must be retried after organisation onboarding closes.');
+assert.ok(setup.includes('id="setupName"')&&setup.includes('state.settings.userName=name;state.settings.profileNameSet=true;'), 'First-run PIN setup must save profile name alongside device PIN.');
+assert.ok(app.includes('function editProfileModal()'), 'Sidebar profile name must remain editable.');
 assert.ok(app.includes('appLockConfig=readAppLockConfig();if(appLockConfig&&!dataRecoveryRequired)lockApplication();'), 'Existing device PINs must continue to lock the app at startup.');
 
 process.stdout.write('PASS first-authentication PIN onboarding, nine-digit PBKDF2 hashing, modal protection and app-start lock behaviour.\\n');

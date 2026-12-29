@@ -184,18 +184,15 @@ async function testLiveStockExcelSampleRoundTrip() {
 }
 
 async function testRemovedProviderApis() {
-  assert.ok(html.includes('function sendEmailDraft')&&html.includes('function sendWhatsAppDraft'),
-    'Manual email and WhatsApp draft actions must remain available.');
-  assert.ok(html.includes('mailto:')&&html.includes('https://wa.me/'));
+  assert.ok(!html.includes('function sendEmailDraft')&&!html.includes('function sendWhatsAppDraft')&&!html.includes('function saveNotificationChannels'),
+    'Manual email and WhatsApp delivery actions must remain removed from the local-first app.');
   assert.ok(!/async function brevoApi|function saveBrevoConfig|function saveWhatsAppApiConfig|api\.brevo\.com|graph\.facebook\.com|whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey/i.test(html),
     'App bundle must not contain automated provider APIs or credential fields.');
   const server=fs.readFileSync(path.join(root,'server.js'),'utf8');
   assert.ok(!/api\.brevo\.com|graph\.facebook\.com/i.test(server));
   assert.ok(!fs.existsSync(path.join(root,'index.before-wrap-fix.html')));
   assert.ok(!fs.existsSync(path.join(root,'WHATSAPP_API_SETUP.txt')));
-  assert.ok(fs.existsSync(path.join(root,'MANUAL_MESSAGE_SHARING.txt')));
-  const guide=fs.readFileSync(path.join(root,'MANUAL_MESSAGE_SHARING.txt'),'utf8');
-  assert.ok(guide.includes('draft')&&guide.includes('cannot confirm'));
+  assert.ok(!fs.existsSync(path.join(root,'MANUAL_MESSAGE_SHARING.txt')),'Obsolete manual message guide must not ship.');
 }
 
 (async()=>{

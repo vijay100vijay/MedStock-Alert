@@ -24,7 +24,7 @@ Version 3.16.0 restores the Certificate page from the previously uploaded MedSto
 3. Double-click `START-MEDSTOCK.bat`.
 4. Open `http://localhost:4173` if it does not open automatically.
 
-The local server serves the desktop app only. Automated email and WhatsApp provider APIs and background message automation have been removed; manual sharing opens the user's installed apps.
+The local-first app uses Google sign-in only, a device profile and a nine-digit PIN. Medicine expiry, low-stock, equipment and certificate alerts are gathered in one Notification Centre. The app does not provide outbound email or WhatsApp messaging.
 
 ## Android Google OAuth redirect setup
 

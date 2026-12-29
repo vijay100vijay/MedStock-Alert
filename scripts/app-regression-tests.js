@@ -537,9 +537,9 @@ async function testSafetyGuards() {
   assert.ok(html.includes("const badKeys=new Set(['__proto__','prototype','constructor'])"));
   assert.ok(html.includes('Cloud conflict detected. Automatic upload stopped'));
   assert.ok(html.includes('Demo data is disabled once real inventory exists'));
-  assert.ok(html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'Keep existing email/password sign-in while leaving OTP sign-in unavailable.');
+  assert.ok(html.includes("signInWithOAuth({provider:'google'")&&!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'The app must offer Google OAuth only.');
   assert.ok(!/id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"|data-action="(?:save-whatsapp-api-config|save-brevo-config|test-whatsapp-api|test-brevo-email)"/i.test(html),'Settings must not expose provider API controls.');
-  assert.ok(html.includes('Email & WhatsApp manual sharing')&&html.includes('function sendEmailDraft')&&html.includes('function sendWhatsAppDraft'),'Manual email and WhatsApp draft sharing must remain available.');
+  assert.ok(!html.includes('function sendEmailDraft')&&!html.includes('function sendWhatsAppDraft')&&!html.includes('function saveNotificationChannels'),'Manual email and WhatsApp message actions must remain removed from the local-first app.');
 }
 
 
@@ -646,7 +646,7 @@ async function testBackupAndOperationalGuards() {
   assert.ok(!html.includes('Expiry date is the only required field'));
   assert.ok(html.includes('expiryPastWarning')&&html.includes('Past expiry date.'),'New batches with past expiry dates must show a visible warning.');
   assert.ok(html.includes('function returnableQuantityForBatch(batch)')&&html.includes('Return quantity cannot exceed the outstanding dispatched quantity'),'Return quantities must be capped by outstanding dispatches.');
-  assert.ok(html.includes('data-action="change-password"')&&html.includes('authSession?.user')&&html.includes('PASSWORD_RECOVERY')&&html.includes('Password reset email sent.'),'Signed-out password recovery and signed-in password updates must show accurate prompts and confirmations.');
+  assert.ok(!html.includes('data-action="change-password"')&&!html.includes('passwordUpdateForm')&&!html.includes('async function submitPasswordUpdate(e)'),'The Google-only app must not expose email/password reset or password-change forms.');
   assert.ok(html.includes("directory:fs.Directory.Data")&&html.includes("path:'MedStockExports/'+name"),'Android exports must use persistent app-private storage, not a public or temporary directory.');
   assert.ok(!html.includes('Excel tools are unavailable offline. Saving the inventory as CSV instead.'),'Offline Excel exports must create real XLSX workbooks, not fall back to CSV.');
   assert.ok(html.includes('function buildOfflineXlsx(')&&html.includes('buildOfflineXlsx(sheets)'),'Full inventory export must use the built-in offline XLSX writer.');
@@ -834,7 +834,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
     assert.ok(fs.existsSync(file),'Missing public privacy policy: '+relative);
     const content=fs.readFileSync(file,'utf8');
     assert.ok(content.includes('Privacy Policy')&&content.includes('local browser/device storage'),'Privacy policy must disclose the local data store.');
-    assert.ok(content.includes('Supabase')&&content.includes('Google')&&content.includes('manual sharing')&&content.includes('does not store'),'Privacy policy must disclose manual sharing and confirm provider credentials are not stored.');
+    assert.ok(content.includes('Supabase')&&content.includes('Google')&&content.includes('does not provide manual or automated email or WhatsApp messaging'),'Privacy policy must describe Google authentication, cloud hosting and disabled outbound messaging.');
     assert.ok(content.includes('delete-account.html'),'Privacy policy must link to account deletion.');
   }
   for(const relative of ['delete-account.html','www/delete-account.html','public/delete-account.html']){
@@ -924,7 +924,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes('.alert-row{display:flex'));
   assert.ok(html.includes('.notification-card{display:block'));
   assert.ok(html.includes(nativeCallbackUrl));
-  assert.ok(html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'Keep existing email/password sign-in while leaving OTP sign-in unavailable.');
+  assert.ok(html.includes("signInWithOAuth({provider:'google'")&&!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'The app must offer Google OAuth only.');
 }
 
 function testFontSizePreference() {
@@ -1058,7 +1058,7 @@ async function testGoogleSignInCopy() {
   assert.ok(html.includes('data-action="auth-google"'), 'Existing Google sign-in action must remain');
   assert.ok(html.includes('id="authForm"') && html.includes('name="email"') && html.includes('name="password"'), 'Existing email form must remain unchanged; do not add or remove sign-in methods');
   assert.ok(html.includes('To begin, sign in with Google and complete the authenticator verification step when prompted.'), 'Tour must describe Google sign-in and authenticator verification');
-  assert.ok(html.includes('async function submitEmailAuth(e)') && html.includes('signInWithPassword'), 'Existing email authentication implementation must remain unchanged');
+  assert.ok(!html.includes('async function submitEmailAuth(e)') && !html.includes('signInWithPassword('), 'Email/password authentication must be absent from the app.');
 }
   const tests=[
     ['Google sign-in wording and unchanged sign-in methods',testGoogleSignInCopy],

@@ -36,7 +36,7 @@ const isSupportedAuthSession = new Function(authHelper + '; return isGoogleAuthS
 const deletionFlow = extractFunction(
   html,
   'async function deleteMedStockAccount(){',
-  '\n  function saveNotificationChannels()'
+  '\n  function batchAlertText(
 );
 
 function runDeletionScenario(options) {
@@ -112,48 +112,37 @@ function runDeletionScenario(options) {
   }));
 }
 
-async function testBothProviderTypesCanReachDeletion() {
-  const google = { user: { app_metadata: { provider: 'google', providers: ['google'] } } };
-  const email = { user: { app_metadata: { provider: 'email', providers: ['email'] } } };
-  assert.equal(isSupportedAuthSession(google), true, 'Google test accounts must be accepted.');
-  assert.equal(isSupportedAuthSession(email), true, 'Email/password test accounts must be accepted.');
-  assert.equal(isSupportedAuthSession({ user: { app_metadata: { provider: 'github', providers: ['github'] } } }), false,
-    'Unsupported providers must be rejected.');
-  assert.ok(deletionFlow.includes('if(!authSession?.user||!isGoogleAuthSession(authSession))'),
-    'Deletion must require a supported signed-in account.');
-  console.log('PASS  Google and verified email/password accounts pass the app account gate');
+async function testGoogleOnlyAccountGate() {
+  const google={user:{app_metadata:{provider:'google',providers:['google']}}};
+  const email={user:{app_metadata:{provider:'email',providers:['email']}}};
+  assert.equal(isSupportedAuthSession(google),true,'Google account must be accepted.');
+  assert.equal(isSupportedAuthSession(email),false,'The app rejects email/password sessions.');
+  assert.equal(isSupportedAuthSession({user:{app_metadata:{provider:'github',providers:['github']}}}),false);
+  assert.ok(deletionFlow.includes('if(!authSession?.user||!isGoogleAuthSession(authSession))'));
+  console.log('PASS Google-only app account gate rejects email/password sessions');
 }
-
-async function testGoogleAndEmailDeletionSuccessFlows() {
-  for (const [provider, providers] of [['google', ['google']], ['email', ['email']]]) {
-    const scenario = await runDeletionScenario({
-      authSession: { user: { app_metadata: { provider, providers } } },
-      hasLocalRecords: true,
-      confirmResult: true,
-      promptResult: 'DELETE ACCOUNT',
-      invokeResult: { data: { ok: true }, error: null },
-    });
-    assert.equal(scenario.events.invoked, 1, provider + ' must call the deletion service.');
-    assert.equal(scenario.events.functionName, 'delete-account');
-    assert.equal(scenario.events.backup, 1, provider + ' should offer the optional local backup.');
-    assert.equal(scenario.events.prompt, 1, provider + ' must require typed confirmation.');
-    assert.match(scenario.events.promptText, /PERMANENT ACCOUNT DELETION/);
-    assert.doesNotMatch(scenario.events.promptText, /Google account/,
-      'The confirmation must not describe every account as a Google account.');
-    assert.equal(scenario.events.cleared, 1, provider + ' must clear and sign out the current device.');
-    assert.equal(scenario.result.authSession, null, provider + ' session must be cleared.');
-    assert.deepEqual(scenario.localStorage, {
-      'medstock-auth-public-config-v1': '{"url":"https://test.invalid","anonKey":"test-only"}',
-    }, provider + ' local data must be cleared while keeping public Supabase configuration.');
-    assert.deepEqual(scenario.sessionStorage, {}, provider + ' session storage must be cleared.');
-    assert.ok(scenario.events.toasts.some(x => /account was deleted/i.test(x)));
-  }
-  console.log('PASS  Google and email test fixtures require confirmation and clear local data after server success');
+async function testGoogleDeletionSuccessFlow() {
+  const scenario=await runDeletionScenario({
+    authSession:{user:{app_metadata:{provider:'google',providers:['google']}}},
+    hasLocalRecords:true,confirmResult:true,promptResult:'DELETE ACCOUNT',
+    invokeResult:{data:{ok:true},error:null}
+  });
+  assert.equal(scenario.events.invoked,1);
+  assert.equal(scenario.events.functionName,'delete-account');
+  assert.equal(scenario.events.backup,1);
+  assert.equal(scenario.events.prompt,1);
+  assert.match(scenario.events.promptText,/PERMANENT ACCOUNT DELETION/);
+  assert.equal(scenario.events.cleared,1);
+  assert.equal(scenario.result.authSession,null);
+  assert.deepEqual(scenario.localStorage,{'medstock-auth-public-config-v1':'{"url":"https://test.invalid","anonKey":"test-only"}'});
+  assert.deepEqual(scenario.sessionStorage,{});
+  assert.ok(scenario.events.toasts.some(x=>/account was deleted/i.test(x)));
+  console.log('PASS Google account deletion requires backup/confirmation and clears local data after server success');
 }
 
 async function testCancelledConfirmationDoesNotDelete() {
   const scenario = await runDeletionScenario({
-    authSession: { user: { app_metadata: { provider: 'email', providers: ['email'] } } },
+    authSession: { user: { app_metadata: { provider: 'google', providers: ['google'] } } },
     hasLocalRecords: false,
     promptResult: null,
     invokeResult: { data: { ok: true }, error: null },
@@ -167,7 +156,7 @@ async function testCancelledConfirmationDoesNotDelete() {
 
 async function testServerFailureDoesNotClearLocalData() {
   const scenario = await runDeletionScenario({
-    authSession: { user: { app_metadata: { provider: 'email', providers: ['email'] } } },
+    authSession: { user: { app_metadata: { provider: 'google', providers: ['google'] } } },
     hasLocalRecords: false,
     promptResult: 'DELETE ACCOUNT',
     invokeResult: { data: { ok: false, error: 'Test-only simulated failure.' }, error: null },
@@ -223,7 +212,7 @@ function testServerEnforcesVerifiedProviderAndCurrentSession() {
 
 async function testBackupFailureStopsDeletion() {
   const scenario = await runDeletionScenario({
-    authSession: { user: { app_metadata: { provider: 'email', providers: ['email'] } } },
+    authSession: { user: { app_metadata: { provider: 'google', providers: ['google'] } } },
     hasLocalRecords: true,
     confirmResult: true,
     backupResult: false,
@@ -238,8 +227,8 @@ async function testBackupFailureStopsDeletion() {
 }
 
 (async () => {
-  await testBothProviderTypesCanReachDeletion();
-  await testGoogleAndEmailDeletionSuccessFlows();
+  await testGoogleOnlyAccountGate();
+  await testGoogleDeletionSuccessFlow();
   await testCancelledConfirmationDoesNotDelete();
   await testServerFailureDoesNotClearLocalData();
   await testLocalCleanupRevokesSessionAndReminders();

@@ -116,9 +116,10 @@ for (const feature of [
   'function loadCloudStaffRecords()',
   'function saveCloudBackupPerson()',
   'id="cloudTeamAlertsPanel"',
-  'id="cloudStaffRecordsCard"',
-  'id="backupPersonControls"'
+  'id="cloudTeamAlertsPanel"'
 ]) assert.ok(appSource.includes(feature), 'Missing Phase 1–3 cloud team feature: '+feature);
+const simplifiedSettings=appSource.slice(appSource.indexOf('function settingsPage(){'),appSource.indexOf('const AUTH_CONFIG_KEY'));
+assert.ok(!simplifiedSettings.includes('cloudStaffRecordsCard')&&!simplifiedSettings.includes('backupPersonControls')&&!simplifiedSettings.includes('cloudCreateOrgForm')&&!simplifiedSettings.includes('cloudWorkspaceCard'),'Cloud organisation and staff controls must not appear in compact local-first Settings.');
 for (const file of teamTests) assert.ok(JSON.parse(read('package.json')).scripts['test:logic'].includes(file), 'Cloud-team regression test missing from test:logic: '+file);
 const apkAlignmentTest = 'scripts/apk-source-alignment-regression-tests.js';
 assert.ok(fs.existsSync(path.join(root, apkAlignmentTest)), 'APK/source alignment regression test is missing.');

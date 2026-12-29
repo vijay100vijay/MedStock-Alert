@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..'),app=fs.readFileSync(path.join(root,'index.html'),'utf8');
+assert.ok(app.includes("function isGoogleAuthSession(session){const meta=session?.user?.app_metadata||{};return meta.provider==='google'}"));
+assert.ok(app.includes("signInWithOAuth({provider:'google'")&&!app.includes('signInWithPassword(')&&!app.includes('submitEmailAuth('));
+assert.ok(app.includes('id="sidebarProfileName"')&&app.includes('function editProfileModal()')&&app.includes('data-action="edit-profile"'));
+assert.ok(app.includes('function savePinSetup(e)')&&app.includes('pattern="[0-9]{9}"')&&app.includes('pinLength:9'));
+assert.ok(app.includes('function notificationsPage()')&&app.includes('lowStockAlertPanel()')&&app.includes('equipmentDuePanel()')&&app.includes('certificateDuePanel()')&&app.includes('alertsPage(false)'));
+assert.ok(app.includes('data-page="notifications"')&&!app.includes('data-page="alerts"'));
+assert.ok(app.includes('id="appTheme"')&&!app.includes('function sendEmailDraft')&&!app.includes('function sendWhatsAppDraft'));
+const s=app.indexOf('async function signOut(){'),e=app.indexOf('async function deleteMedStockAccount(){',s);
+assert.ok(s>=0&&e>s);const signOut=app.slice(s,e);
+assert.ok(signOut.includes("signOut({scope:'local'})")&&signOut.includes('Your inventory stays on this phone.'));
+assert.ok(!signOut.includes('localStorage.removeItem(KEY)')&&!signOut.includes('state=defaultState()'));
+for(const p of ['public/index.html','www/index.html'])assert.equal(fs.readFileSync(path.join(root,p),'utf8'),app,p+' must mirror root index.html');
+console.log('PASS Google-only login, sidebar profile, nine-digit PIN, unified Notification Centre, theme and local-first sign-out.');
