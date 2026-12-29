@@ -21,7 +21,7 @@ MedStock Alert is an administrative inventory tool. It does not provide medical 
 
 Use the app for inventory records only. Do not enter patient names, prescriptions, diagnoses or other patient-identifiable health information.
 
-Local inventory and exported files are not encrypted by the nine-digit app PIN. The PIN is stored as a salted PBKDF2-derived hash (180,000 iterations); it is a device screen lock, not data encryption. Cloud features require the appropriate account and organisation configuration.
+Local inventory and exported files are not encrypted by the 4–9 digit app PIN. The PIN is stored as a salted PBKDF2-derived hash (180,000 iterations); it is a device screen lock, not data encryption. Cloud features require the appropriate account and organisation configuration.
 
 ## Screenshot capture plan
 
