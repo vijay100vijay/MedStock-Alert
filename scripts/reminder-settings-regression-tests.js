@@ -15,7 +15,7 @@ const helperSource=extract('function reminderClock(){','function buildNativeExpi
 const state={settings:{reminderTime:'14:35',reminderDays:{'90d':false,'45d':false,'30d':false,'7d':true,'1d':false}},batches:[
   {id:'b1',productId:'p1',name:'Fallback drug',batchNumber:'B-1',expiryDate:'2027-01-10',currentQty:8}
 ],equipment:[
-  {id:'e1',name:'Cold-chain refrigerator',calibrationDue:'2027-01-11',maintenanceDue:'2027-01-12',warrantyExpiry:'2027-01-13'}
+  {id:'e1',name:'Cold-chain refrigerator',mfgDate:'2024-01-01',expiryDate:'2027-01-10',calibrationDue:'2027-01-11',maintenanceDue:'2027-01-12',warrantyExpiry:'2027-01-13'}
 ],certificates:[
   {id:'c1',name:'Wholesale drug licence',category:'Scheme',expiryDate:'2027-01-14'}
 ]};
@@ -25,7 +25,7 @@ const helper=new Function('state','productOf',helperSource+';return {reminderClo
 assert.deepEqual(Array.from(helper.reminderClock()),[14,35]);
 const records=helper.reminderRecords();
 assert.equal(records.filter(x=>x.recordType==='Stock').length,1);
-assert.equal(records.filter(x=>x.recordType==='Equipment').length,3,'Calibration, maintenance and warranty dates must enter native reminder generation.');
+assert.equal(records.filter(x=>x.recordType==='Equipment').length,4,'Equipment expiry, calibration, maintenance and warranty dates must enter native reminder generation.');
 assert.equal(records.filter(x=>x.recordType==='Certificate').length,1,'Certificate expiry dates must enter native reminder generation.');
 
 const buildSource=extract('function buildNativeExpiryNotificationGroups(','function formatNativeExpiryDate(');
@@ -47,6 +47,8 @@ assert.ok(!groups.some(g=>g.items.some(i=>i.kind==='expired')),'Turning off expi
 const equipment=groups.flatMap(g=>g.items).find(x=>x.recordType==='Equipment');
 assert.ok(equipment,'Equipment maintenance/calibration/warranty reminders must be scheduled.');
 assert.match(native.nativeExpiryNotificationContent({items:[equipment]}).title,/due soon/);
+const groupedCopy=native.nativeExpiryNotificationContent({items:[equipment,{recordType:'Certificate',recordEvent:'Scheme',name:'Licence',expiryDate:'2027-01-14'}]});
+assert.ok(groupedCopy.largeBody.includes('Cold-chain refrigerator')&&groupedCopy.largeBody.includes('Licence'),'Grouped notifications must expose readable item-level details.');
 const certificate=groups.flatMap(g=>g.items).find(x=>x.recordType==='Certificate');
 assert.ok(certificate,'Certificate expiry reminders must be scheduled.');
 assert.match(native.nativeExpiryNotificationContent({items:[certificate]}).title,/Certificate/);
