@@ -77,6 +77,18 @@ function configureBackupProtection(manifest, appMain) {
   manifest = manifest.slice(0, applicationStart) + applicationTag + manifest.slice(applicationEnd + 1);
   return manifest;
 }
+function removeGeneratedOrientationSplashPngs(appMain) {
+  const resourcesRoot = path.join(appMain, 'res');
+  // Capacitor's orientation/density PNGs take precedence over drawable/splash.xml.
+  // They are generic blue Capacitor marks, so remove only those generated splash
+  // fallbacks and let Android resolve the tracked MedStock shield layer-list.
+  for (const entry of fs.readdirSync(resourcesRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^drawable-(?:port|land)-/.test(entry.name)) continue;
+    const generatedSplash = path.join(resourcesRoot, entry.name, 'splash.png');
+    if (fs.existsSync(generatedSplash)) fs.unlinkSync(generatedSplash);
+  }
+}
+
 function installBrandingResources(appMain) {
   const sourceRoot = androidResourcesRoot;
   const resources = [
@@ -110,6 +122,7 @@ function installBrandingResources(appMain) {
     }
     fs.copyFileSync(source, target);
   }
+  removeGeneratedOrientationSplashPngs(appMain);
 }
 
 function main() {
