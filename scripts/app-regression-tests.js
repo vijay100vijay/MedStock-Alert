@@ -1053,11 +1053,11 @@ function testMenuNavigationAfterSignInEveryRole() {
 (async()=>{
 
 async function testGoogleSignInCopy() {
-  assert.ok(html.includes('Sign in with Google, then set your profile name and nine-digit PIN.'), 'Sign-in screen must explain Google-only sign-in and profile/PIN onboarding.');
+  assert.ok(html.includes('Sign in with Google, create your profile name, then set your nine-digit PIN.'), 'Sign-in screen must explain Google-only sign-in and profile/PIN onboarding.');
   assert.ok(!html.includes('Use Google or your verified email address.'), 'Outdated sign-in explanation must be removed');
   assert.ok(html.includes('data-action="auth-google"'), 'Existing Google sign-in action must remain');
   assert.ok(!html.includes('id="authForm"')&&!html.includes('name="email"')&&!html.includes('name="password"'), 'The Google-only sign-in screen must not expose email/password fields.');
-  assert.ok(html.includes('To begin, sign in with Google and complete the authenticator verification step when prompted.'), 'Tour must describe Google sign-in and authenticator verification');
+  assert.ok(html.includes('To begin, sign in with Google, create your profile name and set your nine-digit device PIN.'), 'Tour must describe Google sign-in and profile/PIN onboarding.');
   assert.ok(!html.includes('async function submitEmailAuth(e)') && !html.includes('signInWithPassword('), 'Email/password authentication must be absent from the app.');
 }
   const tests=[
