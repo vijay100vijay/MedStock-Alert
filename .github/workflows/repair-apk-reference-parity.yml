@@ -34,7 +34,23 @@ jobs:
           python - <<'PY'
           import base64, gzip, pathlib
           payload = pathlib.Path(".repair-reference-parity.py.gz.b64").read_text().strip()
-          patch = gzip.decompress(base64.b64decode(payload))
+          patch = None
+          # Recover from a single accidental extra character in the staged transport string.
+          if len(payload) % 4:
+              for index in range(len(payload)):
+                  candidate = payload[:index] + payload[index + 1:]
+                  try:
+                      decoded = base64.b64decode(candidate, validate=True)
+                      expanded = gzip.decompress(decoded)
+                  except Exception:
+                      continue
+                  if expanded.startswith(b"from pathlib import Path") and b"apk-reference-parity-regression-tests.js" in expanded:
+                      patch = expanded
+                      break
+          else:
+              patch = gzip.decompress(base64.b64decode(payload, validate=True))
+          if patch is None:
+              raise SystemExit("Could not recover the staged patch payload.")
           pathlib.Path("/tmp/apply_reference_parity_fixes.py").write_bytes(patch)
           PY
           python /tmp/apply_reference_parity_fixes.py
