@@ -21,7 +21,7 @@ for (const href of ['./privacy.html', './terms.html', './index.html']) {
   assert.ok(fs.existsSync(path.join(root, href.slice(2))), 'Deletion page link target must exist: ' + href);
   assert.ok(page.includes('href="' + href + '"'), 'Deletion page must link to ' + href);
 }
-assert.ok(page.includes('mailto:solevijay100@gmail.com'), 'Support link must use the configured support address.');
+assert.ok(page.includes('mailto:medstockalert01@gmail.com'), 'Support link must use the configured support address.');
 assert.ok(page.includes('DELETE ACCOUNT'), 'Typed deletion confirmation must remain.');
 assert.ok(page.includes('window.confirm('), 'Deletion must still require explicit confirmation.');
 assert.ok(page.includes('client.auth.signOut()'), 'Successful deletion must sign out.');
