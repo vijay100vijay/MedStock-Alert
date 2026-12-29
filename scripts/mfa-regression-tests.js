@@ -11,7 +11,7 @@ const verifiedTotpMigration=fs.readFileSync(path.join(root,'supabase/migrations/
 function extract(start,end){const a=html.indexOf(start),b=html.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,'Missing source '+start);return html.slice(a,b).trim();}
 function actual(source,sandbox){return vm.runInNewContext('('+source+')',sandbox);}
 async function run(){
-  assert.ok(html.includes("function accountRequiresGoogleMfa(session=authSession)")&&html.includes("providers.includes('google')"));
+  assert.ok(html.includes("function accountRequiresGoogleMfa(session=authSession){return false}"),"Local-first Google-only app access must not force authenticator setup.");
   assert.ok(html.includes('await ensureGoogleSecondFactor()')&&html.includes('await ensureDeviceApproved()'));
   assert.ok(edge.includes('const requiresTotp = providers.includes("google")')&&edge.includes('assuranceLevel !== "aal2"')&&edge.includes('status: "mfa_required"'));
   assert.ok(edge.includes('userClient.auth.mfa.listFactors()')&&edge.includes('hasVerifiedTotpForSession(url, jwt)'),'Device activation must verify a currently enrolled TOTP factor, not only trust a possibly stale AAL2 claim.');
