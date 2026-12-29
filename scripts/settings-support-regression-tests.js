@@ -7,7 +7,7 @@ assert.ok(settings.includes('id="settingsFaqTitle"')&&settings.includes('id="set
 assert.ok(settings.includes('mailto:medstockalert01@gmail.com'),'Support email is not a sign-in method.');
 assert.ok(settings.includes('id="appTheme"')&&settings.includes('value="dark"')&&settings.includes('value="light"'));
 assert.ok(settings.includes('id="appFontSize"')&&settings.includes('id="defaultReminder90d"')&&settings.includes('id="settingsAllowReminders"'));
-assert.ok(settings.includes('reminderTimeCard()')&&settings.includes('id="reminderTimeInput"')&&settings.includes('id="dailyReminderInput"')&&settings.includes('id="safetyAlertInput"'));
+assert.ok(settings.includes('reminderTimeCard()')&&app.includes('id="reminderTimeInput"')&&app.includes('id="dailyReminderInput"')&&app.includes('id="safetyAlertInput"'));
 assert.ok(settings.includes('id="appLockNewPin"')&&settings.includes('pattern="[0-9]{4,9}"')&&settings.includes('id="lockOnOpen"'));
 assert.ok(settings.includes('id="restoreFile"')&&settings.includes('id="excelImportFile"')&&settings.includes('Certificates'));
 assert.ok(settings.includes('data-action="delete-account"')&&settings.includes('href="./privacy.html"')&&settings.includes('href="./terms.html"'));
