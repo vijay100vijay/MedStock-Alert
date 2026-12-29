@@ -27,7 +27,7 @@ The current app is an administrative inventory tool, not a patient-record system
 ## Security, retention and deletion
 
 - Cloud connections use HTTPS/TLS. Verify the final transport settings.
-- The local nine-digit app PIN is a device screen lock, not encryption of local inventory or exported backup files. It is stored as a salted PBKDF2-derived hash (180,000 iterations). Do not claim those files are encrypted by the PIN.
+- The local 4–9 digit app PIN is a device screen lock, not encryption of local inventory or exported backup files. It is stored as a salted PBKDF2-derived hash (180,000 iterations). Do not claim those files are encrypted by the PIN.
 - Organisation RLS and server-side role checks protect cloud records; verify current production policies and release backend configuration before submission.
 - Optional diagnostics are automatically deleted after 30 days; account deletion also removes the account's crash reports.
 - Users can request account deletion in the app and through the externally hosted deletion page. Deletion handles account-specific memberships/invitations and transfers or removes organisation records according to membership rules. Separate local/offline copies and user-exported files cannot be remotely recalled.
