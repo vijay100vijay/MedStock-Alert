@@ -11,8 +11,8 @@ assert.ok(auth.includes("if(session?.user&&!isGoogleAuthSession(session))")&&aut
 assert.ok(auth.includes("state.settings.userName=suggested||'Operator'")&&auth.includes('offerPinSetup();')&&auth.includes('startNotificationPermissionFlow();'));
 assert.ok(auth.includes("cloudOrgId='';cloudOrgName='';cloudOrgRole='';cloudMemberships=[]"));
 const pin=section('function offerPinSetup(){','async function disableAppLock()');
-assert.ok(pin.includes('profile name')&&pin.includes('nine-digit PIN')&&pin.includes('pattern="[0-9]{9}"'));
-assert.ok(pin.includes('deriveAppPinHash(pin,saltText,iterations)')&&pin.includes('pinLength:9')&&pin.includes('profileNameSet=true'));
+assert.ok(pin.includes('profile name')&&pin.includes('4–9 digit PIN')&&pin.includes('pattern="[0-9]{4,9}"'));
+assert.ok(pin.includes('deriveAppPinHash(pin,saltText,iterations)')&&pin.includes('pinLength:pin.length')&&pin.includes('profileNameSet=true'));
 assert.ok(!pin.includes('localStorage.setItem(APP_LOCK_STORAGE_KEY,pin)'));
 assert.ok(app.includes('function editProfileModal()')&&app.includes('id="sidebarProfileName"')&&app.includes('data-action="edit-profile"'));
 const notifications=section('function notificationsPage(){','function viewNotification(id)');
