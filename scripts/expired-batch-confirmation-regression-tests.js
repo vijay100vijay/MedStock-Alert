@@ -94,7 +94,7 @@ function makeAddHandler(expiry){
   const handler=new Function(
     'FormData','activeExpiredBatchConfirmation','parseCustomReminderDays','customReminderDaysError',
     'toast','state','excelDate','isSaneInventoryDate','normalizedQuantityNumber','batchQuantityError',
-    'isValidBatchQuantity','roundQuantity','roundMoney','uid','save','closeModal','nav','currentOperator',
+    'isValidBatchQuantity','roundQuantity','roundMoney','uid','saveLocalWorkspace','closeModal','nav','currentOperator',
     'authSession','isBatchExpiredOnDeviceDate','confirmExpiredBatchesInApp',
     source+';return submitAddStock;'
   )(
