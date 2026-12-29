@@ -72,6 +72,31 @@ function testLocalCertificatesAndEquipment() {
 }
 
 
+
+function testNextFiveReferenceFeatures() {
+  const certificatePage = section('function certificatesPage(){', 'function equipmentModal(item=null){');
+  const equipmentPage = section('function equipmentPage(){', 'function unitBreakdown');
+  const stockForm = section('function addStockModal(){', 'function submitAddStock(e){');
+  const stockSubmit = section('function submitAddStock(e){', 'function returnableQuantityForBatch');
+  assert.ok(certificatePage.includes('id="certificateSort"') && html.includes("if(id==='certificateSort')"), 'Certificates must retain working sort controls.');
+  assert.ok(equipmentPage.includes('id="equipmentSort"') && equipmentPage.includes("equipmentSort==='expiry-near'") && html.includes("if(id==='equipmentSort')"), 'Equipment must support name, size and care-date sorting.');
+  assert.ok(certificatePage.includes('data-action="export-certificates-excel"') && certificatePage.includes('certificateExcelImportFile'));
+  assert.ok(equipmentPage.includes('data-action="export-equipment-excel"') && equipmentPage.includes('equipmentExcelImportFile'));
+  assert.ok(html.includes('async function exportRecordSheet(kind)') && html.includes('function importRecordSheet(event,kind)'));
+  assert.ok(html.includes('XLSX.utils.json_to_sheet') && html.includes('XLSX.utils.sheet_to_json'));
+  assert.ok(html.includes('Matching records will be updated, new records added') && html.includes('saveLocalWorkspace(previousState)'));
+  assert.ok(stockForm.includes('name="mrp"') && stockForm.includes('MRP per unit'));
+  assert.ok(stockSubmit.includes("mrpRaw=val('mrp')") && stockSubmit.includes('mrp,minStock:'));
+  assert.ok(html.includes("'MRP per Unit'") && html.includes('batch.mrp??') && html.includes('MRP per unit is invalid'));
+  assert.ok(html.includes("batch.mrp!==undefined") && html.includes('invalid or negative MRP per unit'));
+  const reminders = section('function reminderRecords(){', 'function buildNativeExpiryNotificationGroups(');
+  const missed = section('function planMissedReminders(now){', 'async function scheduleNativeExpiryNotificationsRun(){');
+  assert.ok(reminders.includes("add(item,'Equipment','Expiry',item.expiryDate,'expiry')") && reminders.includes("add(item,'Certificate'"));
+  assert.ok(missed.includes('for(const batch of reminderRecords())') && missed.includes("kind:'missed'"));
+  assert.ok(html.includes('id="deviceRemindersToggle"') && html.includes("reminderToggle.addEventListener('change'"));
+  console.log('PASS  Reminder toggle/catch-up, certificate and equipment Excel import/export and sorting, and optional per-unit MRP');
+}
+
 function testPersistentEquipmentAndCertificateAlertStages() {
   const source = section('function getRecordAlertStages(', 'function generateAlerts(');
   const today = '2026-12-30';
@@ -113,6 +138,7 @@ function testUnifiedAlertsAndSidebarShortcuts() {
 (async () => {
   testLocalCertificatesAndEquipment();
   testUnifiedAlertsAndSidebarShortcuts();
+  testNextFiveReferenceFeatures();
   testPersistentEquipmentAndCertificateAlertStages();
   await testExactAlarmGrantDetection();
   await testEncryptedBackupRoundTrip();
