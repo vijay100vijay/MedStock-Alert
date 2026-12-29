@@ -11,7 +11,7 @@ assert.ok(app.includes("const input=$('#appUnlockPin'),length=Number(appLockConf
 assert.ok(app.includes('async function verifyAppPin(pin)')&&app.includes('function lockApplication(focus=true,force=false)'));
 assert.ok(app.includes('state.settings.lockOnOpen!==false')&&app.includes('id="lockOnOpen"'),'The optional lock-on-open setting must remain available.');
 assert.ok(app.includes('async function forgotAppPin()')&&app.includes('data-action="forgot-pin"'),'Forgot PIN recovery must remain available from the lock screen.');
-const pinRule=/^\\d{4,9}$/;
+const pinRule=/^[0-9]{4,9}$/;
 assert.equal(pinRule.test('1234'),true,'Four-digit PINs must be accepted.');
 assert.equal(pinRule.test('123456789'),true,'Nine-digit PINs must be accepted.');
 assert.equal(pinRule.test('123'),false,'Three-digit PINs must be rejected.');
