@@ -1,0 +1,133 @@
+name: MedStock Alert parallel feature and security regression
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "public/index.html"
+      - "www/index.html"
+      - "scripts/**"
+      - "android-resources/**"
+      - "supabase/**"
+      - "package.json"
+      - "package-lock.json"
+      - "README.md"
+      - "CHANGELOG_V3.16.0.txt"
+      - ".github/workflows/feature-parity-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: medstock-feature-parity-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: ${{ matrix.group }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        group:
+          - tour-and-app-core
+          - feature-parity-and-notifications
+          - inventory-safety-and-versioning
+          - auth-privacy-and-settings
+          - backup-accessibility-and-deletion
+          - cloud-team-and-apk-alignment
+    env:
+      REGRESSION_GROUP: ${{ matrix.group }}
+    steps:
+      - name: Check out main source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Install pinned browser libraries and SheetJS
+        run: npm run install:browser-libraries
+
+      - name: Restore and prepare offline Watch Tour media
+        if: matrix.group == 'tour-and-app-core'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak
+          mkdir -p media
+          curl -fL --retry 3 "https://github.com/vijay100vijay/MedStock-Alert/releases/download/medstock-tour-v3.9.9/medstock-app-tour.mp4" -o media/medstock-app-tour-source.mp4
+          test -s media/medstock-app-tour-source.mp4
+          test "$(stat -c%s media/medstock-app-tour-source.mp4)" -gt 100000
+          npm run prepare:tour-video
+          npm run build:vendor-libs
+          npm run build:native-bridge
+          npm run preflight
+
+      - name: Run the assigned regression group
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$REGRESSION_GROUP" in
+            tour-and-app-core)
+              node scripts/build-input-validation-regression-tests.js
+              node scripts/app-tour-regression-tests.js
+              node scripts/tour-video-regression-tests.js
+              node scripts/app-regression-tests.js
+              node scripts/pin-setup-regression-tests.js
+              node scripts/source-sync-regression-tests.js
+              ;;
+            feature-parity-and-notifications)
+              node scripts/feature-parity-regression-tests.js
+              node scripts/native-notification-regression-tests.js
+              node scripts/reminder-settings-regression-tests.js
+              node scripts/certificate-regression-tests.js
+              node scripts/google-only-local-workspace-regression-tests.js
+              ;;
+            inventory-safety-and-versioning)
+              node scripts/android-backup-regression-tests.js
+              node scripts/expired-batch-confirmation-regression-tests.js
+              node scripts/sample-data-regression-tests.js
+              node scripts/requirement-regression-tests.js
+              node scripts/release-signing-config-tests.js
+              node scripts/android-version-config-tests.js
+              node scripts/issues-13-15-regression-tests.js
+              node scripts/issues-16-18-regression-tests.js
+              ;;
+            auth-privacy-and-settings)
+              node scripts/mfa-regression-tests.js
+              node scripts/account-deletion-regression-tests.js
+              node scripts/legal-navigation-regression-tests.js
+              node scripts/settings-support-regression-tests.js
+              node scripts/auth-flow-regression-tests.js
+              node scripts/password-security-regression-tests.js
+              node scripts/crash-reporting-regression-tests.js
+              ;;
+            backup-accessibility-and-deletion)
+              node scripts/backup-restore-regression-tests.js
+              node scripts/accessibility-regression-tests.js
+              node scripts/external-deletion-page-regression-tests.js
+              ;;
+            cloud-team-and-apk-alignment)
+              node scripts/phase1-cloud-team-regression-tests.js
+              node scripts/phase2-team-alert-regression-tests.js
+              node scripts/phase3-realtime-regression-tests.js
+              node scripts/apk-source-alignment-regression-tests.js
+              ;;
+            *)
+              echo "Unknown regression group: $REGRESSION_GROUP" >&2
+              exit 2
+              ;;
+          esac
