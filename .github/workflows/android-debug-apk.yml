@@ -147,7 +147,19 @@ jobs:
             sha256sum "$APK"
           } > "$RUNNER_TEMP/MedStock-Alert-v3.16.0-debug-APK-METADATA.txt"
 
+      - name: Upload verified MedStock Alert 3.16.0 debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-v3.16.0-debug-APK
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            ${{ runner.temp }}/MedStock-Alert-v3.16.0-debug-APK-METADATA.txt
+            ${{ runner.temp }}/MedStock-Alert-v3.16.0-debug-APK.sha256
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Install and launch the debug APK on an Android emulator
+        timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -170,16 +182,6 @@ jobs:
             fi
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "com.medstock.alert"
 
-      - name: Upload verified MedStock Alert 3.16.0 debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: MedStock-Alert-v3.16.0-debug-APK
-          path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            ${{ runner.temp }}/MedStock-Alert-v3.16.0-debug-APK-METADATA.txt
-            ${{ runner.temp }}/MedStock-Alert-v3.16.0-debug-APK.sha256
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Package complete current source tree
         shell: bash
