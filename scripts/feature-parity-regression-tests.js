@@ -54,6 +54,13 @@ function testLocalCertificatesAndEquipment() {
   assert.ok(html.includes('android.permission.SCHEDULE_EXACT_ALARM')===false, 'The HTML layer must not hardcode Android manifest permissions.');
   assert.ok(html.includes('data-action="close-welcome-login"')&&html.includes('function closeWelcomeLogin()'));
   assert.ok(html.includes('function addStockModal(){openModal('));
+  const stockForm = section('function addStockModal(){', 'function submitAddStock(e){');
+  const stockSubmit = section('function submitAddStock(e){', 'function returnableQuantityForBatch');
+  const localSave = section('function save(){', 'function updateHeader()');
+  assert.ok(!stockForm.includes('authModal()')&&!stockForm.includes('showFirstRunOrganisationSetup')&&!stockForm.includes('cloudOrgRole'));
+  assert.ok(stockSubmit.includes('saveLocalWorkspace(previousState)'));
+  assert.ok(localSave.includes("const localOnly=!!(authSession?.user&&cloudOrgId&&cloudOrgRole==='staff'&&!cloudApplying)")&&localSave.includes('if(!localOnly)'));
+
 
   assert.ok(html.includes('root=await decryptBackupPayload(root,password)'));
   assert.ok(html.includes('reader.onload=async()=>'));
