@@ -6,7 +6,7 @@ assert.ok(a>=0&&b>a);const settings=app.slice(a,b);
 assert.ok(settings.includes('id="settingsFaqTitle"')&&settings.includes('id="settingsFaqSearch"')&&settings.includes('id="settingsFaqResults"'));
 assert.ok(settings.includes('mailto:medstockalert01@gmail.com'),'Support email is not a sign-in method.');
 assert.ok(settings.includes('id="appTheme"')&&settings.includes('value="dark"')&&settings.includes('value="light"'));
-assert.ok(settings.includes('id="appFontSize"')&&settings.includes('id="defaultReminder90d"')&&settings.includes('id="settingsAllowReminders"'));
+assert.ok(settings.includes('id="appFontSize"')&&settings.includes('id="defaultReminder3d"')&&settings.includes('id="defaultReminder90d"')&&settings.includes('id="settingsAllowReminders"'));
 assert.ok(settings.includes('reminderTimeCard()')&&app.includes('id="reminderTimeInput"')&&app.includes('id="dailyReminderInput"')&&app.includes('id="safetyAlertInput"'));
 assert.ok(settings.includes('id="appLockNewPin"')&&settings.includes('pattern="[0-9]{4,9}"')&&settings.includes('id="lockOnOpen"'));
 assert.ok(settings.includes('id="restoreFile"')&&settings.includes('id="excelImportFile"')&&settings.includes('Certificates'));
@@ -16,4 +16,6 @@ assert.ok(!settings.includes('Email & WhatsApp manual sharing')&&!settings.inclu
 assert.ok(settings.includes('MedStock Alert tracks stock. It does not give medical advice or diagnosis.'));
 for(const p of ['privacy.html','terms.html','delete-account.html'])assert.ok(read(p).includes('MedStock Alert'));
 for(const p of ['public/index.html','www/index.html'])assert.equal(read(p),app,p+' must mirror root index.html');
-console.log('PASS compact Settings retains theme, font, reminders, 4–9 digit PIN, privacy and JSON/Excel backup.');
+assert.ok(app.includes('async function clearData()')&&app.includes('await cancelScheduledNativeReminders()')&&app.includes('localStorage.removeItem(REMINDER_LOG_KEY)'));
+assert.ok(app.includes('async function startFreshAfterDataRecovery()'));
+console.log('PASS compact Settings retains theme, 3-day through 90-day reminders, 4–9 digit PIN, privacy, backups and safe reminder cleanup on data reset.');
