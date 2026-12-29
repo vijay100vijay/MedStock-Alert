@@ -37,7 +37,7 @@ const authStart = app.indexOf('async function handleCloudAuthChange(');
 const authEnd = app.indexOf('async function ', authStart + 20);
 const auth = app.slice(authStart, authEnd);
 assert.ok(auth.includes('offerPinSetup();'), 'PIN setup must follow successful Google sign-in without a cloud organisation.');
-assert.ok(auth.includes('localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY)'), 'The local-first flow must not silently attach an old cloud organisation.');
+assert.ok(auth.includes('clearLegacyCloudWorkspaceState()')&&app.includes('function clearLegacyCloudWorkspaceState()')&&app.includes('localStorage.removeItem(CLOUD_ACTIVE_ORG_KEY)'), 'Google sign-in must clear old organisation metadata without restoring an old cloud workspace.');
 assert.ok(app.includes('showWelcomeLogin();startNotificationPermissionFlow()'), 'Initial launch must show account access while retaining notification setup.');
 assert.ok(app.includes('initAuth();\n        showWelcomeLogin();\n        if(!appLockConfig)startNotificationPermissionFlow();'), 'Accepting the privacy terms must continue to account sign-in.');
 
