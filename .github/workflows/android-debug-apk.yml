@@ -97,10 +97,11 @@ jobs:
           grep -q '"version": "3.16.0"' package.json
 
       - name: Build debug APK only
+        timeout-minutes: 30
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon --console=plain --max-workers=2 assembleDebug
 
       - name: Verify APK identity, debug status, target API and bundled app assets
         shell: bash

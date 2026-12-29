@@ -93,6 +93,7 @@ assert.ok(debugWorkflow.includes('workflow_run:') && debugWorkflow.includes('wor
 assert.ok(debugWorkflow.includes("if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'"), 'Automatic APK builds must be gated on a successful regression matrix; manual dispatch remains supported.');
 assert.ok(debugWorkflow.includes("ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}"), 'Manual APK dispatch must use the selected ref; automatic APK builds must use the exact commit that passed the matrix.');
 assert.ok(debugWorkflow.includes('assembleDebug'), 'The 3.16.0 debug workflow must assemble a debug APK.');
+assert.ok(debugWorkflow.includes('timeout-minutes: 30') && debugWorkflow.includes('--console=plain --max-workers=2 assembleDebug'), 'Gradle APK assembly must have a finite step timeout, readable console output and limited worker concurrency.');
 assert.ok(debugWorkflow.includes('MedStock-Alert-v3.16.0-debug-APK'), 'The debug workflow must publish the verified 3.16.0 APK artifact.');
 assert.ok(!debugWorkflow.includes('MedStock-Alert-v3.16.0-source'), 'The debug workflow must not duplicate source ZIP packaging.');
 const sourceWorkflow = read('.github/workflows/medstock-source-archive.yml');
