@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
   <title>MedStock Alert – Inventory Management</title>
@@ -1118,8 +1118,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!organisation||organisation.length>100){toast('Enter an organisation name up to 100 characters.');return}
     if(!name||name.length>60){toast('Enter your name (up to 60 characters).');return}
     if(dob){
-      const parsed=new Date(dob+'T00:00:00');
-      if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dob)||Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==dob||dob<'1900-01-01'||dob>todayISO()){
+      const parts=dob.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+      const parsed=parts?new Date(Number(parts[1]),Number(parts[2])-1,Number(parts[3])):null;
+      if(!parts||parsed.getFullYear()!==Number(parts[1])||parsed.getMonth()!==Number(parts[2])-1||parsed.getDate()!==Number(parts[3])||dob<'1900-01-01'||dob>todayISO()){
         toast('Enter a valid date of birth between 1 January 1900 and today.');return;
       }
     }
