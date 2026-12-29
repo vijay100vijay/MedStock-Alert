@@ -17,7 +17,7 @@ assert.ok(!pin.includes('localStorage.setItem(APP_LOCK_STORAGE_KEY,pin)'));
 assert.ok(app.includes('function editProfileModal()')&&app.includes('id="sidebarProfileName"')&&app.includes('data-action="edit-profile"'));
 const notifications=section('function notificationsPage(){','function viewNotification(id)');
 assert.ok(notifications.includes('lowStockAlertPanel()')&&notifications.includes('equipmentDuePanel()')&&notifications.includes('certificateDuePanel()')&&notifications.includes('alertsPage(false)'));
-assert.ok(notifications.includes('cloudTeamAlertsMarkup()')&&app.includes('data-page="notifications"')&&!app.includes('data-page="alerts"'));
+assert.ok(notifications.includes('All medicine, stock, equipment and certificate alerts are collected here.')&&app.includes('data-page="notifications"')&&!app.includes('data-page="alerts"'));
 const settings=section('function settingsPage(){','const AUTH_CONFIG_KEY');
 for(const m of ['id="appTheme"','id="appFontSize"','id="defaultReminder90d"','id="settingsAllowReminders"','id="appLockNewPin"','id="restoreFile"','id="excelImportFile"','data-action="delete-account"','Certificate'])assert.ok(settings.includes(m),'Settings must retain '+m);
 for(const m of ['id="cloudWorkspaceCard"','id="cloudStaffRecordsCard"','id="backupPersonControls"','Email & WhatsApp manual sharing'])assert.ok(!settings.includes(m),'Retired Setting remains: '+m);
