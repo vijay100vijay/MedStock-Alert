@@ -142,11 +142,14 @@ function main() {
     if (manifestOpen < 0) throw new Error('Could not find Android manifest root element.');
     manifest = manifest.slice(0, manifestOpen + 1) + '\n    <uses-permission android:name="android.permission.CAMERA" />' + manifest.slice(manifestOpen + 1);
   }
-  // Exact alarms are not needed: app reminders explicitly use inexact alarms.
-  // Remove this permission from an existing generated Android project too.
-  manifest = manifest.split(String.fromCharCode(10))
-    .filter(line => !line.includes('android.permission.SCHEDULE_EXACT_ALARM'))
-    .join(String.fromCharCode(10));
+  // Exact-alarm access is user-controlled special app access. Never request USE_EXACT_ALARM;
+  // add SCHEDULE_EXACT_ALARM and check the user's grant before scheduling exact reminders.
+  if (!manifest.includes('android.permission.SCHEDULE_EXACT_ALARM')) {
+    const manifestTag = manifest.indexOf('<manifest');
+    const manifestOpen = manifestTag < 0 ? -1 : manifest.indexOf('>', manifestTag);
+    if (manifestOpen < 0) throw new Error('Could not find Android manifest root element for exact-alarm access.');
+    manifest = manifest.slice(0, manifestOpen + 1) + '\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />' + manifest.slice(manifestOpen + 1);
+  }
   if (!manifest.includes('com.google.mlkit.vision.DEPENDENCIES')) {
     const applicationStart = manifest.indexOf('<application');
     const applicationEnd = applicationStart < 0 ? -1 : manifest.indexOf('>', applicationStart);
