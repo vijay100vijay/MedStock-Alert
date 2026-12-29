@@ -565,7 +565,7 @@ async function test200BatchNotificationCoverage() {
   assert.ok(groups.length<449,'Grouping must keep 200-batch schedules within a manageable date-digest count.');
   assert.ok(groups.every(group=>group.items.length>0&&group.items.every(item=>item.batchId)),'Every grouped reminder must preserve the source batch IDs.');
   const scheduler=extractFunction('async function scheduleNativeExpiryNotificationsRun(){','\n  let notificationPermissionFlowStarted=false;');
-  assert.ok(scheduler.includes('isExactNotification:false')&&scheduler.includes('schedule:{at:group.at,allowWhileIdle:true}'),'Android reminders must use inexact scheduling and allow delivery while idle.');
+  assert.ok(scheduler.includes('isExactNotification:exactAlarm')&&scheduler.includes('const exactAlarm=await exactAlarmAllowed(plugin)')&&scheduler.includes('schedule:{at:group.at,allowWhileIdle:true}'),'Android reminders must use exact scheduling only when the OS grants access and otherwise allow inexact delivery while idle.');
   assert.ok(!scheduler.includes('daily-review')&&!scheduler.includes('Daily stock summary'),'The Android scheduler must not send recurring daily stock summaries.');
   assert.ok(scheduler.includes('MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'All expiry alerts must use the dedicated Android notification channel.');
 }
