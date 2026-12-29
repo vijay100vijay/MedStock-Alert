@@ -1905,7 +1905,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     confirmButton.focus();
     return false;
   }
-    $('#modalBackdrop').addEventListener('click',e=>{if(dataRecoveryRequired||$('#privacyAcceptForm'))return;if(e.target.id==='modalBackdrop'&&!(authSession?.user&&!cloudOrgId&&$('#organisationOnboardingForm')))closeModal()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!mobileSidebarOpen&&!dataRecoveryRequired&&!$('#privacyAcceptForm')&&!(authSession?.user&&!cloudOrgId&&$('#organisationOnboardingForm')))closeModal()});
+    $('#modalBackdrop').addEventListener('click',e=>{if(backupPasswordDialogResolver&&e.target.id==='modalBackdrop'){cancelBackupPasswordDialog();return}if(dataRecoveryRequired||$('#privacyAcceptForm'))return;if(e.target.id==='modalBackdrop'&&!(authSession?.user&&!cloudOrgId&&$('#organisationOnboardingForm')))closeModal()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&backupPasswordDialogResolver){cancelBackupPasswordDialog();return}if(e.key==='Escape'&&!e.defaultPrevented&&!mobileSidebarOpen&&!dataRecoveryRequired&&!$('#privacyAcceptForm')&&!(authSession?.user&&!cloudOrgId&&$('#organisationOnboardingForm')))closeModal()});
   function showDataRecoveryWarning(){
     if(!dataRecoveryRequired)return;
     const copyStatus=damagedDataCopyStored?'A separate local copy of the original damaged data was preserved.':'The original saved data remains unchanged. Export it before starting fresh to keep a separate copy.';
