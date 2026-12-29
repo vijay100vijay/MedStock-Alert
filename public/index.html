@@ -571,6 +571,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function showWelcomeLogin(){
     if(dataRecoveryRequired||appLockConfig||!hasAcceptedPrivacyPolicy()||pinSetupOpen||$('#welcomeLogin')||$('#pinSetupForm')||$('#modalBackdrop')?.classList.contains('open'))return;
     if(authSession?.user){offerPinSetup();return}
+    if(localStorage.getItem('medstock-welcome-login-dismissed-v1')==='1')return;
     if(hasPersistedSupabaseSession()||hasAuthCallbackPending())return;
     openModal('<div class="modal-head" id="welcomeLogin"><div><div class="eyebrow">SECURE ACCOUNT ACCESS</div><h2>Welcome to MedStock Alert</h2><p>Sign in with Google, create your profile name, then set your 4–9 digit PIN.</p></div></div><div class="modal-body"><button class="btn btn-dark" style="width:100%;justify-content:center" type="button" data-action="auth-google">G &nbsp; Continue with Google</button></div><div class="modal-foot"><button class="btn" type="button" data-action="close-welcome-login">Close</button></div>',true);
   }
@@ -874,7 +875,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const legacyProducts=state.products.filter(p=>['Medical equipment','Medical instrument'].includes(p.category));
     const legacyBatches=state.batches.filter(b=>legacyProducts.some(p=>p.id===b.productId));
     const today=dateObj(todayISO()),dueWithin30=day=>!!day&&daysBetween(today,dateObj(day))<=30;
-    const due=records.filter(item=>[item.calibrationDue,item.maintenanceDue,item.warrantyExpiry,item.expiryDate].some(dueWithin30)).length+legacyBatches.filter(b=>[b.calibrationDue,b.maintenanceDue,b.warrantyExpiry].some(dueWithin30)).length;
+    const due=records.filter(item=>[item.calibrationDue,item.maintenanceDue,item.warrantyExpiry,item.expiryDate].some(dueWithin30)).length+legacyBatches.filter(b=>[b.calibrationDue,b.maintenanceDue,b.warrantyExpiry,b.expiryDate].some(dueWithin30)).length;
     const calibrationCount=records.filter(item=>item.calibrationDue&&dateObj(item.calibrationDue)<=addMonths(today,1)).length+legacyBatches.filter(b=>b.calibrationDue&&dateObj(b.calibrationDue)<=addMonths(today,1)).length;
     const warrantyCount=records.filter(item=>item.warrantyExpiry).length+legacyBatches.filter(b=>b.warrantyExpiry).length;
     const equipmentRows=records.map(item=>`<tr><td class="product-cell"><strong>${esc(item.name||'Unnamed equipment')}</strong><small>${esc(item.model||'Equipment care')}</small></td><td>${esc(item.size||'—')}</td><td>${dateText(item.mfgDate)}</td><td>${dateText(item.expiryDate)}</td><td>${esc(item.manufacturer||'—')}</td><td>${esc(item.serialNumber||'—')}</td><td>${esc(item.location||'—')}</td><td>${dateText(item.calibrationDue)}</td><td>${dateText(item.maintenanceDue)}</td><td>${dateText(item.warrantyExpiry)}</td><td><div class="table-actions"><button class="btn btn-small" type="button" data-action="edit-equipment" data-id="${esc(item.id)}">Edit</button><button class="btn btn-small btn-primary" type="button" data-action="renew-equipment" data-id="${esc(item.id)}">Renew</button><button class="btn btn-small btn-danger" type="button" data-action="delete-equipment" data-id="${esc(item.id)}">Delete</button></div></td></tr>`).join('');
@@ -886,7 +887,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function equipmentDuePanel(){
     const today=dateObj(todayISO()),records=[];
     const add=(item,label,date)=>{if(!date)return;const days=daysBetween(today,dateObj(date));if(days<=90)records.push({name:item.name||'Unnamed equipment',category:label,date,days,serial:item.serialNumber||item.batchNumber||''})};
-    for(const item of (Array.isArray(state.equipment)?state.equipment:[])){add(item,'Calibration',item.calibrationDue);add(item,'Maintenance',item.maintenanceDue);add(item,'Warranty',item.warrantyExpiry)}
+    for(const item of (Array.isArray(state.equipment)?state.equipment:[])){add(item,'Expiry',item.expiryDate);add(item,'Calibration',item.calibrationDue);add(item,'Maintenance',item.maintenanceDue);add(item,'Warranty',item.warrantyExpiry)}
     const legacyProducts=state.products.filter(p=>['Medical equipment','Medical instrument'].includes(p.category));
     for(const batch of state.batches.filter(b=>legacyProducts.some(p=>p.id===b.productId))){const p=productOf(batch),item={name:p.name,serialNumber:batch.serialNumber||batch.batchNumber};add(item,'Calibration',batch.calibrationDue);add(item,'Maintenance',batch.maintenanceDue);add(item,'Warranty',batch.warrantyExpiry)}
     records.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
@@ -1828,7 +1829,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{initialFocus.focus({preventScroll:true})}catch{initialFocus.focus?.()}
   }
   let allowWelcomeLoginClose=false;
-  function closeWelcomeLogin(){allowWelcomeLoginClose=true;closeModal();allowWelcomeLoginClose=false;}
+  function closeWelcomeLogin(){try{localStorage.setItem('medstock-welcome-login-dismissed-v1','1')}catch{}allowWelcomeLoginClose=true;closeModal();allowWelcomeLoginClose=false;}
   function closeModal(){
     if($('#welcomeLogin')&&!authSession?.user&&!allowWelcomeLoginClose)return;
     if(pinSetupOpen&&$('#pinSetupForm'))return;
