@@ -21,9 +21,7 @@ for(const length of [4,9]){
   const input={value:'123',minLength:0,maxLength:0,pattern:'',attributes:{},setAttribute(name,value){this.attributes[name]=value}};
   const copy={textContent:''},overlay={classList:{added:false,add(){this.added=true}}},message={textContent:''};
   const nodes={'#appUnlockPin':input,'#appLockOverlay p':copy,'#appLockOverlay':overlay,'#appLockMessage':message};
-  const factory=new Function('assert.ok(app.includes("dataset.theme=state?.settings?.theme==='dark'?'dark':'light'"));
-console.log('PASS Google-only authentication, salted PBKDF2 4–9 digit device PIN, unlock guard and theme retention.');
-,'appLockConfig','toast','setTimeout','let appLockLocked=false;'+lockSource+';return {lockApplication,get locked(){return appLockLocked}};');
+  const factory=new Function('$','appLockConfig','toast','setTimeout','let appLockLocked=false;'+lockSource+';return {lockApplication,get locked(){return appLockLocked}};');
   const appLock=factory(selector=>nodes[selector]||null,{pinLength:length},()=>{},fn=>fn());
   appLock.lockApplication(false);
   assert.equal(input.minLength,length,'Unlock minimum must match saved PIN length.');
