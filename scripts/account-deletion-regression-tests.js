@@ -71,7 +71,7 @@ function runDeletionScenario(options) {
     backup: async () => { events.backup++; return options.backupResult ?? true; },
     document: { querySelector: selector => selector === '[data-action="delete-account"]' ? button : null },
     getSupabaseClient: async () => client,
-    clearRevokedCloudCache: async () => { events.cleared++; },
+    clearLocalDeviceDataAfterPinReset: async () => { events.cleared++; },
     localStorage,
     sessionStorage,
     defaultState: () => ({ products: [], batches: [], settings: {} }),
@@ -96,7 +96,7 @@ function runDeletionScenario(options) {
       const AUTH_CONFIG_KEY = context.authConfigKey;
       const {
         isGoogleAuthSession, cloudHasLocalRecords, confirm, prompt, backup,
-        document, getSupabaseClient, clearRevokedCloudCache, localStorage,
+        document, getSupabaseClient, clearLocalDeviceDataAfterPinReset, localStorage,
         sessionStorage, defaultState, updateHeader, updateAuthButtons, nav,
         render, toast, console
       } = context;

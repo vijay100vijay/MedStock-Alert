@@ -828,7 +828,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(localSignOut.includes("signOut({scope:'local'})")&&localSignOut.includes('Your inventory stays on this phone.')&&!localSignOut.includes('localStorage.removeItem(KEY)'),'Normal sign-out must clear the login session but preserve device inventory.');
   const revokedHandler=html.slice(html.indexOf('async function clearRevokedCloudCache()'),html.indexOf('async function clearLocalDeviceDataAfterPinReset()')); assert.ok(revokedHandler.includes('clearLegacyCloudWorkspaceState()')&&!revokedHandler.includes('localStorage.removeItem(KEY)'),'Expired Google sessions must preserve local inventory.'); assert.ok(html.includes('async function clearLocalDeviceDataAfterPinReset()')&&html.includes('localStorage.removeItem(KEY)'),'Only explicit local-data reset clears saved inventory.');
   assert.ok(html.includes("return !!ok}")&&html.includes('if(!backupCreated){toast('),'Account deletion must stop if the user requested an inventory backup but it could not be created.');
-  assert.ok(html.includes('cancelScheduledNativeReminders()')&&html.includes('localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY')),'Explicit local reset must cancel device reminders.');
+  assert.ok(html.includes('cancelScheduledNativeReminders()')&&html.includes('localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY)'),'Explicit local reset must cancel device reminders.');
   assert.ok(html.includes('localStorage.removeItem(APP_LOCK_STORAGE_KEY)')&&html.includes('localStorage.removeItem(NOTIFICATION_PROMPT_KEY')),'Explicit local reset must clear the device PIN and notification prompt state.');
   for(const relative of ['privacy.html','www/privacy.html','public/privacy.html']){
     const file=path.join(root,relative);

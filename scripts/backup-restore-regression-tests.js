@@ -19,7 +19,7 @@ const quantitySource = extract('const MAX_BATCH_QUANTITY=1000000;', '\n  functio
 const saneDateSource = extract("function isSaneInventoryDate(expiry,mfg='')", '\n  const money=');
 const validatorSource = extract('function validateBackupPayload(root){', '\n  function restoreBackup(e)');
 const restoreSource = extract('function restoreBackup(e){', 'function csvCell(v)');
-const cloudSizeSource = extract('const CLOUD_SNAPSHOT_MAX_BYTES=', '\n  async function pushCloudSnapshot()');
+const cloudSizeSource = extract('const CLOUD_SNAPSHOT_MAX_BYTES=', '\n  async function handleCloudAuthChange(session)');
 
 const saneInventoryDate = new Function(
   'todayISO',
@@ -278,13 +278,10 @@ function testEightMegabyteCloudLimit() {
   const oversized = cloudSizeTools.estimateCloudSnapshotBytes({ description: 'x'.repeat(8_000_000) });
   assert.ok(oversized > cloudSizeTools.CLOUD_SNAPSHOT_MAX_BYTES, 'A snapshot above the 8 MB limit must be rejected by the client guard.');
 
-  const pushStart = html.indexOf('async function pushCloudSnapshot(){');
-  const pushEnd = html.indexOf('function scheduleCloudSync()', pushStart);
-  const pushSource = html.slice(pushStart, pushEnd);
-  assert.ok(pushSource.includes('estimateCloudSnapshotBytes(payload)'));
-  assert.ok(pushSource.indexOf('estimatedBytes>CLOUD_SNAPSHOT_MAX_BYTES') < pushSource.indexOf("client.rpc('save_inventory_snapshot'"), 'The client size check must happen before the RPC is called.');
-  assert.ok(pushSource.includes('p_payload:payload'));
-  assert.ok(cloudMigration.includes('octet_length(p_payload::text)>8000000'), 'The database must retain its independent hard 8 MB check.');
+  assert.ok(html.includes('const LOCAL_ONLY_WORKSPACE=true'));
+  assert.ok(!html.includes('async function pushCloudSnapshot(')&&!html.includes('function scheduleCloudSync('),'Cloud snapshot uploads must be absent from the app.');
+  assert.ok(html.includes('function save(){')&&html.includes('localStorage.setItem(KEY,JSON.stringify(state))'),'Stock must continue saving locally.');
+  assert.ok(cloudMigration.includes('octet_length(p_payload::text)>8000000'), 'Legacy database snapshot RPC must retain its server-side size guard even though app access is revoked.');
   console.log('PASS  Client preflight and server-side 8 MB cloud snapshot limits');
 }
 
