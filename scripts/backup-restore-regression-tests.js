@@ -231,7 +231,8 @@ function testFailedRestoreNeverChangesExistingData() {
   };
 
   const invalidData = JSON.parse(JSON.stringify(fixture));
-  invalidData.batches[10].currentQty = -1;
+  assert.equal(invalidData.batches.length, 1, 'Negative-path fixture should stay compact.');
+  invalidData.batches[0].currentQty = -1;
   const invalidHarness = makeRestoreHarness(existing);
   const beforeInvalid = invalidHarness.getPersisted();
   invalidHarness.restoreBackup({ target: { files: [backupFile(invalidData)], value: 'bad.json' } });
