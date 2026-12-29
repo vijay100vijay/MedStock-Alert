@@ -104,6 +104,14 @@ function installBrandingResources(appMain) {
     }
     const target = path.join(appMain, 'res', targetRelative);
     fs.mkdirSync(path.dirname(target), { recursive: true });
+    // Capacitor creates PNG defaults before MedStock installs its tracked
+    // WebP/XML branding. Android treats equal resource names as duplicates
+    // even when their file extensions differ, so remove only the generated
+    // PNG fallback beside each tracked WebP/XML replacement.
+    if (/\\.(?:webp|xml)$/i.test(targetRelative)) {
+      const generatedPng = target.replace(/\\.(?:webp|xml)$/i, '.png');
+      if (fs.existsSync(generatedPng)) fs.unlinkSync(generatedPng);
+    }
     fs.copyFileSync(source, target);
   }
 }
@@ -234,4 +242,4 @@ if (require.main === module) {
   try { main(); } catch (error) { console.error(error.message || error); process.exitCode = 1; }
 }
 
-module.exports = { configureBackupProtection, configureOAuthDeepLink };
+module.exports = { configureBackupProtection, configureOAuthDeepLink, installBrandingResources };
