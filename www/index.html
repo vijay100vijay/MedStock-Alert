@@ -425,7 +425,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       batch.deleted===true||batch.deletedAt)return [];
     const remaining=remainingDays(batch),expiry=dateObj(batch.expiryDate),today=dateObj(todayISO()),prefs=reminderSettingsFor(batch);
     const configured=[{key:'90d',label:'90-day reminder',days:90},{key:'45d',label:'45-day reminder',days:45},{key:'30d',label:'30-day reminder',days:30},{key:'7d',label:'7-day reminder',days:7},{key:'3d',label:'3-day reminder',days:3},{key:'1d',label:'1-day reminder',days:1}].filter(x=>prefs[x.key]);
-    const custom=[...new Set((Array.isArray(batch.customReminderDays)?batch.customReminderDays:String(batch.customReminderDays||'').split(',')).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=365&&![1,7,30,45,90].includes(x)))];
+    const custom=[...new Set((Array.isArray(batch.customReminderDays)?batch.customReminderDays:String(batch.customReminderDays||'').split(',')).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=365&&![1,3,7,30,45,90].includes(x)))];
     custom.forEach(days=>configured.push({key:'custom_'+days+'d',label:days+'-day reminder',days}));
     const due=configured.map(x=>({...x,due:new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate()-x.days)})).filter(x=>x.due<=today);
     const result=[],already=stage=>state.alerts.some(a=>a.batchId===batch.id&&a.stage===stage&&(a.expiryDate===batch.expiryDate||!a.expiryDate));
