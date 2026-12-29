@@ -3,10 +3,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const app=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 assert.ok(!app.includes('signInWithPassword(')&&!app.includes('submitEmailAuth(')&&!app.includes('sendPasswordReset('));
 assert.ok(app.includes("signInWithOAuth({provider:'google'"));
-assert.ok(app.includes('async function deriveAppPinHash(pin,saltText,iterations)')&&app.includes("name:'PBKDF2'")&&app.includes("hash:'SHA-256'"));
+assert.ok(app.includes('async function deriveAppPinHash(pin,saltText,iterations=180000)')&&app.includes("name:'PBKDF2'")&&app.includes("hash:'SHA-256'"));
 assert.ok(app.includes('iterations=180000')&&app.includes('crypto.getRandomValues(new Uint8Array(16))'));
-assert.ok(app.includes('pattern="[0-9]{9}"')&&app.includes('pinLength:9')&&app.includes('const hash=await deriveAppPinHash(pin,saltText,iterations);'));
+assert.ok(app.includes('pattern="[0-9]{4,9}"')&&app.includes('pinLength:pin.length')&&app.includes('const hash=await deriveAppPinHash(pin,saltText,iterations);'));
 assert.ok(app.includes('APP_LOCK_STORAGE_KEY,JSON.stringify(config)')&&!app.includes('APP_LOCK_STORAGE_KEY,pin'));
+assert.ok(app.includes("const input=$('#appUnlockPin'),length=Number(appLockConfig.pinLength)||9;"),'Unlock must honor the saved PIN length, with nine digits only as the legacy fallback.');
 assert.ok(app.includes('async function verifyAppPin(pin)')&&app.includes('function lockApplication()'));
 assert.ok(app.includes("dataset.theme=state?.settings?.theme==='dark'?'dark':'light'"));
-console.log('PASS Google-only authentication, salted PBKDF2 nine-digit device PIN, unlock guard and theme retention.');
+console.log('PASS Google-only authentication, salted PBKDF2 4–9 digit device PIN, unlock guard and theme retention.');
