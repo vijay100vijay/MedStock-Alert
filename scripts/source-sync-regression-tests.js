@@ -115,9 +115,11 @@ for (const feature of [
   'function recordCloudAlertAction(id,type,category,note)',
   'function loadCloudStaffRecords()',
   'function saveCloudBackupPerson()',
-  'id="cloudTeamAlertsPanel"',
-  'id="cloudTeamAlertsPanel"'
-]) assert.ok(appSource.includes(feature), 'Missing Phase 1–3 cloud team feature: '+feature);
+  'function notificationsPage()',
+  'function lowStockAlertPanel()'
+]) assert.ok(appSource.includes(feature), 'Missing Phase 1–3 app or Notification Centre feature: '+feature);
+const notificationsSource=appSource.slice(appSource.indexOf('function notificationsPage(){'),appSource.indexOf('function viewNotification(id)'));
+assert.ok(notificationsSource.includes('lowStockAlertPanel()')&&notificationsSource.includes('equipmentDuePanel()')&&notificationsSource.includes('certificateDuePanel()')&&notificationsSource.includes('alertsPage(false)'),'One Notification Centre must contain expiry, low-stock, equipment and certificate alert sections.');
 const simplifiedSettings=appSource.slice(appSource.indexOf('function settingsPage(){'),appSource.indexOf('const AUTH_CONFIG_KEY'));
 assert.ok(!simplifiedSettings.includes('cloudStaffRecordsCard')&&!simplifiedSettings.includes('backupPersonControls')&&!simplifiedSettings.includes('cloudCreateOrgForm')&&!simplifiedSettings.includes('cloudWorkspaceCard'),'Cloud organisation and staff controls must not appear in compact local-first Settings.');
 for (const file of teamTests) assert.ok(JSON.parse(read('package.json')).scripts['test:logic'].includes(file), 'Cloud-team regression test missing from test:logic: '+file);
