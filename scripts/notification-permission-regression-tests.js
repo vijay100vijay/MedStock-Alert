@@ -23,7 +23,7 @@ function permissionSourceAssertions() {
   assert.ok(html.includes("window.MedStockSettings?.shouldShowNotificationPermissionRationale?.()"), 'Android rationale bridge remains available for native state checks.');
   assert.ok(html.includes("window.MedStockSettings?.openNotificationSettings"), 'A permanent denial can be changed from the explicit Allow action in app Settings.');
   assert.ok(html.includes("typeof plugin.areEnabled==='function'"), 'Android 12 and earlier must check whether app notifications are enabled in phone Settings.');
-  assert.ok(html.includes('isExactNotification:exactAlarm') && html.includes('const exactAlarm=await exactAlarmAllowed(plugin)') && html.includes('function exactAlarmAllowed('), 'Expiry reminders must use exact alarms only when Android confirms the user's special-access grant.');
+  assert.ok(html.includes('isExactNotification:exactAlarm') && html.includes('const exactAlarm=await exactAlarmAllowed(plugin)') && html.includes('function exactAlarmAllowed('), "Expiry reminders must use exact alarms only when Android confirms the user has granted special access.");
   assert.ok(html.includes('buildNativeExpiryNotificationGroups(') && html.includes('schedule:{at:group.at,allowWhileIdle:true}') && html.includes('isExactNotification:exactAlarm'), 'Future grouped reminders must be scheduled with idle-aware timing and a top-level exact-alarm flag; optional daily reminders remain opt-in.');
   assert.ok(!html.includes('schedule:{at:group.at,isExactNotification:'), 'Exact-alarm options must not be incorrectly nested inside the schedule object.');
   assert.ok(html.includes("window.MedStockApp?.addListener?.('appStateChange'"), 'Returning from Android Settings must refresh permission state.');

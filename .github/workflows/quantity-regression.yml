@@ -23,7 +23,7 @@ concurrency:
 jobs:
   quantity-regression:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Check out project
         uses: actions/checkout@v7
@@ -36,6 +36,19 @@ jobs:
 
       - name: Install project dependencies
         run: npm ci
+
+      - name: Restore and prepare Watch Tour video, captions and chapters
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak
+          mkdir -p media
+          curl -fL --retry 3 "https://github.com/vijay100vijay/MedStock-Alert/releases/download/medstock-tour-v3.9.9/medstock-app-tour.mp4" -o media/medstock-app-tour-source.mp4
+          test -s media/medstock-app-tour-source.mp4
+          test "$(stat -c%s media/medstock-app-tour-source.mp4)" -gt 100000
+          npm run prepare:tour-video
+          node scripts/tour-video-regression-tests.js
 
       - name: Install pinned SheetJS dependency for Excel regression tests
         run: npm install --no-save --package-lock=false https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz

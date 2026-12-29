@@ -27,7 +27,7 @@ jobs:
   package-source:
     name: Validate and package current main source (no APK)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Check out current main source
         uses: actions/checkout@v4
@@ -42,6 +42,19 @@ jobs:
 
       - name: Install locked project dependencies
         run: npm ci
+
+      - name: Restore and prepare Watch Tour video, captions and chapters
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak
+          mkdir -p media
+          curl -fL --retry 3 "https://github.com/vijay100vijay/MedStock-Alert/releases/download/medstock-tour-v3.9.9/medstock-app-tour.mp4" -o media/medstock-app-tour-source.mp4
+          test -s media/medstock-app-tour-source.mp4
+          test "$(stat -c%s media/medstock-app-tour-source.mp4)" -gt 100000
+          npm run prepare:tour-video
+          node scripts/tour-video-regression-tests.js
 
       - name: Install pinned browser libraries
         run: npm run install:browser-libraries
