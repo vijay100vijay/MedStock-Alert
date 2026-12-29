@@ -474,7 +474,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   function lockApplication(focus=true){
     if(!appLockConfig){toast('Set an app PIN in Settings first.');return}
-    const input=$('#appUnlockPin'),length=9;
+    const input=$('#appUnlockPin'),length=Number(appLockConfig.pinLength)||9;
     if(input){input.value='';input.minLength=length;input.maxLength=length;input.pattern='[0-9]{'+length+'}';input.setAttribute('aria-label',length+'-digit app PIN')}
     const copy=$('#appLockOverlay p');if(copy)copy.textContent='Enter your '+length+'-digit app PIN to unlock this device.';
     appLockLocked=true;const overlay=$('#appLockOverlay');overlay?.classList.add('show');if(input&&focus)setTimeout(()=>input.focus(),50);
