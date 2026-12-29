@@ -63,7 +63,7 @@ const plugin=fs.readFileSync(path.join(root,'android-resources/java/MedStockSett
 assert.ok(plugin.includes('public void openBatterySettings('));
 assert.ok(plugin.includes('Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS'));
 
-assert.ok(defaultSettings.includes("'3d':true"),'A three-day reminder stage must remain enabled by default.');
+assert.ok(app.includes("const REMINDER_DEFAULTS={'1d':true,'3d':true,'7d':true,'30d':true,'45d':true,'90d':true}"),'A three-day reminder stage must remain enabled by default.');
 
 const missedSource=extract('const REMINDER_LOG_KEY=', 'async function scheduleNativeExpiryNotificationsRun(){');
 const storage=new Map();
