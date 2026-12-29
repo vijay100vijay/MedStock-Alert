@@ -84,6 +84,18 @@ assert.ok(firstCatchup.items.some(item=>item.kind==='overdue'&&item.batchId==='e
 fakeLocalStorage.setItem('medstock-alert-reminder-log-v1',JSON.stringify(firstCatchup.next));
 const secondCatchup=missedHelpers.planMissedReminders(new Date(2026,11,29,10,1));
 assert.equal(secondCatchup.items.length,0,'The same missed and overdue reminder must not be repeated on every app open.');
+storage.clear();
+const scheduledMissedHelper=new Function('localStorage','state','reminderClock','reminderRecords','reminderSettingsFor',
+  missedSource+';return {planMissedReminders};'
+)(fakeLocalStorage,missedState,()=>[9,0],()=>[missedRecords[0]],()=>({'90d':false,'45d':false,'30d':false,'7d':true,'3d':true,'1d':false}));
+const beforeReminderDue=scheduledMissedHelper.planMissedReminders(new Date(2026,11,29,8,0));
+assert.equal(beforeReminderDue.items.length,0,'A scheduled future reminder must not be reported as missed before its time.');
+fakeLocalStorage.setItem('medstock-alert-reminder-log-v1',JSON.stringify(beforeReminderDue.next));
+const afterReminderDue=scheduledMissedHelper.planMissedReminders(new Date(2026,11,29,10,0));
+assert.ok(afterReminderDue.items.some(item=>item.kind==='missed'&&item.batchId==='near-expiry'),'A reminder scheduled before closing the app must be recovered after its due time passes while the app is closed.');
+fakeLocalStorage.setItem('medstock-alert-reminder-log-v1',JSON.stringify(afterReminderDue.next));
+const afterRecovery=scheduledMissedHelper.planMissedReminders(new Date(2026,11,29,10,1));
+assert.equal(afterRecovery.items.length,0,'Recovered reminders must be recorded and never repeat on subsequent app opens.');
 missedState.settings.safetyAlerts=false;
 storage.clear();
 const noSafety=missedHelpers.planMissedReminders(new Date(2026,11,29,10,0));
