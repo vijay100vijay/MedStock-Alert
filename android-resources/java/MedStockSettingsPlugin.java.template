@@ -33,4 +33,18 @@ public class MedStockSettingsPlugin extends com.getcapacitor.Plugin {
             call.reject("Could not open Android notification settings.", error);
         }
     }
+
+    @com.getcapacitor.PluginMethod
+    public void openBatterySettings(com.getcapacitor.PluginCall call) {
+        try {
+            android.content.Intent intent = new android.content.Intent(
+                android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+            );
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("Could not open Android battery optimization settings.", error);
+        }
+    }
 }
