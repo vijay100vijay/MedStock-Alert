@@ -95,7 +95,7 @@ assert.ok(debugWorkflow.includes("ref: ${{ github.event_name == 'workflow_run' &
 assert.ok(debugWorkflow.includes('assembleDebug'), 'The 3.16.0 debug workflow must assemble a debug APK.');
 assert.ok(debugWorkflow.includes('timeout-minutes: 30') && debugWorkflow.includes('--console=plain --max-workers=2 assembleDebug'), 'Gradle APK assembly must have a finite step timeout, readable console output and limited worker concurrency.');
 assert.ok(debugWorkflow.includes('MedStock-Alert-v3.16.0-debug-APK'), 'The debug workflow must publish the verified 3.16.0 APK artifact.');
-assert.ok(!debugWorkflow.includes('MedStock-Alert-v3.16.0-source'), 'The debug workflow must not duplicate source ZIP packaging.');
+assert.ok(!debugWorkflow.includes('          name: MedStock-Alert-v3.16.0-source\n          path:'), 'The debug workflow may download the verified source ZIP for tour assets but must not upload a duplicate source ZIP.');
 const sourceWorkflow = read('.github/workflows/medstock-source-archive.yml');
 const tourWorkflowPaths = [
   '.github/workflows/feature-parity-validation.yml',
