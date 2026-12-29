@@ -461,7 +461,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       const recordId=String(record.id||record.serialNumber||record.name||'unknown');
       for(const stage of getRecordAlertStages(recordType,record,event,date)){
         const days=daysBetween(dateObj(todayISO()),dateObj(date)),name=String(record.name||'Unnamed '+recordType.toLowerCase());
-        const detail=stage.key==='expired'?'was due on '+date+' and is overdue. Review the record and arrange the required action.':stage.key==='0d'+'x'?'':stage.key==='0d'?'is due today. Review the record.':stage.key.startsWith('catchup_')?stage.missedStages.join(', ')+' were missed while the app was closed; '+(days<0?dayLabel(days)+' overdue':dayLabel(days)+' remain')+'.':dayLabel(days)+' remaining.';
+        const detail=stage.key==='expired'?'was due on '+date+' and is overdue. Review the record and arrange the required action.':stage.key==='0d'?'is due today. Review the record.':stage.key.startsWith('catchup_')?stage.missedStages.join(', ')+' were missed while the app was closed; '+(days<0?dayLabel(days)+' overdue':dayLabel(days)+' remain')+'.':dayLabel(days)+' remaining.';
         const alert={id:uid(),recordId,recordType,recordEvent:event,recordName:name,batchId:null,expiryDate:String(date),stage:stage.key,title:stage.label,message:name+' · '+event+' · '+detail,createdAt:new Date().toISOString(),scheduledFor:iso(stage.due),status:'new'};
         state.alerts.unshift(alert);newlyCreated.push(alert);created++;
       }
