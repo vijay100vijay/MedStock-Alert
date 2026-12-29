@@ -84,6 +84,8 @@ jobs:
           unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-chapters.json > "media/medstock-app-tour-chapters.json"
           unzip -p "$ARTIFACT_ZIP" public/media/medstock-app-tour-chapters.json > "public/media/medstock-app-tour-chapters.json"
           unzip -p "$ARTIFACT_ZIP" www/media/medstock-app-tour-chapters.json > "www/media/medstock-app-tour-chapters.json"
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
           node scripts/tour-video-regression-tests.js
 
 

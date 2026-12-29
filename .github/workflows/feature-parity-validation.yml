@@ -107,6 +107,8 @@ jobs:
           npm run build:vendor-libs
           npm run build:native-bridge
           npm run preflight
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
           node scripts/tour-video-regression-tests.js
 
       - name: Run the assigned regression group

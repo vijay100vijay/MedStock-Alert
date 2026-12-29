@@ -97,6 +97,20 @@ assert.ok(debugWorkflow.includes('timeout-minutes: 30') && debugWorkflow.include
 assert.ok(debugWorkflow.includes('MedStock-Alert-v3.16.0-debug-APK'), 'The debug workflow must publish the verified 3.16.0 APK artifact.');
 assert.ok(!debugWorkflow.includes('MedStock-Alert-v3.16.0-source'), 'The debug workflow must not duplicate source ZIP packaging.');
 const sourceWorkflow = read('.github/workflows/medstock-source-archive.yml');
+const tourWorkflowPaths = [
+  '.github/workflows/feature-parity-validation.yml',
+  '.github/workflows/medstock-source-archive.yml',
+  '.github/workflows/android-debug-apk.yml'
+];
+for (const workflowPath of tourWorkflowPaths) {
+  const workflowSource = read(workflowPath);
+  assert.ok(workflowSource.includes('actions/download-artifact@v4') &&
+    workflowSource.includes('MedStock-Alert-v3.16.0-source') &&
+    workflowSource.includes('cmp scripts/prepare-tour-video.js'),
+    'Tour media must be restored from the verified source artifact and checked against the current generator in ' + workflowPath + '.');
+  assert.ok(workflowSource.includes('sudo apt-get install -y ffmpeg'),
+    'Tour video metadata regression needs ffprobe from FFmpeg in ' + workflowPath + '.');
+}
 assert.ok(sourceWorkflow.includes('source archive (no APK)'), 'The separate source archive workflow must remain source-only.');
 assert.ok(sourceWorkflow.includes('workflow_run:') && sourceWorkflow.includes('workflows: ["MedStock Alert parallel feature and security regression"]') && sourceWorkflow.includes('types: [completed]') && sourceWorkflow.includes('branches: [main]'), 'Source packaging must wait for the main-branch regression matrix workflow.');
 assert.ok(sourceWorkflow.includes("if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'"), 'Source packaging must only start automatically after the regression matrix succeeds.');
