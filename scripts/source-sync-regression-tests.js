@@ -66,6 +66,8 @@ for (const resource of [
   'android-resources/values/medstock_icon_colors.xml'
 ]) assert.ok(fs.existsSync(path.join(root, resource)), 'Missing tracked Android branding resource: ' + resource);
 assert.ok(read('scripts/add-android-resources.js').includes('installBrandingResources(appMain)'), 'Android resource generation must install the tracked launcher and splash assets.');
+assert.ok(read('android-resources/drawable/medstock_brand_mark.xml').includes('android:scaleX="0.70"'), 'Adaptive launcher mark must fit inside the Android mask safe zone.');
+assert.ok(read('android-resources/drawable/splash.xml').includes('android:width="140dp"'), 'Splash mark must use the source-scaled layout.');
 const scheduler = read('supabase/functions/medstock-scheduler/index.ts');
 assert.ok(scheduler.includes('x-cron-secret'), 'Worker must authenticate scheduled calls.');
 assert.ok(scheduler.includes('verify_medstock_scheduler_secret'), 'Worker must use the Vault-backed verifier.');

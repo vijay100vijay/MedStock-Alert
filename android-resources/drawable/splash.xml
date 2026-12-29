@@ -5,5 +5,5 @@
             <gradient android:angle="90" android:startColor="#0061BE" android:centerColor="#004A98" android:endColor="#00265D" android:type="linear" />
         </shape>
     </item>
-    <item android:width="232dp" android:height="232dp" android:gravity="center" android:drawable="@drawable/medstock_splash_mark" />
+    <item android:width="140dp" android:height="140dp" android:gravity="center" android:drawable="@drawable/medstock_splash_mark" />
 </layer-list>
