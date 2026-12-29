@@ -312,6 +312,7 @@ async function testEmailSignUpVerificationAndDuplicateGuard() {
     authMode: 'signup',
     authSession: null,
     requireAuthNetwork: () => true,
+    isPasswordStrengthReady: () => true,
     getSupabaseClient: async () => client,
     authRedirectUrl: () => 'com.medstock.alert://login-callback',
     authNetworkError: () => false,
