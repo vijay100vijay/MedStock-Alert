@@ -77,10 +77,6 @@ function configureBackupProtection(manifest, appMain) {
   manifest = manifest.slice(0, applicationStart) + applicationTag + manifest.slice(applicationEnd + 1);
   return manifest;
 }
-function main() {
-  if (!fs.existsSync(path.join(projectRoot, 'android', 'app', 'src', 'main'))) {
-    throw new Error('Android platform is missing. Run npx cap add android first.');
-  }
 function installBrandingResources(appMain) {
   const sourceRoot = androidResourcesRoot;
   const resources = [
@@ -108,13 +104,19 @@ function installBrandingResources(appMain) {
     // WebP/XML branding. Android treats equal resource names as duplicates
     // even when their file extensions differ, so remove only the generated
     // PNG fallback beside each tracked WebP/XML replacement.
-    if (/\\.(?:webp|xml)$/i.test(targetRelative)) {
-      const generatedPng = target.replace(/\\.(?:webp|xml)$/i, '.png');
+    if (/\.(?:webp|xml)$/i.test(targetRelative)) {
+      const generatedPng = target.replace(/\.(?:webp|xml)$/i, '.png');
       if (fs.existsSync(generatedPng)) fs.unlinkSync(generatedPng);
     }
     fs.copyFileSync(source, target);
   }
 }
+
+function main() {
+  if (!fs.existsSync(path.join(projectRoot, 'android', 'app', 'src', 'main'))) {
+    throw new Error('Android platform is missing. Run npx cap add android first.');
+  }
+
 
   const appMain = path.join(projectRoot, 'android', 'app', 'src', 'main');
   installBrandingResources(appMain);
