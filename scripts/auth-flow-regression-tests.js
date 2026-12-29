@@ -414,7 +414,7 @@ async function testSupabaseClientInitializationIsSingleFlight() {
     toast: () => {},
     CLOUD_ACTIVE_ORG_KEY: 'cloud-org',
   };
-  const fn = compile(extract('async function getSupabaseClient(){', 'function hasPersistedSupabaseSession(){'), sandbox);
+  const fn = compile(extract('async function getSupabaseClient(){', 'function isCrashReportingEnabled(){'), sandbox);
   const first = fn();
   const second = fn();
   await Promise.resolve();
