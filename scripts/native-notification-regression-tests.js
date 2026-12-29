@@ -43,7 +43,7 @@ function testSingleBatchAndExactDueDateMessages() {
   assert.ok(expiryDay, 'Expiry-day notice must be planned for the expiry date.');
   const expired = helpers.nativeExpiryNotificationContent(expiryDay);
   assert.equal(expired.title, 'Medicine expired');
-  assert.equal(expired.body, 'Paracetamol 500 mg, batch ABC, has expired on 08 Jan 2027. Remove it from use.');
+  assert.equal(expired.body, 'Paracetamol 500 mg, batch ABC, has expired on 08 Jan 2027. Do not use or dispatch it.');
   console.log('PASS  Single-batch titles, real batch/date text and due-date scheduling');
 }
 
@@ -59,7 +59,21 @@ function testSeveralBatchesAreGroupedIntoOneShortMessage() {
   assert.equal(sameDay[0].items.length, 3);
   const message = helpers.nativeExpiryNotificationContent(sameDay[0]);
   assert.equal(message.body, '3 batches need attention. Tap to view.');
-  console.log('PASS  Multiple batches produce one concise notification');
+  assert.ok(message.largeBody.includes('Paracetamol 500 mg, batch ABC'));
+  assert.ok(message.largeBody.includes('Amoxicillin 500 mg, batch DEF'));
+  assert.ok(message.largeBody.includes('Cetirizine 10 mg, batch GHI'));
+  assert.ok(message.largeBody.includes('expires in 7 days'));
+  const overflowItems=Array.from({length:10},(_,i)=>batch('overflow-'+i,'2027-01-08',{productName:'Medicine '+i,batchNumber:'B'+i}));
+  const overflowGroup=groups(overflowItems,date(2027,1,1,8,30)).find(item=>item.date==='2027-01-01');
+  const overflowMessage=helpers.nativeExpiryNotificationContent(overflowGroup);
+  assert.ok(overflowMessage.largeBody.includes('Medicine 7'));
+  assert.ok(!overflowMessage.largeBody.includes('Medicine 8'));
+  assert.ok(overflowMessage.largeBody.includes('+2 more items. Open MedStock to view all.'));
+  const equipment=helpers.nativeExpiryNotificationContent({items:[{recordType:'Equipment',name:'Cold Room',recordEvent:'Calibration',expiryDate:'2027-01-08',daysUntilExpiry:7}]});
+  const certificate=helpers.nativeExpiryNotificationContent({items:[{recordType:'Certificate',name:'Drug Licence',recordEvent:'Expiry',expiryDate:'2027-01-08',daysUntilExpiry:7}]});
+  assert.ok(equipment.body.includes('due in 7 days'));
+  assert.ok(certificate.body.includes('expires in 7 days'));
+  console.log('PASS  Grouped notifications keep one alert and expand to eight named records with due dates and overflow');
 }
 
 function testNoCatchUpForOldOrPastDueReminders() {

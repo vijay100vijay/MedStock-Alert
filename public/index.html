@@ -2747,11 +2747,20 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
 
   function nativeExpiryNotificationContent(group){
     const items=Array.isArray(group?.items)?group.items:[];
+    const withDetails=(title,body)=>{
+      if(items.length<=1)return {title,body};
+      const lines=items.slice(0,8).map(item=>{
+        const detail=nativeExpiryNotificationContent({items:[item]});
+        return '• '+detail.body;
+      });
+      if(items.length>8)lines.push('+'+(items.length-8)+' more items. Open MedStock to view all.');
+      return {title,body,largeBody:lines.join('\\n')};
+    };
     const stock=items.filter(item=>(item.recordType||'Stock')==='Stock');
     if(items.length>1){
-      if(stock.length===items.length)return {title:'Medicine expiry reminders',body:items.length+' batches need attention. Tap to view.'};
+      if(stock.length===items.length)return withDetails('Medicine expiry reminders',items.length+' batches need attention. Tap to view.');
       const counts=['Stock','Equipment','Certificate'].map(type=>[type,items.filter(item=>(item.recordType||'Stock')===type).length]).filter(([,count])=>count);
-      return {title:'MedStock reminders',body:counts.map(([type,count])=>count+' '+(type==='Stock'?'batches':type.toLowerCase()+(count===1?'':'s'))).join(', ')+' need attention. Tap to view.'};
+      return withDetails('MedStock reminders',counts.map(([type,count])=>count+' '+(type==='Stock'?'batches':type.toLowerCase()+(count===1?'':'s'))).join(', ')+' need attention. Tap to view.');
     }
     const item=items[0]||{},date=formatNativeExpiryDate(item.expiryDate),type=item.recordType||'Stock';
     if(type==='Equipment'){
@@ -2759,18 +2768,20 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(item.kind==='overdue')return {title:label+' overdue',body:String(item.name||'Equipment')+' · '+label+' was overdue since '+date+'. Review and update the equipment record.'};
       if(item.kind==='expired')return {title:label+' overdue',body:String(item.name||'Equipment')+' · '+label+' was due on '+date+'.'};
       if(item.kind==='missed')return {title:'Missed '+label.toLowerCase()+' reminder',body:String(item.name||'Equipment')+' · '+label+' reminder was missed while the app was closed. Due date: '+date+'.'};
-      return {title:label+' due soon',body:String(item.name||'Equipment')+' · '+label+' is due on '+date+'.'};
+      const days=Math.max(0,Number(item.daysUntilExpiry)||0);
+      return {title:label+' due soon',body:String(item.name||'Equipment')+' · '+label+(days===0?' is due today ('+date+').':' is due in '+days+' '+(days===1?'day':'days')+' ('+date+').')};
     }
     if(type==='Certificate'){
       const label=String(item.recordEvent||'Certificate');
       if(item.kind==='overdue')return {title:'Certificate overdue',body:String(item.name||'Certificate')+' · '+label+' expired on '+date+'. Renew or review the certificate.'};
       if(item.kind==='expired')return {title:'Certificate expired',body:String(item.name||'Certificate')+' · '+label+' expired on '+date+'.'};
       if(item.kind==='missed')return {title:'Missed certificate reminder',body:String(item.name||'Certificate')+' · '+label+' reminder was missed while the app was closed. Expiry date: '+date+'.'};
-      return {title:'Certificate expiry reminder',body:String(item.name||'Certificate')+' · '+label+' expires on '+date+'.'};
+      const days=Math.max(0,Number(item.daysUntilExpiry)||0);
+      return {title:'Certificate expiry reminder',body:String(item.name||'Certificate')+' · '+label+(days===0?' expires today ('+date+').':' expires in '+days+' '+(days===1?'day':'days')+' ('+date+').')};
     }
     const batch=String(item.batch||'—');
     if(item.kind==='overdue')return {title:'Medicine expired',body:String(item.name||'Medicine')+', batch '+batch+', expired on '+date+'. Do not use or dispatch it.'};
-    if(item.kind==='expired')return {title:'Medicine expired',body:String(item.name||'Medicine')+', batch '+batch+', has expired on '+date+'. Remove it from use.'};
+    if(item.kind==='expired')return {title:'Medicine expired',body:String(item.name||'Medicine')+', batch '+batch+', has expired on '+date+'. Do not use or dispatch it.'};
     if(item.kind==='missed')return {title:'Missed medicine expiry reminder',body:String(item.name||'Medicine')+', batch '+batch+': '+(item.missedStages||[]).join(', ')+' were missed while the app was closed. Expiry: '+date+'; '+dayLabel(Number(item.daysUntilExpiry)||0)+' remain.'};
     const days=Math.max(0,Number(item.daysUntilExpiry)||0);
     if(days===0)return {title:'Stock expires today',body:String(item.name||'Medicine')+', batch '+batch+', expires today ('+date+'). Do not use or dispatch it.'};
@@ -2912,7 +2923,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     await cancelManagedNativePendingNotifications(plugin,previous,true);
     const notifications=groups.slice(0,400).map(group=>{
       const content=nativeExpiryNotificationContent(group);
-      return {
+      const notification={
         id:nativeNotificationId('medstock-expiry-'+group.date,used),
         title:content.title,
         body:content.body,
@@ -2921,6 +2932,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         schedule:{at:group.at,allowWhileIdle:true},
         extra:{source:'medstock-alert',route:'notifications',date:group.date,batchIds:group.items.map(item=>item.batchId)}
       };
+      if(content.largeBody)notification.largeBody=content.largeBody;
+      return notification;
     });
     const [dailyHour,dailyMinute]=reminderClock();
     if(state.settings.dailyReminderEnabled===true)notifications.push({
@@ -2941,7 +2954,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       const content=nativeExpiryNotificationContent({items:missed.items});
       const catchupId=nativeNotificationId('medstock-catchup-'+todayISO(),used);
       await plugin.schedule({notifications:[{
-        id:catchupId,title:content.title,body:content.body,
+        id:catchupId,title:content.title,body:content.body,largeBody:content.largeBody,
         channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,isExactNotification:exactAlarm,
         schedule:{at:new Date(Date.now()+1000),allowWhileIdle:true},
         extra:{source:'medstock-alert',route:'notifications',catchup:true,batchIds:missed.items.map(item=>item.batchId)}
