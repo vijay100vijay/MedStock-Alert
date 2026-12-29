@@ -9,7 +9,7 @@ assert.ok(app.includes('pattern="[0-9]{4,9}"')&&app.includes('pinLength:pin.leng
 assert.ok(app.includes('APP_LOCK_STORAGE_KEY,JSON.stringify(config)')&&!app.includes('APP_LOCK_STORAGE_KEY,pin'));
 assert.ok(app.includes("const input=$('#appUnlockPin'),length=Number(appLockConfig.pinLength)||9;"),'Unlock must honor the saved PIN length, with nine digits only as the legacy fallback.');
 assert.ok(app.includes('async function verifyAppPin(pin)')&&app.includes('function lockApplication(focus=true)'));
-const pinRule=/^\\d{4,9}$/;
+const pinRule=/^\d{4,9}$/;
 assert.equal(pinRule.test('1234'),true,'Four-digit PINs must be accepted.');
 assert.equal(pinRule.test('123456789'),true,'Nine-digit PINs must be accepted.');
 assert.equal(pinRule.test('123'),false,'Three-digit PINs must be rejected.');
