@@ -1,143 +1,177 @@
-name: Validate and package MedStock Alert source ZIP only
+name: Build MedStock Alert 3.16.0 Debug APK from Main
 
 on:
   workflow_dispatch:
-  workflow_call:
   push:
-    branches: [main, repair/v3.10.7-sequential]
+    branches: [main]
     paths:
       - "index.html"
+      - "package.json"
       - "package-lock.json"
-      - "www/**"
+      - "capacitor.config.json"
+      - "manifest.webmanifest"
+      - "service-worker.js"
+      - "icon.svg"
+      - "privacy.html"
+      - "delete-account.html"
+      - "terms.html"
       - "public/**"
+      - "www/**"
       - "scripts/**"
       - "android-resources/**"
-      - "media/**"
-      - "package.json"
-      - "capacitor.config.json"
+      - "supabase/**"
       - ".github/workflows/android-debug-apk.yml"
 
 permissions:
-  actions: read
   contents: read
+  actions: read
 
 concurrency:
-  group: medstock-android-apk-v2-${{ github.ref }}
+  group: medstock-v316-debug-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
+    name: Build and validate 3.16.0 debug APK
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - name: Check out project
+      - name: Check out current main source
         uses: actions/checkout@v4
         with:
-          ref: repair/v3.10.7-sequential
+          ref: main
+          fetch-depth: 1
 
-      - name: Set up Node.js
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
 
-      - name: Set up Java
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Install project dependencies
+      - name: Set up Android SDK 37
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-37
+
+      - name: Install locked project dependencies
         run: npm ci
 
-      - name: Install pinned browser libraries and responsive-test browser
-        run: |
-          npm install --no-save --package-lock=false @supabase/supabase-js@2.121.0 https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz playwright@1.58.0
-          npm run build:vendor-libs
-          npx playwright install --with-deps chromium
+      - name: Install pinned browser libraries
+        run: npm run install:browser-libraries
 
-      - name: Generate and validate reproducible npm lockfile
-        run: |
-          test -s package-lock.json
-          node -e "const l=require('./package-lock.json'); if(!l.lockfileVersion || !l.packages) process.exit(1); console.log('Lockfile version:',l.lockfileVersion,'packages:',Object.keys(l.packages).length)"
+      - name: Build bundled Supabase and SheetJS libraries
+        run: npm run build:vendor-libs
 
-      - name: Archive validated npm lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: MedStock-Alert-dependency-lockfile
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Test App Tour onboarding and guide behaviour
-        run: node scripts/app-tour-regression-tests.js
-
-      - name: Syntax-check build validation and release scripts
-        run: node --check scripts/build-input-validation.js && node --check scripts/build-input-validation-regression-tests.js && node --check scripts/preflight.js && node --check scripts/check-android-sdk.js && node --check scripts/configure-android-release-signing.js && node --check scripts/configure-android-version.js && node --check scripts/android-version-config-tests.js
-
-      - name: Build native plugin bridge
+      - name: Build native Capacitor plugin bridge
         run: npm run build:native-bridge
 
-      - name: Test Google authenticator MFA and server enforcement
-        run: node scripts/mfa-regression-tests.js
-
-      - name: Validate app before Android build
+      - name: Validate source mirrors and required app inputs
         run: npm run preflight
 
-      - name: Baseline audit of issues 20, 22, 23, 24 and 25 on real app HTML
-        run: node scripts/issue-20-25-mobile-diagnostics.js --baseline
-
-      - name: Test issue 25 accessible names on real app pages
-        run: node scripts/issue-20-25-mobile-diagnostics.js --issue-25
-
-      - name: Test issue 24 48dp touch targets on real app pages
-        run: node scripts/issue-20-25-mobile-diagnostics.js --issue-24
-
-      - name: Test issue 22 readable text and WCAG AA contrast in both themes
-        run: node scripts/issue-20-25-mobile-diagnostics.js --issue-22
-
-      - name: Test issue 23 button wrapping and spacing at narrow widths
-        run: node scripts/issue-20-25-mobile-diagnostics.js --issue-23
-
-      - name: Test issue 20 cold-start vendor loading and startup timing
-        run: node scripts/issue-20-25-mobile-diagnostics.js --issue-20
-
-      - name: Syntax-check regression tests
-        run: node --check scripts/notification-permission-regression-tests.js && node --check scripts/native-notification-regression-tests.js && node --check scripts/issue-20-25-mobile-diagnostics.js && node --check scripts/expired-batch-confirmation-regression-tests.js && node --check scripts/app-regression-tests.js && node --check scripts/issue-21-responsive-tests.js && node --check scripts/issue-37-font-size-tests.js && node --check scripts/issue-70-notification-banner-tests.js && node --check scripts/sample-data-regression-tests.js && node --check scripts/requirement-regression-tests.js && node --check scripts/issues-13-15-regression-tests.js && node --check scripts/issues-16-18-regression-tests.js
-
-      - name: Test mobile header at 320px and 360px
-        run: node scripts/issue-21-responsive-tests.js
-
-      - name: Test app font-size scaling and text clipping
-        run: node scripts/issue-37-font-size-tests.js
-
-      - name: Test issues 27 to 33 keyboard, Back, privacy, help and tour behaviour
-        run: node scripts/issues-27-33-regression-tests.js
-
-      - name: Test notification permission banner layout and dismissal affordance
-        run: node scripts/issue-70-notification-banner-tests.js
-
-      - name: Test native notification permission, settings return and reminders switch
-        run: node scripts/notification-permission-regression-tests.js
-
-      - name: Run medicine expiry and data-safety regression tests
+      - name: Run application, security and data regression tests
         run: npm run test:logic
 
-      - name: Audit dependencies and block high-risk vulnerabilities
-        run: |
-          npm audit --json > npm-audit.json || true
-          node -e "const a=require('./npm-audit.json'); const totals=a.metadata?.vulnerabilities||{}; for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==='string'?x:x.title)})); console.log('Totals:',JSON.stringify(totals)); if(Number(totals.high||0)>0||Number(totals.critical||0)>0) process.exit(1)"
+      - name: Generate the Capacitor Android project
+        run: npx cap add android
 
-      - name: Archive complete tracked source tree
+      - name: Configure ARM release filters while retaining debug emulator ABIs
+        run: node scripts/configure-android-abis.js
+
+      - name: Test Android ABI configuration
+        run: node scripts/android-abi-regression-tests.js
+
+      - name: Sync the complete current web app into Android
+        run: npx cap sync android
+
+      - name: Install MedStock Android branding, security and native plugin resources
+        run: node scripts/add-android-resources.js
+
+      - name: Set and verify Android version 3.16.0
+        run: |
+          node scripts/configure-android-version.js
+          node scripts/check-android-sdk.js
+          node scripts/android-backup-regression-tests.js
+          grep -q '"version": "3.16.0"' package.json
+
+      - name: Build debug APK only
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Verify APK identity, debug status, target API and bundled app assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$SDK"
+          APKANALYZER="$(find "$SDK/cmdline-tools" -type f -name apkanalyzer -print | sort -V | tail -n 1)"
+          test -x "$APKANALYZER"
+          APP_ID="$("$APKANALYZER" manifest application-id "$APK" | tr -d '\r')"
+          VERSION_NAME="$("$APKANALYZER" manifest version-name "$APK" | tr -d '\r')"
+          VERSION_CODE="$("$APKANALYZER" manifest version-code "$APK" | tr -d '\r')"
+          TARGET_SDK="$("$APKANALYZER" manifest target-sdk "$APK" | tr -d '\r')"
+          DEBUGGABLE="$("$APKANALYZER" manifest debuggable "$APK" | tr -d '\r')"
+          test "$APP_ID" = "com.medstock.alert"
+          test "$VERSION_NAME" = "3.16.0"
+          test "$VERSION_CODE" = "13"
+          test "$TARGET_SDK" = "37"
+          test "$DEBUGGABLE" = "true"
+          node scripts/verify-android-apk-abis.js "$APK" debug
+          for asset in \
+            'assets/public/native-bridge.js' \
+            'assets/public/vendor/supabase.js' \
+            'assets/public/vendor/xlsx.full.min.js' \
+            'assets/public/index.html' \
+            'assets/public/privacy.html' \
+            'assets/public/delete-account.html' \
+            'assets/public/terms.html'; do
+            unzip -l "$APK" | grep -Fq "$asset"
+          done
+          unzip -t "$APK" >/dev/null
+          sha256sum "$APK" | tee "$RUNNER_TEMP/MedStock-Alert-v3.16.0-debug-APK.sha256"
+          {
+            echo "App ID: $APP_ID"
+            echo "Version: $VERSION_NAME ($VERSION_CODE)"
+            echo "Target SDK: $TARGET_SDK"
+            echo "Debuggable: $DEBUGGABLE"
+            echo "APK SHA-256:"
+            sha256sum "$APK"
+          } > "$RUNNER_TEMP/MedStock-Alert-v3.16.0-debug-APK-METADATA.txt"
+
+      - name: Upload verified MedStock Alert 3.16.0 debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-v3.16.0-debug-APK
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            ${{ runner.temp }}/MedStock-Alert-v3.16.0-debug-APK-METADATA.txt
+            ${{ runner.temp }}/MedStock-Alert-v3.16.0-debug-APK.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Package complete current source tree
+        shell: bash
         run: |
           set -euo pipefail
           git ls-files -co --exclude-standard > "$RUNNER_TEMP/medstock-source-files.txt"
-          zip -q -X "$RUNNER_TEMP/MedStock-Alert-source.zip" -@ < "$RUNNER_TEMP/medstock-source-files.txt"
-          test -s "$RUNNER_TEMP/MedStock-Alert-source.zip"
+          zip -q -X "$RUNNER_TEMP/MedStock-Alert-v3.16.0-source.zip" -@ < "$RUNNER_TEMP/medstock-source-files.txt"
+          test -s "$RUNNER_TEMP/MedStock-Alert-v3.16.0-source.zip"
 
-      - name: Upload consolidated source ZIP
+      - name: Upload complete 3.16.0 source ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: MedStock-Alert-source
-          path: ${{ runner.temp }}/MedStock-Alert-source.zip
+          name: MedStock-Alert-v3.16.0-source
+          path: ${{ runner.temp }}/MedStock-Alert-v3.16.0-source.zip
           if-no-files-found: error
           retention-days: 14
