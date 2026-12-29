@@ -23,7 +23,8 @@ assert.ok(setup.includes('function offerPinSetup()'), 'The first authenticated s
 assert.ok(app.includes('function showWelcomeLogin()'), 'First launch must show the secure welcome/sign-in screen.');
 assert.ok(app.includes('if(hasPersistedSupabaseSession()||hasAuthCallbackPending())return;'), 'Do not flash the welcome screen over a saved session or OAuth callback.');
 assert.ok(app.includes('data-action="auth-google">G &nbsp; Continue with Google</button>')&&!app.includes('signInWithPassword('), 'The welcome screen must use Google sign-in only.');
-assert.ok(app.includes("if($('#welcomeLogin')&&!authSession?.user)return;"), 'The first-launch welcome screen must not be dismissed before sign-in.');
+assert.ok(app.includes('data-action="close-welcome-login"')&&app.includes('function closeWelcomeLogin()')&&app.includes("localStorage.setItem('medstock-welcome-login-dismissed-v1','1')"), 'The welcome screen must offer a deliberate Close option and remember the local-first choice.');
+assert.ok(app.includes("if($('#welcomeLogin')&&!authSession?.user&&!allowWelcomeLoginClose)return;"), 'The welcome screen must still block incidental dismissal unless the user chooses Close.');
 assert.ok(app.includes("const PINS='#setupPin,#setupPinConfirm,#appLockNewPin,#appLockConfirmPin"), 'PIN fields must include show/hide controls.');
 assert.ok(app.includes('PINs match.'), 'PIN confirmation feedback must be available.');
 assert.ok(setup.includes('async function savePinSetup(e)'), 'PIN setup must have a dedicated secure save handler.');
