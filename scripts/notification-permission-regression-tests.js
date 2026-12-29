@@ -23,8 +23,8 @@ function permissionSourceAssertions() {
   assert.ok(html.includes("window.MedStockSettings?.shouldShowNotificationPermissionRationale?.()"), 'Android rationale bridge remains available for native state checks.');
   assert.ok(html.includes("window.MedStockSettings?.openNotificationSettings"), 'A permanent denial can be changed from the explicit Allow action in app Settings.');
   assert.ok(html.includes("typeof plugin.areEnabled==='function'"), 'Android 12 and earlier must check whether app notifications are enabled in phone Settings.');
-  assert.ok(html.includes('isExactNotification:false,') && html.includes('schedule:{at:group.at,allowWhileIdle:true}'), 'Expiry reminders must explicitly use inexact alarms at the top-level notification property.');
-  assert.ok(html.includes('buildNativeExpiryNotificationGroups(') && html.includes('schedule:{at:group.at,allowWhileIdle:true}'), 'Future grouped reminders must be scheduled with inexact, idle-aware timing; optional daily reminders remain opt-in.');
+  assert.ok(html.includes('isExactNotification:exactAlarm') && html.includes('const exactAlarm=await exactAlarmAllowed(plugin)') && html.includes('function exactAlarmAllowed('), 'Expiry reminders must use exact alarms only when Android confirms the user's special-access grant.');
+  assert.ok(html.includes('buildNativeExpiryNotificationGroups(') && html.includes('schedule:{at:group.at,allowWhileIdle:true}') && html.includes('isExactNotification:exactAlarm'), 'Future grouped reminders must be scheduled with idle-aware timing and a top-level exact-alarm flag; optional daily reminders remain opt-in.');
   assert.ok(!html.includes('schedule:{at:group.at,isExactNotification:'), 'Exact-alarm options must not be incorrectly nested inside the schedule object.');
   assert.ok(html.includes("window.MedStockApp?.addListener?.('appStateChange'"), 'Returning from Android Settings must refresh permission state.');
   assert.ok(html.includes("finally{\n      releaseFirstRunTourOffer();"), 'The App Tour offer must not remain blocked by an unanswered reminder choice.');
@@ -44,9 +44,8 @@ function permissionSourceAssertions() {
   const bridge = fs.readFileSync(path.join(__dirname, 'native-bridge-entry.js'), 'utf8');
   assert.ok(resources.includes('android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS'), 'Native bridge must open Android notification settings.');
   assert.ok(resources.includes('shouldShowRequestPermissionRationale'), 'Native bridge must query the Android permission rationale.');
-  assert.ok(resources.includes('manifest = manifest.split(String.fromCharCode(10))'), 'Android build must remove any obsolete exact-alarm permission from the manifest.');
-  assert.ok(resources.includes(".filter(line => !line.includes('android.permission.SCHEDULE_EXACT_ALARM'))"), 'Android manifest cleanup must remove an existing exact-alarm permission.');
-  assert.ok(!resources.includes("if (!manifest.includes('android.permission.SCHEDULE_EXACT_ALARM'))"), 'Android build must not add the exact-alarm special permission.');
+  assert.ok(resources.includes('android.permission.SCHEDULE_EXACT_ALARM'), 'Android manifest must declare user-controlled exact-alarm access.');
+  assert.ok(!resources.includes('android.permission.USE_EXACT_ALARM'), 'Do not request the restricted USE_EXACT_ALARM permission.');
   assert.ok(resources.includes(String.raw`mainActivity.match(/^\s*package\s+([A-Za-z0-9_.]+)\s*;/m)`), 'Android resource generation must correctly parse MainActivity package declarations.');
   assert.ok(resources.includes('this.registerPlugin(MedStockSettingsPlugin.class);'), 'Native settings plugin must be registered in MainActivity.');
   assert.ok(resources.includes('const replacement = [...beforeSuper, superCall, ...afterSuper].join'), 'Native settings plugin must register before BridgeActivity.onCreate initializes the bridge.');
@@ -185,7 +184,7 @@ async function testAndroid13FirstOpenAllowed(browser) {
     assert.equal(result.toast, 'Expiry reminders are on.');
     assert.ok(result.scheduled.length > 0, 'Future-due batches should be scheduled after native permission is granted.');
     assert.ok(result.scheduled.every(item => item.extra?.source === 'medstock-alert'));
-    assert.ok(result.scheduled.every(item => item.isExactNotification === false));
+    assert.ok(result.scheduled.every(item => item.isExactNotification === false), 'When the test Android plugin does not report exact-alarm access, scheduling must safely fall back to inexact alarms.');
     assert.ok(result.scheduled.every(item => !Object.prototype.hasOwnProperty.call(item.schedule || {}, 'isExactNotification')));
     console.log('PASS  First app use opens the native permission request once; approval enables and schedules expiry reminders.');
   } finally { await page.close(); }
