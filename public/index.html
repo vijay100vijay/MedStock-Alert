@@ -2199,15 +2199,15 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     for(const d of filteredDiscardedRecords()){const b=state.batches.find(x=>x.id===d.batchId),p=b?productOf(b):state.products.find(x=>x.id===d.productId)||{};rows.push([d.date||'',p.name||'Unknown',p.category||'',p.manufacturer||'',p.brand||'',d.batchNumber||b?.batchNumber||'',d.productId||b?.productId||'',d.batchId||'',d.removalType||'discarded',Number(d.quantity||0),d.unit||b?.unit||'units',d.reason||'',d.before??'',d.after??'',d.warehouse||b?.warehouse||'',d.performedBy||'',d.reference||''])}
     const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n');const ok=await download('medstock-discarded-history-'+todayISO()+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');if(ok)toast('Discarded history CSV download started.');
   }
-  function exportRecordSheet(kind){
+  async function exportRecordSheet(kind){
     const isCertificate=kind==='certificates',name=isCertificate?'Certificates':'Equipment Care';
     const records=isCertificate?(Array.isArray(state.certificates)?state.certificates:[]):(Array.isArray(state.equipment)?state.equipment:[]);
     const rows=records.map(item=>({...item,renewals:JSON.stringify(Array.isArray(item.renewals)?item.renewals:[])}));
     const filename='medstock-'+(isCertificate?'certificates':'equipment')+'-'+todayISO()+'.xlsx';
     const sheets=[{name,rows}];
-    if(!window.XLSX){const ok=download(filename,buildOfflineXlsx(sheets),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');if(ok)toast(name+' Excel export started.');return}
+    if(!window.XLSX){const ok=await download(filename,buildOfflineXlsx(sheets),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');if(ok)toast(name+' Excel export started.');return}
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Note:'No records'}]),name);
-    download(filename,XLSX.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').then(ok=>{if(ok)toast(name+' Excel export started ('+records.length+' record(s)).')});
+    const ok=await download(filename,XLSX.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');if(ok)toast(name+' Excel export started ('+records.length+' record(s)).');
   }
   function normalizeRecordSheetDate(value){
     if(value===null||value===undefined||value==='')return '';
@@ -2991,7 +2991,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const allow=$('#settingsAllowReminders'),deny=$('#settingsDeclineReminders');
     if(allow)allow.disabled=!available;
     if(deny)deny.disabled=!available;
-    const toggle=$('#deviceRemindersToggle');if(toggle)toggle.checked=!!(state.settings.deviceNotificationsEnabled||state.settings.browserNotifications)&&localStorage.getItem(NOTIFICATION_OPTOUT_KEY)!=='1';
+    const toggle=$('#deviceRemindersToggle');if(toggle){const granted=permission?.display==='granted'||(state.settings.browserNotifications&&'Notification'in window&&Notification.permission==='granted');toggle.checked=!!(state.settings.deviceNotificationsEnabled||state.settings.browserNotifications)&&!!granted&&localStorage.getItem(NOTIFICATION_OPTOUT_KEY)!=='1';}
     const label=$('#permissionStatus');
     if(!label)return;
     if(!available)label.textContent='Device reminders are not available on this device.';
