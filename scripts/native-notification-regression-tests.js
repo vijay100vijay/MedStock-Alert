@@ -142,11 +142,11 @@ function testPermissionMessagesTapRoutingAndNoSetupNotices() {
     'Permission synchronization must stop reminders after permission is lost without opening another screen.');
   assert.ok(!savePrefs.includes('requestNotifications'),
     'Saving expiry reminder days must not open a permission screen.');
-  assert.ok(tap.includes("addListener('localNotificationActionPerformed'") && tap.includes("nav('alerts')"),
-    'Tapping an app expiry notification must open Expiry alerts.');
+  assert.ok(tap.includes("addListener('localNotificationActionPerformed'") && tap.includes("nav('notifications')"),
+    'Tapping an app expiry notification must open the single Notification Centre.');
   assert.ok(scheduler.includes('nativeExpiryNotificationContent(group)') &&
-    scheduler.includes("route:'alerts'") && scheduler.includes('plugin.schedule({notifications})'),
-    'Native notifications must carry the Expiry alerts route.');
+    scheduler.includes("route:'notifications'") && scheduler.includes('plugin.schedule({notifications})'),
+    'Native notifications must carry the single Notification Centre route.');
   assert.ok(!scheduler.includes('missedCount') && !scheduler.includes('catchup') &&
     !scheduler.includes('daily-review') && !scheduler.includes('Daily stock summary'),
     'Native scheduling must not send catch-up or daily-summary notifications.');
