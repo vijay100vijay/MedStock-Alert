@@ -172,9 +172,9 @@ if (!appHtml.includes("toast('Expiry reminders are on.')") ||
     !appHtml.includes('function buildNativeExpiryNotificationGroups(') ||
     !appHtml.includes('function nativeExpiryNotificationContent(') ||
     !appHtml.includes("addListener('localNotificationActionPerformed'") ||
-    !appHtml.includes("route:'alerts'") ||
+    !appHtml.includes("route:'notifications'") ||
     !appHtml.includes('id="notificationTimingStatus"')) {
-  errors.push('Android notifications must use the updated Allow/Deny messages, due-date grouping, short expiry text, alert tap routing and Settings-only timing status.');
+  errors.push('Android notifications must use the updated Allow/Deny messages, due-date grouping, short expiry text, unified Notification Centre routing and Settings-only timing status.');
 }
 if (appHtml.includes('scheduleNotificationSetupConfirmation') || appHtml.includes('NOTIFICATION_TEST_ID') || appHtml.includes('NOTIFICATION_TEST_KEY') || appHtml.includes('No test alert will be sent')) errors.push('Setup/test notifications and related scheduling identifiers must not remain in the Android notification flow.');
 if (!appHtml.includes('async function getManagedNativePendingNotificationIds(') ||
