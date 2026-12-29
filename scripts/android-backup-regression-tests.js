@@ -8,12 +8,18 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'medstock-android-backup-'));
 try {
   const appMain = path.join(root, 'app', 'src', 'main');
   fs.mkdirSync(appMain, { recursive: true });
+  const xmlDir = path.join(appMain, 'res', 'xml');
+  fs.mkdirSync(xmlDir, { recursive: true });
+  // Match the production setup order: tracked Android XML templates are copied
+  // into the generated app before the manifest backup attributes are applied.
+  for (const name of ['backup_rules.xml', 'data_extraction_rules.xml']) {
+    fs.copyFileSync(path.join(__dirname, '..', 'android-resources', 'xml', name), path.join(xmlDir, name));
+  }
   const original = '<?xml version="1.0"?><manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:allowBackup="true" android:label="MedStock"></application></manifest>';
   let configured = configureBackupProtection(original, appMain);
   assert.ok(configured.includes('android:allowBackup="false"'));
   assert.ok(configured.includes('android:fullBackupContent="@xml/backup_rules"'));
   assert.ok(configured.includes('android:dataExtractionRules="@xml/data_extraction_rules"'));
-  const xmlDir = path.join(appMain, 'res', 'xml');
   const legacy = fs.readFileSync(path.join(xmlDir, 'backup_rules.xml'), 'utf8');
   const extraction = fs.readFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), 'utf8');
   for (const domain of ['root', 'file', 'database', 'sharedpref', 'external']) {
