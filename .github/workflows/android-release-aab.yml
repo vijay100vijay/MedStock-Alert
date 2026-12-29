@@ -1,20 +1,16 @@
-name: Build MedStock Alert 3.16.0 signed release APK and Play Store AAB
+name: MANUAL ONLY - MedStock Alert signed release APK and Play Store AAB
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/android-release-aab.yml"
-      - "scripts/**"
-      - "android-resources/**"
-      - "www/**"
-      - "public/**"
-      - "media/**"
-      - "index.html"
-      - "package.json"
-      - "package-lock.json"
-      - "capacitor.config.json"
+    inputs:
+      build_release_artifacts:
+        description: "Select yes only when you explicitly want a signed APK and Play Store AAB."
+        required: true
+        default: "no"
+        type: choice
+        options:
+          - "no"
+          - "yes"
 
 permissions:
   actions: read
@@ -26,7 +22,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.build_release_artifacts == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
