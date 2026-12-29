@@ -36,7 +36,7 @@ const isSupportedAuthSession = new Function(authHelper + '; return isGoogleAuthS
 const deletionFlow = extractFunction(
   html,
   'async function deleteMedStockAccount(){',
-  '\n  function batchAlertText(
+  '\n  function batchAlertText('
 );
 
 function runDeletionScenario(options) {
