@@ -179,8 +179,8 @@ async function testLocalCleanupRevokesSessionAndReminders() {
     'Cleanup must locally sign out even if the deleted Auth user cannot be reached.');
   assert.ok(cleanup.includes('cancelScheduledNativeReminders()'),
     'Cleanup must cancel scheduled native reminders.');
-  assert.ok(cleanup.includes('localStorage.removeItem(APP_LOCK_STORAGE_KEY)'),
-    'Cleanup must remove the local app PIN.');
+  assert.ok(cleanup.includes('APP_LOCK_STORAGE_KEY')&&cleanup.includes('localStorage.removeItem(key)'),
+    'Explicit local reset must remove the device PIN from its reset-key list.');
   assert.ok(deletionFlow.includes('await clearLocalDeviceDataAfterPinReset()'),
     'Successful account deletion must invoke the local cleanup routine.');
   assert.ok(deletionFlow.includes('localStorage.clear();'),
