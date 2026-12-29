@@ -79,3 +79,23 @@ The repository also already tracks the recovered launcher artwork and adaptive-i
 A later comparison found that the default `main` branch contained additional organisation collaboration work not yet present in the repair snapshot. The repair source now includes those Phase 1–3 capabilities: shared team inbox, Owner-only DEMO alerts, Seen/action acknowledgements, backup-person assignment, manager-only staff directory/audit view and organisation-scoped Supabase Realtime refresh. The matching Phase 1/2 migrations and scheduled Edge Function were already present on the repair branch; the branch's existing migration filenames are preserved because their SQL content matches. The three Phase 1–3 regression suites are now part of `npm run test:logic`.
 
 These collaboration features were merged from GitHub's newer `main` source; they were not recovered from the uploaded APK. The APK still embeds an older 3.10.7 web page. The maintained source remains version 3.16.0 and retains its newer PIN, notification, data-recovery and Android configuration fixes. A fresh build from this merged source is still required before claiming binary or runtime identity with the uploaded APK.
+
+
+## Measured APK-to-repository similarity (file-count method)
+
+Reference APK: `MedStock-Alert-3_16_0-digest-debug.apk` (SHA-256 `56d6ce8834aa4415d119ef7a91b7307ee4cf8ba4e6acfa5dbee4fcac0c34a579`).
+
+The comparison unit is the eight first-party web/config source files embedded in the APK: app HTML, privacy page, account-deletion page, terms page, icon, web manifest, service worker and Capacitor config.
+
+| Match type | Files | Result |
+|---|---:|---:|
+| Byte-identical | 4 of 8 | 50.0% |
+| Semantically equivalent configuration | 1 of 8 | 12.5% |
+| Intentionally newer/different source | 3 of 8 | 37.5% |
+| **Byte or semantic file match** | **5 of 8** | **62.5%** |
+
+The four byte-identical files are the terms page, icon, manifest and service worker. The Capacitor config has the same parsed values (app ID/name, web directory, zoom setting and notification icon settings) but is formatted differently. The three different files are the main application HTML, privacy page and account-deletion page. The APK's main HTML declares version 3.10.7, while both GitHub branches now keep the safer and more recent 3.16.0 source; legal pages were also updated rather than replaced with the APK's legacy copies.
+
+This 62.5% is a **file-count similarity metric only**, not a measure of visual or behavioural similarity and not a claim that 62.5% of the app's code is present. The generated Capacitor bridge, plugin registry, display-features polyfill, vendor bundles, ML Kit models, native libraries, DEX and Android resources are excluded from this authored-source comparison; their editable inputs, pinned dependencies and generators are tracked.
+
+**Editable-source coverage is a separate result:** every identifiable MedStock-owned module from the APK is represented by current editable source or a documented build generator. This is not the same as byte-for-byte matching the APK. Strict 100% app equivalence cannot be claimed while retaining the newer 3.16.0 source. It would require either downgrading the app/legal pages to the old 3.10.7 bundle (which would remove later security and collaboration work) or building a new APK from the current 3.16.0 GitHub source and comparing that new APK. No APK was built in this task.

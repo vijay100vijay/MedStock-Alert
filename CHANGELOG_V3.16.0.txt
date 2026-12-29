@@ -23,7 +23,7 @@ Source-preservation decisions
 - Did not replace privacy.html or delete-account.html from the APK. Their contents differ from the currently tracked legal text and support contact; the APK is not authoritative approval for changing these disclosures.
 - Did not add the compiled assets/public/native-bridge.js as source. The repository generates that bundle from scripts/build-native-bridge.js and scripts/native-bridge-entry.js.
 - The APK cannot provide the original editable Android project, Supabase migrations, Edge Function sources, GitHub workflows or build scripts. Those remain maintained as repository source.
-- The APK contains custom launcher and splash PNGs that are not currently tracked in this source branch. They are recorded as a remaining reproducibility gap in `APK_3.16.0_SOURCE_ALIGNMENT_AUDIT.md`; do not substitute generated defaults or claim the branded Android graphics are source-synchronized until those binary resources are committed.
+- The APK includes density-specific launcher/splash PNG renderings. Editable high-density launcher artwork, adaptive-icon vectors, splash vectors and a scalable splash background are tracked under `android-resources/`; platform density variants are generated from these source resources during the Android build rather than stored as separate hand-edited PNGs.
 
 Still to verify outside this source commit
 - Complete the repair-branch source validation / ZIP workflow and review its test results.
