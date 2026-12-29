@@ -415,7 +415,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function remainingDays(batch){if(!batch.expiryDate)return null;return daysBetween(dateObj(todayISO()),dateObj(batch.expiryDate))}
   function expiryStatus(batch){const n=remainingDays(batch);if(n===null)return {key:'neutral',label:'No expiry date'};if(n<0)return {key:'expired',label:'Expired'};if(n===0)return {key:'critical',label:'Expires today'};if(n<=7)return {key:'critical',label:'Critical'};if(n<=30)return {key:'warning',label:'Warning'};if(n<=90)return {key:'upcoming',label:'Upcoming'};return {key:'safe',label:'Safe'} }
   function qtySum(batches){return batches.reduce((n,b)=>roundQuantity(n+roundQuantity(b.currentQty||0)),0)}
-  const REMINDER_DEFAULTS={'1d':true,'7d':true,'30d':true,'45d':true,'90d':true};
+  const REMINDER_DEFAULTS={'1d':true,'3d':true,'7d':true,'30d':true,'45d':true,'90d':true};
   function reminderSettingsDefaults(){return {...REMINDER_DEFAULTS,...(state.settings?.reminderDays||{})}}
   function reminderSettingsFor(batch){return {...reminderSettingsDefaults(),...(batch.reminderSettings||{})}}
   function getAlertStages(batch){
@@ -424,7 +424,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       batch.archived===true||batch.isArchived===true||batch.archivedAt||
       batch.deleted===true||batch.deletedAt)return [];
     const remaining=remainingDays(batch),expiry=dateObj(batch.expiryDate),today=dateObj(todayISO()),prefs=reminderSettingsFor(batch);
-    const configured=[{key:'90d',label:'90-day reminder',days:90},{key:'45d',label:'45-day reminder',days:45},{key:'30d',label:'30-day reminder',days:30},{key:'7d',label:'7-day reminder',days:7},{key:'1d',label:'1-day reminder',days:1}].filter(x=>prefs[x.key]);
+    const configured=[{key:'90d',label:'90-day reminder',days:90},{key:'45d',label:'45-day reminder',days:45},{key:'30d',label:'30-day reminder',days:30},{key:'7d',label:'7-day reminder',days:7},{key:'3d',label:'3-day reminder',days:3},{key:'1d',label:'1-day reminder',days:1}].filter(x=>prefs[x.key]);
     const custom=[...new Set((Array.isArray(batch.customReminderDays)?batch.customReminderDays:String(batch.customReminderDays||'').split(',')).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=365&&![1,7,30,45,90].includes(x)))];
     custom.forEach(days=>configured.push({key:'custom_'+days+'d',label:days+'-day reminder',days}));
     const due=configured.map(x=>({...x,due:new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate()-x.days)})).filter(x=>x.due<=today);
@@ -1459,6 +1459,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     localStorage.removeItem(CLOUD_LOCAL_EDIT_KEY);
     localStorage.removeItem(CLOUD_SYNC_META_KEY);
     localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY);
+    localStorage.removeItem(REMINDER_LOG_KEY);
     localStorage.removeItem(APP_LOCK_STORAGE_KEY);
     localStorage.removeItem('medstock-lock-on-open');
     localStorage.removeItem(NOTIFICATION_PROMPT_KEY);
@@ -2560,7 +2561,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(expiry.getFullYear()!==parts[0]||expiry.getMonth()!==parts[1]-1||expiry.getDate()!==parts[2])continue;
       const remaining=Math.round((expiry.getTime()-today.getTime())/86400000);
       const prefs=reminderSettingsForBatch(batch)||{};
-      const offsets=[90,45,30,7,1].filter(days=>prefs[days+'d']===true);
+      const offsets=[90,45,30,7,3,1].filter(days=>prefs[days+'d']===true);
       const customValues=Array.isArray(batch.customReminderDays)?batch.customReminderDays:String(batch.customReminderDays||'').split(',');
       offsets.push(...[...new Set(customValues.map(Number).filter(days=>Number.isInteger(days)&&days>=1&&days<=365&&!offsets.includes(days)))]);
       const type=batch.recordType||'Stock';
@@ -2590,11 +2591,23 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       return {title:'MedStock reminders',body:counts.map(([type,count])=>count+' '+(type==='Stock'?'batches':type.toLowerCase()+(count===1?'':'s'))).join(', ')+' need attention. Tap to view.'};
     }
     const item=items[0]||{},date=formatNativeExpiryDate(item.expiryDate),type=item.recordType||'Stock';
-    if(type==='Equipment'){const label=String(item.recordEvent||'Equipment care');return {title:item.kind==='expired'?label+' overdue':label+' due soon',body:String(item.name||'Equipment')+' · '+label+' '+(item.kind==='expired'?'was due':'is due')+' on '+date+'.'}}
-    if(type==='Certificate'){const label=String(item.recordEvent||'Certificate');return {title:item.kind==='expired'?'Certificate expired':'Certificate expiry reminder',body:String(item.name||'Certificate')+' · '+label+' '+(item.kind==='expired'?'expired':'expires')+' on '+date+'.'}}
+    if(type==='Equipment'){
+      const label=String(item.recordEvent||'Equipment care');
+      if(item.kind==='overdue'||item.kind==='expired')return {title:label+' overdue',body:String(item.name||'Equipment')+' · '+label+' was overdue since '+date+'. Review and update the equipment record.'};
+      if(item.kind==='missed')return {title:'Missed '+label.toLowerCase()+' reminder',body:String(item.name||'Equipment')+' · '+label+' reminder was missed while the app was closed. Due date: '+date+'.'};
+      return {title:label+' due soon',body:String(item.name||'Equipment')+' · '+label+' is due on '+date+'.'};
+    }
+    if(type==='Certificate'){
+      const label=String(item.recordEvent||'Certificate');
+      if(item.kind==='overdue'||item.kind==='expired')return {title:'Certificate expired',body:String(item.name||'Certificate')+' · '+label+' expired on '+date+'. Renew or review the certificate.'};
+      if(item.kind==='missed')return {title:'Missed certificate reminder',body:String(item.name||'Certificate')+' · '+label+' reminder was missed while the app was closed. Expiry date: '+date+'.'};
+      return {title:'Certificate expiry reminder',body:String(item.name||'Certificate')+' · '+label+' expires on '+date+'.'};
+    }
     const batch=String(item.batch||'—');
-    if(item.kind==='expired')return {title:'Medicine expired',body:String(item.name||'Medicine')+', batch '+batch+', has expired on '+date+'. Remove it from use.'};
+    if(item.kind==='overdue'||item.kind==='expired')return {title:'Medicine expired',body:String(item.name||'Medicine')+', batch '+batch+', expired on '+date+'. Do not use or dispatch it.'};
+    if(item.kind==='missed')return {title:'Missed medicine expiry reminder',body:String(item.name||'Medicine')+', batch '+batch+': '+(item.missedStages||[]).join(', ')+' were missed while the app was closed. Expiry: '+date+'; '+dayLabel(Number(item.daysUntilExpiry)||0)+' remain.'};
     const days=Math.max(0,Number(item.daysUntilExpiry)||0);
+    if(days===0)return {title:'Stock expires today',body:String(item.name||'Medicine')+', batch '+batch+', expires today ('+date+'). Do not use or dispatch it.'};
     return {title:'Medicine expiring soon',body:String(item.name||'Medicine')+', batch '+batch+', expires in '+days+' '+(days===1?'day':'days')+' ('+date+').'};
   }
 
@@ -2651,6 +2664,64 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return true;
   }
 
+  const REMINDER_LOG_KEY='medstock-alert-reminder-log-v1';
+  function readReminderLog(){
+    try{const value=JSON.parse(localStorage.getItem(REMINDER_LOG_KEY)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}
+    catch{return {}}
+  }
+  function planMissedReminders(now){
+    const log=readReminderLog(),next={...log},items=[];
+    const nowTime=now.getTime();
+    const [hour,minute]=reminderClock();
+    const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    for(const batch of reminderRecords()){
+      if(!batch||!batch.expiryDate||Number(batch.currentQty||0)<=0||
+        ['inactive','archived','deleted'].includes(String(batch.status||'').toLowerCase())||
+        batch.archived===true||batch.isArchived===true||batch.archivedAt||
+        batch.deleted===true||batch.deletedAt)continue;
+      const name=String(batch.recordName||state.products.find(product=>product.id===batch.productId)?.name||'').trim();
+      if(!name)continue;
+      const parts=String(batch.expiryDate).split('-').map(Number);
+      if(parts.length!==3||parts.some(number=>!Number.isInteger(number)))continue;
+      const [year,month,day]=parts,expiry=new Date(year,month-1,day);
+      if(expiry.getFullYear()!==year||expiry.getMonth()!==month-1||expiry.getDate()!==day)continue;
+      const remaining=Math.round((expiry.getTime()-today.getTime())/86400000);
+      const prefs=reminderSettingsFor(batch);
+      const offsets=[90,45,30,7,3,1].filter(days=>prefs[days+'d']===true);
+      const customValues=Array.isArray(batch.customReminderDays)?batch.customReminderDays:String(batch.customReminderDays||'').split(',');
+      offsets.push(...[...new Set(customValues.map(Number).filter(days=>Number.isInteger(days)&&days>=1&&days<=365&&!offsets.includes(days)))]);
+      const type=batch.recordType||'Stock',baseKey=String(batch.id)+'|'+batch.expiryDate;
+      const missedStages=[];
+      for(const days of offsets){
+        const due=new Date(year,month-1,day-days,hour,minute,0,0).getTime();
+        const key=baseKey+'|'+days;
+        if(due>nowTime){next[key]=due;continue}
+        if(Number.isFinite(Number(log[key]))&&Number(log[key])<=nowTime){next[key]=Number(log[key]);continue}
+        if(remaining>=0)missedStages.push(days+'-day reminder');
+        next[key]=nowTime;
+      }
+      const safetyKey=baseKey+'|safety';
+      if(state.settings.safetyAlerts!==false){
+        const expiryDue=new Date(year,month-1,day,hour,minute,0,0).getTime();
+        if(remaining>0&&expiryDue>nowTime)next[baseKey+'|0']=expiryDue;
+        else if(remaining===0&&expiryDue<=nowTime&&!Number.isFinite(Number(log[baseKey+'|0']))){
+          missedStages.push('expiry-day safety reminder');
+          next[baseKey+'|0']=nowTime;
+        }
+        if(remaining<0&&!Number.isFinite(Number(log[safetyKey]))){
+          items.push({kind:'overdue',name,batch:batch.batchNumber||'—',expiryDate:batch.expiryDate,
+            daysUntilExpiry:remaining,batchId:batch.id,recordType:type,recordEvent:batch.recordEvent||''});
+          next[safetyKey]=nowTime;
+        }else if(Number.isFinite(Number(log[safetyKey])))next[safetyKey]=Number(log[safetyKey]);
+      }
+      if(missedStages.length&&remaining>=0){
+        items.push({kind:'missed',name,batch:batch.batchNumber||'—',expiryDate:batch.expiryDate,
+          daysUntilExpiry:remaining,batchId:batch.id,recordType:type,recordEvent:batch.recordEvent||'',missedStages});
+      }
+    }
+    return {next,items};
+  }
+
   async function scheduleNativeExpiryNotificationsRun(){
     const plugin=getNativeLocalNotifications();
     if(!plugin||!state.settings.deviceNotificationsEnabled)return 0;
@@ -2697,7 +2768,21 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     let scheduleResult=null;
     if(notifications.length)scheduleResult=await plugin.schedule({notifications});
     localStorage.setItem(NATIVE_NOTIFICATION_TIMING_WARNING_KEY,scheduleResult?.warning?'1':'0');
-    localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,JSON.stringify(notifications.map(item=>item.id)));
+    const savedIds=notifications.map(item=>item.id);
+    const missed=planMissedReminders(new Date());
+    if(missed.items.length){
+      const content=nativeExpiryNotificationContent({items:missed.items});
+      const catchupId=nativeNotificationId('medstock-catchup-'+todayISO(),used);
+      await plugin.schedule({notifications:[{
+        id:catchupId,title:content.title,body:content.body,
+        channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,isExactNotification:false,
+        schedule:{at:new Date(Date.now()+1000),allowWhileIdle:true},
+        extra:{source:'medstock-alert',route:'notifications',catchup:true,batchIds:missed.items.map(item=>item.batchId)}
+      }]});
+      savedIds.push(catchupId);
+    }
+    localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,JSON.stringify(savedIds));
+    localStorage.setItem(REMINDER_LOG_KEY,JSON.stringify(missed.next));
     return notifications.length;
   }
 
@@ -2717,6 +2802,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       }
     }
     localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY);
+    localStorage.setItem(REMINDER_LOG_KEY,JSON.stringify(Object.fromEntries(Object.entries(readReminderLog()).filter(([,at])=>Number(at)<=Date.now()))));
     localStorage.removeItem('medstock-alert-notification-test-v1');
     return true;
   }
