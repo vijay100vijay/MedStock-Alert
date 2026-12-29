@@ -68,6 +68,18 @@ for (const resource of [
 assert.ok(read('scripts/add-android-resources.js').includes('installBrandingResources(appMain)'), 'Android resource generation must install the tracked launcher and splash assets.');
 assert.ok(read('android-resources/drawable/medstock_brand_mark.xml').includes('android:scaleX="0.70"'), 'Adaptive launcher mark must fit inside the Android mask safe zone.');
 assert.ok(read('android-resources/drawable/splash.xml').includes('android:width="140dp"'), 'Splash mark must use the source-scaled layout.');
+const apkAudit = read('APK_3.16.0_SOURCE_ALIGNMENT_AUDIT.md');
+assert.ok(apkAudit.includes('56d6ce8834aa4415d119ef7a91b7307ee4cf8ba4e6acfa5dbee4fcac0c34a579'), 'APK audit must identify the exact inspected 3.16.0 APK.');
+assert.ok(apkAudit.includes("MEDSTOCK_APP_VERSION='3.10.7'"), 'APK audit must preserve the bundled HTML version mismatch.');
+const apkInventory = read('docs/APK_3.16.0_RECOVERY_INVENTORY.md');
+assert.ok(apkInventory.includes('assets/public/index.html'), 'APK recovery inventory must cover the embedded web application.');
+assert.ok(apkInventory.includes('scripts/native-bridge-entry.js'), 'APK recovery inventory must map generated bridge code to editable source.');
+assert.ok(apkInventory.includes('DEX bytecode'), 'APK recovery inventory must distinguish compiled bytecode from editable source.');
+const sourceWorkflow = read('.github/workflows/android-debug-apk.yml');
+assert.ok(sourceWorkflow.includes('Validate and package MedStock Alert source ZIP only'), 'Repair workflow must remain source-ZIP-only.');
+assert.ok(sourceWorkflow.includes('MedStock-Alert-source'), 'Repair workflow must publish the consolidated source artifact.');
+assert.ok(!sourceWorkflow.includes('assembleDebug') && !sourceWorkflow.includes('assembleRelease'), 'Repair source workflow must not build an APK.');
+
 const scheduler = read('supabase/functions/medstock-scheduler/index.ts');
 assert.ok(scheduler.includes('x-cron-secret'), 'Worker must authenticate scheduled calls.');
 assert.ok(scheduler.includes('verify_medstock_scheduler_secret'), 'Worker must use the Vault-backed verifier.');
