@@ -1,0 +1,65 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { webcrypto } = require('node:crypto');
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+function section(start, end) {
+  const a = html.indexOf(start), b = html.indexOf(end, a + start.length);
+  assert.ok(a >= 0 && b > a, 'Missing source section: ' + start);
+  return html.slice(a, b);
+}
+
+async function testEncryptedBackupRoundTrip() {
+  const source = section('function backupBytesToBase64(bytes)', '  async function backup(){');
+  const helpers = new Function('crypto', source + '; return { encryptBackupPayload, decryptBackupPayload };')(webcrypto);
+  const payload = { app: 'MedStock Alert', version: 2, data: { products: [{ id: 'p1', name: 'Private medicine' }], batches: [], certificates: [], equipment: [{ id: 'e1', name: 'Cold-chain refrigerator', size: '250 L' }] } };
+  const envelope = await helpers.encryptBackupPayload(payload, 'Correct-Horse-Battery-42');
+  assert.equal(envelope.format, 'medstock-encrypted-backup');
+  assert.equal(envelope.algorithm, 'AES-256-GCM');
+  assert.ok(envelope.iterations >= 300000);
+  assert.ok(!JSON.stringify(envelope).includes('Private medicine'));
+  assert.deepEqual(await helpers.decryptBackupPayload(envelope, 'Correct-Horse-Battery-42'), payload);
+  await assert.rejects(() => helpers.decryptBackupPayload(envelope, 'wrong-password'), /Incorrect backup password/);
+  const tampered = { ...envelope, ciphertext: envelope.ciphertext.slice(0, -4) + 'AAAA' };
+  await assert.rejects(() => helpers.decryptBackupPayload(tampered, 'Correct-Horse-Battery-42'));
+  console.log('PASS  AES-256-GCM password-protected backup round-trip, wrong-password and tamper rejection');
+}
+
+function testLocalCertificatesAndEquipment() {
+  assert.ok(html.includes('function saveLocalWorkspace()'));
+  assert.ok(html.includes('function canManageCertificates(){return true;}'));
+  const equipmentForm = section('function addEquipmentModal(){', 'function isValidEquipmentCareDate');
+  assert.ok(equipmentForm.includes('name="size"'));
+  assert.ok(!equipmentForm.includes('authModal()'));
+  assert.ok(!equipmentForm.includes('showFirstRunOrganisationSetup'));
+  const equipmentSubmit = section('function submitEquipment(e){', 'function renewEquipment(id)');
+  assert.ok(equipmentSubmit.includes("size:value('size')"));
+  assert.ok(equipmentSubmit.includes('saveLocalWorkspace()'));
+  const equipmentPage = section('function equipmentPage(){', 'function unitBreakdown');
+  assert.ok(equipmentPage.includes('item.size'));
+  assert.ok(equipmentPage.includes('data-action="renew-equipment"'));
+  assert.ok(html.includes('function renewEquipment(id)'));
+  assert.ok(html.includes("if(!saveLocalWorkspace())return;closeModal();render();toast('Certificate saved on this device.')"));
+  console.log('PASS  Equipment size, local-only save and care-date renewal; certificates save locally');
+}
+
+function testUnifiedAlertsAndSidebarShortcuts() {
+  const notifications = section('function notificationsPage(){', 'function viewNotification(id)');
+  for (const feature of ['lowStockAlertPanel()', 'equipmentDuePanel()', 'certificateDuePanel()', 'alertsPage(false)']) assert.ok(notifications.includes(feature), 'Notification centre missing ' + feature);
+  assert.ok(html.includes('data-page="notifications" data-action="open-notifications"'));
+  assert.ok(html.includes('id="navNotificationCount"'));
+  assert.ok(html.includes("const unread=(state.alerts||[]).filter(a=>a.status==='new').length"));
+  assert.ok(html.includes("if(a==='renew-equipment')renewEquipment(btn.dataset.id)"));
+  console.log('PASS  Unified stock/equipment/certificate alerts and notification-centre sidebar badge');
+}
+
+(async () => {
+  testLocalCertificatesAndEquipment();
+  testUnifiedAlertsAndSidebarShortcuts();
+  await testEncryptedBackupRoundTrip();
+  for (const mirror of ['public/index.html', 'www/index.html']) assert.equal(fs.readFileSync(path.join(root, mirror), 'utf8'), html, mirror + ' must mirror index.html');
+  console.log('All feature-parity regression checks passed.');
+})().catch(error => { console.error(error); process.exitCode = 1; });
