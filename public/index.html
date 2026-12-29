@@ -501,7 +501,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       appLockConfig={salt:saltText,hash,iterations,pinLength:pin.length,createdAt:new Date().toISOString()};localStorage.setItem(APP_LOCK_STORAGE_KEY,JSON.stringify(appLockConfig));resetAppLockAttempts();
       $('#appLockNewPin').value='';$('#appLockConfirmPin').value='';
       const status=$('#appLockSettingsStatus');if(status)status.textContent='4–9 digit app lock is enabled on this device. It will lock when the app is reopened or sent to the background.';
-      toast('Nine-digit app PIN saved as a salted, slow-to-verify hash.');lockApplication();
+      toast('4–9 digit app PIN saved as a salted, slow-to-verify hash.');lockApplication();
     }catch(error){toast('Could not set app PIN: '+(error.message||'Secure storage unavailable.'))}
   }
   function offerPinSetup(){
@@ -3078,7 +3078,7 @@ const ALL=PAIRS.flatMap(p=>[p[0],p[1]]).join(',')+',#appUnlockPin';
 function check(){for(const [a,b,btn] of PAIRS){const x=document.querySelector(a),y=document.querySelector(b),save=document.querySelector(btn);if(!x||!y||!save)continue;
 let note=y.parentElement.querySelector('.pin-match[data-for="'+y.id+'"]');
 if(!note){note=document.createElement('p');note.className='pin-match hint';note.dataset.for=y.id;note.setAttribute('role','status');y.insertAdjacentElement('afterend',note)}
-const valid=/^\d{9}$/.test(x.value),same=valid&&x.value===y.value;
+const valid=/^\d{4,9}$/.test(x.value),same=valid&&x.value===y.value;
 note.textContent=same?'PINs match.':(x.value&&!valid?'PIN must be exactly 9 digits.':(y.value?'PINs do not match.':''));
 save.disabled=!same}}
 document.addEventListener('input',e=>{const t=e.target;if(!t.matches||!t.matches(ALL))return;if(t.id!=='appUnlockPin'){const v=t.value.replace(/[^0-9]/g,'');if(v!==t.value)t.value=v}check()});
