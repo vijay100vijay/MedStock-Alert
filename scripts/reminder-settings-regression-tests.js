@@ -31,8 +31,8 @@ assert.equal(records.filter(x=>x.recordType==='Certificate').length,1,'Certifica
 const buildSource=extract('function buildNativeExpiryNotificationGroups(','function formatNativeExpiryDate(');
 const formatSource=extract('function formatNativeExpiryDate(','function nativeExpiryNotificationContent(');
 const contentSource=extract('function nativeExpiryNotificationContent(','let nativeNotificationActionListener');
-const native=new Function(buildSource+'\n'+formatSource+'\n'+contentSource+
-  '\nreturn {buildNativeExpiryNotificationGroups,nativeExpiryNotificationContent};')();
+const native=new Function('dayLabel',buildSource+'\n'+formatSource+'\n'+contentSource+
+  '\nreturn {buildNativeExpiryNotificationGroups,nativeExpiryNotificationContent};')(days=>days+' days');
 const groups=native.buildNativeExpiryNotificationGroups(
   records,
   new Date(2026,11,20,8,0),
