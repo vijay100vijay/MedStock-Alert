@@ -2199,6 +2199,88 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     for(const d of filteredDiscardedRecords()){const b=state.batches.find(x=>x.id===d.batchId),p=b?productOf(b):state.products.find(x=>x.id===d.productId)||{};rows.push([d.date||'',p.name||'Unknown',p.category||'',p.manufacturer||'',p.brand||'',d.batchNumber||b?.batchNumber||'',d.productId||b?.productId||'',d.batchId||'',d.removalType||'discarded',Number(d.quantity||0),d.unit||b?.unit||'units',d.reason||'',d.before??'',d.after??'',d.warehouse||b?.warehouse||'',d.performedBy||'',d.reference||''])}
     const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n');const ok=await download('medstock-discarded-history-'+todayISO()+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');if(ok)toast('Discarded history CSV download started.');
   }
+  function exportRecordSheet(kind){
+    const isCertificate=kind==='certificates',name=isCertificate?'Certificates':'Equipment Care';
+    const records=isCertificate?(Array.isArray(state.certificates)?state.certificates:[]):(Array.isArray(state.equipment)?state.equipment:[]);
+    const rows=records.map(item=>({...item,renewals:JSON.stringify(Array.isArray(item.renewals)?item.renewals:[])}));
+    const filename='medstock-'+(isCertificate?'certificates':'equipment')+'-'+todayISO()+'.xlsx';
+    const sheets=[{name,rows}];
+    if(!window.XLSX){const ok=download(filename,buildOfflineXlsx(sheets),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');if(ok)toast(name+' Excel export started.');return}
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Note:'No records'}]),name);
+    download(filename,XLSX.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').then(ok=>{if(ok)toast(name+' Excel export started ('+records.length+' record(s)).')});
+  }
+  function normalizeRecordSheetDate(value){
+    if(value===null||value===undefined||value==='')return '';
+    if(value instanceof Date&&!Number.isNaN(value.getTime()))return iso(value);
+    if(typeof value==='number')return excelDate(value,'expiry')||'';
+    const text=String(value).trim();if(!text)return '';
+    if(isValidEquipmentCareDate(text))return text;
+    return excelDate(text,'expiry')||'';
+  }
+  function parseRecordRenewals(value){
+    if(Array.isArray(value))return value;
+    if(value===null||value===undefined||String(value).trim()==='')return [];
+    const parsed=JSON.parse(String(value));if(!Array.isArray(parsed))throw new Error('Renewal history must be a JSON array.');return parsed;
+  }
+  function importRecordSheet(event,kind){
+    const file=event.target.files?.[0];if(!file)return;
+    if(file.size>25*1024*1024){toast('Excel file exceeds the 25 MB safety limit.');event.target.value='';return}
+    if(!window.XLSX){ensureXlsx(()=>importRecordSheet(event,kind));return}
+    const isCertificate=kind==='certificates',sheetName=isCertificate?'Certificates':'Equipment Care',reader=new FileReader();
+    reader.onload=()=>{
+      const skippedRows=[],skip=(row,reason)=>skippedRows.push({row,reason}),previousState=JSON.parse(JSON.stringify(state));let added=0,updated=0;
+      try{
+        const workbook=XLSX.read(reader.result,{type:'array',cellDates:true});
+        const sheet=workbook.Sheets[sheetName]||workbook.Sheets[workbook.SheetNames[0]];
+        if(!sheet)throw new Error('No worksheet found in this Excel file.');
+        const rows=XLSX.utils.sheet_to_json(sheet,{defval:''});
+        if(!rows.length)throw new Error('The selected worksheet has no records.');
+        if(!confirm('Import '+rows.length+' '+(isCertificate?'certificate':'equipment')+' row(s)? Matching records will be updated, new records added, and records not in the file will remain unchanged.'))return;
+        if(isCertificate){
+          if(!Array.isArray(state.certificates))state.certificates=[];
+          const seen=new Set();
+          rows.forEach((raw,index)=>{
+            const row=index+2;
+            try{
+              const name=String(raw.name??raw.Name??raw['Certificate name']??'').trim(),category=String(raw.category??raw.Category??'').trim(),issueDate=normalizeRecordSheetDate(raw.issueDate??raw['Issue Date']??raw['Date of issue']),expiryDate=normalizeRecordSheetDate(raw.expiryDate??raw['Expiry Date']??''),monthsRaw=raw.renewalMonths??raw['Renewal Months']??'',renewalMonths=monthsRaw===''?'':Number(monthsRaw),renewals=parseRecordRenewals(raw.renewals??raw.Renewals??'');
+              if(!name)throw new Error('Certificate name is required.');
+              if(!['Scheme','Equipment'].includes(category))throw new Error('Category must be Scheme or Equipment.');
+              if(!certificateDateIsValid(issueDate)||!certificateDateIsValid(expiryDate)||expiryDate<issueDate)throw new Error('Issue and expiry dates must be valid; expiry cannot be before issue.');
+              if(renewalMonths!==''&&![6,12,24,36,60].includes(renewalMonths))throw new Error('Renewal period must be 6, 12, 24, 36 or 60 months.');
+              const key=[category,name.toLowerCase(),issueDate].join('|');if(seen.has(key))throw new Error('Duplicate certificate row in this file.');seen.add(key);
+              const id=String(raw.id??raw.ID??'').trim(),existing=(id&&state.certificates.find(item=>String(item.id)===id))||state.certificates.find(item=>String(item.category||'')===category&&String(item.name||'').toLowerCase()===name.toLowerCase()&&String(item.issueDate||'')===issueDate);
+              const fields={name,category,issueDate,expiryDate,renewalMonths,renewals,updatedAt:new Date().toISOString()};
+              if(existing){Object.assign(existing,fields);updated++}else{state.certificates.push({id:id&&!state.certificates.some(item=>String(item.id)===id)?id:uid(),...fields,createdAt:String(raw.createdAt||new Date().toISOString())});added++}
+            }catch(error){skip(row,String(error?.message||error))}
+          });
+        }else{
+          if(!Array.isArray(state.equipment))state.equipment=[];
+          const seen=new Set();
+          rows.forEach((raw,index)=>{
+            const row=index+2;
+            try{
+              const name=String(raw.name??raw.Name??raw['Equipment name']??'').trim(),model=String(raw.model??raw.Model??'').trim(),size=String(raw.size??raw.Size??'').trim(),manufacturer=String(raw.manufacturer??raw.Manufacturer??'').trim(),serialNumber=String(raw.serialNumber??raw['Serial Number']??'').trim(),mfgDate=normalizeRecordSheetDate(raw.mfgDate??raw['Manufacturing Date']??raw['MFG Date']),expiryDate=normalizeRecordSheetDate(raw.expiryDate??raw['Expiry Date']),location=String(raw.location??raw.Location??'').trim(),warrantyExpiry=normalizeRecordSheetDate(raw.warrantyExpiry??raw['Warranty Expiry']),calibrationDue=normalizeRecordSheetDate(raw.calibrationDue??raw['Calibration Due']),maintenanceDue=normalizeRecordSheetDate(raw.maintenanceDue??raw['Maintenance Due']),renewals=parseRecordRenewals(raw.renewals??raw.Renewals??'');
+              if(!name)throw new Error('Equipment name is required.');
+              for(const [label,value] of [['Manufacturing date',mfgDate],['Expiry date',expiryDate],['Warranty date',warrantyExpiry],['Calibration date',calibrationDue],['Maintenance date',maintenanceDue]])if(!isValidEquipmentCareDate(value))throw new Error(label+' is invalid.');
+              if(mfgDate&&expiryDate&&expiryDate<mfgDate)throw new Error('Expiry date cannot be earlier than manufacturing date.');
+              const key=serialNumber?'serial:'+serialNumber.toLowerCase():[name,model,manufacturer].map(value=>value.toLowerCase()).join('|');if(seen.has(key))throw new Error('Duplicate equipment row in this file.');seen.add(key);
+              const id=String(raw.id??raw.ID??'').trim(),existing=(id&&state.equipment.find(item=>String(item.id)===id))||(serialNumber&&state.equipment.find(item=>String(item.serialNumber||'').toLowerCase()===serialNumber.toLowerCase()))||state.equipment.find(item=>String(item.name||'').toLowerCase()===name.toLowerCase()&&String(item.model||'').toLowerCase()===model.toLowerCase()&&String(item.manufacturer||'').toLowerCase()===manufacturer.toLowerCase());
+              const fields={name,model,size,manufacturer,serialNumber,mfgDate,expiryDate,location,warrantyExpiry,calibrationDue,maintenanceDue,renewals,updatedAt:new Date().toISOString()};
+              if(existing){Object.assign(existing,fields);updated++}else{state.equipment.push({id:id&&!state.equipment.some(item=>String(item.id)===id)?id:uid(),...fields,createdAt:String(raw.createdAt||new Date().toISOString())});added++}
+            }catch(error){skip(row,String(error?.message||error))}
+          });
+        }
+        if(!added&&!updated)throw new Error('No valid rows were imported. Check the required fields and date formats.');
+        if(!saveLocalWorkspace(previousState))return;
+        render();
+        if(skippedRows.length){const body=skippedRows.slice(0,40).map(item=>'<tr><td>'+item.row+'</td><td>'+esc(item.reason)+'</td></tr>').join('');openModal('<div class="modal-head"><div><h2>Excel import results</h2><p>'+added+' added · '+updated+' updated · '+skippedRows.length+' skipped</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><div class="table-wrap" style="max-height:55vh;overflow:auto"><table><thead><tr><th>Row</th><th>Reason skipped</th></tr></thead><tbody>'+body+'</tbody></table></div></div><div class="modal-foot"><button class="btn btn-primary" data-close>Close</button></div>')}else toast(sheetName+' import complete: '+added+' added, '+updated+' updated.');
+      }catch(error){state=previousState;toast('Excel import failed: '+String(error?.message||error))}
+      finally{event.target.value=''}
+    };
+    reader.onerror=()=>{event.target.value='';toast('Could not read this Excel file. Try exporting it again.')};
+    reader.readAsArrayBuffer(file);
+  }
+
   async function exportDiscardedExcel(){
     
     const items=filteredDiscardedRecords();
