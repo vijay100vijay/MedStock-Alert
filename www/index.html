@@ -1209,7 +1209,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     state.settings.reminderTime=time;
     state.settings.dailyReminderEnabled=!!$('#dailyReminderInput')?.checked;
     state.settings.safetyAlerts=!!$('#safetyAlertInput')?.checked;
-    if(!save()){Object.assign(state.settings,previous);toast('Reminder preferences could not be saved.');return}
+    if(!saveLocalWorkspace()){Object.assign(state.settings,previous);toast('Reminder preferences could not be saved.');return}
     if(!state.settings.deviceNotificationsEnabled){toast('Reminder preferences saved. Turn on reminders to receive them.');return}
     try{await scheduleNativeExpiryNotifications();toast('Reminder time and preferences saved.')}
     catch(error){toast('Preferences saved, but reminders could not be rescheduled: '+(error.message||'Please try again.'))}
@@ -2064,7 +2064,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!confirm('Archive batch '+(b.batchNumber||'(no batch number)')+' of '+product.name+'? Its product and batch record will remain linked to stock history for audit, but disappear from Live Inventory.'))return;
     b.status='inactive';b.archivedAt=new Date().toISOString();if(!save())return;closeModal();render();toast('Batch archived. All historical links have been preserved.');
   }
-  function saveReminderSettings(){state.settings.reminderDays={'1d':!!$('#defaultReminder1d')?.checked,'3d':!!$('#defaultReminder3d')?.checked,'7d':!!$('#defaultReminder7d')?.checked,'30d':!!$('#defaultReminder30d')?.checked,'45d':!!$('#defaultReminder45d')?.checked,'90d':!!$('#defaultReminder90d')?.checked};if(!save())return;queueNativeNotificationRefresh();render();toast('Default expiry reminder settings saved.')}
+  function saveReminderSettings(){state.settings.reminderDays={'1d':!!$('#defaultReminder1d')?.checked,'3d':!!$('#defaultReminder3d')?.checked,'7d':!!$('#defaultReminder7d')?.checked,'30d':!!$('#defaultReminder30d')?.checked,'45d':!!$('#defaultReminder45d')?.checked,'90d':!!$('#defaultReminder90d')?.checked};if(!saveLocalWorkspace())return;queueNativeNotificationRefresh();render();toast('Default expiry reminder settings saved.')}
   function restoreBatch(id){if(authSession?.user&&cloudOrgId&&!['owner','admin','pharmacist','inventory_manager'].includes(cloudOrgRole)){toast('Your organisation role does not allow stock changes. Ask an Owner or Admin for access.');return}const batch=state.batches.find(item=>item.id===id);if(!batch||batch.status!=='inactive'){toast('This batch is not archived.');return}if(!isValidBatchQuantity(batch.currentQty,batch.unit||'units',true)){toast('This archived batch has an invalid or negative balance. Restore was blocked.');return}batch.status='active';delete batch.archivedAt;batch.restoredAt=new Date().toISOString();if(!save())return;render();toast('Batch restored. Its record and movement history have been preserved.')}
   function saveSettings(e){e.preventDefault();const f=new FormData(e.target);const threshold=Number(f.get('lowStockDefault'));state.settings.lowStockDefault=Number.isFinite(threshold)?Math.max(0,Math.min(1000000,threshold)):10;state.settings.fontSize=['small','medium','large','extra-large'].includes(String(f.get('fontSize')))?String(f.get('fontSize')):'medium';state.settings.theme=String(f.get('theme'))==='dark'?'dark':'light';if(!save())return;applyFontSize();applyTheme();render();toast('Settings saved.')}
   async function download(name,content,type){
@@ -3036,7 +3036,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     localStorage.setItem(NOTIFICATION_PROMPT_KEY,'enabled');
     state.settings.deviceNotificationsEnabled=true;
     state.settings.browserNotifications=false;
-    if(!wasEnabled&&!save()){
+    if(!wasEnabled&&!saveLocalWorkspace()){
       state.settings.deviceNotificationsEnabled=false;
       updateNotificationPermissionBanner(true);
       updateNotificationSettingsControls(permission);
@@ -3052,7 +3052,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         console.warn('Could not schedule expiry reminders:',error.message);
         state.settings.deviceNotificationsEnabled=false;
         state.settings.browserNotifications=false;
-        save();
+        saveLocalWorkspace();
         await cancelScheduledNativeReminders();
         updateNotificationPermissionBanner(true);
         updateNotificationSettingsControls(permission);
@@ -3182,7 +3182,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     localStorage.setItem(NOTIFICATION_PROMPT_KEY,options.permissionDenied?'denied':'declined');
     state.settings.deviceNotificationsEnabled=false;
     state.settings.browserNotifications=false;
-    save();
+    saveLocalWorkspace();
     updateNotificationPermissionBanner(false);
     const plugin=getNativeLocalNotifications();let permission={display:'denied'};
     try{if(plugin)permission=await getEffectiveNativeNotificationPermission(plugin)}catch{}
