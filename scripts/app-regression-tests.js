@@ -1045,11 +1045,7 @@ function testMenuNavigationAfterSignInEveryRole() {
     assert.equal(sidebar.getAttribute('aria-hidden'),'false');
     assert.ok(html.includes('const canManageInventory=true;'),'Local inventory editing must not depend on cloud roles.');
   }
-  assert.ok(html.includes('const canManageInventory=true;'),'Local editing must be enabled.');
-  const canManage=new Function('authSession','cloudOrgId','cloudOrgRole','return '+accessMatch[1]+';');
-  for(const role of ['owner','admin','pharmacist','inventory_manager'])assert.equal(canManage({user:{id:'test'}},'org',role),true,role+' can edit inventory.');
-  assert.equal(canManage({user:{id:'test'}},'org','staff'),false,'Staff stays read-only.');
-  assert.equal(canManage(null,null,null),true,'Local mode retains normal menu access.');
+  assert.ok(html.includes('const canManageInventory=true;'),'Local editing must be enabled for every user without organisation roles.');
 }
 (async()=>{
 
