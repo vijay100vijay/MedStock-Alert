@@ -14,6 +14,9 @@ on:
       - "docs/**"
       - "package.json"
       - "package-lock.json"
+      - "README.md"
+      - "CHANGELOG_V3.16.0.txt"
+      - "SOURCE_ARCHIVE_WORKFLOW.md"
       - ".github/workflows/medstock-source-archive.yml"
 
 permissions:
