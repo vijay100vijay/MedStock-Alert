@@ -206,7 +206,23 @@ function test5000BatchBackupAndNewPhoneRestore() {
 }
 
 function testFailedRestoreNeverChangesExistingData() {
-  const fixture = create5000BatchFixture();
+  const fixture = {
+    ...makeDefaultState(),
+    settings: { orgName: 'Small restore test', lowStockDefault: 10 },
+    products: [{ id: 'p-small', name: 'Small restore test medicine', category: 'Test', manufacturer: 'Test' }],
+    batches: [{
+      id: 'b-small', productId: 'p-small', batchNumber: 'LOT-SMALL',
+      mfgDate: '', expiryDate: '2027-12-31',
+      openingQty: 100, currentQty: 75, minStock: 5,
+      unit: 'strips', purchasePrice: 12.5,
+      warehouse: 'Test warehouse', supplier: 'Test supplier',
+      status: 'active', notes: 'Small negative-path test fixture'
+    }],
+    movements: [],
+    discarded: [],
+    alerts: [],
+    equipment: []
+  };
   const validFile = backupFile(fixture);
   const existing = {
     ...makeDefaultState(),
