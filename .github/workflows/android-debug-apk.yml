@@ -2,6 +2,7 @@ name: Validate and package MedStock Alert source ZIP only
 
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [main, repair/v3.10.7-sequential]
     paths:
@@ -31,6 +32,8 @@ jobs:
     steps:
       - name: Check out project
         uses: actions/checkout@v4
+        with:
+          ref: repair/v3.10.7-sequential
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

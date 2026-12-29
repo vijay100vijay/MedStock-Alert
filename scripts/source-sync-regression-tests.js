@@ -78,6 +78,8 @@ assert.ok(apkInventory.includes('DEX bytecode'), 'APK recovery inventory must di
 const sourceWorkflow = read('.github/workflows/android-debug-apk.yml');
 assert.ok(sourceWorkflow.includes('Validate and package MedStock Alert source ZIP only'), 'Repair workflow must remain source-ZIP-only.');
 assert.ok(sourceWorkflow.includes('MedStock-Alert-source'), 'Repair workflow must publish the consolidated source artifact.');
+assert.ok(sourceWorkflow.includes('workflow_call:'), 'Default-branch source archive entry must be able to call the repair workflow.');
+assert.ok(sourceWorkflow.includes('ref: repair/v3.10.7-sequential'), 'Source workflow must explicitly archive the 3.16.0 repair branch.');
 assert.ok(!sourceWorkflow.includes('assembleDebug') && !sourceWorkflow.includes('assembleRelease'), 'Repair source workflow must not build an APK.');
 
 const scheduler = read('supabase/functions/medstock-scheduler/index.ts');
