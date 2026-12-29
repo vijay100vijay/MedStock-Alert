@@ -48,17 +48,42 @@ jobs:
       - name: Install locked project dependencies
         run: npm ci
 
-      - name: Restore and prepare the offline Watch Tour video, captions and chapters
+      - name: Download previously validated Watch Tour source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MedStock-Alert-v3.16.0-source
+          repository: ${{ github.repository }}
+          run-id: 52610041448
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/tour-source-artifact
+
+      - name: Restore and verify offline Watch Tour assets
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg espeak
-          mkdir -p media
+          ARTIFACT_ZIP="$RUNNER_TEMP/tour-source-artifact/MedStock-Alert-v3.16.0-source.zip"
+          test -s "$ARTIFACT_ZIP"
+          mkdir -p media public/media www/media
+          unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-source.mp4 > "$RUNNER_TEMP/medstock-app-tour-source.mp4"
           curl -fL --retry 3 "https://github.com/vijay100vijay/MedStock-Alert/releases/download/medstock-tour-v3.9.9/medstock-app-tour.mp4" -o media/medstock-app-tour-source.mp4
-          test -s media/medstock-app-tour-source.mp4
-          test "$(stat -c%s media/medstock-app-tour-source.mp4)" -gt 100000
-          npm run prepare:tour-video
+          cmp media/medstock-app-tour-source.mp4 "$RUNNER_TEMP/medstock-app-tour-source.mp4"
+          unzip -p "$ARTIFACT_ZIP" scripts/prepare-tour-video.js > "$RUNNER_TEMP/prepare-tour-video.js"
+          cmp scripts/prepare-tour-video.js "$RUNNER_TEMP/prepare-tour-video.js"
+          unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-portrait.mp4 > "media/medstock-app-tour-portrait.mp4"
+          unzip -p "$ARTIFACT_ZIP" public/media/medstock-app-tour-portrait.mp4 > "public/media/medstock-app-tour-portrait.mp4"
+          unzip -p "$ARTIFACT_ZIP" www/media/medstock-app-tour-portrait.mp4 > "www/media/medstock-app-tour-portrait.mp4"
+          unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-portrait-poster.jpg > "media/medstock-app-tour-portrait-poster.jpg"
+          unzip -p "$ARTIFACT_ZIP" public/media/medstock-app-tour-portrait-poster.jpg > "public/media/medstock-app-tour-portrait-poster.jpg"
+          unzip -p "$ARTIFACT_ZIP" www/media/medstock-app-tour-portrait-poster.jpg > "www/media/medstock-app-tour-portrait-poster.jpg"
+          unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-en.vtt > "media/medstock-app-tour-en.vtt"
+          unzip -p "$ARTIFACT_ZIP" public/media/medstock-app-tour-en.vtt > "public/media/medstock-app-tour-en.vtt"
+          unzip -p "$ARTIFACT_ZIP" www/media/medstock-app-tour-en.vtt > "www/media/medstock-app-tour-en.vtt"
+          unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-chapters.vtt > "media/medstock-app-tour-chapters.vtt"
+          unzip -p "$ARTIFACT_ZIP" public/media/medstock-app-tour-chapters.vtt > "public/media/medstock-app-tour-chapters.vtt"
+          unzip -p "$ARTIFACT_ZIP" www/media/medstock-app-tour-chapters.vtt > "www/media/medstock-app-tour-chapters.vtt"
+          unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-chapters.json > "media/medstock-app-tour-chapters.json"
+          unzip -p "$ARTIFACT_ZIP" public/media/medstock-app-tour-chapters.json > "public/media/medstock-app-tour-chapters.json"
+          unzip -p "$ARTIFACT_ZIP" www/media/medstock-app-tour-chapters.json > "www/media/medstock-app-tour-chapters.json"
           node scripts/tour-video-regression-tests.js
 
 
