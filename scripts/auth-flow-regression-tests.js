@@ -15,11 +15,14 @@ assert.ok(pin.includes('profile name')&&pin.includes('4–9 digit PIN')&&pin.inc
 assert.ok(pin.includes('deriveAppPinHash(pin,saltText,iterations)')&&pin.includes('pinLength:pin.length')&&pin.includes('profileNameSet=true'));
 assert.ok(!pin.includes('localStorage.setItem(APP_LOCK_STORAGE_KEY,pin)'));
 assert.ok(app.includes('function editProfileModal()')&&app.includes('id="sidebarProfileName"')&&app.includes('data-action="edit-profile"'));
+assert.ok(app.includes('function profilePage()')&&app.includes('function saveProfile(event)')&&app.includes('id="profileForm"')&&app.includes('id="profileDob"')&&app.includes('id="profileEmail"'));
+assert.ok(app.includes("const MENU_PAGES=new Set(['profile'")&&app.includes('profile:profilePage'));
+assert.ok(app.includes('async function forgotAppPin()')&&app.includes('data-action="forgot-pin"'));
 const notifications=section('function notificationsPage(){','function viewNotification(id)');
 assert.ok(notifications.includes('lowStockAlertPanel()')&&notifications.includes('equipmentDuePanel()')&&notifications.includes('certificateDuePanel()')&&notifications.includes('alertsPage(false)'));
 assert.ok(notifications.includes('All medicine, stock, equipment and certificate alerts are collected here.')&&app.includes('data-page="notifications"')&&!app.includes('data-page="alerts"'));
 const settings=section('function settingsPage(){','const AUTH_CONFIG_KEY');
-for(const m of ['id="appTheme"','id="appFontSize"','id="defaultReminder90d"','id="settingsAllowReminders"','id="appLockNewPin"','id="restoreFile"','id="excelImportFile"','data-action="delete-account"','Certificate'])assert.ok(settings.includes(m),'Settings must retain '+m);
+for(const m of ['id="appTheme"','id="appFontSize"','id="defaultReminder90d"','id="settingsAllowReminders"','id="appLockNewPin"','id="lockOnOpen"','id="restoreFile"','id="excelImportFile"','data-action="delete-account"','Certificate'])assert.ok(settings.includes(m),'Settings must retain '+m);
 for(const m of ['id="cloudWorkspaceCard"','id="cloudStaffRecordsCard"','id="backupPersonControls"','Email & WhatsApp manual sharing'])assert.ok(!settings.includes(m),'Retired Setting remains: '+m);
 assert.ok(!app.includes('function sendEmailDraft')&&!app.includes('function sendWhatsAppDraft')&&!app.includes('function saveNotificationChannels'));
 const signOut=section('async function signOut(){','async function deleteMedStockAccount(){');
