@@ -987,7 +987,7 @@ function testMenuNavigationAfterSignInEveryRole() {
   const navStart=html.indexOf('const MENU_PAGES=new Set('),navEnd=html.indexOf('function pageHead',navStart);
   assert.ok(navStart>=0&&navEnd>navStart,'Navigation and Back functions must exist in the app.');
   const navSource=html.slice(navStart,navEnd);
-  const menuPages=['dashboard','inventory','movements','discarded','alerts','notifications','equipment','reports','settings'];
+  const menuPages=['dashboard','inventory','movements','discarded','notifications','equipment','reports','settings'];
   const roles=['staff','pharmacist','inventory_manager','admin','owner'];
   for(const role of roles){
     const makeNode=()=>{const classes=new Set(),attrs={},node={attrs,focused:false,classList:{toggle(name,force){if(force)classes.add(name);else classes.delete(name);if(name==='active')node.active=Boolean(force)},contains(name){return classes.has(name)}},setAttribute(name,value){attrs[name]=String(value)},removeAttribute(name){delete attrs[name]},getAttribute(name){return attrs[name]??null},focus(){node.focused=true},querySelector(selector){return selector==='.nav-btn.active'?buttons.find(button=>button.active)||null:null}};return node};

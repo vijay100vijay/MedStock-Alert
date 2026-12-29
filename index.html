@@ -675,7 +675,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     state.movements.unshift({id:uid(),batchId:batch.id,productId:batch.productId,type,quantity:actionQty,before,after:batch.currentQty,reason:reason||'',date:new Date().toISOString(),performedBy:currentOperator(),performedByUserId:authSession?.user?.id||'',performedByEmail:authSession?.user?.email||'',warehouse:extra.warehouse||batch.warehouse||'',reference:extra.reference||''});
     return true;
   }
-    const MENU_PAGES=new Set(['dashboard','inventory','movements','discarded','alerts','notifications','equipment','reports','settings','certificates']);
+    const MENU_PAGES=new Set(['dashboard','inventory','movements','discarded','notifications','equipment','reports','settings','certificates']);
   let mobileSidebarOpen=false;
   const isMobileNavigation=()=>Boolean(window.matchMedia?.('(max-width:720px)')?.matches);
   function setMobileSidebarOpen(open,restoreFocus=true){
@@ -1435,7 +1435,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{last=Number(localStorage.getItem(CRASH_REPORT_LAST_SENT_KEY)||0)}catch{return}
     if(Number.isFinite(last)&&now-last<30*60*1000)return;
     try{localStorage.setItem(CRASH_REPORT_LAST_SENT_KEY,String(now))}catch{}
-    const allowedScreens=new Set(['dashboard','inventory','movements','discarded','alerts','notifications','equipment','reports','settings']);
+    const allowedScreens=new Set(['dashboard','inventory','movements','discarded','notifications','equipment','reports','settings']);
     const payload={app_version:MEDSTOCK_APP_VERSION,platform:crashReportPlatform(),os_major:crashReportOsMajor(),event_type:eventType,app_screen:allowedScreens.has(page)?page:'unknown'};
     Promise.resolve().then(async()=>{
       try{
