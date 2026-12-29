@@ -1,19 +1,17 @@
 # MedStock Alert 3.16.0 source archive workflow
 
-The current editable MedStock Alert 3.16.0 project is maintained on both `main` and `repair/v3.10.7-sequential`. The source-only workflow packages the repair branch to keep its tested source selection explicit.
+The current editable project is maintained on the main branch. The source-only archive workflow checks out that branch directly, validates it and uploads a source ZIP. It does not call the older repair branch and does not compile, sign or upload an APK/AAB.
 
 ## Run it from GitHub Actions
 
 1. Open the repository's **Actions** tab.
 2. Choose **MedStock Alert 3.16.0 source archive (no APK)**.
-3. Select **Run workflow**.
+3. Select **Run workflow** and choose the main branch.
 
-This default-branch entry calls the reusable source-only workflow stored on `repair/v3.10.7-sequential`. That workflow checks out the integrated 3.16.0 source, runs the regression suite and dependency audit, and packages the tracked project into the `MedStock-Alert-source` artifact. It does not compile, sign, or upload an APK or AAB.
+The workflow also runs automatically when app source, scripts, Android resources, Supabase files, documentation, package manifests or the source workflow itself changes on main. It installs the locked Node dependencies and pinned browser libraries, builds the local vendor and native bridge assets, runs preflight checks and the complete logic regression suite, then packages the tracked current source tree into the MedStock-Alert-v3.16.0-source artifact.
 
-The source artifact retention is configured for 14 days. Download it from the completed workflow run's **Artifacts** section.
+The source artifact is retained for 14 days. Download it from the completed workflow run's **Artifacts** section. This source-only workflow never creates an APK or AAB.
 
 ## Browse the editable project directly
 
-The default `main` branch and `repair/v3.10.7-sequential` now contain the same integrated 3.16.0 app source, including the organisation team inbox, Owner-only DEMO alerts, staff/audit view, backup-person assignment, Realtime updates and Phase 1–3 regression tests. The default branch also retains this workflow launcher and guide.
-
-The APK source-recovery audit is in `APK_3.16.0_SOURCE_ALIGNMENT_AUDIT.md`; the detailed source map is in `docs/APK_3.16.0_RECOVERY_INVENTORY.md`.
+The main branch is the canonical current source. The complete source includes the root application, byte-identical public/index.html and www/index.html mirrors, Capacitor configuration, Android resource templates, native bridge sources, Supabase migrations and Edge Functions, documentation, tests and GitHub Actions workflows.
