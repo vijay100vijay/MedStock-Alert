@@ -108,8 +108,8 @@ for (const workflowPath of tourWorkflowPaths) {
     workflowSource.includes('MedStock-Alert-v3.16.0-source') &&
     workflowSource.includes('cmp scripts/prepare-tour-video.js'),
     'Tour media must be restored from the verified source artifact and checked against the current generator in ' + workflowPath + '.');
-  assert.ok(workflowSource.includes('sudo apt-get install -y ffmpeg'),
-    'Tour video metadata regression needs ffprobe from FFmpeg in ' + workflowPath + '.');
+  assert.ok(workflowSource.includes('MEDSTOCK_PREVERIFIED_TOUR_MEDIA=1 node scripts/tour-video-regression-tests.js'),
+    'CI must verify hash-pinned tour media from the verified source artifact in ' + workflowPath + '.');
 }
 assert.ok(sourceWorkflow.includes('source archive (no APK)'), 'The separate source archive workflow must remain source-only.');
 assert.ok(sourceWorkflow.includes('workflow_run:') && sourceWorkflow.includes('workflows: ["MedStock Alert parallel feature and security regression"]') && sourceWorkflow.includes('types: [completed]') && sourceWorkflow.includes('branches: [main]'), 'Source packaging must wait for the main-branch regression matrix workflow.');

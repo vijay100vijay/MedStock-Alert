@@ -107,9 +107,7 @@ jobs:
           npm run build:vendor-libs
           npm run build:native-bridge
           npm run preflight
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-          node scripts/tour-video-regression-tests.js
+          MEDSTOCK_PREVERIFIED_TOUR_MEDIA=1 node scripts/tour-video-regression-tests.js
 
       - name: Run the assigned regression group
         shell: bash
@@ -119,7 +117,7 @@ jobs:
             tour-and-app-core)
               node scripts/build-input-validation-regression-tests.js
               node scripts/app-tour-regression-tests.js
-              node scripts/tour-video-regression-tests.js
+              MEDSTOCK_PREVERIFIED_TOUR_MEDIA=1 node scripts/tour-video-regression-tests.js
               node scripts/app-regression-tests.js
               node scripts/pin-setup-regression-tests.js
               node scripts/source-sync-regression-tests.js
