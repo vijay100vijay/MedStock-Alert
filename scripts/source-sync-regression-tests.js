@@ -88,8 +88,8 @@ assert.ok(apkInventory.includes('assets/public/index.html'), 'APK recovery inven
 assert.ok(apkInventory.includes('scripts/native-bridge-entry.js'), 'APK recovery inventory must map generated bridge code to editable source.');
 assert.ok(apkInventory.includes('DEX bytecode'), 'APK recovery inventory must distinguish compiled bytecode from editable source.');
 const debugWorkflow = read('.github/workflows/android-debug-apk.yml');
-assert.ok(debugWorkflow.includes('Build MedStock Alert 3.16.0 Debug APK from Main'), 'The main workflow must build the current 3.16.0 Android debug APK.');
-assert.ok(debugWorkflow.includes('ref: main'), 'The debug APK workflow must build the canonical main source.');
+assert.ok(debugWorkflow.includes('Build MedStock Alert 3.16.0 Debug APK from selected branch'), 'The debug workflow must build the selected 3.16.0 Android source branch.');
+assert.ok(debugWorkflow.includes('ref: ${{ github.ref }}')&&!debugWorkflow.includes('ref: main'), 'A manually dispatched debug APK build must check out the selected repair branch, not silently build main.');
 assert.ok(debugWorkflow.includes('assembleDebug'), 'The 3.16.0 debug workflow must assemble a debug APK.');
 assert.ok(debugWorkflow.includes('MedStock-Alert-v3.16.0-debug-APK'), 'The debug workflow must publish the verified 3.16.0 APK artifact.');
 assert.ok(debugWorkflow.includes('MedStock-Alert-v3.16.0-source'), 'The debug workflow must also publish the matching complete source archive.');
