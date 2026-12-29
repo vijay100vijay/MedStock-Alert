@@ -31,7 +31,7 @@ async function testEncryptedBackupRoundTrip() {
 function testLocalCertificatesAndEquipment() {
   assert.ok(html.includes('function saveLocalWorkspace(rollbackState=null)'));
   assert.ok(html.includes('function canManageCertificates(){return true;}'));
-  const equipmentForm = section('function addEquipmentModal(){', 'function isValidEquipmentCareDate');
+  const equipmentForm = section('function equipmentModal(item=null){', 'function isValidEquipmentCareDate');
   assert.ok(equipmentForm.includes('name="size"'));
   assert.ok(!equipmentForm.includes('authModal()'));
   assert.ok(!equipmentForm.includes('showFirstRunOrganisationSetup'));
