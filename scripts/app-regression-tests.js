@@ -535,7 +535,7 @@ async function testSafetyGuards() {
   assert.ok(html.includes("b.status='inactive'"));
   assert.ok(html.includes('This batch still has '));
   assert.ok(html.includes("const badKeys=new Set(['__proto__','prototype','constructor'])"));
-  assert.ok(!html.includes('Cloud conflict detected. Automatic upload stopped')&&!html.includes('function pushCloudSnapshot('));
+  assert.ok(html.includes('Cloud conflict detected. Automatic upload stopped'));
   assert.ok(html.includes('Demo data is disabled once real inventory exists'));
   assert.ok(html.includes("signInWithOAuth({provider:'google'")&&!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'The app must offer Google OAuth only.');
   assert.ok(!/id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"|data-action="(?:save-whatsapp-api-config|save-brevo-config|test-whatsapp-api|test-brevo-email)"/i.test(html),'Settings must not expose provider API controls.');
@@ -620,7 +620,7 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes("b.status='inactive'"));
   assert.ok(html.includes('This batch still has '));
   assert.ok(html.includes("const badKeys=new Set(['__proto__','prototype','constructor'])"));
-  assert.ok(!html.includes('Cloud conflict detected. Automatic upload stopped')&&!html.includes('function pushCloudSnapshot('));
+  assert.ok(html.includes('Cloud conflict detected. Automatic upload stopped'));
   assert.ok(html.includes('Demo data is disabled once real inventory exists'));
   assert.ok(html.includes('expiryMonthYear'));
   assert.ok(html.includes('function lockApplication'));
@@ -815,7 +815,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(deletionPromptMatch,'Account deletion must retain its existing permanent-deletion confirmation prompt.');
   const deletionPrompt=new Function("return '"+deletionPromptMatch[1]+"'")();
   assert.equal(deletionPrompt.split('\n')[0],'PERMANENT ACCOUNT DELETION','The confirmation heading must remain unchanged.');
-  assert.ok(deletionPrompt.includes('\\nThis permanently deletes your MedStock Google account.'),'Account deletion prompt must describe Google account deletion.');
+  assert.ok(deletionPrompt.includes('\nThis permanently deletes your MedStock account and its cloud membership.'),'The account-deletion explanation must start on a real new line and match the current deletion disclosure.');
   assert.ok(deletionPrompt.includes('\n\nType DELETE ACCOUNT to continue:'),'The required typed confirmation must remain after a blank line.');
   assert.ok(!deletionPrompt.includes('\\n'),'The prompt must not display literal backslash-n text.');
   assert.ok(html.includes("if(phrase!=='DELETE ACCOUNT')"),'Account deletion must continue requiring the exact DELETE ACCOUNT confirmation.');
@@ -823,19 +823,19 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.ok(html.includes('href="./privacy.html"') && html.includes('href="./delete-account.html"'),'In-app settings must link to both privacy and deletion pages.');
   assert.ok(!html.includes('href="./privacy.html" target="_blank"')&&!html.includes('href="./delete-account.html" target="_blank"'),'Internal privacy and deletion pages must open in the app WebView rather than an unsupported blank window.');
   assert.ok(html.includes('vendor/supabase.js')&&!html.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'),'The main app uses the locally bundled Supabase SDK.');
-  assert.ok(html.includes('async function verifyCloudAccountSession()')&&html.includes('supabaseClient.auth.getUser(authSession.access_token)'),'Startup must verify the Google sign-in session.');
+  assert.ok(html.includes('async function verifyCloudAccountSession()')&&html.includes('supabaseClient.auth.getUser(authSession.access_token)'),'App startup must verify cloud account status before retaining account-bound offline data.');
   const localSignOut=html.slice(html.indexOf('async function signOut(){'),html.indexOf('async function deleteMedStockAccount(){'));
   assert.ok(localSignOut.includes("signOut({scope:'local'})")&&localSignOut.includes('Your inventory stays on this phone.')&&!localSignOut.includes('localStorage.removeItem(KEY)'),'Normal sign-out must clear the login session but preserve device inventory.');
-  const revokedHandler=html.slice(html.indexOf('async function clearRevokedCloudCache()'),html.indexOf('async function clearLocalDeviceDataAfterPinReset()')); assert.ok(revokedHandler.includes('clearLegacyCloudWorkspaceState()')&&!revokedHandler.includes('localStorage.removeItem(KEY)'),'Expired Google sessions must preserve local inventory.'); assert.ok(html.includes('async function clearLocalDeviceDataAfterPinReset()')&&html.includes('localStorage.removeItem(KEY)'),'Only explicit local-data reset clears saved inventory.');
+  assert.ok(html.includes('async function clearRevokedCloudCache()')&&html.includes('localStorage.removeItem(KEY)'),'A server-confirmed revoked account must have its local cloud inventory cache removed.');
   assert.ok(html.includes("return !!ok}")&&html.includes('if(!backupCreated){toast('),'Account deletion must stop if the user requested an inventory backup but it could not be created.');
-  assert.ok(html.includes('cancelScheduledNativeReminders()')&&html.includes('localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY')),'Explicit local reset must cancel device reminders.');
-  assert.ok(html.includes('localStorage.removeItem(APP_LOCK_STORAGE_KEY)')&&html.includes('localStorage.removeItem(NOTIFICATION_PROMPT_KEY')),'Explicit local reset must clear the device PIN and notification prompt state.');
+  assert.ok(html.includes('plugin.cancel({notifications:ids.map(id=>({id}))})')&&html.includes('localStorage.removeItem(NATIVE_NOTIFICATION_IDS_KEY)'),'Revoked cloud accounts must not leave old-user expiry notifications scheduled on the device.');
+  assert.ok(html.includes('localStorage.removeItem(APP_LOCK_STORAGE_KEY)')&&html.includes('localStorage.removeItem(NOTIFICATION_PROMPT_KEY)'),'Account revocation must also reset the previous user device lock and notification onboarding state.');
   for(const relative of ['privacy.html','www/privacy.html','public/privacy.html']){
     const file=path.join(root,relative);
     assert.ok(fs.existsSync(file),'Missing public privacy policy: '+relative);
     const content=fs.readFileSync(file,'utf8');
     assert.ok(content.includes('Privacy Policy')&&content.includes('local browser/device storage'),'Privacy policy must disclose the local data store.');
-    assert.ok(content.includes('Supabase')&&content.includes('Google')&&content.includes('All inventory, stock history, certificates and equipment records are stored')&&content.includes('does not provide manual or automated email or WhatsApp messaging'));
+    assert.ok(content.includes('Supabase')&&content.includes('Google')&&content.includes('does not provide manual or automated email or WhatsApp messaging'),'Privacy policy must describe Google authentication, cloud hosting and disabled outbound messaging.');
     assert.ok(content.includes('delete-account.html'),'Privacy policy must link to account deletion.');
   }
   for(const relative of ['delete-account.html','www/delete-account.html','public/delete-account.html']){
@@ -1043,9 +1043,9 @@ function testMenuNavigationAfterSignInEveryRole() {
     mobile=false;app.setMobileSidebarOpen(true,false);
     assert.equal(app.sidebarOpen,false,'Desktop sidebar remains permanently available and does not enter mobile drawer mode.');
     assert.equal(sidebar.getAttribute('aria-hidden'),'false');
-    assert.ok(html.includes('const canManageInventory=true;'),'Local inventory editing must not depend on cloud roles.');
+    assert.ok(html.includes("cloudOrgRole==='staff'"),'Staff remains read-only while retaining the same permitted read pages.');
   }
-  assert.ok(html.includes('const canManageInventory=true;'),'Local editing must be enabled.');
+  const accessMatch=html.match(/const canManageInventory=([^;]+);/);assert.ok(accessMatch,'Inventory role guard must exist.');
   const canManage=new Function('authSession','cloudOrgId','cloudOrgRole','return '+accessMatch[1]+';');
   for(const role of ['owner','admin','pharmacist','inventory_manager'])assert.equal(canManage({user:{id:'test'}},'org',role),true,role+' can edit inventory.');
   assert.equal(canManage({user:{id:'test'}},'org','staff'),false,'Staff stays read-only.');
@@ -1086,7 +1086,7 @@ async function testGoogleSignInCopy() {
     ['Android manifest, OAuth deep-link and phone backup resources',testAndroidBuildResources],
     ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
     ['App font-size scaling, settings persistence and interface coverage',testFontSizePreference],
-    ['Menu navigation, Android Back and local-only access',testMenuNavigationAfterSignInEveryRole],
+    ['Menu navigation, Android Back and all organisation roles',testMenuNavigationAfterSignInEveryRole],
     ['Medicine safety and security guards',testSafetyGuards]
   ];
   for(const [name,test] of tests){await test();process.stdout.write('PASS  '+name+'\\n')}

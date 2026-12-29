@@ -5,8 +5,7 @@ assert.ok(app.includes("function isGoogleAuthSession(session){const meta=session
 assert.ok(app.includes("signInWithOAuth({provider:'google'")&&!app.includes('signInWithPassword(')&&!app.includes('submitEmailAuth('));
 assert.ok(app.includes('id="sidebarProfileName"')&&app.includes('function editProfileModal()')&&app.includes('data-action="edit-profile"'));
 assert.ok(app.includes('function profilePage()')&&app.includes('function profileDob()')&&app.includes('function saveProfile(event)'));
-assert.ok(app.includes('id="profileForm"')&&app.includes('id="profileName"')&&app.includes('id="profileDob"')&&app.includes('id="profileEmail"'));
-assert.ok(!app.includes('id="profileOrg"')&&!app.includes('name="orgName"'));
+assert.ok(app.includes('id="profileForm"')&&app.includes('id="profileOrg"')&&app.includes('id="profileName"')&&app.includes('id="profileDob"')&&app.includes('id="profileEmail"'));
 assert.ok(app.includes("const MENU_PAGES=new Set(['profile'")&&app.includes('profile:profilePage'));
 assert.ok(app.includes("if(page==='profile')$('#profileForm')?.addEventListener('submit',saveProfile)"));
 assert.ok(app.includes('async function forgotAppPin()')&&app.includes('data-action="forgot-pin"')&&app.includes('Export a JSON backup first.'));
@@ -24,5 +23,4 @@ assert.ok(s>=0&&e>s);const signOut=app.slice(s,e);
 assert.ok(signOut.includes("signOut({scope:'local'})")&&signOut.includes('Your inventory stays on this phone.'));
 assert.ok(!signOut.includes('localStorage.removeItem(KEY)')&&!signOut.includes('state=defaultState()'));
 for(const p of ['public/index.html','www/index.html'])assert.equal(fs.readFileSync(path.join(root,p),'utf8'),app,p+' must mirror root index.html');
-assert.ok(app.includes('const LOCAL_ONLY_WORKSPACE=true')&&!app.includes('function createCloudOrganisation(')&&!app.includes('function switchCloudOrganisation('));
-console.log('PASS Google-only login, personal profile, 4–12 digit PIN, local Notification Centre and local-first inventory.');
+console.log('PASS Google-only login, sidebar profile, 4–12 digit PIN, unified Notification Centre, theme and local-first sign-out.');

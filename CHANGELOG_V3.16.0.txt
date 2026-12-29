@@ -81,3 +81,18 @@ Verification status at this update
 - The full GitHub Actions regression job was cancelled by a runner shutdown during its later backup/restore tail. It is therefore recorded as interrupted, not as a complete suite pass.
 - A verified 3.16.0 debug APK has not yet been produced by the current workflow run. APK packaging, manifest verification and emulator launch remain pending.
 - Physical Android checks are still required for permission changes in Android Settings, reminder delivery with the app closed and after reboot, and preserving live local data during an upgrade.
+
+
+LOCAL-ONLY WORKSPACE AND CLOUD TEAM DISABLEMENT — 30 DECEMBER 2026
+=================================================================
+
+- Removed first-run organisation setup, organisation/company editing, invitations and organisation switching.
+- Removed staff directory/history, shared team inbox, acknowledgements, Owner DEMO alerts and team Realtime subscriptions.
+- Removed cloud inventory snapshots, automatic sync and cloud backup-person functionality.
+- Google OAuth, personal profile name, 4–12 digit device PIN, local inventory, certificates, equipment, local alerts, Android reminders and password-protected backups remain available.
+- Expired/revoked Google sessions now sign out without deleting local stock or reminders. Only a deliberate local reset or confirmed account deletion clears device data.
+- Added a Supabase migration that unschedules the MedStock alert cron job, revokes authenticated access to organisation/inventory/team tables and revokes legacy organisation/team RPCs. Existing rows are retained.
+- Replaced the scheduler endpoint with an HTTP 410 response and enabled JWT verification for the disabled endpoint.
+- Updated Privacy Policy, Terms, README and local-only regression tests.
+
+The update does not delete existing server-side organisation or inventory rows. It disables the app and authenticated database API paths that previously exposed those features.

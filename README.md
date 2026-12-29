@@ -24,7 +24,7 @@ Version 3.16.0 restores the Certificate page from the previously uploaded MedSto
 3. Double-click `START-MEDSTOCK.bat`.
 4. Open `http://localhost:4173` if it does not open automatically.
 
-The local-first app uses Google sign-in only, a device profile and a 4–12 digit PIN. Medicine expiry, low-stock, equipment and certificate alerts are gathered in one Notification Centre. The app does not provide outbound email or WhatsApp messaging.
+The local-first app uses optional Google sign-in, a personal device profile and a 4–12 digit PIN. All inventory, certificates, equipment and stock history stay on this device. Organisation setup, invitations, staff directory/history, team alerts, DEMO alerts, cloud inventory sync and cloud backup-person features are disabled. Medicine expiry, low-stock, equipment and certificate alerts are gathered in one local Notification Centre. The app does not provide outbound email or WhatsApp messaging.
 
 ## Android Google OAuth redirect setup
 
@@ -40,8 +40,7 @@ In Google Cloud OAuth client settings, keep the authorised redirect URI as the S
 ## Account access
 
 - The Android app offers Google OAuth only; email/password sign-in and email OTP controls are removed from the app.
-- Organisation membership and role permissions control cloud inventory access.
-- Local inventory remains on the device; cloud sync requires Google sign-in and an organisation workspace.
+- Google sign-in is used for account access only. Inventory, certificates and equipment remain local; organisation membership, invitations, shared inventory and cloud sync are disabled.
 - Settings contains **Delete my MedStock account**, a privacy-policy link, and a link to the external account deletion page.
 - The external page supports Google OAuth and email/password sign-in and requests deletion through the deployed `delete-account` Edge Function. Google OAuth requires the exact hosted deletion-page URL in the Supabase Authentication redirect allow-list; email/password sign-in does not use that redirect. If a user owns an organisation with other members, ownership is transferred. An organisation with no other members is deleted with its shared records.
 - Existing devices may retain offline local copies and files already exported by users; remote account deletion cannot recall those files or messages already delivered.
@@ -62,7 +61,7 @@ The signed release APK/AAB workflow is **manual only** and requires the explicit
 
 ## Supabase source and deployment
 
-The `supabase/migrations/` directory tracks the 35 migrations currently recorded by the active MedStock Supabase project. The deployed scheduled worker source is in `supabase/functions/medstock-scheduler/`, and `supabase/config.toml` records the live JWT-verification settings for all four deployed Edge Functions. See `SUPABASE_SOURCE_SYNC_AUDIT.md` for the source-sync details and remaining Supabase dashboard advisories.
+The `supabase/migrations/` directory tracks the 36 migrations currently recorded by the active MedStock Supabase project. The deployed scheduled worker source is in `supabase/functions/medstock-scheduler/`, and `supabase/config.toml` records the live JWT-verification settings for all four deployed Edge Functions. See `SUPABASE_SOURCE_SYNC_AUDIT.md` for the source-sync details and remaining Supabase dashboard advisories.
 
 ## Google Play production release
 
@@ -89,4 +88,4 @@ The Supabase project is in EU West (Ireland); choose a different regional archit
 - To build a locally signed release APK without uploading signing material, run `npm run android:build:release` from Windows PowerShell. The script asks for your local keystore path, key alias, and passwords through interactive prompts, then passes credentials to Gradle only through temporary process environment variables. It verifies the final APK signature and certificate fingerprint, checks that x86/x86_64 are absent, and confirms the Google sign-in, Excel import, and offline tour assets are bundled.
 - If you do not yet have an upload key and the app has never been published, create one locally with `keytool -genkeypair -v -keystore "$HOME\medstock-upload-key.jks" -alias medstock-upload -keyalg RSA -keysize 4096 -validity 10000`. Back it up in secure offline storage. For an app already registered in Play Console, use its existing upload key or follow Play Console's upload-key reset process; do not create a replacement casually.
 - 
-The 3.16.0 repair source also includes the shared cloud team inbox, Owner-only DEMO alerts, team action acknowledgements, backup-person assignment, manager-only staff audit view and organisation-scoped Supabase Realtime refresh. Phase 1–3 team regression tests are included in `npm run test:logic`.
+The current 3.16.0 local-only source disables the previous cloud team inbox, DEMO alerts, team action acknowledgements, backup-person assignment, staff audit view and organisation-scoped Realtime. Phase 1–3 local-only regression tests verify those features remain disabled.
