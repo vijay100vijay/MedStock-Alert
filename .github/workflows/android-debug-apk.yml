@@ -57,9 +57,7 @@ jobs:
       - name: Set up Android SDK 37
         uses: android-actions/setup-android@v3
         with:
-          packages: |
-            platform-tools
-            platforms;android-37
+          packages: platform-tools platforms;android-37
 
       - name: Install locked project dependencies
         run: npm ci
