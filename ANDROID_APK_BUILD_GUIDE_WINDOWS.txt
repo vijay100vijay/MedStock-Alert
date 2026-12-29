@@ -1,6 +1,6 @@
 ARCHIVED HISTORICAL GUIDE — DO NOT FOLLOW FOR THE CURRENT REPAIR BRANCH
 
-This document describes an older v3.10.9 Android debug-APK workflow. It is retained only as historical reference. The current MedStock Alert source is v3.13.0 (Capacitor 9; Android versionCode 10).
+This document describes an older v3.10.9 Android debug-APK workflow. It is retained only as historical reference. The current MedStock Alert source is v3.16.0 (Capacitor 9; Android versionCode 13).
 
 The current repair-branch GitHub Actions workflow is named “Validate and package MedStock Alert source ZIP only”. It runs validation and packages a consolidated source ZIP; it does NOT build, sign, or provide an APK. The developer's current instruction is to continue source repairs only and not generate any APK.
 

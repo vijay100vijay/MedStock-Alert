@@ -1,8 +1,12 @@
 # MedStock Alert
 
-**Version:** 3.13.0
+**Version:** 3.16.0
 
 MedStock Alert is a batch-wise pharmacy inventory and expiry-management app. It tracks products, batches, stock movements, low-stock levels, expiry reminders, discarded stock, equipment care, reports and backups.
+
+## Android APK and source alignment — 3.16.0
+
+The inspected APK manifest identifies `com.medstock.alert`, versionName `3.16.0`, versionCode `13`, and target SDK `37`. Its packaged application HTML still declares `MEDSTOCK_APP_VERSION='3.10.7'`. The tracked repository contains later authentication, device-PIN, inventory-safety and regression-test work, so the APK's older HTML was not copied over the editable source. The canonical `index.html` and its `public/` and `www/` mirrors now report 3.16.0; all three service-worker copies use cache generation `medstock-alert-v21`, matching the uploaded APK. Android builds default to versionCode 13. The APK's privacy and account-deletion pages also differ from the current tracked legal source, so those pages were preserved rather than overwritten. The generated Android wrapper and compiled native bridge remain build outputs; their editable inputs are the tracked Capacitor configuration and `scripts/` sources.
 
 ## Run on Windows
 

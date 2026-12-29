@@ -1,0 +1,31 @@
+MEDSTOCK ALERT 3.16.0 — APK / SOURCE RECONCILIATION
+=====================================================
+
+APK manifest verified from the supplied file
+- Application ID: com.medstock.alert
+- Android versionName: 3.16.0
+- Android versionCode: 13
+- Target SDK: 37
+- Bundled web index still declares MEDSTOCK_APP_VERSION='3.10.7'.
+- Bundled service worker uses cache generation medstock-alert-v21.
+
+Source updates
+- Aligned package.json, package-lock.json, README and application diagnostics to version 3.16.0.
+- Set the default Android versionCode to 13; explicit build-environment overrides remain supported.
+- Synchronized the root, public and www index.html mirrors.
+- Synchronized all three service-worker copies to cache generation v21.
+- Updated Android version regression expectations, source-mirror checks, device-test documentation and the future signed-release workflow's version assertion/artifact labels.
+
+Source-preservation decisions
+- Did not replace the repository application HTML with the APK's bundled 3.10.7 HTML. The repair branch already contains later authentication, device-PIN, inventory-safety and regression coverage.
+- Did not replace privacy.html or delete-account.html from the APK. Their contents differ from the currently tracked legal text and support contact; the APK is not authoritative approval for changing these disclosures.
+- Did not add the compiled assets/public/native-bridge.js as source. The repository generates that bundle from scripts/build-native-bridge.js and scripts/native-bridge-entry.js.
+- The APK cannot provide the original editable Android project, Supabase migrations, Edge Function sources, GitHub workflows or build scripts. Those remain maintained as repository source.
+
+Still to verify outside this source commit
+- Complete the repair-branch source validation / ZIP workflow and review its test results.
+- Confirm Google OAuth redirect allow-list and sign-in on a physical Android device.
+- Complete real-device checks for notification permission, delivery with the app closed, reboot behaviour and upgrade-with-data-preserved.
+- Vaccine cold-chain handling (temperature logs/excursions, VVM and open-vial tracking) remains a separate product-development gap; it was not established by this APK inspection.
+
+This is a source-only change. No APK or AAB was built or signed.

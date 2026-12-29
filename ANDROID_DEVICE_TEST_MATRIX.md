@@ -1,6 +1,6 @@
-# MedStock Alert 3.13.0 — two-phone release test matrix
+# MedStock Alert 3.16.0 — two-phone release test matrix
 
-**Build:** 3.13.0; Android versionCode: 10. Verify the final generated Android build retains this release identity.  
+**Build:** 3.16.0; Android versionCode: 13. Verify the final generated Android build retains this release identity.  
 **Data:** Demo/test data only. Never use real patient, medicine or organisation inventory.  
 **Status:** No physical-device tests are marked PASS until they are run and evidence is reviewed.
 
@@ -17,7 +17,7 @@ On each device, use Extra large app font and Dark theme in MedStock Settings, an
 
 | No. | Test procedure | Expected result / required proof | Phone A | Phone B |
 |---|---|---|---|---|
-| 7 | Fresh install 3.13.0, then update from the currently deployed previous release without uninstalling | Both installs launch. Existing batches, quantities and organisation linkage remain unchanged after update. Record the actual installed versions and before/after counts. | NOT TESTED | NOT TESTED |
+| 7 | Fresh install 3.16.0, then update from the currently deployed previous release without uninstalling | Both installs launch. Existing batches, quantities and organisation linkage remain unchanged after update. Record the actual installed versions and before/after counts. | NOT TESTED | NOT TESTED |
 | 8 | Email login, Google login, wrong password, and cancel Google OAuth | Correct credentials work; wrong password is rejected; cancelling Google sign-in returns safely without creating a session or bypassing authentication. | NOT TESTED | NOT TESTED |
 | 9 | Enrol authenticator; test current correct, wrong and expired TOTP codes | Correct current code succeeds; incorrect and expired codes are rejected. Never record/share QR secrets or codes. | NOT TESTED | NOT TESTED |
 | 10 | Sign in on phone A, then sign in on phone B; attempt a protected server operation using A's old session | Server rejects A's revoked/old session. A UI-only logout is not sufficient. Save redacted server response/log evidence. | NOT TESTED | NOT TESTED |

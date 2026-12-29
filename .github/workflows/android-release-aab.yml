@@ -1,4 +1,4 @@
-name: Build MedStock Alert 3.13.0 signed release APK and Play Store AAB
+name: Build MedStock Alert 3.16.0 signed release APK and Play Store AAB
 
 on:
   workflow_dispatch:
