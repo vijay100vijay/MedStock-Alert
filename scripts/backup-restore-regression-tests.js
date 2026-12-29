@@ -254,10 +254,10 @@ function testFailedRestoreNeverChangesExistingData() {
 
   const oversizedHarness = makeRestoreHarness(existing);
   const beforeOversized = oversizedHarness.getPersisted();
-  oversizedHarness.restoreBackup({ target: { files: [{ size: 25 * 1024 * 1024 + 1, contents: validFile.contents }], value: 'large.json' } });
+  oversizedHarness.restoreBackup({ target: { files: [{ size: 35 * 1024 * 1024 + 1, contents: validFile.contents }], value: 'large.json' } });
   assert.deepEqual(oversizedHarness.getState(), existing);
   assert.equal(oversizedHarness.getPersisted(), beforeOversized);
-  assert.ok(oversizedHarness.events.toasts.some(message => message.includes('25 MB safety limit')));
+  assert.ok(oversizedHarness.events.toasts.some(message => message.includes('35 MB safety limit')));
   console.log('PASS  Invalid, cancelled, quota-failed and over-25 MB restores preserve existing local data');
 }
 
