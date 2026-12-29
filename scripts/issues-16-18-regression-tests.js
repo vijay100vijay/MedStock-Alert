@@ -548,8 +548,9 @@ function testApplicationSyntaxAndRecoveryStartup(){
   assert.ok(scripts.length);
   for(const script of scripts)new Function(script);
   assert.ok(html.includes('if(!dataRecoveryRequired&&repairSampleProductForms())save();generateAlerts();setMobileSidebarOpen(false,false);render();if(dataRecoveryRequired)showDataRecoveryWarning();else if(!hasAcceptedPrivacyPolicy())showPrivacyAcceptance();else{initAuth();if(!appLockConfig){showWelcomeLogin();startNotificationPermissionFlow()}}'));
-  assert.ok(html.includes('async function checkCloudUpdates(){if(dataRecoveryRequired||'));
-  assert.ok(html.includes('function applyCloudPayload(payload){if(dataRecoveryRequired)'));
+  assert.ok(html.includes('function showDataRecoveryWarning(){')&&html.includes('if(!dataRecoveryRequired)return;'));
+  assert.ok(!html.includes('async function checkCloudUpdates(')&&!html.includes('function applyCloudPayload('),'Cloud restore/update code must be absent in local-only mode.');
+  assert.ok(html.includes('function saveLocalWorkspace('),'Local workspace persistence must remain available.');
 }
 (async()=>{
   testRecoveryDetectionAndSaveLock();
