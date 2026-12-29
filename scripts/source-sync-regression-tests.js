@@ -94,6 +94,25 @@ assert.ok(sourceWorkflow.includes('workflow_call:'), 'Default-branch source arch
 assert.ok(sourceWorkflow.includes('ref: repair/v3.10.7-sequential'), 'Source workflow must explicitly archive the 3.16.0 repair branch.');
 assert.ok(!sourceWorkflow.includes('assembleDebug') && !sourceWorkflow.includes('assembleRelease'), 'Repair source workflow must not build an APK.');
 
+const teamTests = [
+  'scripts/phase1-cloud-team-regression-tests.js',
+  'scripts/phase2-team-alert-regression-tests.js',
+  'scripts/phase3-realtime-regression-tests.js'
+];
+for (const file of teamTests) assert.ok(fs.existsSync(path.join(root,file)), 'Missing cloud-team regression test: '+file);
+const appSource = read('index.html');
+for (const feature of [
+  'function loadCloudTeamAlerts()',
+  'function setupCloudTeamRealtime()',
+  'function createCloudDemoAlert()',
+  'function recordCloudAlertAction(id,type,category,note)',
+  'function loadCloudStaffRecords()',
+  'function saveCloudBackupPerson()',
+  'id="cloudTeamAlertsPanel"',
+  'id="cloudStaffRecordsCard"',
+  'id="backupPersonControls"'
+]) assert.ok(appSource.includes(feature), 'Missing Phase 1–3 cloud team feature: '+feature);
+for (const file of teamTests) assert.ok(JSON.parse(read('package.json')).scripts['test:logic'].includes(file), 'Cloud-team regression test missing from test:logic: '+file);
 const scheduler = read('supabase/functions/medstock-scheduler/index.ts');
 assert.ok(scheduler.includes('x-cron-secret'), 'Worker must authenticate scheduled calls.');
 assert.ok(scheduler.includes('verify_medstock_scheduler_secret'), 'Worker must use the Vault-backed verifier.');
