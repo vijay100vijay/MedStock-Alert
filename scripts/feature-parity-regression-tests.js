@@ -64,6 +64,35 @@ function testLocalCertificatesAndEquipment() {
   console.log('PASS  Equipment size, local-only save and care-date renewal; certificates save locally');
 }
 
+
+function testPersistentEquipmentAndCertificateAlertStages() {
+  const source = section('function getRecordAlertStages(', 'function generateAlerts(');
+  const today = '2026-12-30';
+  const dateObj = value => new Date(value + 'T00:00:00');
+  const daysBetween = (from, to) => Math.round((to.getTime() - from.getTime()) / 86400000);
+  const state = { alerts: [], settings: { reminderDays: { '90d': true, '45d': true, '30d': true, '7d': true, '3d': true, '1d': true } } };
+  const helper = new Function('state', 'reminderSettingsFor', 'daysBetween', 'dateObj', 'todayISO', source + '; return getRecordAlertStages;')(
+    state, () => state.settings.reminderDays, daysBetween, dateObj, () => today
+  );
+  const equipment = helper('Equipment', { id: 'equipment-1' }, 'Calibration', '2027-01-06');
+  assert.ok(equipment.some(stage => stage.key === '7d'), 'Equipment calibration should create its due-stage history item.');
+  state.alerts.push({ recordType: 'Equipment', recordId: 'equipment-1', recordEvent: 'Calibration', stage: '7d', expiryDate: '2027-01-06' });
+  assert.ok(!helper('Equipment', { id: 'equipment-1' }, 'Calibration', '2027-01-06').some(stage => stage.key === '7d'), 'The same equipment reminder must not be duplicated.');
+  const certificate = helper('Certificate', { id: 'certificate-1' }, 'Expiry', '2026-12-28');
+  assert.ok(certificate.some(stage => stage.key === 'expired'), 'Expired certificates must create a persistent overdue alert.');
+  console.log('PASS  Equipment and certificate due/overdue alert stages and duplicate suppression');
+}
+
+async function testExactAlarmGrantDetection() {
+  const source = section('async function exactAlarmAllowed(', 'function nativeNotificationId(');
+  const fakeWindow = { Capacitor: { getPlatform: () => 'android' } };
+  const helper = new Function('window', 'console', source + '; return exactAlarmAllowed;')(fakeWindow, { warn() {} });
+  assert.equal(await helper({ async checkExactNotificationSetting() { return { exact_alarm: 'granted' }; } }), true);
+  assert.equal(await helper({ async checkExactNotificationSetting() { return { exact_alarm: 'denied' }; } }), false);
+  assert.equal(await helper({}), false, 'Missing exact-alarm APIs must fall back safely to inexact reminders.');
+  console.log('PASS  Android exact-alarm permission detection and safe fallback');
+}
+
 function testUnifiedAlertsAndSidebarShortcuts() {
   const notifications = section('function notificationsPage(){', 'function viewNotification(id)');
   for (const feature of ['lowStockAlertPanel()', 'equipmentDuePanel()', 'certificateDuePanel()', 'alertsPage(false)']) assert.ok(notifications.includes(feature), 'Notification centre missing ' + feature);
@@ -77,6 +106,8 @@ function testUnifiedAlertsAndSidebarShortcuts() {
 (async () => {
   testLocalCertificatesAndEquipment();
   testUnifiedAlertsAndSidebarShortcuts();
+  testPersistentEquipmentAndCertificateAlertStages();
+  await testExactAlarmGrantDetection();
   await testEncryptedBackupRoundTrip();
   for (const mirror of ['public/index.html', 'www/index.html']) assert.equal(fs.readFileSync(path.join(root, mirror), 'utf8'), html, mirror + ' must mirror index.html');
   console.log('All feature-parity regression checks passed.');
