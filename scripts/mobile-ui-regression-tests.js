@@ -1,5 +1,5 @@
 'use strict';
-// Run from the feature-parity regression matrix before existing app-core tests.
+// Run from the feature-parity regression matrix before existing app-core tests. Verify mirrors, CSP, mobile routes, cards and form ordering.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
