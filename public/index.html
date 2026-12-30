@@ -2631,6 +2631,12 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(pendingKeys.has(event.eventKey)||pendingRecordDates.has(event.date+'|'+String(event.batchId))){
         next[event.eventKey]=event.at.getTime();continue;
       }
+      if(Number.isFinite(previous)&&previous>0){
+        // A positive log value proves this event was successfully queued earlier.
+        // Android removes it from the pending queue after delivery; do not create a duplicate catch-up.
+        next[event.eventKey]=previous<=nowTime?-previous:previous;
+        continue;
+      }
       if(event.at.getTime()>nowTime){next[event.eventKey]=event.at.getTime();continue}
       if(Number.isFinite(previous)&&previous<0)continue;
       let missed=catchups.get(event.recordKey);
