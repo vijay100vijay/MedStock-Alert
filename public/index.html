@@ -426,7 +426,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       ['inactive','archived','deleted'].includes(String(batch.status||'').toLowerCase())||
       batch.archived===true||batch.isArchived===true||batch.archivedAt||
       batch.deleted===true||batch.deletedAt)return [];
-    if((state.alerts||[]).some(alert=>alert.batchId===batch.id&&alert.expiryDate===batch.expiryDate&&alert.status==='new'))return [];
+    if((state.alerts||[]).some(alert=>alert.batchId===batch.id&&alert.status==='new'))return [];
     const remaining=remainingDays(batch),expiry=dateObj(batch.expiryDate),today=dateObj(todayISO()),prefs=reminderSettingsFor(batch);
     const configured=[{key:'90d',label:'90-day reminder',days:90},{key:'45d',label:'45-day reminder',days:45},{key:'30d',label:'30-day reminder',days:30},{key:'7d',label:'7-day reminder',days:7},{key:'1d',label:'1-day reminder',days:1}].filter(x=>prefs[x.key]);
     const due=configured.map(x=>({...x,due:new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate()-x.days)})).filter(x=>x.due<=today);
@@ -449,7 +449,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function getRecordAlertStages(recordType,record,event,date){
     if(!date||!record||['inactive','archived','deleted'].includes(String(record.status||'').toLowerCase())||record.deleted===true||record.archived===true||record.deletedAt||record.archivedAt)return [];
     const id=String(record.id||record.serialNumber||record.name||'unknown');
-    if((state.alerts||[]).some(alert=>alert.recordType===recordType&&String(alert.recordId)===id&&String(alert.recordEvent||'')===event&&alert.expiryDate===date&&alert.status==='new'))return [];
+    if((state.alerts||[]).some(alert=>alert.recordType===recordType&&String(alert.recordId)===id&&alert.status==='new'))return [];
     const remaining=daysBetween(dateObj(todayISO()),dateObj(date)),prefs=reminderSettingsFor(record);
     const offsets=[90,45,30,7,1].filter(days=>prefs[days+'d']===true);
     const already=stage=>(state.alerts||[]).some(alert=>alert.recordType===recordType&&String(alert.recordId)===id&&String(alert.recordEvent||'')===event&&alert.stage===stage&&alert.expiryDate===date);
@@ -2421,13 +2421,14 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function reminderRecords(){
     const records=state.batches.map(batch=>({...batch,recordType:'Stock',recordName:productOf(batch).name}));
     const add=(record,type,event,date,key)=>{
-      if(!date||!record||['inactive','archived','deleted'].includes(String(record.status||'').toLowerCase()))return;
+      if(!date||!record||['inactive','archived','deleted'].includes(String(record.status||'').toLowerCase())||record.archived===true||record.isArchived===true||record.archivedAt||record.deleted===true||record.deletedAt)return;
       const id=String(record.id||record.serialNumber||record.name||records.length);
       const digestIdentifier=type==='Equipment'
         ?String(record.serialNumber||record.serialNo||record.assetId||record.equipmentId||record.equipmentCode||'').trim()
         :String(record.certificateNumber||record.certificateNo||record.referenceNumber||record.referenceNo||record.certificateRef||record.certRef||record.refNo||record.licenseNumber||record.licenseNo||record.licenceNumber||record.licenceNo||'').trim();
       records.push({id:type.toLowerCase()+'-'+id+'-'+key,recordType:type,recordEvent:event,
         recordName:String(record.name||'Unnamed '+type.toLowerCase()),digestIdentifier,
+        reminderSettings:{...(record.reminderSettings||{})},
         batchNumber:'',expiryDate:String(date),currentQty:1,status:record.status||'active'});
     };
     (Array.isArray(state.equipment)?state.equipment:[]).forEach(item=>{
@@ -2668,7 +2669,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(typeof plugin.getPending!=='function')throw new Error('Android could not verify its currently scheduled reminders.');
     await setupNativeNotificationActionHandler();
     await ensureMedStockNotificationChannel(plugin);
-    const now=new Date(),nowTime=now.getTime(),exactAlarm=await exactAlarmAllowed(plugin);
+    const now=new Date(),nowTime=now.getTime();
+    const exactAlarm=await exactAlarmAllowed(plugin);
     const pendingResult=await plugin.getPending();
     const pending=Array.isArray(pendingResult?.notifications)?pendingResult.notifications:[];
     let triggered=[];
