@@ -103,7 +103,7 @@ async function testSampleExpiryAlertsAndStockBlock(state) {
   assert.ok(getAlertStages(expired).some(x=>x.key==='expired'));
   const dueTodayStages=getAlertStages(dueToday);
   assert.equal(dueTodayStages.length,1,'Expiry-day stock must have only one current in-app alert for the item.');
-  assert.ok(dueTodayStages.some(x=>x.key.startsWith('catchup_')),'Missed thresholds through expiry day must be represented by one catch-up alert.');
+  assert.equal(dueTodayStages[0].key,'expired','Expiry-day stock must use its single expired alert, not a pre-expiry catch-up reminder.');
 
   const recordStagesSource=extractFunction("function getRecordAlertStages(","\n  async function generateAlerts(options={}){");
   const getRecordAlertStages=new Function('state','reminderSettingsFor','daysBetween','dateObj','todayISO',
