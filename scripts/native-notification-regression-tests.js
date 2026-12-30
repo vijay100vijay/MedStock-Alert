@@ -171,14 +171,17 @@ function testDigestFormattingAndCategoryOrdering(){
 }
 
 function testRequestedSixAlertDigestTextAndNearestDueFirst(){
-  const content=helpers.nativeExpiryNotificationContent({items:[
-    {recordType:'Stock',name:'Paracetamol',identifier:'B123',intervalDays:1},
-    {recordType:'Stock',name:'Amoxicillin',identifier:'A405',intervalDays:1},
-    {recordType:'Stock',name:'Cetirizine',identifier:'C88',intervalDays:7},
-    {recordType:'Equipment',name:'Vaccine Fridge',identifier:'EQ-04',intervalDays:30},
-    {recordType:'Certificate',name:'Pharmacy License',identifier:'PL-901',intervalDays:45},
-    {recordType:'Certificate',name:'Fire NOC',identifier:'FN-22',intervalDays:90}
-  ]});
+  const records=[
+    rec('B123','Stock','2027-01-02',{recordName:'Paracetamol',batchNumber:'B123'}),
+    rec('A405','Stock','2027-01-02',{recordName:'Amoxicillin',batchNumber:'A405'}),
+    rec('C88','Stock','2027-01-08',{recordName:'Cetirizine',batchNumber:'C88'}),
+    rec('EQ-04','Equipment','2027-01-31',{recordName:'Vaccine Fridge',digestIdentifier:'EQ-04'}),
+    rec('PL-901','Certificate','2027-02-15',{recordName:'Pharmacy License',digestIdentifier:'PL-901'}),
+    rec('FN-22','Certificate','2027-04-01',{recordName:'Fire NOC',digestIdentifier:'FN-22'})
+  ];
+  const group=build(records,at(2027,1,1,8,0)).find(item=>item.date==='2027-01-01');
+  assert.ok(group,'The six due reminder events should be combined into one daily digest.');
+  const content=helpers.nativeExpiryNotificationContent(group);
   assert.equal(content.title,'MedStock Daily Digest (6 alerts)');
   assert.equal(content.body,'Stock: 3 | Equipment: 1 | Certificates: 2');
   assert.equal(content.largeBody,[
@@ -192,8 +195,8 @@ function testRequestedSixAlertDigestTextAndNearestDueFirst(){
     'CERTIFICATES',
     '[45d] Pharmacy License (PL-901)',
     '[90d] Fire NOC (FN-22)'
-  ].join('\n'),'Expanded notification must match the requested category and nearest-due-first layout exactly.');
-  console.log('PASS: six-alert digest exact text, category counts and ascending due-date order');
+  ].join('\n'),'The scheduled Android digest must preserve source order within category and show the nearest due date first.');
+  console.log('PASS: six-alert scheduled digest exact text, category counts, category order and ascending due-date order');
 }
 
 function testCatchupWordingIsGrammatical(){
