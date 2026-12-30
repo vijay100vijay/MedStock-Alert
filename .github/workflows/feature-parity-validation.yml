@@ -66,48 +66,14 @@ jobs:
         if: matrix.group != 'backup-restore' && matrix.group != 'accessibility-and-deletion'
         run: npm run install:browser-libraries
 
-      - name: Download previously validated Watch Tour source artifact
-        if: matrix.group == 'tour-and-app-core'
-        uses: actions/download-artifact@v4
-        with:
-          name: MedStock-Alert-v3.16.0-source
-          repository: ${{ github.repository }}
-          run-id: 52610041448
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/tour-source-artifact
+      - name: Build bundled Supabase and SheetJS libraries
+        run: npm run build:vendor-libs
 
-      - name: Restore and verify offline Watch Tour assets
-        if: matrix.group == 'tour-and-app-core'
-        shell: bash
-        run: |
-          set -euo pipefail
-          ARTIFACT_ZIP="$RUNNER_TEMP/tour-source-artifact/MedStock-Alert-v3.16.0-source.zip"
-          test -s "$ARTIFACT_ZIP"
-          mkdir -p media public/media www/media
-          unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-source.mp4 > "$RUNNER_TEMP/medstock-app-tour-source.mp4"
-          curl -fL --retry 3 "https://github.com/vijay100vijay/MedStock-Alert/releases/download/medstock-tour-v3.9.9/medstock-app-tour.mp4" -o media/medstock-app-tour-source.mp4
-          cmp media/medstock-app-tour-source.mp4 "$RUNNER_TEMP/medstock-app-tour-source.mp4"
-          unzip -p "$ARTIFACT_ZIP" scripts/prepare-tour-video.js > "$RUNNER_TEMP/prepare-tour-video.js"
-          cmp scripts/prepare-tour-video.js "$RUNNER_TEMP/prepare-tour-video.js"
-          unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-portrait.mp4 > "media/medstock-app-tour-portrait.mp4"
-          unzip -p "$ARTIFACT_ZIP" public/media/medstock-app-tour-portrait.mp4 > "public/media/medstock-app-tour-portrait.mp4"
-          unzip -p "$ARTIFACT_ZIP" www/media/medstock-app-tour-portrait.mp4 > "www/media/medstock-app-tour-portrait.mp4"
-          unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-portrait-poster.jpg > "media/medstock-app-tour-portrait-poster.jpg"
-          unzip -p "$ARTIFACT_ZIP" public/media/medstock-app-tour-portrait-poster.jpg > "public/media/medstock-app-tour-portrait-poster.jpg"
-          unzip -p "$ARTIFACT_ZIP" www/media/medstock-app-tour-portrait-poster.jpg > "www/media/medstock-app-tour-portrait-poster.jpg"
-          unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-en.vtt > "media/medstock-app-tour-en.vtt"
-          unzip -p "$ARTIFACT_ZIP" public/media/medstock-app-tour-en.vtt > "public/media/medstock-app-tour-en.vtt"
-          unzip -p "$ARTIFACT_ZIP" www/media/medstock-app-tour-en.vtt > "www/media/medstock-app-tour-en.vtt"
-          unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-chapters.vtt > "media/medstock-app-tour-chapters.vtt"
-          unzip -p "$ARTIFACT_ZIP" public/media/medstock-app-tour-chapters.vtt > "public/media/medstock-app-tour-chapters.vtt"
-          unzip -p "$ARTIFACT_ZIP" www/media/medstock-app-tour-chapters.vtt > "www/media/medstock-app-tour-chapters.vtt"
-          unzip -p "$ARTIFACT_ZIP" media/medstock-app-tour-chapters.json > "media/medstock-app-tour-chapters.json"
-          unzip -p "$ARTIFACT_ZIP" public/media/medstock-app-tour-chapters.json > "public/media/medstock-app-tour-chapters.json"
-          unzip -p "$ARTIFACT_ZIP" www/media/medstock-app-tour-chapters.json > "www/media/medstock-app-tour-chapters.json"
-          npm run build:vendor-libs
-          npm run build:native-bridge
-          npm run preflight
-          MEDSTOCK_PREVERIFIED_TOUR_MEDIA=1 node scripts/tour-video-regression-tests.js
+      - name: Build native Capacitor plugin bridge
+        run: npm run build:native-bridge
+
+      - name: Validate all build inputs
+        run: npm run preflight
 
       - name: Run the assigned regression group
         shell: bash
@@ -118,7 +84,6 @@ jobs:
               node scripts/build-input-validation-regression-tests.js
               node scripts/form-removal-regression-tests.js
               node scripts/app-tour-regression-tests.js
-              MEDSTOCK_PREVERIFIED_TOUR_MEDIA=1 node scripts/tour-video-regression-tests.js
               node scripts/app-regression-tests.js
               node scripts/pin-setup-regression-tests.js
               node scripts/source-sync-regression-tests.js

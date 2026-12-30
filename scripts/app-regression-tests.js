@@ -222,7 +222,7 @@ async function testBatchQuantityRules() {
   assert.equal(quantityRules.isValidBatchQuantity('1000000','boxes',false),true);
   assert.equal(quantityRules.isValidBatchQuantity('1000001','boxes',false),false);
   const legacyTransfer={currentQty:2.5,unit:'strips'};
-  assert.equal(quantityRules.legacyFractionalRemovalAllowed('2.5',legacyTransfer,'transfer'),true,'A whole-batch transfer leaves its fractional balance intact.');
+  assert.equal(quantityRules.legacyFractionalRemovalAllowed('2.5',legacyTransfer,'transfer'),false,'The removed warehouse-transfer action must not bypass fractional stock rules.');
   assert.equal(quantityRules.isValidBatchQuantity('1,000,000','boxes',false),true,'International comma grouping is accepted.');
   assert.equal(quantityRules.isValidBatchQuantity('1,00,000','boxes',false),true,'Indian comma grouping is accepted.');
   assert.equal(quantityRules.isValidBatchQuantity('10,00,000','boxes',false),true,'Indian grouping accepts exactly one million.');
@@ -231,7 +231,7 @@ async function testBatchQuantityRules() {
   assert.equal(quantityRules.isValidBatchQuantity('1,00,00,000','boxes',false),false,'Quantities above one million are rejected.');
   const oldFractionCheck={currentQty:2.5,unit:'strips'};
   assert.equal(quantityRules.legacyFractionalRemovalAllowed('0.5',oldFractionCheck,'dispatched'),true,'An old fractional countable batch can be reduced without rounding.');
-  const source=extractFunction("function movement(batch,type,qty,reason,extra={}){","\n  const nav=");
+  const source=extractFunction("function movement(batch,type,qty,reason,extra={}){","\n  const MENU_PAGES");
   const messages=[],state={movements:[]};
   const move=new Function('remainingDays','toast','state','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',quantityValidationSource+source+';return movement;')(
     ()=>30,m=>messages.push(m),state,()=> 'mv',()=> 'Tester',null,()=>true
