@@ -28,6 +28,14 @@ const fontScales = [
     const page = await browser.newPage({ viewport: { width: 320, height: 800 }, deviceScaleFactor: 1 });
     await page.setContent(shell, { waitUntil: 'domcontentloaded' });
 
+    const modalLayering = await page.evaluate(() => {
+      const z = selector => Number.parseInt(getComputedStyle(document.querySelector(selector)).zIndex, 10);
+      return { backdrop: z('.modal-backdrop'), topbar: z('.topbar'), sidebar: z('.sidebar') };
+    });
+    assert.equal(modalLayering.backdrop, 100, 'Modal popup must use z-index 100.');
+    assert.ok(modalLayering.backdrop > modalLayering.topbar && modalLayering.backdrop > modalLayering.sidebar,
+      'Modal popup must appear above both the top bar and bottom/navigation menu.');
+
     assert.equal(await page.locator('.brand-name').innerText(), 'MedStock Alert',
       'The full MedStock Alert app name must be present in the mobile header.');
     assert.equal(await page.locator('.auth-label-mobile').innerText(), 'Sign in',
