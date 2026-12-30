@@ -472,57 +472,47 @@ async function testImportRejectsMissingOrInvalidQuantities() {
 
 
 async function testExpiredDispatchAndBatchArchive() {
-  const quarantineSource=extractFunction("function isExpiryQuarantineWarehouse(value){","\n  function movement");
-  const isExpiryQuarantineWarehouse=new Function(quarantineSource+'; return isExpiryQuarantineWarehouse;')();
-  const dispatchSource=extractFunction("function submitStockAction(e){","\n  function deleteBatch(id)");
+  assert.ok(!html.includes('function isExpiryQuarantineWarehouse(value){'),'Removed warehouse transfer helper must be absent.');
+  assert.ok(!html.includes('value="transfer"'),'Manage Batch must not expose warehouse transfer.');
+
+  const dispatchSource=extractFunction("function submitStockAction(e){","\\n  function deleteBatch(id)");
   class FakeFormData { constructor(form){this.values=form.values} get(key){return this.values[key]??''} }
-  for(const blockedType of ['received','returned','dispatched','issued']){
+  for(const blockedType of ['received','returned','dispatched','issued','transfer']){
     const batch={id:'expired-'+blockedType,productId:'p1',batchNumber:'EXP-LOT',currentQty:10,unit:'strips',expiryDate:'2026-01-01',status:'active'};
     const state={batches:[batch],movements:[],discarded:[]},messages=[],counts={movement:0,saved:0};
-    const dispatch=new Function('FormData','state','remainingDays','toast','movement','save','closeModal','render','productOf','confirm','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',
+    const dispatch=new Function('FormData','state','remainingDays','toast','movement','save','closeModal','render','productOf','confirm','uid','currentOperator','authSession',
       quantityValidationSource+dispatchSource+'; return submitStockAction;')(
         FakeFormData,state,()=>-1,message=>messages.push(message),()=>{counts.movement++},()=>{counts.saved++;return true},
-        ()=>{},()=>{},()=>({name:'Paracetamol'}),()=>true,()=> 'new-id',()=> 'Tester',null,isExpiryQuarantineWarehouse
+        ()=>{},()=>{},()=>({name:'Paracetamol'}),()=>true,()=> 'new-id',()=> 'Tester',null
       );
-    dispatch({preventDefault(){},target:{dataset:{id:batch.id},values:{type:blockedType,quantity:'2',reason:'',reasonOther:'',warehouse:'',reference:''}}});
+    dispatch({preventDefault(){},target:{dataset:{id:batch.id},values:{type:blockedType,quantity:'2',reason:'',reasonOther:''}}});
     assert.equal(batch.currentQty,10,'Expired stock quantity must not change after blocked '+blockedType);
     assert.equal(counts.movement,0,'Expired '+blockedType+' must not create a stock movement');
     assert.equal(counts.saved,0,'Expired '+blockedType+' must not be saved');
     assert.ok(messages.some(message=>message.includes('EXPIRED STOCK')),'Expired '+blockedType+' must show a visible safety warning');
   }
 
-  const movementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){", "\n  const nav=");
+  const movementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){","\\n    const MENU_PAGES");
   const movementState={movements:[]},movementMessages=[];
-  const directMovement=new Function('remainingDays','toast','state','uid','currentOperator','authSession','isExpiryQuarantineWarehouse',
+  const directMovement=new Function('remainingDays','toast','state','uid','currentOperator','authSession',
     quantityValidationSource+movementSource+'; return movement;')(
-      ()=>-1,message=>movementMessages.push(message),movementState,()=> 'mv-1',()=> 'tester',null,isExpiryQuarantineWarehouse
+      ()=>-1,message=>movementMessages.push(message),movementState,()=> 'mv-1',()=> 'tester',null
     );
-  for(const blockedType of ['received','returned','adjustment-in','dispatched','issued']){
+  for(const blockedType of ['received','returned','adjustment-in','dispatched','issued','transfer']){
     const batch={id:'direct-'+blockedType,productId:'p1',currentQty:10,expiryDate:'2026-01-01'};
-    assert.equal(directMovement(batch,blockedType,2,'direct attempt'),false,'Core movement function must block expired '+blockedType+' without the form handler.');
+    assert.equal(directMovement(batch,blockedType,2,'direct attempt'),false,'Core movement function must block expired '+blockedType+' without a form handler.');
     assert.equal(batch.currentQty,10);
   }
   assert.equal(movementState.movements.length,0,'Blocked direct movements must not write stock history.');
   const removalBatch={id:'remove',productId:'p1',currentQty:10,expiryDate:'2026-01-01'};
   assert.equal(directMovement(removalBatch,'adjustment-out',2,'Documented expiry disposal'),true,'Documented expired-stock removal remains permitted.');
   assert.equal(removalBatch.currentQty,8);
-  const transferBatch={id:'hold',productId:'p1',currentQty:10,expiryDate:'2026-01-01'};
-  assert.equal(directMovement(transferBatch,'transfer',10,'Quarantine',{warehouse:'Expiry quarantine'}),true,'Expired stock can only be transferred into quarantine/hold.');
-  assert.equal(transferBatch.currentQty,10);
-  for(const label of ['Non-expired stock','Unexpired stock','Not expired shelf','Not expired quarantine','Unexpired hold']){
-    const blockedTransfer={id:'unsafe-'+label,productId:'p1',currentQty:10,expiryDate:'2026-01-01'};
-    assert.equal(directMovement(blockedTransfer,'transfer',10,'Transfer',{warehouse:label}),false);
-    assert.equal(blockedTransfer.currentQty,10);
-  }
-  assert.equal(isExpiryQuarantineWarehouse('Expiry quarantine'),true);
-  assert.equal(isExpiryQuarantineWarehouse('Expired goods hold'),true);
-  assert.equal(isExpiryQuarantineWarehouse('Non-expired stock'),false);
 
-  const archiveSource=extractFunction("function deleteBatch(id){","\n  function saveSettings(e)");
+  const archiveSource=extractFunction("function deleteBatch(id){","\\n  function saveSettings(e)");
   const archiveState={batches:[{id:'archive-1',productId:'p1',batchNumber:'EMPTY-LOT',currentQty:0,status:'active'}]},archiveMessages=[];
   const archive=new Function('state','productOf','toast','confirm','save','closeModal','render',
     archiveSource+'; return deleteBatch;')(
-      archiveState,()=>({name:'Paracetamol'}),message=>archiveMessages.push(message),()=>true,()=>true,()=>{},()=>{},null,'',''
+      archiveState,()=>({name:'Paracetamol'}),message=>archiveMessages.push(message),()=>true,()=>true,()=>{},()=>{}
     );
   archive('archive-1');
   assert.equal(archiveState.batches.length,1,'Archiving must preserve the batch record for stock history');
