@@ -5,7 +5,7 @@ on:
   workflow_run:
     workflows: ["MedStock Alert parallel feature and security regression"]
     types: [completed]
-    branches: [main]
+    branches: [main, digest-format-popup-2026-12]
 
 permissions:
   contents: read
