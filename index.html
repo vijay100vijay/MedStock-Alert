@@ -441,7 +441,6 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       }
     }
     due.filter(x=>x.due.getTime()===today.getTime()&&remaining>0).forEach(x=>{if(!already(x.key))result.push({key:x.key,label:x.label,due:x.due,missedStages:[]})});
-    if(remaining>0&&remaining<=7&&!already('urgent7'))result.push({key:'urgent7',label:'Urgent expiry warning',due:today,missedStages:[]});
     if(remaining===0&&!already('0d'))result.push({key:'0d',label:'Expires today',due:expiry,missedStages:[]});
     if(remaining<0&&!already('expired'))result.push({key:'expired',label:'Expired item alert',due:expiry,missedStages:[]});
     return result;
