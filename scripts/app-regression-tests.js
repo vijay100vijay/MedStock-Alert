@@ -662,20 +662,28 @@ async function testBackupAndOperationalGuards() {
 
 
 async function testNativeGoogleAuthCallback() {
-  const source=extractFunction('let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null,nativeGoogleOAuthCloseTimer=null,googleOAuthStarting=false;','\n  async function setupNativeDeepLinks()');
+  const source=extractFunction("const NATIVE_GOOGLE_OAUTH_PENDING_KEY='medstock-native-google-oauth-pending-v1';","\\n  async function setupNativeDeepLinks()");
   const exchanged=[],shown=[],closed={value:0},messages=[],opened=[],listeners={},removals={value:0};
-  const client={auth:{exchangeCodeForSession:async code=>{exchanged.push(code);return {error:null}},setSession:async tokens=>{shown.push(tokens);return {error:null}},getSession:async()=>({data:{session:{user:{id:'test-google-user'}}},error:null})}};
+  const client={auth:{
+    exchangeCodeForSession:async code=>{exchanged.push(code);return {error:null}},
+    setSession:async tokens=>{shown.push(tokens);return {error:null}},
+    getSession:async()=>({data:{session:{user:{id:'test-google-user'}}},error:null})
+  }};
   const browser={
     addListener:async(name,callback)=>{listeners[name]=callback;return {remove:async()=>{removals.value++}}},
     open:async options=>{opened.push(options)},
     close:async()=>{closed.value++}
   };
+  const store=new Map();
+  const localStorage={getItem:key=>store.has(key)?store.get(key):null,setItem:(key,value)=>store.set(key,String(value)),removeItem:key=>store.delete(key)};
   const timers=new Map();let nextTimerId=1;
   const fakeSetTimeout=(callback,delay)=>{const id=nextTimerId++;timers.set(id,{callback,delay});return id};
   const fakeClearTimeout=id=>timers.delete(id);
-  const api=new Function('getSupabaseClient','window','toast','URL','URLSearchParams','setTimeout','clearTimeout',source+';return {handleNativeAuthCallback,openNativeGoogleOAuth,isPending:()=>nativeGoogleOAuthPending,getCloseTimer:()=>nativeGoogleOAuthCloseTimer};')(
-    async()=>client,{MedStockBrowser:browser},message=>messages.push(message),URL,URLSearchParams,fakeSetTimeout,fakeClearTimeout
+  const makeApi=()=>new Function('getSupabaseClient','window','toast','URL','URLSearchParams','setTimeout','clearTimeout','localStorage',source+';return {handleNativeAuthCallback,openNativeGoogleOAuth,markNativeGoogleOAuthPending,isPending:()=>nativeGoogleOAuthPending,getCloseTimer:()=>nativeGoogleOAuthCloseTimer};')(
+    async()=>client,{MedStockBrowser:browser},message=>messages.push(message),URL,URLSearchParams,fakeSetTimeout,fakeClearTimeout,localStorage
   );
+  const api=makeApi();
+  api.markNativeGoogleOAuthPending();
   await api.openNativeGoogleOAuth(browser,'https://accounts.google.test/oauth');
   assert.equal(api.isPending(),true,'Google OAuth should be pending while the secure browser is open');
   assert.deepEqual(opened,[{url:'https://accounts.google.test/oauth'}]);
@@ -686,32 +694,46 @@ async function testNativeGoogleAuthCallback() {
   assert.equal(timers.get(closeTimerId).delay,1800,'Browser close classification must allow time for Android to deliver the native deep-link callback.');
   timers.get(closeTimerId).callback();timers.delete(closeTimerId);
   assert.equal(api.isPending(),false,'Closing without a callback should eventually end the pending sign-in');
+  assert.equal(localStorage.getItem('medstock-native-google-oauth-pending-v1'),null,'A timed-out browser session must clear the persisted pending marker.');
   assert.ok(messages.some(x=>x.includes('Google sign-in did not return to MedStock')),'Missing callback must show a redirect/setup diagnostic, not a cancellation claim');
   assert.ok(!messages.some(x=>x.includes('was cancelled')),'Browser close must never be mislabeled as user cancellation');
   assert.equal(removals.value,1,'Closed browser must remove the native browser listener');
   messages.length=0;
+
+  api.markNativeGoogleOAuthPending();
   await api.openNativeGoogleOAuth(browser,'https://accounts.google.test/oauth');
   listeners.browserFinished();
   const callbackTimerId=api.getCloseTimer();
   assert.equal(await api.handleNativeAuthCallback(nativeCallbackUrl + "?code=pkce-code-123"),true);
   assert.equal(timers.has(callbackTimerId),false,'A received callback must cancel the delayed browser-close diagnostic');
-  assert.equal(api.isPending(),false,'Successful callback must clear pending OAuth state');
+  assert.equal(api.isPending(),false,'Successful callback must clear in-memory pending OAuth state');
+  assert.equal(localStorage.getItem('medstock-native-google-oauth-pending-v1'),null,'Successful callback must clear the persisted pending marker.');
   assert.deepEqual(exchanged,['pkce-code-123'],'Supabase must receive the PKCE code, not the complete callback URL');
   assert.equal(closed.value,1,'The browser tab must close after successful session exchange');
   assert.ok(!messages.some(x=>x.includes('cancelled')),'A successful callback must not be reported as a cancellation');
   assert.equal(removals.value,2,'Successful callback must remove its browser listener');
+
+  api.markNativeGoogleOAuthPending();
   await assert.rejects(()=>api.handleNativeAuthCallback(nativeCallbackUrl + "?error=access_denied&error_description=User%20cancelled"),/User cancelled/);
   assert.equal(await api.handleNativeAuthCallback('https://example.com/?code=ignored'),false,'Unrelated deep links must not be accepted');
-  assert.equal(await api.handleNativeAuthCallback('com.medstock.alert.audit://login-callback?code=stale'),false,'An old package scheme must not be accepted.');
-  assert.equal(await api.handleNativeAuthCallback('com.medstock.alert://wrong-host?code=wrong-host'),false,'Only the registered login-callback host may be accepted.');
-  await assert.rejects(()=>api.handleNativeAuthCallback(nativeCallbackUrl),/without an authorisation code/);
-  const tokenApi=new Function('getSupabaseClient','window','toast','URL','URLSearchParams','setTimeout','clearTimeout',source+';return {handleNativeAuthCallback};')(
-    async()=>client,{MedStockBrowser:{close:async()=>{}}},()=>{},URL,URLSearchParams,fakeSetTimeout,fakeClearTimeout
-  );
-  assert.equal(await tokenApi.handleNativeAuthCallback(nativeCallbackUrl + "#access_token=access&refresh_token=refresh"),true);
-  assert.deepEqual(shown[shown.length-1],{access_token:'access',refresh_token:'refresh'});
-}
+  assert.equal(await api.handleNativeAuthCallback('com.medstock.alert.audit://login-callback?code=stale'),false,'An old package scheme must not be accepted');
+  assert.equal(await api.handleNativeAuthCallback('com.medstock.alert://wrong-host?code=wrong-host'),false,'Only the registered login-callback host may be accepted');
 
+  api.markNativeGoogleOAuthPending();
+  await assert.rejects(()=>api.handleNativeAuthCallback(nativeCallbackUrl),/without an authorisation code/);
+  api.markNativeGoogleOAuthPending();
+  await assert.rejects(()=>api.handleNativeAuthCallback(nativeCallbackUrl + "#access_token=access&refresh_token=refresh"),/without an authorisation code/);
+  assert.deepEqual(shown,[],'Native OAuth must never install an access/refresh token pair from a URL fragment.');
+
+  // A fresh JavaScript context has no in-memory pending flag. The persisted marker
+  // must still allow the cold-start launch URL to exchange its PKCE code.
+  api.markNativeGoogleOAuthPending();
+  const restartedApi=makeApi();
+  assert.equal(restartedApi.isPending(),false,'A simulated restarted process must begin with no in-memory pending flag.');
+  assert.equal(await restartedApi.handleNativeAuthCallback(nativeCallbackUrl + "?code=pkce-after-restart"),true,'A valid saved pending marker must permit a PKCE callback after Android restarts the app.');
+  assert.equal(exchanged[exchanged.length-1],'pkce-after-restart');
+  assert.equal(localStorage.getItem('medstock-native-google-oauth-pending-v1'),null,'Cold-start code exchange must consume the persistent pending marker.');
+}
 async function testAndroidLocalhostOAuthGuard(){
   const source=extractFunction('function isAndroidUserAgent(){','\n  async function authGoogle()');
   const make=(userAgent,hostname,platform,browserAvailable)=>new Function('navigator','location','window',source+';return {isAndroidUserAgent,isLoopbackAuthOrigin,shouldUseNativeGoogleOAuth};')(
