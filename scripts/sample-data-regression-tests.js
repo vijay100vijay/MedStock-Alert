@@ -80,6 +80,7 @@ async function testSampleExpiryAlertsAndStockBlock(state) {
   const dueToday=state.batches.find(x=>x.batchNumber==='DEMO-TODAY-001');
   const low=state.batches.find(x=>x.batchNumber==='DEMO-LOW-001');
   assert.ok(expired&&dueToday&&low,'Demo set must contain expired, due-today and low-stock test batches.');
+  state.alerts=(state.alerts||[]).filter(alert=>alert.batchId!==dueToday.id);
   assert.equal(remainingDays(expired),-1);
   assert.equal(remainingDays(dueToday),0);
   assert.ok(low.currentQty<=low.minStock);
