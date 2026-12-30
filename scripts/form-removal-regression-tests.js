@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-function section(start,end){const a=html.indexOf(start),b=html.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,'Missing source block: '+start);return html.slice(a,b)}
+function section(start,end){const a=html.indexOf(start);let b=a<0?-1:html.indexOf(end,a+start.length);if(b<0&&a>=0)b=html.indexOf(String(end).trimStart(),a+start.length);assert.ok(a>=0&&b>a,'Missing source block: '+start+' -> '+end);return html.slice(a,b)}
 const addModal=section('function addStockModal(){','  async function submitAddStock(e){');
 const addSubmit=section('function submitAddStock(e){','  function returnableQuantityForBatch');
 const manageModal=section('function stockActionModal(id){','  async function submitStockAction(e){');
