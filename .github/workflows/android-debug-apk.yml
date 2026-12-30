@@ -2,6 +2,8 @@ name: Build MedStock Alert 3.16.0 Debug APK from selected branch
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ui-polish-mobile-2026-12]
   workflow_run:
     workflows: ["MedStock Alert parallel feature and security regression"]
     types: [completed]
@@ -17,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success'
     name: Build and validate 3.16.0 debug APK
     runs-on: ubuntu-24.04
     timeout-minutes: 60
