@@ -51,10 +51,10 @@ function runTimezone(timezone) {
     "assert.equal(excelDate(serial),'2027-03-05','Excel serial must remain 5 March 2027 in '+process.env.TZ);",
     "assert.equal(excelDate('05/03/2027'),'2027-03-05','DD/MM/YYYY text must remain 5 March in '+process.env.TZ);",
     "assert.equal(excelDate('03/05/2027'),'2027-05-03','Ambiguous slash dates must remain DD/MM/YYYY in '+process.env.TZ);",
-    "const rows=parseCsvRows('Product Name,Batch Number,Expiry Date\\\\r\\\\nParacetamol,LOT-1,05/03/2027');",
+    "const rows=parseCsvRows('Product Name,Batch Number,Expiry Date'+String.fromCharCode(13,10)+'Paracetamol,LOT-1,05/03/2027');",
     "assert.equal(rows[0]['Expiry Date'],'05/03/2027');",
     "assert.equal(excelDate(rows[0]['Expiry Date']),'2027-03-05','CSV parser output must store the exact DD/MM/YYYY calendar date.');",
-    "const normalize=new Function('excelDate','isValidEquipmentDate',"+JSON.stringify(normalizeSource)+"+';return normalizeRecordSheetDate;')((value)=>excelDate(value),value=>/^\\\\d{4}-\\\\d{2}-\\\\d{2}$/.test(String(value)));",
+    "const normalize=new Function('excelDate','isValidEquipmentDate',"+JSON.stringify(normalizeSource)+"+';return normalizeRecordSheetDate;')((value)=>excelDate(value),value=>String(value).length===10&&String(value)[4]==='-'&&String(value)[7]==='-');",
     "assert.equal(normalize(serial),'2027-03-05','Equipment/certificate sheet dates must use Excel serial conversion.');",
     "console.log('PASS timezone '+process.env.TZ+' Excel serial and CSV date checks');"
   ].join("\n");
