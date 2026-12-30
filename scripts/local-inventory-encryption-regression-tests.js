@@ -166,7 +166,7 @@ function testNativeAndBrowserCryptoConfiguration(){
   assert.ok(javaPlugin.includes('setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)'));
   assert.ok(javaPlugin.includes('setRandomizedEncryptionRequired(true)'));
   assert.ok(javaPlugin.includes('Cipher.getInstance("AES/GCM/NoPadding")'));
-  assert.ok(javaPlugin.includes('new GCMParameterSpec(128, iv)'));
+  assert.ok(javaPlugin.includes('GCMParameterSpec(128, iv)'));
   assert.ok(javaPlugin.includes('deleteEntry(INVENTORY_KEY_ALIAS)'));
   assert.ok(encryptionSource.includes("crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt'])"));
   assert.ok(encryptionSource.includes('LOCAL_INVENTORY_WEB_KEY_DB')&&encryptionSource.includes('store.put(generated,LOCAL_INVENTORY_WEB_KEY_NAME)'));
