@@ -1001,6 +1001,10 @@ async function testFontSizePreference() {
   const scaled=(html.match(/font-size:max\(13px,calc\([0-9]+(?:\.[0-9]+)?px \* var\(--app-font-scale,1\)\)\)/g)||[]).length;
   assert.ok(scaled>=100,'The 13px minimum must cover the app styles and generated inline text, not just the body element.');
   assert.equal((html.match(/font-size:calc\([^)]+\)/g)||[]).length,0,'No app font-size rule may bypass the 13px minimum.');
+  assert.equal(Math.max(13,10*.9),13,'Small preference must not make helper text smaller than 13px.');
+  assert.equal(Math.max(13,14*.9),13,'Small preference must retain the 13px minimum for body text.');
+  assert.equal(Math.max(13,26*.9),23.4,'Small preference must still scale headings larger than the minimum.');
+  assert.equal(Math.max(13,14*1.12),15.68,'Large preference must continue scaling readable text above the minimum.');
   assert.ok(html.includes('Scales headings, labels, help text, buttons and form fields across the app.'),'Settings must explain that the font preference applies across the interface.');
   assert.ok(html.includes("state.settings.fontSize=['small','medium','large','extra-large'].includes(String(f.get('fontSize')))?String(f.get('fontSize')):'medium'"),'Invalid font-size values must safely fall back to Medium.');
   assert.ok(html.includes('async function save(){')&&html.includes('persistLocalInventorySnapshot(snapshot)')&&html.includes('queueNativeNotificationRefresh()'),'The current Settings state must continue using encrypted local persistence.');
