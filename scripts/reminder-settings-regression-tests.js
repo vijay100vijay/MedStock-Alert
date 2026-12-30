@@ -91,7 +91,8 @@ assert.ok(app.includes("localStorage.setItem(REMINDER_SETUP_KEY,'1')"),'Done mus
 assert.ok(app.includes("document.getElementById('reminderSetup')?.remove();showReminderSetup(false)")&&app.includes("showReminderSetup(false).catch(error=>console.warn('Could not refresh reminder setup:',error.message))"),'Returning from Android Settings must refresh the reminder setup/status.');
 assert.ok(app.includes('function fixReminderTiming(){showReminderSetup(true);}'),'The Settings Fix late reminders control must reopen the same setup wizard.');
 
-// Exercise the setup prompt's gate, persistence, exact-alarm state and rendered actions without Android hardware.
+// Exercise the setup prompt's onboarding gate, persistence, exact-alarm state and rendered actions without Android hardware.
+const setupOnboardingSource=extract('function reminderSetupOnboardingComplete(){','function reminderSetupHasBlockingDialog(){');
 const setupHarnessSource=extract('function reminderSetupHasBlockingDialog(){','function handleReminderSetupAction(id){');
 const fakeElements=new Map();
 let setupModalOpen=false,setupLockOpen=false,setupScannerActive=false;
@@ -110,9 +111,9 @@ const fakeSetupStorage={getItem:key=>setupStorage.has(key)?setupStorage.get(key)
 let setupPermission='denied',setupExact=false,setupToast='';
 const fakeNotificationPlugin={};
 const setupHarness=new Function('getNativeLocalNotifications','getEffectiveNativeNotificationPermission','exactAlarmAllowed','document','localStorage','state','toast','setTimeout','REMINDER_SETUP_KEY',
-  'let pinSetupOpen=false,reminderSetupOpening=false;'+setupHarnessSource+
+  'let pinSetupOpen=false,reminderSetupOpening=false,authSession={user:{id:"setup-test"}},appLockConfig={pinLength:6};'+setupOnboardingSource+setupHarnessSource+
   ';return {showReminderSetup,reminderSetupHasBlockingDialog,setPinSetupOpen(value){pinSetupOpen=value;}};')(
-  ()=>fakeNotificationPlugin,async()=>({display:setupPermission}),async()=>setupExact,fakeDocument,fakeSetupStorage,{settings:{deviceNotificationsEnabled:true}},message=>{setupToast=message},
+  ()=>fakeNotificationPlugin,async()=>({display:setupPermission}),async()=>setupExact,fakeDocument,fakeSetupStorage,{settings:{deviceNotificationsEnabled:true,userName:'Setup Test'}},message=>{setupToast=message},
   callback=>{setupRetryTimer=callback;return ++setupRetryTimerId;},'medstock-reminder-setup-v1'
 );
 const showSetup=setupHarness.showReminderSetup;
