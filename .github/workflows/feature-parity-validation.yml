@@ -116,6 +116,7 @@ jobs:
           case "$REGRESSION_GROUP" in
             tour-and-app-core)
               node scripts/build-input-validation-regression-tests.js
+              node scripts/form-removal-regression-tests.js
               node scripts/app-tour-regression-tests.js
               MEDSTOCK_PREVERIFIED_TOUR_MEDIA=1 node scripts/tour-video-regression-tests.js
               node scripts/app-regression-tests.js
