@@ -38,6 +38,7 @@ const excelDate=new Function('iso','window',excelDateSource+';return excelDate;'
 const seedSource=extract('async function seed(){','function repairSampleProductForms()');
 const sampleMigrationSource=extract('function repairSampleProductForms(){','async function deleteSampleData()');
 const sampleMarkerSource=extract('function isSampleDataRecord(record){','function batchHasAvailableStock');
+const productNameKeySource=extract('function productNameKey(value){','function productOf(batch)');
 
 async function makeSampleState(){
   const state=defaultState();let sequence=0;
@@ -215,7 +216,7 @@ async function createLiveCsvImporter(csv,state,sequence){
   let readerInstance;class Reader{constructor(){readerInstance=this}readAsText(){this.result=csv;this.pending=Promise.resolve(this.onload())}}
   const source=extract('function importLiveStock(e){','function excelDate');
   const importer=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','parseImportMoney','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows','ensureXlsx',
-    quantityCore+reminderHelpers+sampleMarkerSource+source+';return importLiveStock;')(
+    quantityCore+reminderHelpers+sampleMarkerSource+productNameKeySource+source+';return importLiveStock;')(
       Reader,state,false,{XLSX:null},()=>true,parseCsvRows,parseImportNumber,parseImportMoney,excelDate,isSaneInventoryDate,
       ()=> 'csv-generated-'+(++sequence.value),()=>{throw Error('New batch import must not modify an existing batch.')},
       ()=>true,()=>{},m=>messages.push(m),{error:error=>{throw error}},todayISO,daysBetween,dateObj,
@@ -230,7 +231,7 @@ async function createLiveStockExcelImporter(buffer,state,sequence,xlsxOverride=X
   let readerInstance;class Reader{constructor(){readerInstance=this}readAsArrayBuffer(){this.result=buffer;this.pending=Promise.resolve(this.onload())}}
   const source=extract('function importLiveStock(e){','function excelDate');
   const factory=new Function('FileReader','state','cloudApplying','window','XLSX','confirm','parseCsvRows','parseImportNumber','parseImportMoney','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows','ensureXlsx',
-    quantityCore+reminderHelpers+sampleMarkerSource+source+';return importLiveStock;')(
+    quantityCore+reminderHelpers+sampleMarkerSource+productNameKeySource+source+';return importLiveStock;')(
       Reader,state,false,{XLSX:xlsx},xlsx,()=>true,parseCsvRows,parseImportNumber,parseImportMoney,excelDate,isSaneInventoryDate,
       ()=> 'live-xlsx-'+(++sequence.value),()=>true,()=>true,()=>{},m=>messages.push(m),
       {error:error=>errors.push(String(error?.message||error))},todayISO,daysBetween,dateObj,
