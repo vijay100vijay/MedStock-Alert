@@ -1,2 +1,1 @@
-Trigger the branch-specific MedStock Alert 3.16.0 debug APK build. App source is unchanged from the successful seven-group regression run e57b963a73384ceb10d6aaab7946d0900dfffa1.
-Retry verified digest notification debug build after fixing the heads-up channel preflight validation.
+debug build: day-first combined digest + one-time reminder-time choice, validation passed 2026-12-30
