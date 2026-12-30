@@ -252,7 +252,7 @@ function testPendingDigestRefreshesWhenMedicineNameChanges(){
     {name:'Old Medicine Name',identifier:'B123',intervalDays:1}
   ]});
   const existing={id:123,title:oldContent.title,body:oldContent.body,largeBody:oldContent.largeBody,
-    extra:{source:'medstock-alert',eventKeys}};
+    schedule:{at:dueAt},extra:{source:'medstock-alert',eventKeys}};
   assert.equal(helpers.nativeDigestNeedsRefresh(existing,eventKeys,oldContent,dueAt),false,
     'An unchanged pending digest must not be rescheduled.');
   const renamedContent=helpers.nativeExpiryNotificationContent({items:[
