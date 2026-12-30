@@ -62,7 +62,13 @@ function testPendingDueReminderIsNotTreatedAsMissedOrCancelled(){
   const deliveredPlan=plan([item],at(2027,1,1,10,0),{triggeredNotifications:[pending]});
   assert.equal(deliveredPlan.items.length,0,'A reminder already delivered must not repeat.');
   assert.ok(deliveredPlan.next[due.eventKey]<0);
-  console.log('PASS: due-but-pending and already-delivered reminders are preserved and not duplicated');
+  const previouslyScheduled=plan([item],at(2027,1,1,10,0),{});
+  const scheduledLog=plan([item],at(2026,12,31,8,0),{}).next;
+  const afterDue=plan([item],at(2027,1,1,10,0),{});
+  const simulated=helpers.planMissedReminders(at(2027,1,1,10,0),[item],prefs,name,()=>[9,0],{[due.eventKey]:due.at.getTime()},{ });
+  assert.equal(simulated.items.length,0,'A reminder logged as previously scheduled is not a newly missed reminder.');
+  assert.ok(simulated.next[due.eventKey]<0);
+  console.log('PASS: due-but-pending, delivered and previously scheduled reminders are preserved and not duplicated');
 }
 
 function testAllFutureDatesArePlannedWithoutThirtyDayCap(){
