@@ -2501,9 +2501,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         });
         lines.push('['+days+'d] '+names.join(', '));
       }
-      sections.push(lines.join('\\n'));
+      sections.push(lines.join('\n'));
     }
-    return {title,body:summary,largeBody:sections.join('\\n\\n'),summary,total};
+    return {title,body:summary,largeBody:sections.join('\n\n'),summary,total};
   }
 
   let nativeNotificationActionListener=null;
