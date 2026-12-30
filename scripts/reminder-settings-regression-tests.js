@@ -46,11 +46,11 @@ assert.ok(groups.some(g=>g.items.some(i=>i.intervalDays===0)),'Expiry-day notice
 assert.ok(groups.some(g=>g.items.some(i=>i.intervalDays===-1)),'One after-expiry reminder must be planned for every active item.');
 const equipment=groups.flatMap(g=>g.items).find(x=>x.recordType==='Equipment');
 assert.ok(equipment&&equipment.recordEvent==='Expiry','Only equipment expiry reminders must be scheduled.');
-assert.equal(native.nativeExpiryNotificationContent({items:[equipment]}).title,'MedStock Daily Digest (1 alerts)');
+assert.equal(native.nativeExpiryNotificationContent({items:[equipment]}).title,'MedStock Daily Digest (1 alert)');
 assert.equal(native.nativeExpiryNotificationContent({items:[equipment]}).body,'Equipment: 1');
 const certificate=groups.flatMap(g=>g.items).find(x=>x.recordType==='Certificate');
 assert.ok(certificate,'Certificate expiry reminders must be scheduled.');
-assert.equal(native.nativeExpiryNotificationContent({items:[certificate]}).title,'MedStock Daily Digest (1 alerts)');
+assert.equal(native.nativeExpiryNotificationContent({items:[certificate]}).title,'MedStock Daily Digest (1 alert)');
 assert.equal(native.nativeExpiryNotificationContent({items:[certificate]}).body,'Certificates: 1');
 
 const settings=extract('function settingsPage(){','const AUTH_CONFIG_KEY');
@@ -183,7 +183,7 @@ const noSafety=missedHelpers.planMissedReminders(new Date(2026,11,29,10,0));
 assert.ok(noSafety.items.some(item=>item.kind==='catchup'&&item.batchId==='expired-stock'),'Expiry-day and after-expiry reminders remain mandatory even when optional safety alerts are disabled.');
 
 const overdueCopy=native.nativeExpiryNotificationContent({items:[{recordType:'Stock',name:'Amoxicillin 500 mg',batch:'B-20',expiryDate:'2026-12-20',intervalDays:1}]});
-assert.equal(overdueCopy.title,'MedStock Daily Digest (1 alerts)');
+assert.equal(overdueCopy.title,'MedStock Daily Digest (1 alert)');
 assert.equal(overdueCopy.body,'Stock: 1');
 
 console.log('PASS configured reminder time, one-per-item catch-up, delivered/pending deduplication, mandatory expiry-day/after-expiry events, certificate/equipment and battery settings.');
