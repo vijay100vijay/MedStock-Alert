@@ -28,13 +28,13 @@ function testDigestGroupingOrderingAndDisplay(){
     rec('Stock-30d','Stock','2027-01-31',{reminderSettings:{'30d':true}}),
     rec('Stock-45d','Stock','2027-02-15',{reminderSettings:{'45d':true}}),
     rec('Stock-90d','Stock','2027-04-01',{reminderSettings:{'90d':true}}),
-    rec('Equipment-1d','Equipment','2027-01-02',{currentQty:1,reminderSettings:{'1d':true},recordEvent:'Expiry'}),
-    rec('Equipment-7d','Equipment','2027-01-08',{currentQty:1,reminderSettings:{'7d':true},recordEvent:'Expiry'}),
-    rec('Equipment-90d','Equipment','2027-04-01',{currentQty:1,reminderSettings:{'90d':true},recordEvent:'Expiry'}),
-    rec('Certificate-1d','Certificate','2027-01-02',{currentQty:1,reminderSettings:{'1d':true},recordEvent:'Licence'}),
-    rec('Certificate-7d','Certificate','2027-01-08',{currentQty:1,reminderSettings:{'7d':true},recordEvent:'Licence'}),
-    rec('Certificate-45d','Certificate','2027-02-15',{currentQty:1,reminderSettings:{'45d':true},recordEvent:'Licence'}),
-    rec('Certificate-90d','Certificate','2027-04-01',{currentQty:1,reminderSettings:{'90d':true},recordEvent:'Licence'})
+    rec('Equipment-1d','Equipment','2027-01-02',{currentQty:1,digestIdentifier:'EQ-01',reminderSettings:{'1d':true},recordEvent:'Expiry'}),
+    rec('Equipment-7d','Equipment','2027-01-08',{currentQty:1,digestIdentifier:'EQ-07',reminderSettings:{'7d':true},recordEvent:'Expiry'}),
+    rec('Equipment-90d','Equipment','2027-04-01',{currentQty:1,digestIdentifier:'EQ-90',reminderSettings:{'90d':true},recordEvent:'Expiry'}),
+    rec('Certificate-1d','Certificate','2027-01-02',{currentQty:1,digestIdentifier:'CN-01',reminderSettings:{'1d':true},recordEvent:'Licence'}),
+    rec('Certificate-7d','Certificate','2027-01-08',{currentQty:1,digestIdentifier:'CN-07',reminderSettings:{'7d':true},recordEvent:'Licence'}),
+    rec('Certificate-45d','Certificate','2027-02-15',{currentQty:1,digestIdentifier:'PL-901',reminderSettings:{'45d':true},recordEvent:'Licence'}),
+    rec('Certificate-90d','Certificate','2027-04-01',{currentQty:1,digestIdentifier:'FN-22',reminderSettings:{'90d':true},recordEvent:'Licence'})
   ];
   const groups=build(records,at(2027,1,1,8,0));
   const digest=groups.find(g=>g.date==='2027-01-01');
@@ -121,9 +121,9 @@ function testDigestPreviewAndExpandedContentOmitEmptyCategories(){
   ]});
   assert.equal(content.title,'MedStock Daily Digest (2 alerts)');
   assert.equal(content.body,'Stock: 2');
-  assert.ok(content.largeBody.startsWith('Stock (2)'));
-  assert.ok(!content.largeBody.includes('Equipment'));
-  assert.ok(!content.largeBody.includes('Certificates'));
+  assert.ok(content.largeBody.startsWith('STOCK\\n[1d] Paracetamol (P-1)\\n[7d] Amoxicillin (A-1)'));
+  assert.ok(!content.largeBody.includes('EQUIPMENT'));
+  assert.ok(!content.largeBody.includes('CERTIFICATES'));
   console.log('PASS digest preview omits zero-count categories and expanded text lists due items');
 }
 
