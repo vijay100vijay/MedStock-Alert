@@ -169,7 +169,8 @@ jobs:
           test "$DEBUGGABLE" = "false"
           test "$APP_ID" = "com.medstock.alert"
           test "$VERSION_NAME" = "3.16.0"
-          test "$VERSION_CODE" -ge 10
+          test "$VERSION_CODE" -gt 13
+          test "$VERSION_CODE" = "$MEDSTOCK_VERSION_CODE"
           test "$TARGET_SDK" -ge 36
           MAIN_ACTIVITY="$(find android/app/src/main/java -type f -name MainActivity.java -print -quit)"
           test -n "$MAIN_ACTIVITY"
@@ -200,15 +201,30 @@ jobs:
           rm -f release-upload-cert.der
           echo "PASS: app=$APP_ID version=$VERSION_NAME ($VERSION_CODE), targetSdk=$TARGET_SDK, debuggable=$DEBUGGABLE, signerSha256=$ACTUAL_CERT"
 
-      - name: Verify signed AAB and required bundled media and libraries
+      - name: Verify signed AAB version, non-debuggable manifest, upload certificate and bundled assets
         shell: bash
         run: |
           set -euo pipefail
           AAB="android/app/build/outputs/bundle/release/app-release.aab"
           test -s "$AAB"
           unzip -t "$AAB" >/dev/null
+          BUNDLETOOL="$RUNNER_TEMP/bundletool-all-1.18.3.jar"
+          curl -fL --retry 3 "https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar" -o "$BUNDLETOOL"
+          AAB_VERSION_CODE="$(java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base --xpath='/manifest/@android:versionCode' | tr -d '\r')"
+          AAB_VERSION_NAME="$(java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base --xpath='/manifest/@android:versionName' | tr -d '\r')"
+          AAB_DEBUGGABLE="$(java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base --xpath='/manifest/application/@android:debuggable' | tr -d '\r')"
+          test "$AAB_VERSION_CODE" -gt 13
+          test "$AAB_VERSION_CODE" = "$MEDSTOCK_VERSION_CODE"
+          test "$AAB_VERSION_NAME" = "$MEDSTOCK_VERSION_NAME"
+          test "$AAB_DEBUGGABLE" = "false"
           jarsigner -verify -verbose -certs "$AAB" > aab-signature-check.txt
           grep -E "jar verified|jar is signed" aab-signature-check.txt
+          keytool -exportcert -keystore "$MEDSTOCK_KEYSTORE_FILE" -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD -file aab-upload-cert.der
+          EXPECTED_AAB_CERT="$(sha256sum aab-upload-cert.der | awk '{print $1}')"
+          AAB_CERT="$(keytool -printcert -jarfile "$AAB" | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([[:xdigit:]:]+)[[:space:]]*$/\1/p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test -n "$AAB_CERT"
+          test "$AAB_CERT" = "$EXPECTED_AAB_CERT"
+          rm -f aab-upload-cert.der
           for asset in \
             'base/assets/public/native-bridge.js' \
             'base/assets/public/vendor/supabase.js' \
@@ -220,6 +236,7 @@ jobs:
             'base/assets/public/media/medstock-app-tour-chapters.json'; do
             unzip -l "$AAB" | grep -Fq "$asset"
           done
+          echo "PASS: AAB version=$AAB_VERSION_NAME ($AAB_VERSION_CODE), debuggable=$AAB_DEBUGGABLE, signerSha256=$AAB_CERT"
 
       - name: Create one prepared source ZIP
         shell: bash

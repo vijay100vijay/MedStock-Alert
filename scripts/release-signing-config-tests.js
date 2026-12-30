@@ -90,6 +90,13 @@ function runFixture(withSigningConfig) {
   assert.doesNotMatch(generated, /test-store-password|test-key-password|test-upload-alias/);
 }
 
+const releaseWorkflow=fs.readFileSync(path.join(root,'.github','workflows','android-release-aab.yml'),'utf8');
+assert.match(releaseWorkflow,/export MEDSTOCK_VERSION_CODE=\$\(\(1000 \+ GITHUB_RUN_NUMBER\)\)/,'Release builds must generate a version code greater than 13.');
+assert.match(releaseWorkflow,/test "\$VERSION_CODE" -gt 13/,'Release APK verification must reject version codes 13 and below.');
+assert.match(releaseWorkflow,/AAB_DEBUGGABLE=.*dump manifest/,'Release AAB manifest must be inspected with bundletool.');
+assert.match(releaseWorkflow,/test "\$AAB_DEBUGGABLE" = "false"/,'Release AAB must be verified as non-debuggable.');
+assert.match(releaseWorkflow,/AAB_CERT.*keytool -printcert -jarfile/,'Release AAB signer must be checked against the configured upload certificate.');
+
 const androidResourceSource=fs.readFileSync(path.join(__dirname,'add-android-resources.js'),'utf8');
 assert.ok(androidResourceSource.includes('android.webkit.WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);'),'WebView debugging must be enabled only for debug builds and disabled in release.');
 
