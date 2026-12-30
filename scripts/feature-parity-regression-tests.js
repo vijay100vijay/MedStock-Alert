@@ -138,7 +138,7 @@ function testPersistentEquipmentAndCertificateAlertStages() {
   const today = '2026-12-30';
   const dateObj = value => new Date(value + 'T00:00:00');
   const daysBetween = (from, to) => Math.round((to.getTime() - from.getTime()) / 86400000);
-  const state = { alerts: [], settings: { reminderDays: { '90d': true, '45d': true, '30d': true, '7d': true, '3d': true, '1d': true } } };
+  const state = { alerts: [], settings: { reminderDays: { '90d': false, '45d': false, '30d': false, '7d': true, '3d': false, '1d': false } } };
   const helper = new Function('state', 'reminderSettingsFor', 'daysBetween', 'dateObj', 'todayISO', source + '; return getRecordAlertStages;')(
     state, () => state.settings.reminderDays, daysBetween, dateObj, () => today
   );
