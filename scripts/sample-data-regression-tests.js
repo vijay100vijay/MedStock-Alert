@@ -101,7 +101,9 @@ async function testSampleExpiryAlertsAndStockBlock(state) {
     state,remainingDays,dateObj,indiaTodayISO,iso,reminderSettingsFor
   );
   assert.ok(getAlertStages(expired).some(x=>x.key==='expired'));
-  assert.ok(getAlertStages(dueToday).some(x=>x.key==='0d'));
+  const dueTodayStages=getAlertStages(dueToday);
+  assert.equal(dueTodayStages.length,1,'Expiry-day stock must have only one current in-app alert for the item.');
+  assert.ok(dueTodayStages.some(x=>x.key.startsWith('catchup_')),'Missed thresholds through expiry day must be represented by one catch-up alert.');
 
   const recordStagesSource=extractFunction("function getRecordAlertStages(","\n  function generateAlerts");
   const getRecordAlertStages=new Function('state','reminderSettingsFor','daysBetween','dateObj','todayISO',
@@ -117,7 +119,7 @@ async function testSampleExpiryAlertsAndStockBlock(state) {
   const created=generateAlerts({suppressExternal:true});
   assert.ok(created>0);
   assert.ok(state.alerts.some(x=>x.batchId===expired.id&&x.stage==='expired'));
-  assert.ok(state.alerts.some(x=>x.batchId===dueToday.id&&x.stage==='0d'));
+  assert.equal(state.alerts.filter(x=>x.batchId===dueToday.id&&x.status==='new').length,1,'Expiry-day stock must not create multiple unread in-app alerts.');
   assert.equal(saves,1);
 
   const movementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){","\n    const MENU_PAGES");
