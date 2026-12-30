@@ -17,6 +17,7 @@ const groups = [
       'app-tour-regression-tests.js',
       'tour-video-regression-tests.js',
       'app-regression-tests.js',
+      'date-import-regression-tests.js',
       'pin-setup-regression-tests.js',
       'source-sync-regression-tests.js'
     ]

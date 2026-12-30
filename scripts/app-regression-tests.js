@@ -478,6 +478,9 @@ async function testImportRejectsMissingOrInvalidQuantities() {
   assert.equal(wrongGrouping.state.batches[0].currentQty,10,'Live-stock CSV import rejects malformed comma grouping.');assert.equal(wrongGrouping.calls.movement,0);
   const indianOverLimit=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"10,00,001",strips');
   assert.equal(indianOverLimit.state.batches[0].currentQty,10,'Live-stock CSV import rejects Indian-grouped values above one million.');
+  const indianDateImport=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-DATE,05/03/2027,2,strips');
+  const importedDateBatch=indianDateImport.state.batches.find(batch=>batch.batchNumber==='LOT-DATE');
+  assert.equal(importedDateBatch?.expiryDate,'2027-03-05','Live-stock CSV DD/MM/YYYY must import 5 March, never 3 May.');
 
 }
 

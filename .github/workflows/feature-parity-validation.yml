@@ -76,6 +76,7 @@ jobs:
               node scripts/form-removal-regression-tests.js
               node scripts/app-tour-regression-tests.js
               node scripts/app-regression-tests.js
+              node scripts/date-import-regression-tests.js
               node scripts/pin-setup-regression-tests.js
               node scripts/source-sync-regression-tests.js
               ;;
