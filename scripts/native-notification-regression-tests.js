@@ -97,6 +97,19 @@ function testDigestFormattingAndCategoryOrdering(){
 }
 
 
+
+function testCatchupWordingIsGrammatical(){
+  const source=extract('function catchupReminderDetail(','function getAlertStages(batch){');
+  const helper=new Function('dayLabel',source+';return catchupReminderDetail;')(n=>Math.abs(n)+' '+(Math.abs(n)===1?'day':'days'));
+  assert.equal(helper({missedStages:['90-day reminder']},89),
+    'Catch-up reminder: The 90-day reminder is ready for review. 89 days remain before expiry.');
+  assert.equal(helper({missedStages:['90-day reminder','45-day reminder']},40),
+    'Catch-up reminder: These reminder stages are ready for review (90-day, 45-day). 40 days remain before expiry.');
+  assert.ok(!html.includes('90-day reminder were missed'));
+  assert.ok(!html.includes('missed while the app was closed'));
+  console.log('PASS: catch-up wording is grammatical for one or multiple missed stages');
+}
+
 function testSameInAppTitlesAndNoStockOnlyDuplicate(){
   const today='2027-01-01';
   const stockSource=extract('function getAlertStages(batch){','function getRecordAlertStages(');
@@ -189,6 +202,7 @@ testPendingDueReminderIsNotTreatedAsMissedOrCancelled();
 testAllFutureDatesArePlannedWithoutThirtyDayCap();
 testDigestFormattingAndCategoryOrdering();
 testSameInAppTitlesAndNoStockOnlyDuplicate();
+testCatchupWordingIsGrammatical();
 testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen();
 testPermissionsHeadsUpAndAppUpdateRestoration();
 testInAppAlertsAreCoalescedAndNeutral();
