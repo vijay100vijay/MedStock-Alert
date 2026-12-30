@@ -977,7 +977,7 @@ async function testFontSizePreference() {
   assert.ok(scaled>=100,'The scale must cover the app styles and generated inline text, not just the body element.');
   assert.ok(html.includes('Scales headings, labels, help text, buttons and form fields across the app.'),'Settings must explain that the font preference applies across the interface.');
   assert.ok(html.includes("state.settings.fontSize=['small','medium','large','extra-large'].includes(String(f.get('fontSize')))?String(f.get('fontSize')):'medium'"),'Invalid font-size values must safely fall back to Medium.');
-  assert.ok(html.includes("localStorage.setItem(KEY,JSON.stringify(state))")&&html.includes('function save(){'),'The current Settings state must continue using the app persistence mechanism.');
+  assert.ok(html.includes('async function save(){')&&html.includes('persistLocalInventorySnapshot(snapshot)')&&html.includes('queueNativeNotificationRefresh()'),'The current Settings state must continue using encrypted local persistence.');
 }
 
 function testMenuNavigationAfterSignInEveryRole() {
