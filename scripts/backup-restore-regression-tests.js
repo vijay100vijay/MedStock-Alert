@@ -280,7 +280,9 @@ function testEightMegabyteCloudLimit() {
 
   assert.ok(html.includes('const LOCAL_ONLY_WORKSPACE=true'));
   assert.ok(!html.includes('async function pushCloudSnapshot(')&&!html.includes('function scheduleCloudSync('),'Cloud snapshot uploads must be absent from the app.');
-  assert.ok(html.includes('function save(){')&&html.includes('localStorage.setItem(KEY,JSON.stringify(state))'),'Stock must continue saving locally.');
+  const persistence=extract('async function persistLocalInventorySnapshot(snapshot){','async function save(){');
+  assert.ok(html.includes('async function save(){')&&persistence.includes('encryptLocalInventoryText(serialized)')&&persistence.includes('localStorage.setItem(KEY,encrypted)'),
+    'Local inventory and settings must be written as encrypted snapshots, not plaintext JSON.');
   assert.ok(cloudMigration.includes('octet_length(p_payload::text)>8000000'), 'Legacy database snapshot RPC must retain its server-side size guard even though app access is revoked.');
   console.log('PASS  Client preflight and server-side 8 MB cloud snapshot limits');
 }
