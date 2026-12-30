@@ -315,6 +315,80 @@ function testDuplicateDigestRecordsAndCatchupCountOnce(){
   console.log('PASS: duplicate records and catch-up/normal overlap count one alert per unique record in the daily digest.');
 }
 
+function testDigestUsesRealNewlinesAndNoLiteralBackslashN(){
+  const message=helpers.nativeExpiryNotificationContent({items:[
+    {recordType:'Stock',name:'Paracetamol',identifier:'B123',intervalDays:1},
+    {recordType:'Stock',name:'Cetirizine',identifier:'C88',intervalDays:7},
+    {recordType:'Equipment',name:'Vaccine Fridge',identifier:'EQ-04',intervalDays:30}
+  ]}).largeBody;
+  assert.equal(message.split(String.fromCharCode(10)).length,3,
+    'Three due stages must render as three actual notification lines.');
+  assert.ok(message.includes('[1d] Paracetamol (B123)'+String.fromCharCode(10)+'[7d] Cetirizine (C88)'),
+    'The digest must separate day groups with real newline characters.');
+  assert.equal(message.includes(String.fromCharCode(92)+'n'),false,
+    'A notification must never display the two literal characters backslash+n.');
+}
+
+function testSavedRenameRefreshesNameFromCurrentProductRecord(){
+  const state={
+    products:[{id:'product-1',name:'Old Medicine Name'}],
+    batches:[{id:'batch-1',productId:'product-1',batchNumber:'B123',expiryDate:'2027-01-02',currentQty:10,status:'active'}],
+    equipment:[],certificates:[]
+  };
+  const productOf=batch=>state.products.find(product=>product.id===batch.productId)||{name:'Unknown'};
+  const source=extract('function reminderRecords(){','function nativeExpiryReminderEvents(');
+  const reminderRecords=new Function('state','productOf',source+';return reminderRecords;')(state,productOf);
+  const oldRecords=reminderRecords();
+  const oldGroup=build(oldRecords,at(2027,1,1,8,0)).find(group=>group.date==='2027-01-01');
+  const oldContent=helpers.nativeExpiryNotificationContent(oldGroup);
+  const existing={id:333,title:oldContent.title,body:oldContent.body,largeBody:oldContent.largeBody,
+    schedule:{at:oldGroup.at},extra:{source:'medstock-alert',eventKeys:oldGroup.eventKeys}};
+  state.products[0].name='Renamed Medicine';
+  const renamedRecords=reminderRecords();
+  assert.equal(renamedRecords[0].recordName,'Renamed Medicine',
+    'Reminder generation must read the saved medicine name, not a stale queued snapshot.');
+  const renamedGroup=build(renamedRecords,at(2027,1,1,8,0)).find(group=>group.date==='2027-01-01');
+  const renamedContent=helpers.nativeExpiryNotificationContent(renamedGroup);
+  assert.ok(renamedContent.body.includes('Renamed Medicine (B123)'));
+  assert.equal(helpers.nativeDigestNeedsRefresh(existing,renamedGroup.eventKeys,renamedContent,renamedGroup.at),true,
+    'The Android pending notification must be refreshed even when batch identity and alarm time are unchanged.');
+  const saveSource=extract('async function saveLocalWorkspace(rollbackState=null){','function canManageCertificates(){');
+  assert.ok(saveSource.includes('updateHeader();queueNativeNotificationRefresh();return true;'),
+    'A successful inventory edit must queue Android notification reconciliation.');
+}
+
+function testSavedReminderTimePersistsAndReschedulesAndroidAlarm(){
+  const source=extract('async function saveReminderTimePreferences(){','function fixReminderTiming(){');
+  assert.ok(source.includes('state.settings.reminderTime=time;'),'The selected reminder time must update saved app state.');
+  assert.ok(source.includes('await saveLocalWorkspace()'),'The selected reminder time must be persisted.');
+  assert.ok(source.includes('if(!state.settings.deviceNotificationsEnabled)'),'Do not schedule reminders when device notifications are disabled.');
+  assert.ok(source.includes('await scheduleNativeExpiryNotifications()'),'An enabled reminder time change must reconcile Android pending alarms immediately.');
+  const group=build([rec('B123','Stock','2027-01-02')],at(2027,1,1,8,0),()=>[18,30])
+    .find(item=>item.date==='2027-01-01');
+  assert.equal(group.at.getHours(),18);
+  assert.equal(group.at.getMinutes(),30);
+  const content=helpers.nativeExpiryNotificationContent(group);
+  const oldAt=at(2027,1,1,9,0),existing={id:124,title:content.title,body:content.body,
+    largeBody:content.largeBody,schedule:{at:oldAt},extra:{source:'medstock-alert',eventKeys:group.eventKeys}};
+  assert.equal(helpers.nativeDigestNeedsRefresh(existing,group.eventKeys,content,group.at),true,
+    'A pending 09:00 alarm must be updated to 18:30.');
+}
+
+function testEightyDuplicateSourceRowsCountExactlyEighty(){
+  const records=[];
+  for(let i=0;i<80;i++){
+    const item=rec('batch-'+i,'Stock','2027-04-01',{batchNumber:'B-'+i});
+    records.push(item,{...item});
+  }
+  const group=build(records,at(2027,1,1,8,0)).find(item=>item.date==='2027-01-01');
+  assert.ok(group);
+  assert.equal(group.items.length,80,
+    'Eighty unique medicine batches duplicated in the source must become eighty digest entries.');
+  assert.equal(group.eventKeys.length,80,'The pending Android alarm must track each unique event once.');
+  assert.equal(helpers.nativeExpiryNotificationContent(group).title,'MedStock Daily Digest (80 alerts)',
+    'The displayed alert count must equal unique records, not raw duplicated rows.');
+}
+
 function testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen(){
   const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
   assert.ok(scheduler.includes('planMissedReminders('),'The missed-reminder planner must be called.');
@@ -397,3 +471,7 @@ testDuplicateDigestRecordsAndCatchupCountOnce();
 testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen();
 testPermissionsHeadsUpAndAppUpdateRestoration();
 testInAppAlertsAreCoalescedAndNeutral();
+testDigestUsesRealNewlinesAndNoLiteralBackslashN();
+testSavedRenameRefreshesNameFromCurrentProductRecord();
+testSavedReminderTimePersistsAndReschedulesAndroidAlarm();
+testEightyDuplicateSourceRowsCountExactlyEighty();
