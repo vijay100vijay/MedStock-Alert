@@ -35,6 +35,7 @@ const groups = [
     name: 'inventory-safety-and-versioning',
     scripts: [
       'android-backup-regression-tests.js',
+      'local-inventory-encryption-regression-tests.js',
       'expired-batch-confirmation-regression-tests.js',
       'sample-data-regression-tests.js',
       'requirement-regression-tests.js',
