@@ -347,6 +347,31 @@ async function testCsvFormulaProtection() {
   assert.equal(csvCell('He said "hello"'),'"He said ""hello"""',"CSV quote escaping must remain intact.");
 }
 
+
+async function testCsvMinimumStockRoundTrip() {
+  const helperSource=extractFunction("function minimumStockImportValue(","\\n  function showImportSkippedRows");
+  const minimumStockValue=new Function(helperSource+";return minimumStockImportValue;")();
+  const csvParserSource=extractFunction("function parseCsvRows(text){","\\n  function parseImportNumber");
+  const parseCsvRows=new Function(csvParserSource+";return parseCsvRows;")();
+  const csv='Product Name,Minimum Stock\\r\\nParacetamol,\\r\\nCetirizine,""';
+  const importedRows=parseCsvRows(csv);
+  assert.equal(importedRows.length,2,"CSV export rows with a blank Minimum Stock field must still be parsed.");
+  for(const row of importedRows){
+    const raw=minimumStockValue(row.minStock,row["Minimum Stock"]);
+    assert.equal(raw,0,"A missing or empty Minimum Stock cell must default to numeric zero.");
+    assert.equal(quantityRules.isValidBatchQuantity(raw,"tablets",true),true,"Default zero must pass the minimum-stock quantity validator.");
+  }
+  assert.equal(minimumStockValue("","5"),"5","A non-empty legacy column alias must be used when the preferred field is blank.");
+  assert.equal(minimumStockValue("0",5),"0","An explicit zero must be preserved rather than replaced by a fallback.");
+  assert.equal(minimumStockValue("   "),0,"Whitespace-only minimum-stock cells must default to zero.");
+  const invalid=minimumStockValue("not-a-number");
+  assert.equal(quantityRules.isValidBatchQuantity(invalid,"tablets",true),false,"Non-empty invalid minimum-stock values must still be rejected.");
+  const exportSource=extractFunction("async function exportCSV(){","\\n  async function exportMovements");
+  assert.ok(exportSource.includes("batch.minStock??0"),"CSV export must write zero when the saved batch has no minimum-stock value.");
+  const importSource=extractFunction("function importExcel(e){","\\n  let nativeNotificationTimer");
+  assert.ok(importSource.includes("minimumStockImportValue(raw.minStock,raw['Minimum Stock'])"),"Settings CSV import must replace blank strings, not only null/undefined, with zero.");
+}
+
 async function testExcelBadRowsAreSkippedIndividually() {
   const helperSource=extractFunction("function collectExcelBatchReminderRows(","\n  function importExcel");
   const reminderStart=html.indexOf("const CUSTOM_REMINDER_MIN_DAYS=1,"),reminderEnd=html.indexOf("function movement(",reminderStart),reminderSource=html.slice(reminderStart,reminderEnd);
@@ -1195,6 +1220,7 @@ async function testGoogleSignInCopy() {
     ['Countable/fractional unit rules and one-million batch limit',testBatchQuantityRules],
     ['Offline CSV parsing and strict stock-number validation',testCsvParser],
     ['CSV formula-injection protection preserves real numeric values',testCsvFormulaProtection],
+    ['CSV export and re-import round-trip with blank minimum stock',testCsvMinimumStockRoundTrip],
     ['Settings Excel import skips malformed rows individually and reports row numbers',testExcelBadRowsAreSkippedIndividually],
     ['Live-stock import protects balances from blank or malformed quantities',testImportRejectsMissingOrInvalidQuantities],
     ['Past-due and already-expired batches never queue late device notifications',testNativeOneShotReminderSurvivesRefresh],
