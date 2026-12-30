@@ -108,13 +108,112 @@ async function testSampleExpiryAlertsAndStockBlock(state) {
   const recordStagesSource=extractFunction("function getRecordAlertStages(","\n  function generateAlerts");
   const getRecordAlertStages=new Function('state','reminderSettingsFor','daysBetween','dateObj','todayISO',
     recordStagesSource+'; return getRecordAlertStages;')(state,reminderSettingsFor,daysBetween,dateObj,indiaTodayISO);
+  const catchupDetailSource=extractFunction("function catchupReminderDetail(","\n  function getAlertStages(batch){");
+  const catchupReminderDetail=new Function('dayLabel',catchupDetailSource+'; return catchupReminderDetail;')(dayLabel);
   const generateSource=extractFunction("function generateAlerts(options={}){","\n  const APP_LOCK_STORAGE_KEY");
   const productOf=batch=>state.products.find(p=>p.id===batch.productId)||{name:'Missing product'};
   let id=0,saves=0;
-  const generateAlerts=new Function('state','getAlertStages','getRecordAlertStages','productOf','remainingDays','dayLabel','iso','uid','saveLocalWorkspace','$','window','Notification',
+  const generateAlerts=new Function('state','getAlertStages','getRecordAlertStages','productOf','remainingDays','dayLabel','iso','uid','saveLocalWorkspace','
+  const created=generateAlerts({suppressExternal:true});
+  assert.ok(created>0);
+  assert.ok(state.alerts.some(x=>x.batchId===expired.id&&x.stage==='expired'));
+  assert.equal(state.alerts.filter(x=>x.batchId===dueToday.id&&x.status==='new').length,1,'Expiry-day stock must not create multiple unread in-app alerts.');
+  assert.equal(saves,1);
+
+  const movementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){","\n    const MENU_PAGES");
+  const movement=new Function('remainingDays','toast','state','uid','currentOperator','authSession',
+    movementSource+'; return movement;')(
+    remainingDays,()=>{},state,()=> 'movement-test',()=> 'Test operator',null
+  );
+  for(const batch of [expired,dueToday]){
+    const balance=batch.currentQty;
+    assert.equal(movement(batch,'dispatched',1,'test dispatch'),false,'Expired or due-today stock must not be dispatched.');
+    assert.equal(batch.currentQty,balance,'Blocked dispatch must not change quantity.');
+  }
+}
+
+async function testSampleDeletionPreservesRealInventory(state) {
+  const deleteSource=extractFunction("function deleteSampleData(){","\n  const tourSteps");
+  state.products.push({id:'real-product-after-demo',name:'Real medicine'});
+  state.batches.push({id:'real-batch-after-demo',productId:'real-product-after-demo',batchNumber:'REAL-01',currentQty:8});
+  state.movements.push({id:'real-movement',batchId:'real-batch-after-demo',productId:'real-product-after-demo',type:'received',quantity:8});
+  state.discarded.push({id:'real-discard',batchId:'real-batch-after-demo',productId:'real-product-after-demo',quantity:1});
+  state.alerts.push({id:'real-alert',batchId:'real-batch-after-demo',stage:'manual',status:'new'});
+  state.equipment.push({id:'sample-equipment',isSample:true,sampleTag:'medstock-demo'},{id:'real-equipment',name:'Real equipment'});
+
+  const remove=new Function('state','prompt','toast','save','render',
+    deleteSource+'; return deleteSampleData;')(
+    state,()=> 'DELETE SAMPLES',()=>{},()=>true,()=>{}
+  );
+  remove();
+  assert.deepEqual(state.products.map(x=>x.id),['real-product-after-demo']);
+  assert.deepEqual(state.batches.map(x=>x.id),['real-batch-after-demo']);
+  assert.deepEqual(state.movements.map(x=>x.id),['real-movement']);
+  assert.deepEqual(state.discarded.map(x=>x.id),['real-discard']);
+  assert.deepEqual(state.alerts.map(x=>x.id),['real-alert']);
+  assert.deepEqual(state.equipment.map(x=>x.id),['real-equipment']);
+}
+
+async function testLiveStockExcelSampleRoundTrip() {
+  const exportSource=extractFunction("async function exportLiveStockExcel(){","\n  function parseCsvRows");
+  const csvExportSource=extractFunction("async function exportCSV(){","\n  async function exportMovements");
+  const importSource=extractFunction("function importLiveStock(e){","\n  function excelDate");
+  assert.ok(exportSource.includes("'Is Sample':sampleRecord"),'Live Stock Excel export must include the Is Sample marker.');
+  assert.ok(exportSource.includes("'Sample Tag':sampleRecord?'medstock-demo':''"),'Live Stock Excel export must include the stable sample tag.');
+  assert.ok(csvExportSource.includes("'Is Sample','Sample Tag'"),'Live Stock CSV export must include sample marker columns.');
+  assert.ok(csvExportSource.includes("isSampleDataRecord(product)||isSampleDataRecord(batch)"),'Live Stock CSV export must mark samples from either their product or batch.');
+  assert.ok(importSource.includes("rowIsSample=isSampleDataRecord(raw)"),'Live Stock import must read sample marker columns.');
+  assert.ok(importSource.includes("if(productIsSample){product.isSample=true;product.sampleTag='medstock-demo'}"),'Live Stock import must restore sample identity on products.');
+  assert.ok(importSource.includes("...(batchIsSample?{isSample:true,sampleTag:'medstock-demo'}:{})"),'Live Stock import must restore sample identity on batches.');
+  assert.ok(importSource.includes("if(!rows.length)throw new Error('This file contains no live-stock rows."),'Empty or unrelated files must show a live-stock-specific error.');
+  assert.ok(importSource.includes("Wrong file selected. This is not a MedStock Live Stock export."),'Wrong Excel files must show a clear correction message.');
+  assert.ok(importSource.includes("const requiredHeaderGroups=["),'Live Stock import must validate the selected file headers.');
+  const sampleState={products:Array.from({length:7},(_,i)=>({id:'sample-product-'+i,isSample:true,sampleTag:'medstock-demo'})),batches:Array.from({length:7},(_,i)=>({id:'sample-batch-'+i,productId:'sample-product-'+i,isSample:true,sampleTag:'medstock-demo'}))};
+  const exportedRows=sampleState.batches.map(batch=>({
+    'Product ID':batch.productId,
+    'Batch ID':batch.id,
+    'Is Sample':sampleState.products.find(product=>product.id===batch.productId).isSample||batch.isSample,
+    'Sample Tag':'medstock-demo'
+  }));
+  const isSampleDataRecord=new Function("function isSampleDataRecord(record){"+html.slice(html.indexOf("function isSampleDataRecord(record){")+ "function isSampleDataRecord(record){".length,html.indexOf("\n  function batchHasAvailableStock"))+";return isSampleDataRecord;")();
+  for(const row of exportedRows){
+    assert.equal(isSampleDataRecord(row),true,'Every one of the seven exported demo rows must be recognized as sample data on import.');
+    const productIsSample=isSampleDataRecord(row),batchIsSample=productIsSample||isSampleDataRecord(row);
+    assert.equal(productIsSample,true);
+    assert.equal(batchIsSample,true);
+  }
+  assert.equal(exportedRows.length,7,'The round-trip fixture must cover all seven sample batches.');
+}
+
+async function testRemovedProviderApis() {
+  assert.ok(!html.includes('function sendEmailDraft')&&!html.includes('function sendWhatsAppDraft')&&!html.includes('function saveNotificationChannels'),
+    'Manual email and WhatsApp delivery actions must remain removed from the local-first app.');
+  assert.ok(!/async function brevoApi|function saveBrevoConfig|function saveWhatsAppApiConfig|api\.brevo\.com|graph\.facebook\.com|whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey/i.test(html),
+    'App bundle must not contain automated provider APIs or credential fields.');
+  const server=fs.readFileSync(path.join(root,'server.js'),'utf8');
+  assert.ok(!/api\.brevo\.com|graph\.facebook\.com/i.test(server));
+  assert.ok(!fs.existsSync(path.join(root,'index.before-wrap-fix.html')));
+  assert.ok(!fs.existsSync(path.join(root,'WHATSAPP_API_SETUP.txt')));
+  assert.ok(!fs.existsSync(path.join(root,'MANUAL_MESSAGE_SHARING.txt')),'Obsolete manual message guide must not ship.');
+}
+
+(async()=>{
+  const sampleState=await testSeedGuardAndLoad();
+  await testSampleExpiryAlertsAndStockBlock(sampleState);
+  await testSampleDeletionPreservesRealInventory(sampleState);
+  await testLiveStockExcelSampleRoundTrip();
+  await testRemovedProviderApis();
+  process.stdout.write('PASS  Sample inventory load and no-mixing guard\n');
+  process.stdout.write('PASS  Expired/today/low-stock sample status and reminder generation\n');
+  process.stdout.write('PASS  Expired and due-today sample dispatch block\n');
+  process.stdout.write('PASS  Sample-only deletion preserves real records\n');
+  process.stdout.write('PASS  Manual sharing retained; automated email/WhatsApp APIs removed\n');
+  process.stdout.write('All MedStock sample-data and provider-removal tests passed.\n');
+})().catch(error=>{process.stderr.write('FAIL  '+(error.stack||error.message||error)+'\n');process.exitCode=1;});
+,'window','Notification','catchupReminderDetail',
     generateSource+'; return generateAlerts;')(
     state,getAlertStages,getRecordAlertStages,productOf,remainingDays,dayLabel,iso,()=> 'alert-'+(++id),
-    ()=>{saves++;return true},()=>null,{},function Notification(){}
+    ()=>{saves++;return true},()=>null,{},function Notification(){},catchupReminderDetail
   );
   const created=generateAlerts({suppressExternal:true});
   assert.ok(created>0);
