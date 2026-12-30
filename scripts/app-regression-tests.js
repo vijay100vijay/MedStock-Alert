@@ -1312,6 +1312,79 @@ async function testInventoryMobileTableCards(){
   assert.ok(html.includes('table{width:100%;border-collapse:collapse;white-space:nowrap}'),'Other desktop and history tables must retain their normal table layout.');
 }
 
+function testAppPinLockoutDoublesAndPersistsAcrossRestarts(){
+  const source=extractFunction("const APP_LOCK_STORAGE_KEY='medstock-alert-device-lock-v1';","let pendingRestoredBarcode='';");
+  let now=1000000;
+  class TestDate extends Date{static now(){return now}}
+  const values=new Map();
+  const localStorage={
+    getItem(key){return values.has(key)?values.get(key):null},
+    setItem(key,value){values.set(key,String(value))},
+    removeItem(key){values.delete(key)}
+  };
+  const quietConsole={warn(){}};
+  const makeHarness=()=>new Function('localStorage','Date','console',
+    source+';return {registerAppLockFailure,clearExpiredAppLockout,appLockRetryMessage,appLockFailureMessage,get failures(){return appLockFailures},get rounds(){return appLockLockoutRounds},get blockedUntil(){return appLockBlockedUntil}};'
+  )(localStorage,TestDate,quietConsole);
+  let lock=makeHarness();
+  for(let i=0;i<4;i++)lock.registerAppLockFailure();
+  assert.equal(lock.blockedUntil,0,'The first four wrong PIN attempts must not lock the app.');
+  assert.match(lock.appLockFailureMessage(),/1 more incorrect attempt.*15 seconds/,
+    'The lock screen must clearly explain the remaining attempts and first lockout duration.');
+  lock.registerAppLockFailure();
+  assert.equal(lock.blockedUntil,now+15000,'The fifth incorrect PIN must trigger a 15-second lockout.');
+  assert.match(lock.appLockRetryMessage(),/15 seconds.*Next lockout: 30 seconds/,
+    'The current wait and the next escalating wait must both be visible.');
+
+  now=lock.blockedUntil;
+  lock.clearExpiredAppLockout();
+  for(let i=0;i<5;i++)lock.registerAppLockFailure();
+  assert.equal(lock.rounds,2);
+  assert.equal(lock.blockedUntil,now+30000,'The second lockout must double to 30 seconds.');
+  assert.match(lock.appLockRetryMessage(),/30 seconds.*Next lockout: 1 minute/);
+
+  const persistedUntil=lock.blockedUntil;
+  lock=makeHarness();
+  assert.equal(lock.rounds,2,'Escalation state must survive recreating the app context.');
+  assert.equal(lock.blockedUntil,persistedUntil,'A running lockout must survive an app restart.');
+  assert.match(lock.appLockRetryMessage(),/30 seconds.*Next lockout: 1 minute/);
+
+  now=lock.blockedUntil;
+  lock.clearExpiredAppLockout();
+  for(let i=0;i<5;i++)lock.registerAppLockFailure();
+  assert.equal(lock.rounds,3);
+  assert.equal(lock.blockedUntil,now+60000,'The third lockout must double to 60 seconds.');
+  assert.match(lock.appLockRetryMessage(),/1 minute.*Next lockout: 2 minutes/);
+  console.log('PASS: PIN lockout starts at 15 seconds, doubles per five failures, explains the next wait and persists.');
+}
+
+function testAppPinIsRequiredAfterReturningFromBackground(){
+  const source=extractFunction('function handleAppLockLifecycle(isActive){','document.addEventListener(\'visibilitychange\'');
+  let lockCalls=0;
+  const state={settings:{lockOnOpen:true}};
+  const lifecycle=new Function('appLockConfig','state','lockApplication',
+    'let appLockNeedsReauth=false;'+source+
+    ';return {handleAppLockLifecycle,get needsReauth(){return appLockNeedsReauth}};'
+  )({salt:'test',hash:'test'},state,()=>{lockCalls++});
+  assert.equal(lifecycle.handleAppLockLifecycle(false),false);
+  assert.equal(lifecycle.needsReauth,true,'Backgrounding with app lock enabled must mark the next resume for PIN verification.');
+  assert.equal(lifecycle.handleAppLockLifecycle(true),true);
+  assert.equal(lockCalls,1,'Returning to the foreground must show the app lock.');
+  assert.equal(lifecycle.needsReauth,false,'The re-authentication request must be consumed only once.');
+  assert.equal(lifecycle.handleAppLockLifecycle(true),false,'A second foreground event must not repeatedly reopen the PIN screen.');
+
+  lifecycle.handleAppLockLifecycle(false);
+  state.settings.lockOnOpen=false;
+  assert.equal(lifecycle.handleAppLockLifecycle(true),false,'Disabling the app lock must cancel a pending re-authentication request.');
+  assert.equal(lifecycle.needsReauth,false);
+  assert.equal(lockCalls,1);
+  assert.ok(html.includes("appStateChange',event=>{if(!event?.isActive){handleAppLockLifecycle(false);return}if(!dataRecoveryRequired){handleAppLockLifecycle(true);"),
+    'Native Android app-state events must mark background and foreground transitions for PIN locking.');
+  assert.ok(html.includes("document.addEventListener('visibilitychange',()=>handleAppLockLifecycle(!document.hidden));"),
+    'WebView visibility events must also enforce the PIN after returning from background.');
+  console.log('PASS: app lock requires PIN after native resume and visibility changes.');
+}
+
 async function testSearchInputIconPadding(){
   const sharedRuleStart=html.indexOf('.field,.search input,select,textarea{');
   const sharedRuleEnd=html.indexOf('}',sharedRuleStart);
@@ -1339,6 +1412,8 @@ async function testGoogleSignInCopy() {
     ['Mobile inventory table renders as labelled, wrapping stock cards',testInventoryMobileTableCards],
     ['Search input text clears the icon with 35px left padding',testSearchInputIconPadding],
     ['Google sign-in wording and unchanged sign-in methods',testGoogleSignInCopy],
+    ['PIN lockout doubling, next-delay message and persistence',testAppPinLockoutDoublesAndPersistsAcrossRestarts],
+    ['PIN lock required after returning from background',testAppPinIsRequiredAfterReturningFromBackground],
     ['Step 1: missed/expired alerts, first-launch notifications, batch reminders, expired-stock blocking and Indian CSV dates',testPhaseOneSafetyRequirements],
     ['Indian date and month/year parsing',testDates],
     ['Urgent, expired and missed reminder alerts',testCatchUpAlerts],

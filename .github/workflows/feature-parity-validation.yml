@@ -3,7 +3,7 @@ name: MedStock Alert parallel feature and security regression
 on:
   workflow_dispatch:
   push:
-    branches: [main, digest-format-popup-2026-12]
+    branches: [main, digest-format-popup-2026-12, fix/notification-newline-rendering]
     paths:
       - "index.html"
       - "public/index.html"
