@@ -126,7 +126,7 @@ async function testNativeReminderGrouping() {
   assert.ok(groups.every(group=>group.items.length>0&&group.items.every(item=>item.batchId)),'Every digest must retain all batch IDs for in-app navigation.');
   assert.ok(groups.every(group=>{
     const message=helpers.nativeExpiryNotificationContent(group);
-    return message.title==='MedStock Daily Digest (500 alerts)'&&message.body==='Stock: 500'&&message.largeBody.split(String.fromCharCode(10)).filter(line=>line.startsWith('•')).length===500;
+    return message.title==='MedStock Daily Digest (500 alerts)'&&message.body==='Stock: 500'&&message.largeBody.startsWith('STOCK\\n[1d] Medicine b0 (LOT-b0), Medicine b1 (LOT-b1)')&&message.largeBody.split(', ').length===500&&!message.largeBody.includes('expires')&&!message.largeBody.includes('•');
   }),'A large same-date batch group must create one concise digest preview and retain every item in expanded content.');
   assert.ok(!html.includes('Daily stock summary')&&!html.includes('daily-review'),'Device notifications must remain focused on expiry reminders, not daily inventory summaries.');
 }
