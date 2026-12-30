@@ -51,13 +51,10 @@ function testEquipment(){
  assert.ok(equipmentExport.includes("isCertificate?'Certificates':'Equipment'")&&equipmentExport.includes('const {warrantyExpiry,calibrationDue,maintenanceDue,renewals,...equipment}=item;return equipment}')&&!equipmentExport.includes('item.warrantyExpiry')&&!equipmentExport.includes('item.calibrationDue')&&!equipmentExport.includes('item.maintenanceDue'));
  assert.ok(equipmentImport.includes("isCertificate?'Certificates':'Equipment'")&&!equipmentImport.includes('warrantyExpiry')&&!equipmentImport.includes('calibrationDue')&&!equipmentImport.includes('maintenanceDue'));
  assert.ok(html.includes("add('Equipment',state.equipment.map")&&html.includes("const equipmentRows=rows('Equipment').length?rows('Equipment'):rows('Equipment Care')"));
- const loaded=new Function('localStorage','KEY','defaultState',extract('function load(){','\n  function save()')+';return load;')(
-  {getItem:k=>k==='medstock-alert-v1'?JSON.stringify({products:[],batches:[],equipment:[{id:'old',name:'Old',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04'}],settings:{}}):null},
-  'medstock-alert-v1',
-  ()=>({products:[],batches:[],equipment:[],settings:{}})
- );
- assert.deepEqual(loaded.equipment,[{id:'old',name:'Old'}]);
-}
+ const migration=extract('const base=defaultState(),loaded={...base,...parsed,settings:{...base.settings,...(parsed.settings||{})}};','for(const key of Object.keys(loaded.settings))');
+  const loaded=new Function('parsed','defaultState',migration+';return loaded;')({products:[],batches:[{id:'batch',notes:'old',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04'}],equipment:[{id:'old',name:'Old',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04',renewals:[{field:'warrantyExpiry'}]}],settings:{}},()=>({equipment:[],batches:[],settings:{}}));
+  assert.deepEqual(loaded.equipment,[{id:'old',name:'Old'}]);
+  assert.deepEqual(loaded.batches,[{id:'batch'}]);}
 function testArchive(){
  const activeSource=extract('function batchHasAvailableStock(batch){','\n  function remainingDays');
  const active=new Function('state',activeSource+';return activeStockBatches;')({batches:[{id:'active',status:'active',currentQty:2},{id:'empty',status:'active',currentQty:0},{id:'archived',status:'inactive',currentQty:0}]});assert.deepEqual(active().map(x=>x.id),['active']);
