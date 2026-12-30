@@ -120,6 +120,8 @@ function makePage(browser, config = {}) {
           return { display: stored.permission };
         },
         async createChannel() { return {}; },
+        async getPending() { return { notifications: [] }; },
+        async getAll() { return { notifications: [] }; },
         async schedule(args) {
           if (settings.scheduleFails) throw new Error('Simulated Android alarm scheduling failure');
           const notifications = args.notifications || [];
