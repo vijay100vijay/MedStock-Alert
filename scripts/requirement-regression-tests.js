@@ -21,7 +21,7 @@ function testMissedCatchupShowsEveryStage(){
  const next=stages(batch).find(x=>x.key.startsWith('catchup_'));
  assert.deepEqual(next.missedStages,['90-day reminder','45-day reminder','30-day reminder']);
  const expired={id:'e',expiryDate:iso(new Date(date(now).getTime()-86400000)),currentQty:4,status:'active'};
- const exp=stages(expired);assert.ok(exp.some(x=>x.key==='expired')&&exp.some(x=>x.key.startsWith('catchup_')));
+ const exp=stages(expired);assert.equal(exp.length,1,'An expired item has only one active in-app alert.');assert.ok(exp.some(x=>x.key==='expired'));
 }
 
 function testCsvSkipReportAndTransactionalRowValidation(){
