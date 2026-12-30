@@ -27,3 +27,4 @@ assert.match(app,/\.search input\{padding-left:44px/,'search icon must not overl
 assert.match(app,/@media\(max-width:720px\)/,'mobile layout breakpoint must cover 360px devices');
 assert.match(app,/prefers-reduced-motion/,'reduced-motion support must remain available');
 process.stdout.write('PASS MedStock mobile UI structure, source mirrors and inline JavaScript syntax.\n');
+// Trigger a fresh regression run so the matching debug APK workflow builds this exact branch revision.
