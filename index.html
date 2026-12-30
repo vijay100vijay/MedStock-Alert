@@ -2986,7 +2986,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     localStorage.setItem(NOTIFICATION_PROMPT_KEY,'enabled');
     state.settings.deviceNotificationsEnabled=true;
     state.settings.browserNotifications=false;
-    if(!wasEnabled&&!saveLocalWorkspace()){
+    if(!wasEnabled&&!await saveLocalWorkspace()){
       state.settings.deviceNotificationsEnabled=false;
       updateNotificationPermissionBanner(true);
       updateNotificationSettingsControls(permission);
@@ -3002,7 +3002,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         console.warn('Could not schedule expiry reminders:',error.message);
         state.settings.deviceNotificationsEnabled=false;
         state.settings.browserNotifications=false;
-        saveLocalWorkspace();
+        await saveLocalWorkspace();
         await cancelScheduledNativeReminders();
         updateNotificationPermissionBanner(true);
         updateNotificationSettingsControls(permission);
@@ -3133,7 +3133,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     localStorage.setItem(NOTIFICATION_PROMPT_KEY,options.permissionDenied?'denied':'declined');
     state.settings.deviceNotificationsEnabled=false;
     state.settings.browserNotifications=false;
-    saveLocalWorkspace();
+    await saveLocalWorkspace();
     updateNotificationPermissionBanner(false);
     const plugin=getNativeLocalNotifications();let permission={display:'denied'};
     try{if(plugin)permission=await getEffectiveNativeNotificationPermission(plugin)}catch{}
