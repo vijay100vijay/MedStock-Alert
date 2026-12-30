@@ -30,7 +30,7 @@ assert.ok(liveStart >= 0 && liveEnd > liveStart, 'The live-stock import path mus
 const liveImportSource = app.slice(liveStart, liveEnd);
 assert.ok(liveImportSource.includes('if(isCsv){rows=parseCsvRows(reader.result)}'), 'CSV imports must use parseCsvRows instead of browser locale date parsing.');
 const excelImportStart = app.indexOf('function importExcel(e){');
-const excelImportEnd = app.indexOf('\\n  let nativeNotificationTimer', excelImportStart);
+const excelImportEnd = app.indexOf('\n  let nativeNotificationTimer', excelImportStart);
 assert.ok(excelImportStart >= 0 && excelImportEnd > excelImportStart, 'The all-data Excel import path must exist.');
 const excelImportSource = app.slice(excelImportStart, excelImportEnd);
 assert.ok(excelImportSource.includes("const isCsv=/\\.csv$/i.test(file.name)"), 'importExcel must identify CSV files by extension.');
@@ -61,7 +61,7 @@ function runTimezone(timezone) {
     "const excelDate=new Function('iso','window',"+JSON.stringify(excelSource)+"+';return excelDate;')(iso,{XLSX:null});",
     "const serial="+String(serial)+";",
     "const parseCsvRows=new Function("+JSON.stringify(parserSource)+"+';return parseCsvRows;')();",
-    "const csvRows=parseCsvRows('Product Name,Batch Number,Expiry Date\\\\r\\\\nParacetamol,LOT-1,05/03/2027');",
+    "const csvRows=parseCsvRows('Product Name,Batch Number,Expiry Date\\r\\nParacetamol,LOT-1,05/03/2027');",
     "assert.equal(excelDate(csvRows[0]['Expiry Date']),'2027-03-05','importExcel CSV date must be stored as 2027-03-05 in '+process.env.TZ);",
     "assert.equal(excelDate(serial),'2027-03-05','Excel serial must remain 5 March 2027 in '+process.env.TZ);",
     "assert.equal(excelDate('05/03/2027'),'2027-03-05','DD/MM/YYYY text must remain 5 March in '+process.env.TZ);",
