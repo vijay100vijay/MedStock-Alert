@@ -24,7 +24,7 @@ function testMissedCatchupShowsEveryStage(){
  const exp=stages(expired);assert.equal(exp.length,1,'An expired item has only one active in-app alert.');assert.ok(exp.some(x=>x.key==='expired'));
 }
 
-function testCsvSkipReportAndTransactionalRowValidation(){
+async function testCsvSkipReportAndTransactionalRowValidation(){
  const parser=new Function(extract('function parseCsvRows(text){','\n  function parseImportNumber')+';return parseCsvRows;')();
  const number=new Function(quantityValidationSource+extract("function parseImportNumber(value,unit='units'){",'\n  function showImportSkippedRows')+';return parseImportNumber;')();
  const excel=new Function('iso','window',extract("function excelDate(v,role='expiry')",'\n  function ')+';return excelDate;')(iso,{XLSX:null});
@@ -34,11 +34,11 @@ function testCsvSkipReportAndTransactionalRowValidation(){
  const src=extract('function importLiveStock(e){','\n  function excelDate');
  const state={settings:{userName:'Tester'},products:[{id:'p',name:'Existing',manufacturer:'Maker',form:'500 mg tablet',brand:'Original'}],batches:[],movements:[]};
  const csv=['Product Name,Manufacturer,Form / Model,Batch Number,Expiry Date,Current Quantity,Brand','Bad date,Maker,500 mg tablet,D1,31/02/2027,4,X','New medicine,Maker,500 mg tablet,N1,31/12/2027,bad,Y','Existing,Maker,500 mg tablet,E1,31/12/2027,bad,Changed'].join('\r\n');
- class Reader{readAsText(){this.result=csv;this.onload()}}
+ let readerInstance;class Reader{constructor(){readerInstance=this}readAsText(){this.result=csv;this.pending=Promise.resolve(this.onload())}}
  const report=[],run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows','isSampleDataRecord',quantityValidationSource+src+';return importLiveStock;')(
   Reader,state,false,{},()=>true,parser,number,excel,sane,()=> 'id',()=>true,()=>true,()=>{},m=>report.push(m),{error(){}},today,days,date,show,isSampleDataRecord
  );
- run({target:{files:[{name:'bad-rows.csv'}],value:'x'}});
+ run({target:{files:[{name:'bad-rows.csv'}],value:'x'}});await (readerInstance?.pending||Promise.resolve());
  assert.equal(state.batches.length,0);assert.equal(state.products.length,1);assert.equal(state.products[0].brand,'Original');
  assert.equal(modal.length,1);assert.ok(modal[0].includes('<td>2</td>')&&modal[0].includes('Expiry date is missing or invalid'));
  assert.ok(modal[0].includes('<td>3</td>')&&modal[0].includes('Current quantity is missing or invalid'));
@@ -95,7 +95,7 @@ function testExistingLocalDataAndPermanentSigningSetup(){
 }
 (async()=>{
  testMissedCatchupShowsEveryStage();process.stdout.write('PASS  Every missed reminder is listed on catch-up\n');
- testCsvSkipReportAndTransactionalRowValidation();process.stdout.write('PASS  CSV DD/MM/YYYY, row-specific skip report and no partial writes\n');
+ await testCsvSkipReportAndTransactionalRowValidation();process.stdout.write('PASS  CSV DD/MM/YYYY, row-specific skip report and no partial writes\n');
  await testCloudVersionConflictStopsOverwrite();process.stdout.write('PASS  Local-only workspace disables cloud overwrite and keeps device persistence\n');
  testDiscardedBatchNotInExpiryRisk();process.stdout.write('PASS  Fully discarded batches excluded from expiry risk\n');
  testExistingLocalDataAndPermanentSigningSetup();process.stdout.write('PASS  Existing local data and external permanent signing setup\n');
