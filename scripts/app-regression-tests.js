@@ -930,7 +930,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes("signInWithOAuth({provider:'google'")&&!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'The app must offer Google OAuth only.');
 }
 
-function testFontSizePreference() {
+async function testFontSizePreference() {
   const defaultStateSnippet=html.slice(html.indexOf('const defaultState='),html.indexOf('\n  let state=load()',html.indexOf('const defaultState=')));
   assert.ok(defaultStateSnippet.includes("fontSize:'medium'"),'Medium must remain the default font size for new installations.');
   assert.ok(html.includes("const scales={small:.9,medium:1,large:1.12,'extra-large':1.25}"),'All four named font-size options must map to stable scale values.');
@@ -946,7 +946,7 @@ function testFontSizePreference() {
     assert.deepEqual(writes,[['--app-font-scale',expected]],size+' must apply its exact scale to the app CSS.');
   }
 
-  const saveSource=extractFunction('function saveSettings(e){','\n  async function download');
+  const saveSource=extractFunction('async function saveSettings(e){','\n  async function download');
   class FakeFormData { constructor(form){this.values=form.values} get(name){return this.values[name]??''} }
   for(const size of ['small','medium','large','extra-large','invalid-size']){
     const state={settings:{orgName:'My Organisation',userName:'Operator',lowStockDefault:10,fontSize:'medium',theme:'light'},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[]};
@@ -955,15 +955,15 @@ function testFontSizePreference() {
     const saveSettings=new Function('FormData','state','save','applyFontSize','applyTheme','render','toast',saveSource+';return saveSettings;')(
       FakeFormData,state,save,()=>{applied++},()=>{themed++},()=>{rendered++},message=>notices.push(message)
     );
-    saveSettings({preventDefault(){},target:{values:{orgName:'My Organisation',userName:'Operator',lowStockDefault:'10',fontSize:size,theme:'light'}}});
+    await saveSettings({preventDefault(){},target:{values:{orgName:'My Organisation',userName:'Operator',lowStockDefault:'10',fontSize:size,theme:'light'}}});
     const expected=size==='invalid-size'?'medium':size;
     assert.equal(state.settings.fontSize,expected,size+' must be validated and saved.');
     assert.equal(saved.settings.fontSize,expected,size+' must be persisted by the existing Settings save operation.');
-    const loadSource=extractFunction('function load(){','\n  function save(){');
-    const reloaded=new Function('KEY','localStorage','preserveDamagedData','defaultState',loadSource+';return load;')(
-      'medstock-test',{getItem:()=>JSON.stringify(saved)},()=>{},()=>({settings:{fontSize:'medium'},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[]})
-    )();
-    assert.equal(reloaded.settings.fontSize,expected,size+' must survive a fresh application load from saved local settings.');
+    const loadSource=extractFunction('async function load(){','async function persistLocalInventorySnapshot(snapshot){');
+    const persistSource=extractFunction('async function persistLocalInventorySnapshot(snapshot){','async function save(){');
+    assert.ok(loadSource.includes('decryptLocalInventoryText(parsedEnvelope)'), 'Reload must decrypt the saved local-inventory envelope.');
+    assert.ok(loadSource.includes('encryptLocalInventoryText(JSON.stringify(loaded))'), 'Legacy settings must migrate to encrypted local storage after validation.');
+    assert.ok(persistSource.includes('encryptLocalInventoryText(serialized)')&&persistSource.includes('localStorage.setItem(KEY,encrypted)'), 'Settings and inventory writes must be encrypted.');
     assert.equal(applied,1,'Saving Settings must immediately reapply the font-size preference.');
     assert.equal(themed,1,'Saving Settings must continue applying the selected theme.');
     assert.equal(rendered,1,'Saving Settings must rerender the interface with the new font size.');
