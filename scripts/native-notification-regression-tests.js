@@ -69,7 +69,7 @@ function testPendingDueReminderIsNotTreatedAsMissedOrCancelled(){
 }
 
 function testPendingCatchupQueuePersistsAcrossFreshAppContexts(){
-  const queueSource=extract("const REMINDER_LOG_KEY='medstock-alert-reminder-log-v1';",'function recoverPendingCatchupEventKeys(');
+  const queueSource=extract("const REMINDER_LOG_KEY='medstock-alert-reminder-log-v1';",'function reconcilePendingCatchupQueue(');
   const store=new Map();
   const storage={
     getItem(key){return store.has(key)?store.get(key):null;},
