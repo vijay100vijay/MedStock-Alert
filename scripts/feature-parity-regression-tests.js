@@ -135,7 +135,7 @@ function testNextFiveReferenceFeatures() {
 }
 
 function testPersistentEquipmentAndCertificateAlertStages() {
-  const source = section('function getRecordAlertStages(', 'function generateAlerts(');
+  const source = section('function getRecordAlertStages(', '  async function generateAlerts(');
   const today = '2026-12-30';
   const dateObj = value => new Date(value + 'T00:00:00');
   const daysBetween = (from, to) => Math.round((to.getTime() - from.getTime()) / 86400000);
