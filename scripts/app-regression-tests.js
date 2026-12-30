@@ -351,8 +351,8 @@ async function testCsvFormulaProtection() {
 
 function testMobileModalStacksAboveNavigation() {
   const css=html.slice(html.lastIndexOf("<style"),html.indexOf("</style>",html.lastIndexOf("<style")));
-  const rule=selector=>(css.match(new RegExp("\\\\."+selector+"\\\\{[^}]*\\}"))||[])[0]||"";
-  const z=selector=>Number((rule(selector).match(/z-index:(\\d+)/)||[])[1]||0);
+  const rule=selector=>{const start=css.indexOf("."+selector+"{");const end=css.indexOf("}",start);return start>=0&&end>start?css.slice(start,end+1):""};
+  const z=selector=>Number((rule(selector).match(/z-index:(\d+)/)||[])[1]||0);
   assert.equal(z("modal-backdrop"),100,"Add-product popup must stack above the phone navigation bars.");
   assert.ok(z("modal-backdrop")>z("topbar"),"Popup must appear above the top bar.");
   assert.ok(z("modal-backdrop")>z("sidebar"),"Popup must appear above the bottom/navigation menu.");
