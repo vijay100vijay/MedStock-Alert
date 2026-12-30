@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Cx0uJgjiI+3BpOd1EPCztzceg5AS65+VESEWLCGNGJ0=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-b24VfjC4VTVlCqwH44VsMomKF+f87TqzR7ZsjWj0v+I=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -2667,7 +2667,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const NATIVE_NOTIFICATION_TIMING_WARNING_KEY='medstock-alert-notification-timing-warning-v1';
   const REMINDER_SETUP_KEY='medstock-reminder-setup-v1';
   let reminderSetupOpening=false;
-  const MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2';
+  const MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-heads-up-v3';
   function getNativeLocalNotifications(){const cap=window.Capacitor;if(!cap||typeof cap.getPlatform!=='function'||cap.getPlatform()==='web')return null;return window.MedStockLocalNotifications||cap.Plugins?.LocalNotifications||null}
   async function exactAlarmAllowed(plugin=getNativeLocalNotifications()){
     if(window.Capacitor?.getPlatform?.()!=='android')return true;
@@ -2688,8 +2688,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{
       await plugin.createChannel({
         id:MEDSTOCK_NOTIFICATION_CHANNEL_ID,
-        name:'Medicine expiry alerts',
-        description:'Expiry reminders for active medicine batches.',
+        name:'MedStock expiry reminders',
+        description:'Floating expiry reminder banners and expanded daily digests for active stock, equipment and certificates.',
+        sound:'medstock_notification.wav',
         importance:5,
         visibility:0,
         vibration:true,
@@ -2817,7 +2818,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const summary=counts.map(([type,count])=>(type==='Certificate'?'Certificates':type)+': '+count).join(' | ');
     const title='MedStock Daily Digest ('+total+' '+(total===1?'alert':'alerts')+')';
     const sections=[];
-    const stageOrder=[90,45,30,7,1,0,-1];
+    const stageOrder=[1,7,30,45,90,0,-1];
     const stageLabel=days=>days===0?'expired':days===-1?'after expiry':days+'d';
     for(const type of categories){
       const records=items.filter(item=>(item.recordType||'Stock')===type);
