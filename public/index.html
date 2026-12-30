@@ -356,7 +356,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const $=(sel,root=document)=>root.querySelector(sel);
   const $$=(sel,root=document)=>Array.from(root.querySelectorAll(sel));
   const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
-  const todayISO=()=>localBusinessISO(new Date());
+  const todayISO=(value=new Date())=>deviceLocalISO(value);
   function deviceLocalISO(value=new Date()){
     const date=value instanceof Date?value:new Date(value);
     if(Number.isNaN(date.getTime()))return '';
@@ -443,7 +443,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     due.filter(x=>x.due.getTime()===today.getTime()&&remaining>0).forEach(x=>{if(!already(x.key))result.push({key:x.key,label:x.label,due:x.due,missedStages:[]})});
     if(remaining>0&&remaining<=7&&!already('urgent7'))result.push({key:'urgent7',label:'Urgent expiry warning',due:today,missedStages:[]});
     if(remaining===0&&!already('0d'))result.push({key:'0d',label:'Expires today',due:expiry,missedStages:[]});
-    if(remaining<0&&!already('expired'))result.push({key:'expired',label:'Expired stock alert',due:expiry,missedStages:[]});
+    if(remaining<0&&!already('expired'))result.push({key:'expired',label:'Expired item alert',due:expiry,missedStages:[]});
     return result;
   }
   function getRecordAlertStages(recordType,record,event,date){
@@ -454,11 +454,11 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const offsets=[90,45,30,7,1].filter(days=>prefs[days+'d']===true);
     const already=stage=>(state.alerts||[]).some(alert=>alert.recordType===recordType&&String(alert.recordId)===id&&String(alert.recordEvent||'')===event&&alert.stage===stage&&alert.expiryDate===date);
     const result=[];
-    offsets.filter(days=>remaining===days).forEach(days=>{const key=days+'d';if(!already(key))result.push({key,label:days+'-day '+event.toLowerCase()+' reminder',due:dateObj(date),missedStages:[]})});
+    offsets.filter(days=>remaining===days).forEach(days=>{const key=days+'d';if(!already(key))result.push({key,label:days+'-day reminder',due:dateObj(date),missedStages:[]})});
     const missed=offsets.filter(days=>remaining>=0&&remaining<days);
-    if(missed.length){const key='catchup_'+date;if(!already(key))result.push({key,label:'Catch-up '+event.toLowerCase()+' reminder',due:dateObj(todayISO()),missedStages:missed.map(days=>days+'-day reminder')});return result}
-    if(remaining===0&&!already('0d'))result.push({key:'0d',label:event+' due today',due:dateObj(date),missedStages:[]});
-    if(remaining<0&&!already('expired'))result.push({key:'expired',label:event+' overdue',due:dateObj(date),missedStages:[]});
+    if(missed.length){const key='catchup_'+date;if(!already(key))result.push({key,label:'Catch-up expiry reminder',due:dateObj(todayISO()),missedStages:missed.map(days=>days+'-day reminder')});return result}
+    if(remaining===0&&!already('0d'))result.push({key:'0d',label:'Expires today',due:dateObj(date),missedStages:[]});
+    if(remaining<0&&!already('expired'))result.push({key:'expired',label:'Expired item alert',due:dateObj(date),missedStages:[]});
     return result;
   }
   function generateAlerts(options={}){
@@ -2515,7 +2515,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const counts=categories.map(type=>[type,items.filter(item=>(item.recordType||'Stock')===type).length]).filter(([,count])=>count>0);
     const total=items.length;
     const summary=counts.map(([type,count])=>(type==='Certificate'?'Certificates':type)+': '+count).join(' | ');
-    const title='MedStock Daily Digest ('+total+' alerts)';
+    const title='MedStock Daily Digest ('+total+' '+(total===1?'alert':'alerts')+')';
     const sections=[];
     const stageOrder=[90,45,30,7,1,0,-1];
     const stageLabel=days=>days===0?'expiry day':days===-1?'after expiry':days+'d';
@@ -2718,7 +2718,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       const eventKeys=[...new Set(group.items.flatMap(item=>item.kind==='catchup'?(item.missedEventKeys||[]):item.eventKey?[item.eventKey]:[]))];
       notifications.push({
         id,title:content.title,body:content.body,largeBody:content.largeBody,
-        channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,foreground:true,isExactNotification:exactAlarm,
+        channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,isExactNotification:exactAlarm,
         schedule:{at:group.at,allowWhileIdle:true},
         extra:{source:'medstock-alert',route:'notifications',date:group.date,digest:true,
           batchIds:[...new Set(group.items.map(item=>String(item.batchId)))],eventKeys}
@@ -3005,7 +3005,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         }
       }catch(error){console.warn('Could not check reminder timing on this device:',error.message)}
       const notificationOff=result.display!=='granted'||!state.settings.deviceNotificationsEnabled;
-      const exactOff=window.Capacitor?.getPlatform?.()==='android'&&exact?.exact_alarm!=='granted';
+      const exactGranted=exact?.exact_alarm==='granted'||exact?.exact_alarm===true;
+      const exactOff=window.Capacitor?.getPlatform?.()==='android'&&!exactGranted;
       if(notificationOff&&exactOff)timing.textContent='Warning: Android notifications and precise Alarms & reminders access are off. Allow notifications and then enable Alarms & reminders; otherwise scheduled expiry reminders cannot pop up reliably.';
       else if(notificationOff)timing.textContent='Warning: Android notifications are off. Allow notifications for MedStock Alert to receive expiry reminders.';
       else if(exactOff)timing.textContent='Warning: Alarms & reminders access is off. MedStock can use inexact alarms, but Android may delay reminders beyond your saved reminder time. Enable precise alarms below.';
