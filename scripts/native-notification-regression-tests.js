@@ -48,15 +48,15 @@ function testDigestGroupingOrderingAndDisplay(){
   const message=helpers.nativeExpiryNotificationContent(digest);
   assert.equal(message.title,'MedStock Daily Digest (12 alerts)');
   assert.equal(message.body,'Stock: 5 | Equipment: 3 | Certificates: 4');
-  assert.ok(message.largeBody.startsWith('STOCK\\n[1d] Stock-1d (B-Stock-1d)'));
+  assert.ok(message.largeBody.startsWith('STOCK\n[1d] Stock-1d (B-Stock-1d)'));
   assert.ok(message.largeBody.indexOf('EQUIPMENT')>message.largeBody.indexOf('STOCK'));
   assert.ok(message.largeBody.indexOf('CERTIFICATES')>message.largeBody.indexOf('EQUIPMENT'));
   assert.ok(message.largeBody.includes('[1d] Equipment-1d (EQ-01)'));
   assert.ok(message.largeBody.includes('[45d] Certificate-45d (PL-901)'));
   assert.ok(!message.largeBody.includes('expires')&&!message.largeBody.includes('Expiry')&&!message.largeBody.includes('Licence'));
   const stockSection=message.largeBody.split('EQUIPMENT')[0];
-  const stockLines=stockSection.split(String.fromCharCode(10)).filter(x=>/^\\[\\dd\\]/.test(x));
-  assert.deepEqual(stockLines.map(x=>Number(x.match(/^\\[(\\d+)d\\]/)[1])),[1,7,30,45,90]);
+  const stockLines=stockSection.split(String.fromCharCode(10)).filter(x=>/^\[\d+d\]/.test(x));
+  assert.deepEqual(stockLines.map(x=>Number(x.match(/^\[(\d+)d\]/)[1])),[1,7,30,45,90]);
   console.log('PASS daily digest grouping, Stock/Equipment/Certificates section order, interval order and exact preview text');
 }
 
