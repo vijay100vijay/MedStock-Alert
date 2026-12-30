@@ -15,7 +15,18 @@ assert.ok(settings.includes('id="appTheme"')&&settings.includes('value="dark"')&
 assert.ok(settings.includes('id="appFontSize"')&&settings.includes('id="defaultReminder3d"')&&settings.includes('id="defaultReminder90d"')&&settings.includes('id="settingsAllowReminders"'));
 assert.ok(settings.includes('reminderTimeCard()')&&app.includes('id="reminderTimeInput"')&&app.includes('id="dailyReminderInput"')&&app.includes('id="safetyAlertInput"'));
 assert.ok(settings.includes('id="appLockNewPin"')&&settings.includes('pattern="[0-9]{4,12}"')&&settings.includes('id="lockOnOpen"'));
-assert.ok(settings.includes('id="restoreFile"')&&settings.includes('id="excelImportFile"')&&settings.includes('Certificates'));
+assert.ok(!settings.includes('id="restoreFile"')&&settings.includes('id="excelImportFile"')&&settings.includes('Certificates'));
+assert.ok(app.includes('function dataRestorePage()')&&app.includes('id="restoreFile"')&&app.includes('Data & Restore'));
+assert.ok(app.includes('data-page="data"')&&app.includes("'data','settings'"));
+assert.ok(settings.includes('id="localSampleDataCard"')&&settings.includes('id="exportAllDataCard"'));
+assert.ok(settings.indexOf('id="localSampleDataCard"')<settings.indexOf('id="exportAllDataCard"'),'Excel export must appear below Local sample data.');
+assert.ok(settings.includes('data-action="export-excel"')&&settings.includes('Export all data to Excel (.xlsx)'));
+assert.ok(!settings.includes('data-action="backup"')&&!settings.includes('data-action="restore"'));
+const cert=app.slice(app.indexOf('function certificatesPage(){'),app.indexOf('function addCertificateModal(){'));
+assert.ok(!cert.includes('data-action="backup"')&&!cert.includes('data-action="export-excel"'),'Certificate page must not show general backup or all-data export.');
+assert.ok(cert.includes('data-action="export-certificates-excel"'),'Certificate-specific Excel export must remain.');
+const dataPage=app.slice(app.indexOf('function dataRestorePage(){'),app.indexOf('function settingsPage(){'));
+for(const phrase of ['encrypted and password-protected','Choose JSON backup file to restore','Restoring replaces the records','not for opening as an Excel report'])assert.ok(dataPage.includes(phrase),'Data & Restore page must explain '+phrase+'.');
 assert.ok(settings.includes('data-action="delete-account"')&&settings.includes('href="./privacy.html"')&&settings.includes('href="./terms.html"'));
 assert.ok(!settings.includes('id="cloudWorkspaceCard"')&&!settings.includes('id="cloudStaffRecordsCard"')&&!settings.includes('id="backupPersonControls"')&&!settings.includes('cloudCreateOrgForm'));
 assert.ok(!settings.includes('Email & WhatsApp manual sharing')&&!settings.includes('saveNotificationChannels'));
@@ -24,4 +35,4 @@ for(const p of ['privacy.html','terms.html','delete-account.html'])assert.ok(rea
 for(const p of ['public/index.html','www/index.html'])assert.equal(read(p),app,p+' must mirror root index.html');
 assert.ok(app.includes('async function clearData()')&&app.includes('await cancelScheduledNativeReminders()')&&app.includes('localStorage.removeItem(REMINDER_LOG_KEY)'));
 assert.ok(app.includes('async function startFreshAfterDataRecovery()'));
-console.log('PASS compact Settings retains theme, 3-day through 90-day reminders, 4–12 digit PIN, privacy, backups and safe reminder cleanup on data reset.');
+console.log('PASS Settings, Data & Restore navigation, Excel export placement, PIN, privacy and safe reminder cleanup.');
