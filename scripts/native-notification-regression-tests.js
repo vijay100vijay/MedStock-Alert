@@ -28,23 +28,30 @@ function testDigestGroupingOrderingAndDisplay(){
     rec('Stock-30d','Stock','2027-01-31',{reminderSettings:{'30d':true}}),
     rec('Stock-45d','Stock','2027-02-15',{reminderSettings:{'45d':true}}),
     rec('Stock-90d','Stock','2027-04-01',{reminderSettings:{'90d':true}}),
+    rec('Equipment-1d','Equipment','2027-01-02',{currentQty:1,reminderSettings:{'1d':true},recordEvent:'Expiry'}),
     rec('Equipment-7d','Equipment','2027-01-08',{currentQty:1,reminderSettings:{'7d':true},recordEvent:'Expiry'}),
-    rec('Certificate-30d','Certificate','2027-01-31',{currentQty:1,reminderSettings:{'30d':true},recordEvent:'Licence'})
+    rec('Equipment-90d','Equipment','2027-04-01',{currentQty:1,reminderSettings:{'90d':true},recordEvent:'Expiry'}),
+    rec('Certificate-1d','Certificate','2027-01-02',{currentQty:1,reminderSettings:{'1d':true},recordEvent:'Licence'}),
+    rec('Certificate-7d','Certificate','2027-01-08',{currentQty:1,reminderSettings:{'7d':true},recordEvent:'Licence'}),
+    rec('Certificate-45d','Certificate','2027-02-15',{currentQty:1,reminderSettings:{'45d':true},recordEvent:'Licence'}),
+    rec('Certificate-90d','Certificate','2027-04-01',{currentQty:1,reminderSettings:{'90d':true},recordEvent:'Licence'})
   ];
   const groups=build(records,at(2027,1,1,8,0));
   const digest=groups.find(g=>g.date==='2027-01-01');
   assert.ok(digest,'All categories due on the same day must share one digest slot.');
   assert.equal(groups.filter(g=>g.date==='2027-01-01').length,1);
-  assert.equal(digest.items.length,7);
-  assert.deepEqual(digest.items.map(x=>x.recordType),['Stock','Stock','Stock','Stock','Stock','Equipment','Certificate']);
+  assert.equal(digest.items.length,12);
+  assert.deepEqual(digest.items.map(x=>x.recordType),['Stock','Stock','Stock','Stock','Stock','Equipment','Equipment','Equipment','Certificate','Certificate','Certificate','Certificate']);
   assert.deepEqual(digest.items.filter(x=>x.recordType==='Stock').map(x=>x.intervalDays),[1,7,30,45,90]);
+  assert.deepEqual(digest.items.filter(x=>x.recordType==='Equipment').map(x=>x.intervalDays),[1,7,90]);
+  assert.deepEqual(digest.items.filter(x=>x.recordType==='Certificate').map(x=>x.intervalDays),[1,7,45,90]);
   const message=helpers.nativeExpiryNotificationContent(digest);
-  assert.equal(message.title,'MedStock Daily Digest (7 alerts)');
-  assert.equal(message.body,'Stock: 5 | Equipment: 1 | Certificates: 1');
+  assert.equal(message.title,'MedStock Daily Digest (12 alerts)');
+  assert.equal(message.body,'Stock: 5 | Equipment: 3 | Certificates: 4');
   assert.ok(message.largeBody.startsWith('Stock (5)'));
-  assert.ok(message.largeBody.indexOf('Equipment (1)')>message.largeBody.indexOf('Stock (5)'));
-  assert.ok(message.largeBody.indexOf('Certificates (1)')>message.largeBody.indexOf('Equipment (1)'));
-  const stockSection=message.largeBody.split('Equipment (1)')[0];
+  assert.ok(message.largeBody.indexOf('Equipment (3)')>message.largeBody.indexOf('Stock (5)'));
+  assert.ok(message.largeBody.indexOf('Certificates (4)')>message.largeBody.indexOf('Equipment (3)'));
+  const stockSection=message.largeBody.split('Equipment (3)')[0];
   const stockLines=stockSection.split(String.fromCharCode(10)).filter(x=>x.startsWith('•'));
   assert.deepEqual(stockLines.map(x=>Number(x.match(/• (\d+) day/)[1])),[1,7,30,45,90]);
   console.log('PASS daily digest grouping, Stock/Equipment/Certificates section order, interval order and exact preview text');
@@ -64,6 +71,7 @@ function testOnlyConfiguredThresholdsAndNonEmptyDaysAreScheduled(){
   assert.equal(groups[0].items.length,1);
   assert.equal(groups[0].items[0].recordType,'Certificate');
   assert.equal(helpers.nativeExpiryNotificationContent(groups[0]).body,'Certificates: 1');
+  assert.equal(build([records[0]],at(2027,1,1,8,0)).length,0,'A date with no active 1/7/30/45/90-day items must not be scheduled.');
   console.log('PASS disabled stages, unsupported 3-day stage, archived and empty records are skipped; empty dates create no slot');
 }
 
