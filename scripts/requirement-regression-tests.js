@@ -9,7 +9,7 @@ const today=()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata
 const date=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)},iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),days=(a,b)=>Math.round((b-a)/86400000);
 
 function testMissedCatchupShowsEveryStage(){
- const src=extract('function getAlertStages(batch){','\n  async function generateAlerts(options={}){'),state={alerts:[]};let now=today();
+ const src=extract('function getAlertStages(batch){','\n  function getRecordAlertStages('),state={alerts:[]};let now=today();
  const stages=new Function('state','remainingDays','dateObj','todayISO','iso','reminderSettingsFor',src+';return getAlertStages;')(
   state,b=>days(date(b.expiryDate),date(now))*(-1),date,()=>now,iso,()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true})
  );
