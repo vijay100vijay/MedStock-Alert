@@ -61,23 +61,26 @@ function testMedStockOrientationSplashBranding() {
 function testLocalCertificatesAndEquipment() {
   assert.ok(html.includes('function saveLocalWorkspace(rollbackState=null)'));
   assert.ok(html.includes('function canManageCertificates(){return true;}'));
-  const equipmentForm = section('function equipmentModal(item=null){', 'function isValidEquipmentCareDate');
+  const equipmentForm = section('function equipmentModal(item=null){', 'function addEquipmentModal(){');
   assert.ok(equipmentForm.includes('name="size"'));
   assert.ok(!equipmentForm.includes('authModal()'));
   assert.ok(!equipmentForm.includes('showFirstRunOrganisationSetup'));
-  const equipmentSubmit = section('function submitEquipment(e){', 'function renewEquipment(id)');
+  const equipmentSubmit = section('function submitEquipment(e){', 'function equipmentPage(){');
   assert.ok(equipmentSubmit.includes("size:value('size')"));
   assert.ok(equipmentSubmit.includes('saveLocalWorkspace(previousState)'));
   const equipmentPage = section('function equipmentPage(){', 'function unitBreakdown');
   assert.ok(equipmentPage.includes('item.size'));
-  assert.ok(equipmentPage.includes('data-action="renew-equipment"'));
-  assert.ok(html.includes('function renewEquipment(id)'));
+  assert.ok(!equipmentPage.includes('data-action="renew-equipment"'));
+  assert.ok(!html.includes('function renewEquipment(id)'));
+  assert.ok(!equipmentForm.includes('warrantyExpiry')&&!equipmentForm.includes('calibrationDue')&&!equipmentForm.includes('maintenanceDue'));
+  assert.ok(!equipmentSubmit.includes('warrantyExpiry')&&!equipmentSubmit.includes('calibrationDue')&&!equipmentSubmit.includes('maintenanceDue'));
   assert.ok(equipmentForm.includes('name="mfgDate"')&&equipmentForm.includes('name="expiryDate"'));
   assert.ok(html.includes('function editEquipment(id)')&&html.includes('function deleteEquipment(id)'));
   assert.ok(equipmentPage.includes('data-action="edit-equipment"')&&equipmentPage.includes('data-action="delete-equipment"'));
   assert.ok(equipmentPage.includes('dateText(item.mfgDate)')&&equipmentPage.includes('dateText(item.expiryDate)'));
   assert.ok(html.includes('function getRecordAlertStages('));
-  assert.ok(html.includes("addRecord('Equipment',item,'Calibration',item.calibrationDue)"));
+  assert.ok(html.includes("addRecord('Equipment',item,'Expiry',item.expiryDate)"));
+  assert.ok(!html.includes("addRecord('Equipment',item,'Calibration',item.calibrationDue)"));
   assert.ok(html.includes("addRecord('Certificate',item,'Expiry',item.expiryDate)"));
   assert.ok(html.includes('function exactAlarmAllowed(')&&html.includes('plugin.checkExactNotificationSetting()'));
   assert.ok(html.includes('plugin.changeExactNotificationSetting()'));
@@ -110,14 +113,15 @@ function testNextFiveReferenceFeatures() {
   const stockForm = section('function addStockModal(){', 'function submitAddStock(e){');
   const stockSubmit = section('function submitAddStock(e){', 'function returnableQuantityForBatch');
   assert.ok(certificatePage.includes('id="certificateSort"') && html.includes("if(id==='certificateSort')"), 'Certificates must retain working sort controls.');
-  assert.ok(equipmentPage.includes('id="equipmentSort"') && equipmentPage.includes("equipmentSort==='expiry-near'") && html.includes("if(id==='equipmentSort')"), 'Equipment must support name, size and care-date sorting.');
+  assert.ok(equipmentPage.includes('id="equipmentSort"') && equipmentPage.includes("equipmentSort==='expiry-near'") && html.includes("if(id==='equipmentSort')"), 'Equipment must retain name, size and expiry sorting.');
+  assert.ok(!equipmentPage.includes('calibrationDue')&&!equipmentPage.includes('maintenanceDue')&&!equipmentPage.includes('warrantyExpiry'), 'Equipment must not expose removed care-date fields.');
   assert.ok(certificatePage.includes('data-action="export-certificates-excel"') && certificatePage.includes('certificateExcelImportFile'));
   assert.ok(equipmentPage.includes('data-action="export-equipment-excel"') && equipmentPage.includes('equipmentExcelImportFile'));
   assert.ok(html.includes('async function exportRecordSheet(kind)') && html.includes('function importRecordSheet(event,kind)'));
   assert.ok(html.includes('XLSX.utils.json_to_sheet') && html.includes('XLSX.utils.sheet_to_json'));
   assert.ok(html.includes('Matching records will be updated, new records added') && html.includes('saveLocalWorkspace(previousState)'));
   assert.ok(stockForm.includes('name="mrp"') && stockForm.includes('MRP per unit'));
-  assert.ok(stockSubmit.includes("mrpRaw=val('mrp')") && stockSubmit.includes('mrp,minStock:'));
+  assert.ok(stockSubmit.includes("mrpRaw=val('mrp')") && stockSubmit.includes('mrp,reminderSettings:') && !stockSubmit.includes('minStock:'));
   assert.ok(html.includes("'MRP per Unit'") && html.includes('batch.mrp??') && html.includes('MRP per unit is invalid'));
   assert.ok(html.includes("batch.mrp!==undefined") && html.includes('invalid or negative MRP per unit'));
   const reminders = section('function reminderRecords(){', 'function buildNativeExpiryNotificationGroups(');
@@ -137,10 +141,10 @@ function testPersistentEquipmentAndCertificateAlertStages() {
   const helper = new Function('state', 'reminderSettingsFor', 'daysBetween', 'dateObj', 'todayISO', source + '; return getRecordAlertStages;')(
     state, () => state.settings.reminderDays, daysBetween, dateObj, () => today
   );
-  const equipment = helper('Equipment', { id: 'equipment-1' }, 'Calibration', '2027-01-06');
-  assert.ok(equipment.some(stage => stage.key === '7d'), 'Equipment calibration should create its due-stage history item.');
-  state.alerts.push({ recordType: 'Equipment', recordId: 'equipment-1', recordEvent: 'Calibration', stage: '7d', expiryDate: '2027-01-06' });
-  assert.ok(!helper('Equipment', { id: 'equipment-1' }, 'Calibration', '2027-01-06').some(stage => stage.key === '7d'), 'The same equipment reminder must not be duplicated.');
+  const equipment = helper('Equipment', { id: 'equipment-1' }, 'Expiry', '2027-01-06');
+  assert.ok(equipment.some(stage => stage.key === '7d'), 'Equipment expiry should create its due-stage history item.');
+  state.alerts.push({ recordType: 'Equipment', recordId: 'equipment-1', recordEvent: 'Expiry', stage: '7d', expiryDate: '2027-01-06' });
+  assert.ok(!helper('Equipment', { id: 'equipment-1' }, 'Expiry', '2027-01-06').some(stage => stage.key === '7d'), 'The same equipment expiry reminder must not be duplicated.');
   const certificate = helper('Certificate', { id: 'certificate-1' }, 'Expiry', '2026-12-28');
   assert.ok(certificate.some(stage => stage.key === 'expired'), 'Expired certificates must create a persistent overdue alert.');
   console.log('PASS  Equipment and certificate due/overdue alert stages and duplicate suppression');
@@ -162,7 +166,7 @@ function testUnifiedAlertsAndSidebarShortcuts() {
   assert.ok(html.includes('data-page="notifications" data-action="open-notifications"'));
   assert.ok(html.includes('id="navNotificationCount"'));
   assert.ok(html.includes("const unread=(state.alerts||[]).filter(a=>a.status==='new').length"));
-  assert.ok(html.includes("if(a==='renew-equipment')renewEquipment(btn.dataset.id)"));
+  assert.ok(!html.includes("if(a==='renew-equipment')renewEquipment(btn.dataset.id)"));
   console.log('PASS  Unified stock/equipment/certificate alerts and notification-centre sidebar badge');
 }
 
