@@ -948,7 +948,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(sidebar.includes('data-action="open-notifications"'),'The notification-centre shortcut must remain available inside the navigation drawer.');
   assert.ok(!sidebar.includes('data-action="start-quick-tour"')&&html.includes('aria-label="MedStock app introduction"')&&html.includes('aria-label="Guided app tours"'),'Quick and full tour entry points must remain on Dashboard and Settings rather than crowding the navigation drawer.');
   assert.ok(html.includes('aria-label="Sign in with Google"')&&html.includes('class="auth-label-full">Continue with Google</span><span class="auth-label-mobile">Sign in</span>'),'Sign-in must remain accessible with a compact mobile label.');
-  assert.ok(html.includes('.top-right{flex:0 0 auto;width:auto;min-width:0;gap:4px;flex-wrap:nowrap}')&&html.includes('#authSignInBtn{padding:7px 9px;font-size:calc(10px * var(--app-font-scale,1));white-space:nowrap;flex:none}'),'The narrow-screen header actions must not squeeze the brand title.');
+  assert.ok(html.includes('.top-right{flex:0 0 auto;width:auto;min-width:0;gap:4px;flex-wrap:nowrap}')&&html.includes('#authSignInBtn{padding:7px 9px;font-size:max(13px,calc(10px * var(--app-font-scale,1)));white-space:nowrap;flex:none}'),'The narrow-screen header actions must not squeeze the brand title.');
 
   assert.ok(html.includes('.alert-row{display:flex'));
   assert.ok(html.includes('.notification-card{display:block'));
