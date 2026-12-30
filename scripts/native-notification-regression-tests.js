@@ -47,7 +47,7 @@ function testCatchupForNewlyAddedItemsIsSinglePerItem(){
   assert.equal(combined.items.length,1,'Several missed thresholds for one item collapse into one catch-up.');
   assert.deepEqual(combined.items[0].missedStages,['90-day reminder','45-day reminder','30-day reminder','7-day reminder']);
   const message=helpers.nativeExpiryNotificationContent({items:combined.items});
-  assert.ok(message.largeBody.includes('[catch-up: 90d, 45d, 30d, 7d]'));
+  assert.ok(message.largeBody.includes('[catch-up 90d, 45d, 30d, 7d]'));
   assert.ok(!message.largeBody.includes('missed while the app was closed'));
   console.log('PASS: fake-clock catch-up for newly added 89-day items; one notification per item');
 }
@@ -156,21 +156,50 @@ function testAllFutureDatesArePlannedWithoutThirtyDayCap(){
 
 function testDigestFormattingAndCategoryOrdering(){
   const content=helpers.nativeExpiryNotificationContent({items:[
-    {recordType:'Stock',name:'Paracetamol',batch:'P-1',intervalDays:90},
-    {recordType:'Equipment',name:'Vaccine Fridge',identifier:'EQ-04',intervalDays:0},
-    {recordType:'Certificate',name:'Pharmacy License',identifier:'PL-901',intervalDays:-1}
+    {recordType:'Stock',name:'Fire NOC',identifier:'FN-22',intervalDays:90},
+    {recordType:'Equipment',name:'Vaccine Fridge',identifier:'EQ-04',intervalDays:1},
+    {recordType:'Certificate',name:'Pharmacy License',identifier:'PL-901',intervalDays:7},
+    {recordType:'Stock',name:'Paracetamol',batch:'P-1',intervalDays:1},
+    {recordType:'Equipment',name:'Air Conditioner',identifier:'EQ-05',intervalDays:45}
   ]});
-  assert.equal(content.title,'MedStock Daily Digest (3 alerts)');
-  assert.equal(content.body,'Stock: 1 | Equipment: 1 | Certificates: 1');
-  assert.ok(content.largeBody.indexOf('STOCK')<content.largeBody.indexOf('EQUIPMENT'));
-  assert.ok(content.largeBody.indexOf('EQUIPMENT')<content.largeBody.indexOf('CERTIFICATES'));
-  assert.ok(content.largeBody.includes('[90d] Paracetamol (P-1)'));
-  assert.ok(content.largeBody.includes('[expired] Vaccine Fridge (EQ-04)'));
-  assert.ok(content.largeBody.includes('[after expiry] Pharmacy License (PL-901)'));
-  console.log('PASS: combined digest shows category order and expiry-day/after-expiry reminders');
+  assert.equal(content.title,'MedStock Daily Digest (5 alerts)');
+  assert.equal(content.largeBody,[
+    '[1d] Vaccine Fridge (EQ-04), Paracetamol (P-1)',
+    '[7d] Pharmacy License (PL-901)',
+    '[45d] Air Conditioner (EQ-05)',
+    '[90d] Fire NOC (FN-22)'
+  ].join('\\n'),'All three record types must be combined and sorted by due-day priority, not category.');
+  assert.equal(content.body,content.largeBody,'The collapsed notification body must use the same day-first name-and-ID summary.');
+  assert.ok(!content.largeBody.includes('STOCK')&&!content.largeBody.includes('EQUIPMENT')&&!content.largeBody.includes('CERTIFICATES'));
+  assert.ok(!content.largeBody.includes('Stock:')&&!content.largeBody.includes('Equipment:')&&!content.largeBody.includes('Certificates:'));
+  console.log('PASS: one combined digest sorts all record types by due days and shows names plus identifiers only');
 }
 
-
+function testRequestedSixAlertDigestTextAndNearestDueFirst(){
+  const records=[
+    rec('B123','Stock','2027-01-02',{recordName:'Paracetamol',batchNumber:'B123'}),
+    rec('A405','Stock','2027-01-02',{recordName:'Amoxicillin',batchNumber:'A405'}),
+    rec('C88','Stock','2027-01-08',{recordName:'Cetirizine',batchNumber:'C88'}),
+    rec('EQ-04','Equipment','2027-01-31',{recordName:'Vaccine Fridge',digestIdentifier:'EQ-04'}),
+    rec('PL-901','Certificate','2027-02-15',{recordName:'Pharmacy License',digestIdentifier:'PL-901'}),
+    rec('FN-22','Certificate','2027-04-01',{recordName:'Fire NOC',digestIdentifier:'FN-22'})
+  ];
+  const group=build(records,at(2027,1,1,8,0)).find(item=>item.date==='2027-01-01');
+  assert.ok(group,'The six due reminder events should be combined into one daily digest.');
+  const content=helpers.nativeExpiryNotificationContent(group);
+  const expected=[
+    '[1d] Paracetamol (B123), Amoxicillin (A405)',
+    '[7d] Cetirizine (C88)',
+    '[30d] Vaccine Fridge (EQ-04)',
+    '[45d] Pharmacy License (PL-901)',
+    '[90d] Fire NOC (FN-22)'
+  ].join('\\n');
+  assert.equal(content.title,'MedStock Daily Digest (6 alerts)');
+  assert.equal(content.body,expected,'The notification body must contain only day groups, names and batch/record identifiers.');
+  assert.equal(content.largeBody,expected,'The expanded notification must show the same combined day-first layout.');
+  assert.equal(group.items.length,6,'All six records must remain in one scheduled digest.');
+  console.log('PASS: six-alert combined digest exact day-first text, identifiers and single-notification grouping');
+}
 
 function testCatchupWordingIsGrammatical(){
   const source=extract('function catchupReminderDetail(','function getAlertStages(batch){');
@@ -237,7 +266,9 @@ function testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen(){
 }
 
 function testPermissionsHeadsUpAndAppUpdateRestoration(){
-  assert.ok(html.includes('importance:5'),'Android notification channel must use high importance.');
+  assert.ok(html.includes("const MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-heads-up-v3'"),'Use a fresh Android channel so existing installations receive the new heads-up sound and settings.');
+  assert.ok(html.includes("sound:'medstock_notification.wav'"),'The heads-up channel must use its bundled notification sound.');
+  assert.ok(html.includes('importance:5')&&html.includes('vibration:true'),'Android notification channel must use maximum importance and vibration for heads-up reminders.');
   assert.ok(html.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'Every Android digest must use the high-importance notification channel.');
   assert.ok(html.includes('Warning: Android notifications are off'));
   assert.ok(html.includes('Warning: Alarms & reminders access is off'));
@@ -247,6 +278,10 @@ function testPermissionsHeadsUpAndAppUpdateRestoration(){
   assert.ok(resources.includes('android.intent.action.MY_PACKAGE_REPLACED'));
   assert.ok(resources.includes('android.permission.SCHEDULE_EXACT_ALARM'));
   assert.ok(resources.includes('android.permission.RECEIVE_BOOT_COMPLETED'));
+  assert.ok(resources.includes("['raw/medstock_notification.wav', 'raw/medstock_notification.wav']"),'Android build must copy the notification sound into res/raw.');
+  const sound=fs.readFileSync(path.join(root,'android-resources','raw','medstock_notification.wav'));
+  assert.equal(sound.toString('ascii',0,4),'RIFF');
+  assert.equal(sound.toString('ascii',8,12),'WAVE');
   console.log('PASS: channel, permission warnings and reboot/update restoration wiring');
 }
 
@@ -281,6 +316,7 @@ testLegacyNegativeLogsAndPendingAlarmsAreRecovered();
 testPendingDueReminderIsNotTreatedAsMissedOrCancelled();
 testAllFutureDatesArePlannedWithoutThirtyDayCap();
 testDigestFormattingAndCategoryOrdering();
+testRequestedSixAlertDigestTextAndNearestDueFirst();
 testSameInAppTitlesAndNoStockOnlyDuplicate();
 testCatchupWordingIsGrammatical();
 testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen();

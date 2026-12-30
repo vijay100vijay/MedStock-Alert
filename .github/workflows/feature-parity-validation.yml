@@ -3,7 +3,7 @@ name: MedStock Alert parallel feature and security regression
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, digest-format-popup-2026-12]
     paths:
       - "index.html"
       - "public/index.html"
@@ -26,7 +26,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: medstock-feature-parity-validation-v4-${{ github.ref }}
+  group: medstock-feature-parity-validation-v7-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

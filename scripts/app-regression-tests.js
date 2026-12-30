@@ -34,7 +34,7 @@ async function testPhaseOneSafetyRequirements() {
   assert.ok(html.includes('async function generateAlerts(options={})')&&html.includes("function render(){generateAlerts().catch(error=>console.warn('Could not persist generated alerts:',error));")&&/if\(!dataRecoveryRequired[^\n]*await generateAlerts\(\)/.test(html),'Local alert events must be generated on startup and whenever a page renders, without cloud downloads.');
   assert.ok(html.includes('function nativeExpiryNotificationContent(group)')&&html.includes('buildNativeExpiryNotificationGroups(')&&!html.includes('Daily stock summary')&&!html.includes('daily-review'),'Device reminders must not create an unsolicited daily stock summary.');
   assert.ok(html.includes("const thresholds=[90,45,30,7,1]")&&html.includes("reminderRecords()")&&html.includes("nativeExpiryReminderEvents(")&&!html.includes("groups.slice(0,30)"),'Daily digest scheduling must include the five required thresholds, all three record categories and every future due date.');
-  assert.ok(html.includes("MedStock Daily Digest (")&&html.includes("type==='Certificate'?'Certificates':type")&&html.includes("largeBody:sections.join(")&&html.includes("const notification=event?.notification||event?.notificationRequest||{}")&&html.includes("nav('notifications')"),'Daily digests must show category counts, expanded ordered sections and single Notification Centre tap routing.');
+  assert.ok(html.includes("MedStock Daily Digest (")&&html.includes("const stageOrder=[1,7,30,45,90,0,-1]")&&html.includes("largeBody:message")&&html.includes("const notification=event?.notification||event?.notificationRequest||{}")&&html.includes("nav('notifications')"),'Daily digests must combine all record types in ascending due-day order, show names and identifiers only, and retain single Notification Centre tap routing.');
   assert.ok(!html.includes("medstock-daily-check")&&!html.includes("medstock-catchup-")&&!html.includes("schedule:{on:"),'Only one digest notification may be scheduled per due day; separate daily-check and catch-up slots are forbidden.');
   assert.ok(html.includes("const expiryDays=remainingDays(b),expired=expiryDays!==null&&expiryDays<=0;")&&html.includes("if(expired&&!['discarded','damaged','adjustment-out'].includes(type))"),'Expired batches and stock expiring today must block ordinary receive/return/dispatch/issue transactions');
   assert.ok(html.includes("These expiry dates are today or earlier"),"Expiry-today confirmation text must match the expired status rule.");
@@ -137,7 +137,7 @@ async function testNativeReminderGrouping() {
   assert.ok(groups.every((group,index)=>{
     const message=helpers.nativeExpiryNotificationContent(group);
     const interval=['[7d]','[1d]','[expired]','[after expiry]'][index];
-    return message.title==='MedStock Daily Digest (500 alerts)'&&message.body==='Stock: 500'&&message.largeBody.startsWith('STOCK\n'+interval+' Medicine b0 (LOT-0), Medicine b1 (LOT-1)')&&message.largeBody.split(', ').length===500&&!message.largeBody.includes('expires')&&!message.largeBody.includes('•');
+    return message.title==='MedStock Daily Digest (500 alerts)'&&message.body===message.largeBody&&message.body.startsWith(interval+' Medicine b0 (LOT-0), Medicine b1 (LOT-1)')&&message.largeBody.split(', ').length===500&&!message.largeBody.includes('STOCK')&&!message.largeBody.includes('EQUIPMENT')&&!message.largeBody.includes('CERTIFICATES')&&!message.largeBody.includes('expires')&&!message.largeBody.includes('•');
   }),'A large same-date batch group must create one concise digest preview and retain every item in expanded content.');
   assert.ok(!html.includes('Daily stock summary')&&!html.includes('daily-review'),'Device notifications must remain focused on expiry reminders, not daily inventory summaries.');
 }
@@ -871,13 +871,14 @@ async function testNotificationChannelConfig() {
   const created=[];
   const ensure=new Function('window','console','MEDSTOCK_NOTIFICATION_CHANNEL_ID',
     source+'; return ensureMedStockNotificationChannel;')(
-      {Capacitor:{getPlatform:()=> 'android'}},{warn(){}},'medstock-expiry-alerts-private-v2'
+      {Capacitor:{getPlatform:()=> 'android'}},{warn(){}},'medstock-expiry-alerts-heads-up-v3'
     );
   assert.equal(await ensure({createChannel:async value=>created.push(value)}),true);
   assert.deepEqual(created[0],{
-    id:'medstock-expiry-alerts-private-v2',
-    name:'Medicine expiry alerts',
-    description:'Expiry reminders for active medicine batches.',
+    id:'medstock-expiry-alerts-heads-up-v3',
+    name:'MedStock expiry reminders',
+    description:'Floating expiry reminder banners and expanded daily digests for active stock, equipment and certificates.',
+    sound:'medstock_notification.wav',
     importance:5,visibility:0,vibration:true,lights:true,lightColor:'#0F8B83'
   });
   assert.equal(await ensure({}),false,'Unsupported channel APIs must safely retain the plugin default channel');
@@ -1053,7 +1054,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes("addEventListener('visibilitychange'")&&html.includes('setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume().catch('),'Foreground browser/PWA use must run an expiry sweep after visibility changes and periodically.');
   assert.ok(!html.includes('Notification visibility check:'),'Document visibility must not launch a second competing native reschedule.');
   assert.ok(html.includes('importance:5')&&html.includes('visibility:0')&&html.includes('createChannel'),'Android notifications must use a high-importance channel with private lock-screen content by default.');
-  assert.ok(html.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'"),'A new private notification channel ID must replace previously public lock-screen channel settings.');
+  assert.ok(html.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-heads-up-v3'"),'A fresh private heads-up notification channel ID must replace prior channel settings and enable the updated digest sound.');
   assert.ok(html.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'Every Android scheduled alert must be attached to the visible MedStock channel.');
 
   assert.ok((html.match(/data-action="add-equipment"/g)||[]).length===1,'Equipment care must have one Add equipment button, not duplicate reminder actions.');

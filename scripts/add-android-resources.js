@@ -102,7 +102,8 @@ function installBrandingResources(appMain) {
     ['values/medstock_icon_colors.xml', 'values/medstock_icon_colors.xml'],
     ['drawable/ic_stat_medstock.xml', 'drawable/ic_stat_medstock.xml'],
     ['xml/backup_rules.xml', 'xml/backup_rules.xml'],
-    ['xml/data_extraction_rules.xml', 'xml/data_extraction_rules.xml']
+    ['xml/data_extraction_rules.xml', 'xml/data_extraction_rules.xml'],
+    ['raw/medstock_notification.wav', 'raw/medstock_notification.wav']
   ];
 
   for (const [sourceRelative, targetRelative] of resources) {

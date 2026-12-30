@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Cx0uJgjiI+3BpOd1EPCztzceg5AS65+VESEWLCGNGJ0=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -1231,7 +1231,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     state.settings.reminderTime=time;
     if(!await saveLocalWorkspace()){Object.assign(state.settings,previous);toast('Reminder preferences could not be saved.');return}
     if(!state.settings.deviceNotificationsEnabled){toast('Reminder preferences saved. Turn on reminders to receive them.');return}
-    try{await scheduleNativeExpiryNotifications();toast('Reminder time and preferences saved.')}
+    try{await scheduleNativeExpiryNotifications();toast('Your reminder time has been updated. Please allow up to 24 hours for the new schedule to take full effect.')}
     catch(error){toast('Preferences saved, but reminders could not be rescheduled: '+(error.message||'Please try again.'))}
   }
   function fixReminderTiming(){showReminderSetup(true);}
@@ -1258,6 +1258,76 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }
     return false;
   }
+  function reminderTimeChoiceOptionsHtml(){
+    const [hour,minute]=reminderClock();
+    const time=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');
+    const cardStyle='max-width:380px;width:100%;max-height:90vh;overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--line);box-shadow:0 14px 44px rgba(0,0,0,.24)';
+    const buttonStyle='width:100%;justify-content:center;margin-top:8px';
+    return '<div class="settings-card" style="'+cardStyle+'"><h3>When would you like to receive your daily reminders?</h3><p>Choose when MedStock should send your one combined daily digest for stock, equipment and certificates.</p><button class="btn btn-primary" type="button" data-action="reminder-time-default" style="'+buttonStyle+'">Use default time ('+time+')</button><button class="btn" type="button" data-action="reminder-time-custom" style="'+buttonStyle+'">Choose my time</button></div>';
+  }
+  function deferReminderTimeChoice(){
+    if(reminderTimeChoiceRetryTimer!==null)return;
+    reminderTimeChoiceRetryTimer=setTimeout(()=>{
+      reminderTimeChoiceRetryTimer=null;
+      if(reminderSetupHasBlockingDialog())return deferReminderTimeChoice();
+      showReminderTimeChoice().catch(error=>console.warn('Could not show reminder time choice:',error.message));
+    },750);
+  }
+  async function showReminderTimeChoice(){
+    if(!reminderSetupOnboardingComplete()||localStorage.getItem(REMINDER_TIME_SETUP_KEY)==='1'||
+      document.getElementById('reminderTimeChoice'))return;
+    if(reminderSetupHasBlockingDialog()){deferReminderTimeChoice();return}
+    const box=document.createElement('div');
+    box.id='reminderTimeChoice';
+    box.setAttribute('role','dialog');
+    box.setAttribute('aria-modal','true');
+    box.setAttribute('aria-label','Daily reminder time');
+    box.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px';
+    box.innerHTML=reminderTimeChoiceOptionsHtml();
+    document.body.appendChild(box);
+  }
+  async function handleReminderTimeChoice(choice){
+    const box=document.getElementById('reminderTimeChoice');
+    if(!box)return;
+    if(choice==='custom'){
+      const [hour,minute]=reminderClock();
+      const time=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');
+      box.innerHTML='<div class="settings-card" style="max-width:380px;width:100%;background:var(--paper);color:var(--ink);border:1px solid var(--line);box-shadow:0 14px 44px rgba(0,0,0,.24)"><h3>Choose your reminder time</h3><p>Select the time when you would like to receive your daily digest.</p><label for="firstReminderTimeInput">Daily reminder time</label><input id="firstReminderTimeInput" class="field" type="time" value="'+time+'"><p class="hint" id="reminderTimeChoiceStatus" role="status" aria-live="polite"></p><button class="btn btn-primary" type="button" data-action="reminder-time-save" style="width:100%;justify-content:center;margin-top:8px">Save reminder time</button><button class="btn" type="button" data-action="reminder-time-back" style="width:100%;justify-content:center;margin-top:8px">Back</button></div>';
+      document.getElementById('firstReminderTimeInput')?.focus();
+      return;
+    }
+    if(choice==='back'){box.innerHTML=reminderTimeChoiceOptionsHtml();return}
+    if(choice==='default'){
+      const [hour,minute]=reminderClock();
+      localStorage.setItem(REMINDER_TIME_SETUP_KEY,'1');
+      box.remove();
+      toast('Default reminder time selected ('+String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0')+').');
+      return;
+    }
+    if(choice==='save'){
+      const time=String(document.getElementById('firstReminderTimeInput')?.value||'');
+      const status=document.getElementById('reminderTimeChoiceStatus');
+      if(!/^([01][0-9]|2[0-3]):([0-5][0-9])$/.test(time)){
+        if(status)status.textContent='Choose a valid reminder time.';
+        return;
+      }
+      const previous=state.settings.reminderTime;
+      state.settings.reminderTime=time;
+      if(!await saveLocalWorkspace()){
+        state.settings.reminderTime=previous;
+        if(status)status.textContent='Could not save your reminder time. Please try again.';
+        return;
+      }
+      localStorage.setItem(REMINDER_TIME_SETUP_KEY,'1');
+      box.remove();
+      if(state.settings.deviceNotificationsEnabled){
+        try{await scheduleNativeExpiryNotifications()}
+        catch(error){console.warn('Could not immediately refresh the saved reminder schedule:',error.message)}
+      }
+      toast('Your reminder time has been updated. Please allow up to 24 hours for the new schedule to take full effect.');
+    }
+  }
+  let reminderTimeChoiceRetryTimer=null;
   let reminderSetupRetryTimer=null,reminderSetupRetryForce=false;
   function deferReminderSetupUntilUiIdle(force=false){
     reminderSetupRetryForce=reminderSetupRetryForce||force;
@@ -2666,8 +2736,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const LEGACY_SETUP_NOTIFICATION_ID=2147482999;
   const NATIVE_NOTIFICATION_TIMING_WARNING_KEY='medstock-alert-notification-timing-warning-v1';
   const REMINDER_SETUP_KEY='medstock-reminder-setup-v1';
+  const REMINDER_TIME_SETUP_KEY='medstock-reminder-time-onboarding-v1';
   let reminderSetupOpening=false;
-  const MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2';
+  const MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-heads-up-v3';
   function getNativeLocalNotifications(){const cap=window.Capacitor;if(!cap||typeof cap.getPlatform!=='function'||cap.getPlatform()==='web')return null;return window.MedStockLocalNotifications||cap.Plugins?.LocalNotifications||null}
   async function exactAlarmAllowed(plugin=getNativeLocalNotifications()){
     if(window.Capacitor?.getPlatform?.()!=='android')return true;
@@ -2688,8 +2759,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{
       await plugin.createChannel({
         id:MEDSTOCK_NOTIFICATION_CHANNEL_ID,
-        name:'Medicine expiry alerts',
-        description:'Expiry reminders for active medicine batches.',
+        name:'MedStock expiry reminders',
+        description:'Floating expiry reminder banners and expanded daily digests for active stock, equipment and certificates.',
+        sound:'medstock_notification.wav',
         importance:5,
         visibility:0,
         vibration:true,
@@ -2778,10 +2850,10 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       }
     }
     const categoryOrder={Stock:0,Equipment:1,Certificate:2};
-    const stageOrder={90:0,45:1,30:2,7:3,1:4,expiry:5,after:6};
+    const stageOrder={1:0,7:1,30:2,45:3,90:4,expiry:5,after:6};
     return events.sort((a,b)=>a.at-b.at||
       (categoryOrder[a.recordType]??9)-(categoryOrder[b.recordType]??9)||
-      (stageOrder[a.eventCode]??9)-(stageOrder[b.eventCode]??9)||a.name.localeCompare(b.name));
+      (stageOrder[a.eventCode]??9)-(stageOrder[b.eventCode]??9));
   }
 
   function buildNativeExpiryNotificationGroups(records,now,reminderSettingsForBatch,productNameForBatch,clockProvider=()=>[9,0]){
@@ -2796,10 +2868,10 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(item.at<group.at)group.at=item.at;
     }
     const categoryOrder={Stock:0,Equipment:1,Certificate:2};
-    const stageIndex=days=>days===90?0:days===45?1:days===30?2:days===7?3:days===1?4:days===0?5:6;
+    const stageIndex=days=>days===1?0:days===7?1:days===30?2:days===45?3:days===90?4:days===0?5:6;
     return Array.from(groups.values()).map(group=>{
       group.items.sort((a,b)=>(categoryOrder[a.recordType]??9)-(categoryOrder[b.recordType]??9)||
-        stageIndex(a.intervalDays)-stageIndex(b.intervalDays)||a.name.localeCompare(b.name));
+        stageIndex(a.intervalDays)-stageIndex(b.intervalDays));
       group.eventKeys=[...new Set(group.eventKeys)];
       return group;
     }).sort((a,b)=>a.at-b.at);
@@ -2811,41 +2883,28 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
 
   function nativeExpiryNotificationContent(group){
     const items=Array.isArray(group?.items)?group.items:[];
-    const categories=['Stock','Equipment','Certificate'];
-    const counts=categories.map(type=>[type,items.filter(item=>(item.recordType||'Stock')===type).length]).filter(([,count])=>count>0);
     const total=items.length;
-    const summary=counts.map(([type,count])=>(type==='Certificate'?'Certificates':type)+': '+count).join(' | ');
     const title='MedStock Daily Digest ('+total+' '+(total===1?'alert':'alerts')+')';
-    const sections=[];
-    const stageOrder=[90,45,30,7,1,0,-1];
+    const lines=[];
+    const stageOrder=[1,7,30,45,90,0,-1];
     const stageLabel=days=>days===0?'expired':days===-1?'after expiry':days+'d';
-    for(const type of categories){
-      const records=items.filter(item=>(item.recordType||'Stock')===type);
-      if(!records.length)continue;
-      const lines=[type==='Certificate'?'CERTIFICATES':type.toUpperCase()];
-      for(const days of stageOrder){
-        const due=records.filter(item=>item.kind!=='catchup'&&Number(item.intervalDays??item.daysUntilExpiry)===days);
-        if(!due.length)continue;
-        const names=due.map(item=>{
-          const name=String(item.name||'Unnamed item').trim();
-          const identifier=String(item.identifier||(type==='Stock'?item.batch:'')||'').trim();
-          return identifier?name+' ('+identifier+')':name;
-        });
-        lines.push('['+stageLabel(days)+'] '+names.join(', '));
-      }
-      const catchups=records.filter(item=>item.kind==='catchup');
-      if(catchups.length){
-        const names=catchups.map(item=>{
-          const name=String(item.name||'Unnamed item').trim();
-          const identifier=String(item.identifier||(type==='Stock'?item.batch:'')||'').trim();
-          return identifier?name+' ('+identifier+')':name;
-        });
-        const missed=[...new Set(catchups.flatMap(item=>(item.missedStages||[]).map(stage=>String(stage).replace(/-day reminder$/,'d').replace('expiry-day reminder','expiry day').replace('after-expiry reminder','after expiry'))))];
-        lines.push('[catch-up: '+(missed.join(', ')||'review due')+'] '+names.join(', '));
-      }
-      sections.push(lines.join('\n'));
+    const displayName=item=>{
+      const name=String(item.name||'Unnamed item').trim();
+      const identifier=String(item.identifier||item.batch||'').trim();
+      return identifier?name+' ('+identifier+')':name;
+    };
+    for(const days of stageOrder){
+      const due=items.filter(item=>item.kind!=='catchup'&&Number(item.intervalDays??item.daysUntilExpiry)===days);
+      if(due.length)lines.push('['+stageLabel(days)+'] '+due.map(displayName).join(', '));
     }
-    return {title,body:summary,largeBody:sections.join('\n\n'),summary,total};
+    const catchups=items.filter(item=>item.kind==='catchup');
+    if(catchups.length){
+      const missed=[...new Set(catchups.flatMap(item=>(item.missedStages||[]).map(stage=>
+        String(stage).replace(/-day reminder$/,'d').replace('expiry-day reminder','expired').replace('after-expiry reminder','after expiry'))))];
+      lines.push('[catch-up'+(missed.length?' '+missed.join(', '):'')+'] '+catchups.map(displayName).join(', '));
+    }
+    const message=lines.join('\\n');
+    return {title,body:message,largeBody:message,summary:message,total};
   }
 
   let nativeNotificationActionListener=null;
@@ -3378,6 +3437,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       toast('Notification settings could not be checked. You can change them in Settings.');
     }finally{
       releaseFirstRunTourOffer();
+      showReminderTimeChoice().catch(error=>console.warn('Could not show reminder time choice:',error.message));
       showReminderSetup(false).catch(error=>console.warn('Could not show reminder setup:',error.message));
     }
   }
@@ -3647,7 +3707,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     render();
     toast('All local MedStock data has been permanently deleted from this device.');
   }
-  document.addEventListener('click',async e=>{if(dataRecoveryRequired&&!e.target.closest('[data-action="restore-damaged-backup"],[data-action="export-damaged-data"],[data-action="start-fresh-data"],[data-action="cancel-backup-password"]'))return;const close=e.target.closest('[data-close]');if(close){closeModal();return}const pl=e.target.closest('[data-page-link]');if(pl){nav(pl.dataset.pageLink);return}const btn=e.target.closest('[data-action]');if(!btn)return;const a=btn.dataset.action;if(a==='close-welcome-login')closeWelcomeLogin();if(a==='cancel-backup-password')cancelBackupPasswordDialog();if(a==='restore-damaged-backup')$('#damagedRestoreFile')?.click();if(a==='export-damaged-data')exportDamagedData();if(a==='start-fresh-data')startFreshAfterDataRecovery();if(a==='add-stock')addStockModal();if(a==='add-equipment')addEquipmentModal();if(a==='edit-equipment')editEquipment(btn.dataset.id);if(a==='delete-equipment')await deleteEquipment(btn.dataset.id);if(a==='add-certificate')addCertificateModal();if(a==='renew-certificate')renewCertificate(btn.dataset.id);if(a==='delete-certificate')await deleteCertificate(btn.dataset.id);if(a==='save-app-lock')await saveAppLock();if(a==='lock-app')lockApplication(true,true);if(a==='disable-app-lock')disableAppLock();if(a==='forgot-pin')forgotAppPin();if(a==='scan-barcode')scanBarcodeForAddStock();if(a==='cancel-barcode-scan')stopBarcodeScan();if(a==='stock-action')stockActionModal(btn.dataset.id);if(a==='delete-batch')await deleteBatch(btn.dataset.id);if(a==='seed')await seed();if(a==='delete-samples')await deleteSampleData();if(a==='start-tour-first-run'){finishFirstRunTourOffer('started');startTour()}if(a==='skip-tour-first-run'){finishFirstRunTourOffer('skipped');render();toast('You can take the app tour anytime from the Dashboard.')}if(a==='start-quick-tour')startTour('quick');if(a==='start-full-tour')startTour('full');if(a==='start-tour')startTour('full');if(a==='save-reminder-settings')await saveReminderSettings();if(a==='save-reminder-time')await saveReminderTimePreferences();if(a==='fix-reminder-timing')fixReminderTiming();if(a==='setup-reminder-done')handleReminderSetupAction('setupDone');if(a==='open-battery-settings')openBatteryReminderSettings();if(a==='open-exact-alarm-settings')openExactAlarmSettings();if(a==='restore-batch')await restoreBatch(btn.dataset.id);if(a==='export-live-stock-csv')exportLiveStockCSV();if(a==='tour-speak')speakTourStep(btn.dataset.step);if(a==='tour-stop-speech')stopTourSpeech();if(a==='tour-chapter')showTourStep(Number(btn.dataset.step));if(a==='tour-next'){if(tourIndex<activeTourSteps().length-1)showTourStep(tourIndex+1);else{closeTourGuide();toast('App tour completed.')}}if(a==='tour-prev')showTourStep(tourIndex-1);if(a==='tour-skip'){closeTourGuide();toast('App tour skipped.')}if(a==='tour-exit'){closeTourGuide();toast('App tour closed.')}if(a==='export-csv')exportCSV();if(a==='export-movements')exportMovements();if(a==='export-excel')exportExcel();if(a==='export-certificates-excel')exportRecordSheet('certificates');if(a==='export-equipment-excel')exportRecordSheet('equipment');if(a==='export-discarded-excel')exportDiscardedExcel();if(a==='export-live-stock-excel')exportLiveStockExcel();if(a==='reset-discard-filters'){discardedSearch='';discardedReasonFilter='all';discardedSort='newest';discardedFrom='';discardedTo='';render()}if(a==='backup')backup();if(a==='clear-data')await clearData();if(a==='request-notifications')await requestNotifications();if(a==='decline-notifications')await disableDeviceNotifications();if(a==='privacy-reject')rejectPrivacyAcceptance();if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}if(a==='disable-device-notifications')await disableDeviceNotifications();if(a==='auth-signin')authModal();if(a==='edit-profile')editProfileModal();if(a==='mfa-signout')signOutFromGoogleMfa();if(a==='mfa-retry')retryGoogleMfa();if(a==='copy-mfa-secret'){if(googleMfaPendingSecret)navigator.clipboard?.writeText(googleMfaPendingSecret).then(()=>toast('Authenticator setup key copied.')).catch(()=>toast('Could not copy the setup key.'))}if(a==='auth-signout')signOut();if(a==='delete-account')deleteMedStockAccount();if(a==='auth-google')authGoogle();if(a==='view-notification')viewNotification(btn.dataset.id);if(a==='read-notification')await reviewAlert(btn.dataset.id);if(a==='mark-all-notifications-read')await markAllNotificationsRead();if(a==='open-notifications')nav('notifications');if(a==='refresh-alerts'){const n=await generateAlerts();render();toast(n?`${n} new reminder(s) generated.`:'Expiry checks are up to date.')}if(a==='review-alert')await reviewAlert(btn.dataset.id)});
+  document.addEventListener('click',async e=>{if(dataRecoveryRequired&&!e.target.closest('[data-action="restore-damaged-backup"],[data-action="export-damaged-data"],[data-action="start-fresh-data"],[data-action="cancel-backup-password"]'))return;const close=e.target.closest('[data-close]');if(close){closeModal();return}const pl=e.target.closest('[data-page-link]');if(pl){nav(pl.dataset.pageLink);return}const btn=e.target.closest('[data-action]');if(!btn)return;const a=btn.dataset.action;if(a==='close-welcome-login')closeWelcomeLogin();if(a==='cancel-backup-password')cancelBackupPasswordDialog();if(a==='restore-damaged-backup')$('#damagedRestoreFile')?.click();if(a==='export-damaged-data')exportDamagedData();if(a==='start-fresh-data')startFreshAfterDataRecovery();if(a==='add-stock')addStockModal();if(a==='add-equipment')addEquipmentModal();if(a==='edit-equipment')editEquipment(btn.dataset.id);if(a==='delete-equipment')await deleteEquipment(btn.dataset.id);if(a==='add-certificate')addCertificateModal();if(a==='renew-certificate')renewCertificate(btn.dataset.id);if(a==='delete-certificate')await deleteCertificate(btn.dataset.id);if(a==='save-app-lock')await saveAppLock();if(a==='lock-app')lockApplication(true,true);if(a==='disable-app-lock')disableAppLock();if(a==='forgot-pin')forgotAppPin();if(a==='scan-barcode')scanBarcodeForAddStock();if(a==='cancel-barcode-scan')stopBarcodeScan();if(a==='stock-action')stockActionModal(btn.dataset.id);if(a==='delete-batch')await deleteBatch(btn.dataset.id);if(a==='seed')await seed();if(a==='delete-samples')await deleteSampleData();if(a==='start-tour-first-run'){finishFirstRunTourOffer('started');startTour()}if(a==='skip-tour-first-run'){finishFirstRunTourOffer('skipped');render();toast('You can take the app tour anytime from the Dashboard.')}if(a==='start-quick-tour')startTour('quick');if(a==='start-full-tour')startTour('full');if(a==='start-tour')startTour('full');if(a==='save-reminder-settings')await saveReminderSettings();if(a==='save-reminder-time')await saveReminderTimePreferences();if(a==='reminder-time-default')await handleReminderTimeChoice('default');if(a==='reminder-time-custom')await handleReminderTimeChoice('custom');if(a==='reminder-time-save')await handleReminderTimeChoice('save');if(a==='reminder-time-back')await handleReminderTimeChoice('back');if(a==='fix-reminder-timing')fixReminderTiming();if(a==='setup-reminder-done')handleReminderSetupAction('setupDone');if(a==='open-battery-settings')openBatteryReminderSettings();if(a==='open-exact-alarm-settings')openExactAlarmSettings();if(a==='restore-batch')await restoreBatch(btn.dataset.id);if(a==='export-live-stock-csv')exportLiveStockCSV();if(a==='tour-speak')speakTourStep(btn.dataset.step);if(a==='tour-stop-speech')stopTourSpeech();if(a==='tour-chapter')showTourStep(Number(btn.dataset.step));if(a==='tour-next'){if(tourIndex<activeTourSteps().length-1)showTourStep(tourIndex+1);else{closeTourGuide();toast('App tour completed.')}}if(a==='tour-prev')showTourStep(tourIndex-1);if(a==='tour-skip'){closeTourGuide();toast('App tour skipped.')}if(a==='tour-exit'){closeTourGuide();toast('App tour closed.')}if(a==='export-csv')exportCSV();if(a==='export-movements')exportMovements();if(a==='export-excel')exportExcel();if(a==='export-certificates-excel')exportRecordSheet('certificates');if(a==='export-equipment-excel')exportRecordSheet('equipment');if(a==='export-discarded-excel')exportDiscardedExcel();if(a==='export-live-stock-excel')exportLiveStockExcel();if(a==='reset-discard-filters'){discardedSearch='';discardedReasonFilter='all';discardedSort='newest';discardedFrom='';discardedTo='';render()}if(a==='backup')backup();if(a==='clear-data')await clearData();if(a==='request-notifications')await requestNotifications();if(a==='decline-notifications')await disableDeviceNotifications();if(a==='privacy-reject')rejectPrivacyAcceptance();if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}if(a==='disable-device-notifications')await disableDeviceNotifications();if(a==='auth-signin')authModal();if(a==='edit-profile')editProfileModal();if(a==='mfa-signout')signOutFromGoogleMfa();if(a==='mfa-retry')retryGoogleMfa();if(a==='copy-mfa-secret'){if(googleMfaPendingSecret)navigator.clipboard?.writeText(googleMfaPendingSecret).then(()=>toast('Authenticator setup key copied.')).catch(()=>toast('Could not copy the setup key.'))}if(a==='auth-signout')signOut();if(a==='delete-account')deleteMedStockAccount();if(a==='auth-google')authGoogle();if(a==='view-notification')viewNotification(btn.dataset.id);if(a==='read-notification')await reviewAlert(btn.dataset.id);if(a==='mark-all-notifications-read')await markAllNotificationsRead();if(a==='open-notifications')nav('notifications');if(a==='refresh-alerts'){const n=await generateAlerts();render();toast(n?`${n} new reminder(s) generated.`:'Expiry checks are up to date.')}if(a==='review-alert')await reviewAlert(btn.dataset.id)});
   async function refreshExpiryStateOnResume(){
     const created=await generateAlerts();
     const modalOpen=$('#modalBackdrop')?.classList.contains('open');

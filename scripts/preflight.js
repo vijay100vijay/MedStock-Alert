@@ -197,7 +197,7 @@ if (permissionRequestBlock.includes("if(!enabled)toast('Reminders could not be t
 }
 if (appHtml.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications")) errors.push('A duplicate startup timer must not race the app-resume reminder scheduler.');
 if (!appHtml.includes("addListener?.('appStateChange'")) errors.push('Android notification refresh must be wired to the native app-resume event.');
-if (!appHtml.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'") || !appHtml.includes('importance:5') || !appHtml.includes('visibility:0') || !appHtml.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID')) errors.push('Android reminders must use a high-importance channel with private lock-screen content.');
+if (!appHtml.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-heads-up-v3'") || !appHtml.includes("sound:'medstock_notification.wav'") || !appHtml.includes('importance:5') || !appHtml.includes('visibility:0') || !appHtml.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID') || !fs.existsSync(path.join(root,'android-resources/raw/medstock_notification.wav'))) errors.push('Android reminders must use the new high-importance private heads-up channel with its bundled custom sound.');
 if (appHtml.includes('Daily stock summary: ') || appHtml.includes('daily-review') || appHtml.includes('missedCount')) errors.push('Daily summary and catch-up push notifications must not be scheduled.');
 if (/id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"|data-action="(?:save-whatsapp-api-config|save-brevo-config|test-whatsapp-api|test-brevo-email)"/i.test(appHtml)) errors.push('Removed email/WhatsApp provider settings must not remain in the app interface.');
 if (appHtml.includes('function sendEmailDraft') || appHtml.includes('function sendWhatsAppDraft') || appHtml.includes('function saveNotificationChannels')) errors.push('Retired manual email/WhatsApp actions must remain removed from the simplified local-first app.');
@@ -251,6 +251,7 @@ const buildRequiredFiles = [
   'public/icon.svg',
   'www/icon.svg',
   'scripts/native-bridge-entry.js',
+  { path: 'android-resources/raw/medstock_notification.wav', minimumBytes: 1000 },
   'scripts/build-native-bridge.js',
   'scripts/build-vendor-libs.js',
   { path: 'native-bridge.js', minimumBytes: 10000 },

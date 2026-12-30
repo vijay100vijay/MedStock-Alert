@@ -47,11 +47,11 @@ assert.ok(groups.some(g=>g.items.some(i=>i.intervalDays===-1)),'One after-expiry
 const equipment=groups.flatMap(g=>g.items).find(x=>x.recordType==='Equipment');
 assert.ok(equipment&&equipment.recordEvent==='Expiry','Only equipment expiry reminders must be scheduled.');
 assert.equal(native.nativeExpiryNotificationContent({items:[equipment]}).title,'MedStock Daily Digest (1 alert)');
-assert.equal(native.nativeExpiryNotificationContent({items:[equipment]}).body,'Equipment: 1');
+assert.equal(native.nativeExpiryNotificationContent({items:[equipment]}).body,'[7d] Cold-chain refrigerator');
 const certificate=groups.flatMap(g=>g.items).find(x=>x.recordType==='Certificate');
 assert.ok(certificate,'Certificate expiry reminders must be scheduled.');
 assert.equal(native.nativeExpiryNotificationContent({items:[certificate]}).title,'MedStock Daily Digest (1 alert)');
-assert.equal(native.nativeExpiryNotificationContent({items:[certificate]}).body,'Certificates: 1');
+assert.equal(native.nativeExpiryNotificationContent({items:[certificate]}).body,'[7d] Wholesale drug licence');
 
 const settings=extract('function settingsPage(){','const AUTH_CONFIG_KEY');
 for(const marker of ['function reminderTimeCard','id="reminderTimeInput"','id="deviceRemindersToggle"','data-action="save-reminder-time"','data-action="fix-reminder-timing"'])assert.ok(app.includes(marker),'Missing reminder feature: '+marker);
@@ -231,6 +231,88 @@ assert.ok(noSafety.items.some(item=>item.kind==='catchup'&&item.batchId==='expir
 
 const overdueCopy=native.nativeExpiryNotificationContent({items:[{recordType:'Stock',name:'Amoxicillin 500 mg',batch:'B-20',expiryDate:'2026-12-20',intervalDays:1}]});
 assert.equal(overdueCopy.title,'MedStock Daily Digest (1 alert)');
-assert.equal(overdueCopy.body,'Stock: 1');
+assert.equal(overdueCopy.body,'[1d] Amoxicillin 500 mg (B-20)');
 
 console.log('PASS configured reminder time, one-per-item catch-up, delivered/pending deduplication, mandatory expiry-day/after-expiry events, certificate/equipment and battery settings.');
+
+const timeChoiceSource=extract('function reminderTimeChoiceOptionsHtml(){','let reminderTimeChoiceRetryTimer=null;');
+assert.ok(app.includes("const REMINDER_TIME_SETUP_KEY='medstock-reminder-time-onboarding-v1'"));
+assert.ok(timeChoiceSource.includes('When would you like to receive your daily reminders?'));
+assert.ok(timeChoiceSource.includes('Use default time (')&&timeChoiceSource.includes('Choose my time'));
+assert.ok(timeChoiceSource.includes('type="time"')&&timeChoiceSource.includes('firstReminderTimeInput'));
+assert.ok(timeChoiceSource.includes('localStorage.setItem(REMINDER_TIME_SETUP_KEY,\'1\')'));
+assert.ok(timeChoiceSource.includes('saveLocalWorkspace()')&&timeChoiceSource.includes('scheduleNativeExpiryNotifications()'));
+assert.ok(timeChoiceSource.includes('Please allow up to 24 hours for the new schedule to take full effect.'));
+assert.ok(!timeChoiceSource.includes('requestPermissions')&&!timeChoiceSource.includes('disableDeviceNotifications'),
+  'The time-choice screen must not change Android notification permissions.');
+const firstRunPermissionFlow=extract('async function startNotificationPermissionFlow(){','async function showNotificationOnboarding');
+assert.ok(firstRunPermissionFlow.includes('showReminderTimeChoice()'));
+assert.ok(firstRunPermissionFlow.indexOf('showReminderTimeChoice()')<firstRunPermissionFlow.indexOf('showReminderSetup(false)'),
+  'The one-time time choice must appear before the optional Android timing-help dialog.');
+assert.ok(firstRunPermissionFlow.includes('finally{'),'The time choice must still be offered after the existing OS permission choice.');
+
+(async()=>{
+  const elements=new Map(),stored=new Map(),messages=[];
+  const fakeStorage={
+    getItem:key=>stored.has(key)?stored.get(key):null,
+    setItem:(key,value)=>stored.set(key,String(value)),
+    removeItem:key=>stored.delete(key)
+  };
+  const fakeDocument={
+    getElementById:id=>elements.get(id)||null,
+    createElement(){return {id:'',style:{},attributes:{},innerHTML:'',setAttribute(name,value){this.attributes[name]=value;},remove(){elements.delete(this.id);}}},
+    body:{appendChild(element){elements.set(element.id,element);}}
+  };
+  const fakeConsole={warn(){}};
+  const fakeState={settings:{reminderTime:'09:00',deviceNotificationsEnabled:false}};
+  let saved=0,scheduled=0,gate=true;
+  const harness=new Function('reminderClock','localStorage','document','state','saveLocalWorkspace','toast',
+    'scheduleNativeExpiryNotifications','reminderSetupOnboardingComplete','reminderSetupHasBlockingDialog',
+    'setTimeout','console','REMINDER_TIME_SETUP_KEY',
+    timeChoiceSource+';return {showReminderTimeChoice,handleReminderTimeChoice};'
+  )(
+    ()=>fakeState.settings.reminderTime.split(':').map(Number),fakeStorage,fakeDocument,fakeState,
+    async()=>{saved++;return true;},message=>messages.push(message),async()=>{scheduled++;return 1;},
+    ()=>gate,()=>false,()=>0,fakeConsole,'medstock-reminder-time-onboarding-v1'
+  );
+  await harness.showReminderTimeChoice();
+  assert.ok(elements.has('reminderTimeChoice'),'Show the time choice only after onboarding completion.');
+  assert.ok(elements.get('reminderTimeChoice').innerHTML.includes('Use default time (09:00)'));
+  await harness.handleReminderTimeChoice('default');
+  assert.equal(fakeState.settings.reminderTime,'09:00','Choosing default must preserve the existing default reminder time.');
+  assert.equal(fakeStorage.getItem('medstock-reminder-time-onboarding-v1'),'1');
+  assert.equal(elements.has('reminderTimeChoice'),false);
+  assert.equal(fakeState.settings.deviceNotificationsEnabled,false,'Choosing a time must not turn reminders or permissions on.');
+  await harness.showReminderTimeChoice();
+  assert.equal(elements.has('reminderTimeChoice'),false,'Do not repeat the completed first-run time choice.');
+
+  stored.clear();elements.clear();messages.length=0;saved=0;scheduled=0;
+  await harness.showReminderTimeChoice();
+  await harness.handleReminderTimeChoice('custom');
+  assert.ok(elements.get('reminderTimeChoice').innerHTML.includes('firstReminderTimeInput'));
+  elements.set('firstReminderTimeInput',{value:'18:30'});
+  elements.set('reminderTimeChoiceStatus',{textContent:''});
+  await harness.handleReminderTimeChoice('save');
+  assert.equal(fakeState.settings.reminderTime,'18:30','Save the selected custom reminder time.');
+  assert.equal(saved,1,'Persist the selected time in the local workspace.');
+  assert.equal(scheduled,0,'Do not request or change notification permission when reminders are disabled.');
+  assert.equal(fakeStorage.getItem('medstock-reminder-time-onboarding-v1'),'1');
+  assert.equal(elements.has('reminderTimeChoice'),false);
+  assert.ok(messages.some(message=>message==='Your reminder time has been updated. Please allow up to 24 hours for the new schedule to take full effect.'));
+
+  stored.clear();elements.clear();messages.length=0;
+  await harness.showReminderTimeChoice();
+  await harness.handleReminderTimeChoice('custom');
+  elements.set('firstReminderTimeInput',{value:'25:90'});
+  const status={textContent:''};elements.set('reminderTimeChoiceStatus',status);
+  const prior=fakeState.settings.reminderTime;
+  await harness.handleReminderTimeChoice('save');
+  assert.equal(fakeState.settings.reminderTime,prior,'Reject invalid custom times without changing the stored setting.');
+  assert.equal(fakeStorage.getItem('medstock-reminder-time-onboarding-v1'),null);
+  assert.equal(status.textContent,'Choose a valid reminder time.');
+
+  stored.clear();elements.clear();gate=false;
+  await harness.showReminderTimeChoice();
+  assert.equal(elements.has('reminderTimeChoice'),false,'Do not show the time prompt before sign-in and PIN onboarding are complete.');
+  process.stdout.write('PASS first-time reminder-time prompt, default/custom choices, validation, one-time persistence and unchanged notification permissions.\\n');
+})().catch(error=>{console.error(error);process.exitCode=1;});
