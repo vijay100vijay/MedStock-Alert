@@ -8,6 +8,7 @@ on:
       - "index.html"
       - "public/index.html"
       - "www/index.html"
+      - "public/_headers"
       - "scripts/**"
       - "android-resources/**"
       - "supabase/**"
