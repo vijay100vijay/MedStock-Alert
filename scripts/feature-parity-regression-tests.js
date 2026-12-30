@@ -102,7 +102,7 @@ function testLocalCertificatesAndEquipment() {
   assert.ok(html.includes('function backupPasswordDialog(mode)'));
   assert.ok(html.includes('type=\"password\" name=\"backupPassphrase\"'));
   assert.ok(!html.includes("prompt('Enter the password used to protect this MedStock backup.')"));
-  assert.ok(html.includes("if(!saveLocalWorkspace(previousState))return;closeModal();render();toast('Certificate saved on this device.')"));
+  assert.ok(html.includes("if(!await saveLocalWorkspace(previousState))return;closeModal();render();toast('Certificate saved on this device.')"));
   console.log('PASS  Equipment size, local-only save and care-date renewal; certificates save locally');
 }
 
