@@ -135,7 +135,7 @@ const showSetup=new Function('getNativeLocalNotifications','getEffectiveNativeNo
   console.log('PASS reminder setup visibility, permission gate, one-time persistence, manual reopen, exact-alarm status and settings actions.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
-assert.ok(app.includes("const REMINDER_DEFAULTS={'1d':true,'3d':true,'7d':true,'30d':true,'45d':true,'90d':true}"),'A three-day reminder stage must remain enabled by default.');
+assert.ok(app.includes("const REMINDER_DEFAULTS={'1d':true,'7d':true,'30d':true,'45d':true,'90d':true}"),'Only the five supported digest reminder stages must be enabled by default.');
 
 const missedSource=extract('const REMINDER_LOG_KEY=', 'async function scheduleNativeExpiryNotificationsRun(){');
 const storage=new Map();
