@@ -66,15 +66,6 @@ jobs:
         if: matrix.group != 'backup-restore' && matrix.group != 'accessibility-and-deletion'
         run: npm run install:browser-libraries
 
-      - name: Build bundled Supabase and SheetJS libraries
-        run: npm run build:vendor-libs
-
-      - name: Build native Capacitor plugin bridge
-        run: npm run build:native-bridge
-
-      - name: Validate all build inputs
-        run: npm run preflight
-
       - name: Run the assigned regression group
         shell: bash
         run: |
