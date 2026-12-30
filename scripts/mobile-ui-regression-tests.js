@@ -9,7 +9,8 @@ assert.equal(app,fs.readFileSync('www/index.html','utf8'),'www HTML mirror must 
 const scripts=[...app.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());
 assert.ok(scripts.length>=1,'inline application scripts must be present');
 scripts.forEach((source,index)=>new vm.Script(source,{filename:'index.html:inline-script-'+index}));
-assert.match(app,/reminderSetupOnboardingComplete\(\)\|\|pinSetupOpen\|\|!appLockConfig/,'reminder setup must wait for completed PIN setup');
+assert.match(app,/function reminderSetupOnboardingComplete\(\)\{\s*return !!authSession\?\.user&&!!appLockConfig&&!!String\(state\.settings\.userName\|\|''\)\.trim\(\)&&!pinSetupOpen;/,'reminder setup must wait for saved profile and PIN');
+assert.match(app,/if\(!reminderSetupOnboardingComplete\(\)\)return;/,'reminder setup must not open before onboarding is complete');
 assert.match(app,/reminderSetupHasBlockingDialog\(\)\)\{deferReminderSetupUntilUiIdle/,'reminder setup must defer while another dialog is open');
 assert.match(app,/background:var\(--paper\);color:var\(--ink\)/,'reminder panel must have a solid theme background');
 assert.match(app,/class="inventory-more"/,'inventory import/export must be grouped under More');
