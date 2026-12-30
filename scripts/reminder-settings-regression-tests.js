@@ -126,7 +126,7 @@ const showSetup=new Function('getNativeLocalNotifications','getEffectiveNativeNo
   fakeElements.get('reminderSetup').remove();
   setupExact=true;
   await showSetup(true);
-  assert.match(fakeElements.get('reminderSetup').innerHTML,/Alarms &amp; reminders: <strong>On<\/strong>/,'Show the exact-alarm status when Android already allows it.');
+  assert.match(fakeElements.get('reminderSetup').innerHTML,/Alarms &amp; reminders: <strong>Enabled<\/strong>/,'Show the exact-alarm status when Android already allows it.');
   assert.doesNotMatch(fakeElements.get('reminderSetup').innerHTML,/id="setupExact"/,'Hide the exact-alarm action when access is already granted.');
   const actionSource=extract('function handleReminderSetupAction(id){','function settingsPage()');
   const handleSetupAction=new Function('localStorage','document','REMINDER_SETUP_KEY',actionSource+';return handleReminderSetupAction;')(
