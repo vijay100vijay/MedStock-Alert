@@ -122,7 +122,8 @@ function testNextFiveReferenceFeatures() {
   assert.ok(html.includes('XLSX.utils.json_to_sheet') && html.includes('XLSX.utils.sheet_to_json'));
   assert.ok(html.includes('Matching records will be updated, new records added') && html.includes('saveLocalWorkspace(previousState)'));
   assert.ok(stockForm.includes('name="mrp"') && stockForm.includes('MRP per unit'));
-  assert.ok(stockSubmit.includes("mrpRaw=val('mrp')") && stockSubmit.includes('mrp,reminderSettings:') && !stockSubmit.includes('minStock:'));
+  assert.ok(stockForm.includes('name="minStock"') && stockForm.includes('Minimum stock level for this medicine'));
+  assert.ok(stockSubmit.includes("mrpRaw=val('mrp')") && stockSubmit.includes('mrp,minStock,reminderSettings:') && stockSubmit.includes('storedProduct.minStock=minStock'),'Add Stock must save the medicine-level minimum stock threshold.');
   assert.ok(html.includes("'MRP per Unit'") && html.includes('batch.mrp??') && html.includes('MRP per unit is invalid'));
   assert.ok(html.includes("batch.mrp!==undefined") && html.includes('invalid or negative MRP per unit'));
   const reminders = section('function reminderRecords(){', 'function buildNativeExpiryNotificationGroups(');
