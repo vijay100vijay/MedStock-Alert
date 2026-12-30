@@ -26,5 +26,8 @@ assert.match(app,/min-height:48px/,'touch targets must be at least 48px high');
 assert.match(app,/\.search input\{padding-left:44px/,'search icon must not overlap the placeholder');
 assert.match(app,/@media\(max-width:720px\)/,'mobile layout breakpoint must cover 360px devices');
 assert.match(app,/prefers-reduced-motion/,'reduced-motion support must remain available');
+assert.match(app,/\.sidebar\{position:fixed!important;top:56px!important;left:0!important;right:auto!important;bottom:0!important;width:min\(86vw,320px\)!important/,'mobile sidebar must stay anchored as a left-side drawer');
+assert.match(app,/\.sidebar\.open\{transform:translateX\(0\)!important;visibility:visible!important;opacity:1!important\}/,'opening the mobile sidebar must reveal it in the same anchored position');
+assert.doesNotMatch(app,/\.sidebar\.open\{display:flex!important;position:fixed!important;left:10px!important;right:10px!important;top:auto!important/,'mobile sidebar must not jump to a floating bottom panel');
 process.stdout.write('PASS MedStock mobile UI structure, source mirrors and inline JavaScript syntax.\n');
 // Trigger a fresh regression run so the matching debug APK workflow builds this exact branch revision.
