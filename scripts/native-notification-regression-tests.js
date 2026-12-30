@@ -44,7 +44,8 @@ function testDigestGroupingOrderingAndDisplay(){
   assert.ok(message.largeBody.startsWith('Stock (5)'));
   assert.ok(message.largeBody.indexOf('Equipment (1)')>message.largeBody.indexOf('Stock (5)'));
   assert.ok(message.largeBody.indexOf('Certificates (1)')>message.largeBody.indexOf('Equipment (1)'));
-  const stockLines=message.largeBody.split(String.fromCharCode(10)).filter(x=>x.startsWith('•'));
+  const stockSection=message.largeBody.split('Equipment (1)')[0];
+  const stockLines=stockSection.split(String.fromCharCode(10)).filter(x=>x.startsWith('•'));
   assert.deepEqual(stockLines.map(x=>Number(x.match(/• (\d+) day/)[1])),[1,7,30,45,90]);
   console.log('PASS daily digest grouping, Stock/Equipment/Certificates section order, interval order and exact preview text');
 }
