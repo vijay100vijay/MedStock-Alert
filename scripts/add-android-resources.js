@@ -125,6 +125,27 @@ function installBrandingResources(appMain) {
   removeGeneratedOrientationSplashPngs(appMain);
 }
 
+function configureLocalNotificationRestoreOnAppUpdate() {
+  const restoreManifest = path.join(projectRoot, 'node_modules', '@capacitor', 'local-notifications', 'android', 'src', 'main', 'AndroidManifest.xml');
+  if (!fs.existsSync(restoreManifest)) throw new Error('Capacitor Local Notifications Android manifest is missing; cannot verify reminder restoration.');
+  let source = fs.readFileSync(restoreManifest, 'utf8');
+  const receiverPattern = /<receiver\b(?=[^>]*LocalNotificationRestoreReceiver)[\s\S]*?<\/receiver>/;
+  const match = source.match(receiverPattern);
+  if (!match) throw new Error('Capacitor LocalNotificationRestoreReceiver is missing from its manifest.');
+  let receiver = match[0];
+  const action = '<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />';
+  if (!receiver.includes(action)) {
+    const filterEnd = receiver.indexOf('</intent-filter>');
+    if (filterEnd < 0) throw new Error('Local notification restore receiver has no intent filter.');
+    receiver = receiver.slice(0, filterEnd) + '                ' + action + '\n            ' + receiver.slice(filterEnd);
+    source = source.slice(0, match.index) + receiver + source.slice(match.index + match[0].length);
+    fs.writeFileSync(restoreManifest, source, 'utf8');
+  }
+  if (!source.includes('android.intent.action.MY_PACKAGE_REPLACED')) {
+    throw new Error('Local reminder alarms will not be restored after an app update.');
+  }
+}
+
 function main() {
   if (!fs.existsSync(path.join(projectRoot, 'android', 'app', 'src', 'main'))) {
     throw new Error('Android platform is missing. Run npx cap add android first.');
@@ -132,6 +153,7 @@ function main() {
 
 
   const appMain = path.join(projectRoot, 'android', 'app', 'src', 'main');
+  configureLocalNotificationRestoreOnAppUpdate();
   installBrandingResources(appMain);
   const manifestPath = path.join(appMain, 'AndroidManifest.xml');
   let manifest = fs.readFileSync(manifestPath, 'utf8');
@@ -260,4 +282,4 @@ if (require.main === module) {
   try { main(); } catch (error) { console.error(error.message || error); process.exitCode = 1; }
 }
 
-module.exports = { configureBackupProtection, configureOAuthDeepLink, installBrandingResources };
+module.exports = { configureBackupProtection, configureOAuthDeepLink, configureLocalNotificationRestoreOnAppUpdate, installBrandingResources };
