@@ -369,7 +369,7 @@ async function testCsvMinimumStockRoundTrip() {
   assert.ok(exportSource.includes("batch.minStock??0"),"CSV export must write zero when the saved batch has no minimum-stock value.");
   const importSource=extractFunction("function importExcel(e){","\n  let nativeNotificationTimer");
   assert.ok(importSource.includes("minStockRaw=[raw.minStock,raw['Minimum Stock']].find("),"Settings CSV import must skip blank strings before applying its zero default.");
-  assert.ok(importSource.includes("String(candidate).trim()!=='' )")===false || importSource.includes("String(candidate).trim()!==''"),"Blank and whitespace-only cells must be treated as empty.");
+  assert.ok(importSource.includes("String(candidate).trim()!==''"),"Blank and whitespace-only cells must be treated as empty.");
 }
 async function testExcelBadRowsAreSkippedIndividually() {
   const helperSource=extractFunction("function collectExcelBatchReminderRows(","\n  function importExcel");
