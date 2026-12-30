@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Irvj6JIF62GS6FmsCYpALeXpWmKqEaqY9iPvdd2mugs=' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -2863,7 +2863,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(item.at.getTime()<=nowTime)continue;
       if(!groups.has(item.date))groups.set(item.date,{date:item.date,at:item.at,items:[],eventKeys:[]});
       const group=groups.get(item.date);
-      group.items.push(item);
+      group.items=mergeNativeExpiryNotificationItems(group.items,[item]);
       group.eventKeys.push(item.eventKey);
       if(item.at<group.at)group.at=item.at;
     }
@@ -2905,6 +2905,17 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }
     const message=lines.join('\n');
     return {title,body:message,largeBody:message,summary:message,total};
+  }
+
+  function mergeNativeExpiryNotificationItems(existingItems,incomingItems){
+    const merged=[],seen=new Set();
+    for(const item of [...(Array.isArray(existingItems)?existingItems:[]),...(Array.isArray(incomingItems)?incomingItems:[])]){
+      const key=String(item?.recordKey||item?.eventKey||'');
+      if(key&&seen.has(key))continue;
+      if(key)seen.add(key);
+      merged.push(item);
+    }
+    return merged;
   }
 
   function nativeDigestNeedsRefresh(existing,eventKeys,content,desiredAt){
@@ -3035,7 +3046,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const items=[...grouped.values()].map(recordEvents=>{
       recordEvents.sort((a,b)=>a.at-b.at);
       const first=recordEvents[0];
-      return {kind:'catchup',name:first.name,identifier:first.identifier,batch:first.batch,
+      return {kind:'catchup',recordKey:first.recordKey,name:first.name,identifier:first.identifier,batch:first.batch,
         expiryDate:first.expiryDate,daysUntilExpiry:Math.round((new Date(first.expiryDate+'T00:00:00').getTime()-today)/86400000),
         batchId:first.batchId,recordType:first.recordType,recordEvent:first.recordEvent,
         missedStages:[...new Set(recordEvents.map(event=>event.stageLabel))],
@@ -3081,7 +3092,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(Number.isFinite(previous)&&previous<0)continue;
       let missed=catchups.get(event.recordKey);
       if(!missed){
-        missed={kind:'catchup',name:event.name,identifier:event.identifier,batch:event.batch,
+        missed={kind:'catchup',recordKey:event.recordKey,name:event.name,identifier:event.identifier,batch:event.batch,
           expiryDate:event.expiryDate,daysUntilExpiry:Math.round((new Date(event.expiryDate+'T00:00:00').getTime()-
             new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime())/86400000),
           batchId:event.batchId,recordType:event.recordType,recordEvent:event.recordEvent,
@@ -3158,7 +3169,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       let group=groups.find(item=>item.date===date);
       if(!group){group={date,at:catchupAt,items:[],eventKeys:[],hasCatchup:true,catchupEventKeys:[]};groups.push(group)}
       else if(catchupAt<group.at)group.at=catchupAt;
-      group.items.push(...catchupPlan.items);
+      group.items=mergeNativeExpiryNotificationItems(group.items,catchupPlan.items);
       group.eventKeys.push(...catchupPlan.eventKeys);
       group.eventKeys=[...new Set(group.eventKeys)];
       group.hasCatchup=true;

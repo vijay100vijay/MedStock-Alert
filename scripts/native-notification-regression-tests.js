@@ -14,7 +14,7 @@ const helperSource=extract('function nativeExpiryReminderEvents(','function form
 const contentSource=extract('function nativeExpiryNotificationContent(','let nativeNotificationActionListener');
 const planSource=extract("const REMINDER_LOG_KEY='medstock-alert-reminder-log-v1';",'async function scheduleNativeExpiryNotificationsRun(){');
 const helpers=new Function(helperSource+'\n'+contentSource+'\n'+planSource+
-  '\nreturn {nativeExpiryReminderEvents,buildNativeExpiryNotificationGroups,nativeExpiryNotificationContent,nativeDigestNeedsRefresh,planMissedReminders,reconcilePendingCatchupQueue,recoverPendingCatchupEventKeys};')();
+  '\nreturn {nativeExpiryReminderEvents,buildNativeExpiryNotificationGroups,nativeExpiryNotificationContent,nativeDigestNeedsRefresh,mergeNativeExpiryNotificationItems,planMissedReminders,reconcilePendingCatchupQueue,recoverPendingCatchupEventKeys};')();
 const at=(y,m,d,h=8,mi=0)=>new Date(y,m-1,d,h,mi,0,0);
 const prefs=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
 const name=r=>r.recordName||r.productName||r.name||'';
@@ -285,10 +285,37 @@ function testPendingDigestRefreshesWhenReminderTimeChanges(){
   console.log('PASS: changing reminder time from 09:00 to 18:30 refreshes the pending Android digest schedule.');
 }
 
+function testDuplicateDigestRecordsAndCatchupCountOnce(){
+  const duplicate=rec('same-batch-id','Stock','2027-04-01',{batchNumber:'B-SAME'});
+  const duplicateGroups=build([duplicate,{...duplicate}],at(2027,1,1,8,0));
+  const duplicateGroup=duplicateGroups.find(group=>group.date==='2027-01-01');
+  assert.ok(duplicateGroup,'The duplicated source records must produce the expected reminder group.');
+  assert.equal(duplicateGroup.items.length,1,'Duplicate copies of the same stock batch must appear only once.');
+  assert.equal(helpers.nativeExpiryNotificationContent(duplicateGroup).title,'MedStock Daily Digest (1 alert)',
+    'The digest alert count must reflect unique stock batches, not duplicate source rows.');
+
+  const record=rec('catchup-overlap','Stock','2027-01-02',{batchNumber:'B-OVERLAP'});
+  const records=[record],now=at(2027,1,1,9,0),clock=()=>[18,30];
+  const normalGroup=build(records,now,clock).find(group=>group.date==='2027-01-01');
+  assert.ok(normalGroup&&normalGroup.items.length===1,'The same item must have its future 1-day reminder in today’s digest.');
+  const missed=helpers.planMissedReminders(now,records,prefs,name,clock,{},{});
+  const catchup=helpers.reconcilePendingCatchupQueue([],missed.items,records,prefs,name,clock,new Set(),now);
+  assert.equal(catchup.items.length,1,'Multiple missed stages for one record must be merged to one catch-up item.');
+  assert.equal(catchup.items[0].recordKey,normalGroup.items[0].recordKey,
+    'The catch-up and scheduled reminder must carry the same stable record identity.');
+  const merged=helpers.mergeNativeExpiryNotificationItems(normalGroup.items,catchup.items);
+  assert.equal(merged.length,1,'A catch-up for an item already present in today’s digest must not count it a second time.');
+  assert.equal(helpers.nativeExpiryNotificationContent({items:merged}).title,'MedStock Daily Digest (1 alert)',
+    'The combined daily digest must count the record once.');
+  assert.equal(merged[0].kind,'digest','Keep the scheduled reminder as the visible entry when the same record also has catch-up stages.');
+  console.log('PASS: duplicate records and catch-up/normal overlap count one alert per unique record in the daily digest.');
+}
+
 function testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen(){
   const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
   assert.ok(scheduler.includes('planMissedReminders('),'The missed-reminder planner must be called.');
   assert.ok(scheduler.includes('readPendingCatchupQueue()')&&scheduler.includes('recoverPendingCatchupEventKeys(')&&scheduler.includes('reconcilePendingCatchupQueue(')&&scheduler.includes('writePendingCatchupQueue('),'Undelivered and legacy catch-ups must be persisted and reconciled on every refresh.');
+  assert.ok(scheduler.includes('group.items=mergeNativeExpiryNotificationItems(group.items,catchupPlan.items)'), 'Normal and catch-up entries for the same record must merge instead of double-counting.');
   assert.ok(scheduler.includes('nativeDigestNeedsRefresh(existing,eventKeys,content,group.at)'), 'Pending digests must be reconciled against the saved reminder time.');
   assert.ok(scheduler.includes('plugin.update(')&&scheduler.includes('catchupEventKeys'),'An existing digest must be updated with merged catch-ups rather than replaced by only the newest item.');
   assert.ok(scheduler.includes('plugin.getPending()')&&scheduler.includes("plugin.getAll({state:'TRIGGERED'})"));
@@ -362,6 +389,7 @@ testSameInAppTitlesAndNoStockOnlyDuplicate();
 testCatchupWordingIsGrammatical();
 testPendingDigestRefreshesWhenMedicineNameChanges();
 testPendingDigestRefreshesWhenReminderTimeChanges();
+testDuplicateDigestRecordsAndCatchupCountOnce();
 testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen();
 testPermissionsHeadsUpAndAppUpdateRestoration();
 testInAppAlertsAreCoalescedAndNeutral();
