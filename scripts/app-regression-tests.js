@@ -286,7 +286,7 @@ async function testBatchQuantityRules() {
 
   const stockActionModalSource=extractFunction("function stockActionModal(id){","async function submitStockAction(e){");
   assert.ok(stockActionModalSource.includes('inputmode="decimal"'),'Stock-action quantity field must expose the decimal keypad.');
-  const stockActionSource=extractFunction("async function submitStockAction(e){","\n  function deleteBatch(id)");
+  const stockActionSource=extractFunction("async function submitStockAction(e){","\n  async function deleteBatch(id)");
   class StockActionFormData{constructor(form){this.values=form.fields}get(key){return this.values[key]??''}}
   const runStockAction=async(unit,currentQty,quantity)=>{
     const actionMessages=[],actionState={batches:[{id:'stock-action-'+unit,productId:'p1',batchNumber:'STOCK-'+unit,currentQty,unit,expiryDate:'2027-12-31',status:'active',warehouse:'Main store'}],movements:[],discarded:[]};
@@ -486,7 +486,7 @@ async function testExpiredDispatchAndBatchArchive() {
   assert.ok(!html.includes('function isExpiryQuarantineWarehouse(value){'),'Removed warehouse transfer helper must be absent.');
   assert.ok(!html.includes('value="transfer"'),'Manage Batch must not expose warehouse transfer.');
 
-  const dispatchSource=extractFunction("async function submitStockAction(e){","\n  function deleteBatch(id)");
+  const dispatchSource=extractFunction("async function submitStockAction(e){","\n  async function deleteBatch(id)");
   class FakeFormData { constructor(form){this.values=form.values} get(key){return this.values[key]??''} }
   for(const blockedType of ['received','returned','dispatched','issued','transfer']){
     const batch={id:'expired-'+blockedType,productId:'p1',batchNumber:'EXP-LOT',currentQty:10,unit:'strips',expiryDate:'2026-01-01',status:'active'};
