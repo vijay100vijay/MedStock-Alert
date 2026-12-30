@@ -998,11 +998,21 @@ async function testFontSizePreference() {
 
   const unscaled=/font-size:\s*[0-9]+(?:\.[0-9]+)?px(?=\s*(?:[;}]|\\?["']|!important))/g;
   assert.equal([...html.matchAll(unscaled)].length,0,'No fixed-pixel font-size declarations may bypass the selected app scale.');
-  const scaled=(html.match(/font-size:calc\([0-9]+(?:\.[0-9]+)?px \* var\(--app-font-scale,1\)\)/g)||[]).length;
-  assert.ok(scaled>=100,'The scale must cover the app styles and generated inline text, not just the body element.');
+  const scaled=(html.match(/font-size:max\(13px,calc\([0-9]+(?:\.[0-9]+)?px \* var\(--app-font-scale,1\)\)\)/g)||[]).length;
+  assert.ok(scaled>=100,'The 13px minimum must cover the app styles and generated inline text, not just the body element.');
+  assert.equal((html.match(/font-size:calc\([^)]+\)/g)||[]).length,0,'No app font-size rule may bypass the 13px minimum.');
   assert.ok(html.includes('Scales headings, labels, help text, buttons and form fields across the app.'),'Settings must explain that the font preference applies across the interface.');
   assert.ok(html.includes("state.settings.fontSize=['small','medium','large','extra-large'].includes(String(f.get('fontSize')))?String(f.get('fontSize')):'medium'"),'Invalid font-size values must safely fall back to Medium.');
   assert.ok(html.includes('async function save(){')&&html.includes('persistLocalInventorySnapshot(snapshot)')&&html.includes('queueNativeNotificationRefresh()'),'The current Settings state must continue using encrypted local persistence.');
+}
+
+function testDeleteAllDataWarningUsesDeviceWording(){
+  const start=html.indexOf('async function clearData(){');
+  const end=html.indexOf("\n  async function ",start+1);
+  assert.ok(start>=0&&end>start,'Delete-all-data confirmation must exist.');
+  const clearSource=html.slice(start,end);
+  assert.ok(clearSource.includes('saved on this device'),'Delete-all-data warning must describe local records as saved on this device.');
+  assert.ok(!clearSource.includes('saved in this browser only'),'Android warning must not describe device-local app data as browser-only data.');
 }
 
 function testMenuNavigationAfterSignInEveryRole() {
@@ -1141,6 +1151,7 @@ async function testGoogleSignInCopy() {
     ['Android manifest, OAuth deep-link and phone backup resources',testAndroidBuildResources],
     ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
     ['App font-size scaling, settings persistence and interface coverage',testFontSizePreference],
+    ['Delete-all-data warning uses device-local wording',testDeleteAllDataWarningUsesDeviceWording],
     ['Menu navigation, Android Back and local-only access',testMenuNavigationAfterSignInEveryRole],
     ['Medicine safety and security guards',testSafetyGuards]
   ];
