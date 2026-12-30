@@ -16,7 +16,7 @@ assert.ok(app.includes("'data','settings'"),'Navigation allow-list must accept t
 assert.ok(app.includes('data:dataRestorePage'),'Renderer must render Data & Restore.');
 assert.ok(dataPage.includes('data-action="backup"')&&dataPage.includes('id="restoreFile"'),'Data & Restore must provide JSON download and restore controls.');
 for(const phrase of ['encrypted and password-protected','create a password','products, batches, stock movements, discarded history, alerts, equipment, certificates and app settings','not for opening as an Excel report','Restoring replaces the records','Older unencrypted MedStock JSON backups are also supported'])assert.ok(dataPage.includes(phrase),'Data & Restore must clearly explain '+phrase+'.');
-assert.ok(app.includes("if(page==='data')$('#restoreFile')?.addEventListener('change',restoreBackup)'),'Restore file input must be wired on the Data & Restore page.');
+assert.ok(app.includes("if(page==='data')$('#restoreFile')?.addEventListener('change',restoreBackup)"),'Restore file input must be wired on the Data & Restore page.');
 assert.ok(!settings.includes('data-action="backup"')&&!settings.includes('id="restoreFile"'),'JSON backup and restore controls must not remain in Settings.');
 assert.ok(settings.includes('id="localSampleDataCard"')&&settings.includes('id="exportAllDataCard"')&&settings.indexOf('id="localSampleDataCard"')<settings.indexOf('id="exportAllDataCard"'),'All-data Excel export must appear after Local sample data.');
 assert.ok(settings.includes('data-action="export-excel"')&&settings.includes('Export all data to Excel (.xlsx)'),'Settings must expose the all-data Excel export.');
