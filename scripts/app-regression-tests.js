@@ -1026,6 +1026,26 @@ async function testFontSizePreference() {
     assert.ok(notices.includes('Settings saved.'),'The existing Settings save confirmation must remain.');
   }
 
+  const appFontSizeValues=[...html.matchAll(/font-size\s*:\s*([^;}>"']+)/gi)].map(match=>match[1].trim());
+  assert.ok(appFontSizeValues.length>=125,'Audit every app CSS rule and generated inline style that sets a font size.');
+  for(const value of appFontSizeValues){
+    assert.ok(/^max\(13px,|^clamp\(13px,/i.test(value),'Every explicit app font-size must have a minimum of 13px: '+value);
+  }
+  assert.equal((html.match(/max\(12px/g)||[]).length,0,'No app style may retain a 12px font-size minimum.');
+  assert.ok(html.includes('small{font-size:max(13px,.85em)}'),'Browser-default small tags must be raised to at least 13px.');
+  assert.ok(html.includes('sub,sup{font-size:max(13px,.75em)}'),'Subscript and superscript text must also retain a 13px minimum.');
+  assert.ok((html.match(/<small\b/gi)||[]).length>=20,'The audit must include the app\'s dynamically generated small tags.');
+  for(const legalFile of ['privacy.html','terms.html','delete-account.html']){
+    const legal=fs.readFileSync(path.join(root,legalFile),'utf8');
+    assert.ok(legal.includes('small{font-size:max(13px,.85em)}'),legalFile+' must apply the minimum to browser-default small text.');
+    assert.ok(legal.includes('sub,sup{font-size:max(13px,.75em)}'),legalFile+' must apply the minimum to subscript and superscript text.');
+    const legalCss=[...legal.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map(match=>match[1]).join('\n');
+    const legalFontSizes=[...legalCss.matchAll(/font-size\s*:\s*([^;}]+)/gi)].map(match=>match[1].trim());
+    for(const value of legalFontSizes){
+      const minimum=value.match(/^(?:max|clamp)\(\s*([0-9]+(?:\.[0-9]+)?)px\s*,/i)||value.match(/^([0-9]+(?:\.[0-9]+)?)px\s*$/i);
+      assert.ok(minimum&&Number(minimum[1])>=13,legalFile+' has an explicit font size below 13px or without a verifiable 13px floor: '+value);
+    }
+  }
   const unscaled=/font-size:\s*[0-9]+(?:\.[0-9]+)?px(?=\s*(?:[;}]|\\?["']|!important))/g;
   assert.equal([...html.matchAll(unscaled)].length,0,'No fixed-pixel font-size declarations may bypass the selected app scale.');
   const scaled=(html.match(/font-size:max\(13px,calc\([0-9]+(?:\.[0-9]+)?px \* var\(--app-font-scale,1\)\)\)/g)||[]).length;
