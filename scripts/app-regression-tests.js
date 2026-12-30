@@ -797,6 +797,36 @@ async function testNotificationOnboarding() {
     'Settings Allow must retry permission when Android permits it and open Android app settings after permanent denial.');
   assert.ok(settings.includes('id="settingsAllowReminders"')&&settings.includes('id="settingsDeclineReminders"')&&settings.includes('If Android no longer shows its permission prompt'),
     'Settings must retain Allow / Don’t allow and explain the permanent-denial recovery route.');
+  const gateSource=extractFunction('function reminderSetupOnboardingComplete(){','function reminderSetupHasBlockingDialog(){');
+  const checkGate=(signedIn,hasPin,name,pinDialogOpen)=>{
+    const authSession=signedIn?{user:{id:'test-user'}}:null;
+    const appLockConfig=hasPin?{salt:'test',hash:'test'}:null;
+    const state={settings:{userName:name}};
+    const pinSetupOpen=pinDialogOpen;
+    return new Function('authSession','appLockConfig','state','pinSetupOpen',gateSource+';return reminderSetupOnboardingComplete();')(authSession,appLockConfig,state,pinSetupOpen);
+  };
+  assert.equal(checkGate(false,true,'Vijay',false),false,'Signed-out users must not start reminder onboarding.');
+  assert.equal(checkGate(true,false,'Vijay',false),false,'A profile without a saved PIN must not start reminder onboarding.');
+  assert.equal(checkGate(true,true,'',false),false,'A saved PIN without a profile name must not start reminder onboarding.');
+  assert.equal(checkGate(true,true,'Vijay',true),false,'Reminder onboarding must wait until the profile/PIN dialog is closed.');
+  assert.equal(checkGate(true,true,'Vijay',false),true,'Reminder onboarding may start after the signed-in profile and device PIN are saved.');
+  const flowGate=startup.indexOf('if(!reminderSetupOnboardingComplete())return;');
+  const flowStarted=startup.indexOf('notificationPermissionFlowStarted=true');
+  assert.ok(flowGate>=0&&flowStarted>flowGate,'The first-run permission flow must not mark itself started before profile/PIN onboarding is complete.');
+  const showSetup=extractFunction('async function showReminderSetup(force=false){','function handleReminderSetupAction(id){');
+  const showGuards=[...showSetup.matchAll(/if\(!reminderSetupOnboardingComplete\(\)\)return;/g)].map(m=>m.index);
+  const permissionAwait=showSetup.indexOf('await getEffectiveNativeNotificationPermission(plugin)');
+  const exactAwait=showSetup.indexOf('await exactAlarmAllowed(plugin)');
+  assert.ok(showGuards.length>=3&&showGuards[0]<permissionAwait&&showGuards.some(i=>i>permissionAwait&&i<exactAwait)&&showGuards.some(i=>i>exactAwait),
+    'The reminder overlay must re-check onboarding completion before showing and after asynchronous Android permission checks.');
+  const pinSave=extractFunction('async function savePinSetup(e){','function showWelcomeLogin(){');
+  const profileSaved=pinSave.indexOf("if(!await save())throw new Error('Could not save your profile.')");
+  const pinPersisted=pinSave.indexOf('localStorage.setItem(APP_LOCK_STORAGE_KEY,JSON.stringify(config))');
+  const lockReady=pinSave.indexOf('appLockConfig=config');
+  const onboardingClosed=pinSave.indexOf('pinSetupOpen=false');
+  const flowStartedAfterSave=pinSave.indexOf('startNotificationPermissionFlow()');
+  assert.ok(profileSaved>=0&&pinPersisted>profileSaved&&lockReady>pinPersisted&&onboardingClosed>lockReady&&flowStartedAfterSave>onboardingClosed,
+    'The reminder permission flow must begin only after the profile save, PIN persistence and onboarding close.');
   const saveStages=extractFunction('function saveReminderSettings(){','function restoreBatch');
   assert.ok(!saveStages.includes('requestNotifications'),'Changing expiry reminder days must not unexpectedly open a permission dialog.');
   assert.ok(html.includes("const LEGAL_CONSENT_VERSION='2026-12-27-terms-v2'"),
