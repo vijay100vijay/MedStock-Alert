@@ -810,7 +810,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.equal(deletionPrompt.split('\n')[0],'PERMANENT ACCOUNT DELETION','The confirmation heading must remain unchanged.');
   assert.ok(deletionPrompt.includes('\nThis permanently deletes your MedStock Google account.'),'Account deletion prompt must describe Google account deletion.');
   assert.ok(deletionPrompt.includes('\n\nType DELETE ACCOUNT to continue:'),'The required typed confirmation must remain after a blank line.');
-  assert.ok(!deletionPrompt.includes('\n'),'The prompt must not display literal backslash-n text.');
+  assert.ok(!deletionPrompt.includes('\\n'),'The prompt must not display literal backslash-n text.');
   assert.ok(html.includes("if(phrase!=='DELETE ACCOUNT')"),'Account deletion must continue requiring the exact DELETE ACCOUNT confirmation.');
   assert.ok(html.includes("client.functions.invoke('delete-account'") && html.includes("phrase!=='DELETE ACCOUNT'"),'In-app deletion must call the authenticated server function and require typed confirmation.');
   assert.ok(html.includes('href="./privacy.html"') && html.includes('href="./delete-account.html"'),'In-app settings must link to both privacy and deletion pages.');
