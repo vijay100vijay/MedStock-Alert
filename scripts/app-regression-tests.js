@@ -650,7 +650,7 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes('max-width:calc(100vw - 32px)')&&html.includes('left:50%')&&html.includes('word-wrap:break-word')&&html.includes('transform:translateX(-50%) translateY(0)'),'Toasts must stay centered and wrap within mobile viewport width.');
   assert.ok(html.includes('vendor/xlsx.full.min.js')&&!html.includes('cdn.jsdelivr.net/npm/xlsx@'),'SheetJS must load locally.');
   assert.ok(!html.includes('Expiry date is the only required field'));
-  assert.ok(html.includes('expiryPastWarning')&&html.includes('Past expiry date.'),'New batches with past expiry dates must show a visible warning.');
+  assert.ok(html.includes('expiryPastWarning')&&html.includes('Expired date.')&&html.includes('expiry date is today or earlier'),'New batches with past expiry dates must show a visible warning.');
   assert.ok(html.includes('function returnableQuantityForBatch(batch)')&&html.includes('Return quantity cannot exceed the outstanding dispatched quantity'),'Return quantities must be capped by outstanding dispatches.');
   assert.ok(!html.includes('data-action="change-password"')&&!html.includes('passwordUpdateForm')&&!html.includes('async function submitPasswordUpdate(e)'),'The Google-only app must not expose email/password reset or password-change forms.');
   assert.ok(html.includes("directory:fs.Directory.Data")&&html.includes("path:'MedStockExports/'+name"),'Android exports must use persistent app-private storage, not a public or temporary directory.');
