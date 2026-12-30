@@ -349,9 +349,85 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
 
 
 <script>
-(() => {
+(async () => {
   const KEY='medstock-alert-v1';
   const DAMAGED_DATA_COPY_KEY='medstock-alert-damaged-copy-v1';
+  const LOCAL_INVENTORY_ENCRYPTION_FORMAT='medstock-encrypted-local-data';
+  const LOCAL_INVENTORY_WEB_KEY_DB='medstock-local-encryption-v1';
+  const LOCAL_INVENTORY_WEB_KEY_NAME='inventory-aes-gcm-v1';
+  function isLocalInventoryEnvelope(value){
+    try{return JSON.parse(String(value||'')).format===LOCAL_INVENTORY_ENCRYPTION_FORMAT}catch{return false}
+  }
+  function localInventoryBytesToBase64(bytes){
+    let binary='';for(let i=0;i<bytes.length;i+=0x6000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x6000));
+    return btoa(binary);
+  }
+  function localInventoryBase64ToBytes(value){
+    const binary=atob(String(value||'')),bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    return bytes;
+  }
+  function openLocalInventoryKeyDatabase(){
+    if(!globalThis.indexedDB)return Promise.reject(new Error('Encrypted local storage is unavailable: IndexedDB is not supported.'));
+    return new Promise((resolve,reject)=>{
+      const request=indexedDB.open(LOCAL_INVENTORY_WEB_KEY_DB,1);
+      request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('keys'))request.result.createObjectStore('keys')};
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error||new Error('Could not open the local encryption-key store.'));
+      request.onblocked=()=>reject(new Error('The local encryption-key store is blocked by another open app window.'));
+    });
+  }
+  async function getBrowserLocalInventoryKey(){
+    if(!globalThis.crypto?.subtle)throw new Error('Secure local encryption is not supported by this browser.');
+    const db=await openLocalInventoryKeyDatabase();
+    try{
+      const generated=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+      return await new Promise((resolve,reject)=>{
+        const transaction=db.transaction('keys','readwrite'),store=transaction.objectStore('keys'),request=store.get(LOCAL_INVENTORY_WEB_KEY_NAME);
+        let selected=null;
+        request.onsuccess=()=>{
+          if(request.result){selected=request.result;return}
+          selected=generated;store.put(generated,LOCAL_INVENTORY_WEB_KEY_NAME);
+        };
+        request.onerror=()=>reject(request.error||new Error('Could not read the local encryption key.'));
+        transaction.oncomplete=()=>resolve(selected);
+        transaction.onerror=()=>reject(transaction.error||new Error('Could not save the local encryption key.'));
+        transaction.onabort=()=>reject(transaction.error||new Error('Saving the local encryption key was interrupted.'));
+      });
+    }finally{db.close()}
+  }
+  async function encryptLocalInventoryText(plaintext){
+    const value=String(plaintext??''),platform=window.Capacitor?.getPlatform?.()||'web';
+    if(platform==='android'){
+      const plugin=window.MedStockSettings;
+      if(typeof plugin?.encryptLocalInventory!=='function')throw new Error('Android Keystore encryption is unavailable. Existing inventory was not overwritten.');
+      const result=await plugin.encryptLocalInventory({plaintext:value});
+      if(!result?.iv||!result?.ciphertext||result?.algorithm!=='AES-256-GCM'||Number(result.version)!==1)throw new Error('Android returned an incomplete encrypted-inventory result.');
+      return {format:LOCAL_INVENTORY_ENCRYPTION_FORMAT,version:1,provider:'android-keystore',algorithm:'AES-256-GCM',iv:result.iv,ciphertext:result.ciphertext};
+    }
+    const key=await getBrowserLocalInventoryKey(),iv=crypto.getRandomValues(new Uint8Array(12));
+    const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(value));
+    return {format:LOCAL_INVENTORY_ENCRYPTION_FORMAT,version:1,provider:'webcrypto-indexeddb',algorithm:'AES-256-GCM',iv:localInventoryBytesToBase64(iv),ciphertext:localInventoryBytesToBase64(new Uint8Array(ciphertext))};
+  }
+  async function decryptLocalInventoryText(envelope){
+    if(!envelope||envelope.format!==LOCAL_INVENTORY_ENCRYPTION_FORMAT||Number(envelope.version)!==1||envelope.algorithm!=='AES-256-GCM')throw new Error('Unsupported or damaged encrypted local inventory.');
+    if(envelope.provider==='android-keystore'){
+      const plugin=window.MedStockSettings;
+      if(typeof plugin?.decryptLocalInventory!=='function')throw new Error('Android Keystore access is unavailable. Do not clear app data or reinstall MedStock Alert.');
+      const result=await plugin.decryptLocalInventory({envelope:{version:envelope.version,algorithm:envelope.algorithm,iv:envelope.iv,ciphertext:envelope.ciphertext}});
+      if(typeof result?.plaintext!=='string')throw new Error('Android returned an incomplete local-inventory result.');
+      return result.plaintext;
+    }
+    if(envelope.provider==='webcrypto-indexeddb'){
+      const key=await getBrowserLocalInventoryKey(),iv=localInventoryBase64ToBytes(envelope.iv),ciphertext=localInventoryBase64ToBytes(envelope.ciphertext);
+      if(iv.length!==12||ciphertext.length<16)throw new Error('Encrypted local inventory has an invalid size.');
+      const plaintext=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,ciphertext);
+      return new TextDecoder('utf-8',{fatal:true}).decode(plaintext);
+    }
+    throw new Error('This encrypted inventory was created by an unsupported storage provider.');
+  }
+  function cloneLocalInventory(value){return JSON.parse(JSON.stringify(value))}
+
   let dataRecoveryRequired=false,damagedDataRaw='',damagedDataReason='',damagedDataCopyStored=false,damagedDataExported=false,recoveryWriteAllowed=false;
   const $=(sel,root=document)=>root.querySelector(sel);
   const $$=(sel,root=document)=>Array.from(root.querySelectorAll(sel));
@@ -381,20 +457,40 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const money=(n)=>'₹'+roundMoney(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
   const esc=(v)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const defaultState=()=>({settings:{orgName:'My Organisation',userName:'',profileNameSet:false,dob:'',lowStockDefault:10,fontSize:'medium',theme:'light',reminderTime:'09:00',dailyReminderEnabled:false,safetyAlerts:true,customCategories:[],reminderDays:{'1d':true,'7d':true,'30d':true,'45d':true,'90d':true},browserNotifications:false,deviceNotificationsEnabled:false,emailNotificationsEnabled:false,whatsappNotificationsEnabled:false,emailRecipients:'',whatsappRecipient:'',},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[],certificates:[]});
-  let state=load();
+  let state=await load();
+  let lastPersistedState=cloneLocalInventory(state);
+  let secureWriteQueue=Promise.resolve();
   if(state.settings.lockOnOpen===undefined){let legacyLockPreference=null;try{legacyLockPreference=localStorage.getItem('medstock-lock-on-open')}catch{}state.settings.lockOnOpen=legacyLockPreference==='0'?false:true;}
   applyFontSize(); applyTheme(); let page='dashboard'; let pageHistory=[]; let notificationFilter='all'; let certificateSort='near',certificateCategory='all',equipmentSort='name'; let inventoryFilter='all'; let inventorySearch=''; let inventoryCategoryFilter='all'; let historyTab='all'; let alertFilter='all';
   let expiryWindow='all'; let expirySort='nearest'; let discardedReasonFilter='all'; let discardedSort='newest'; let discardedSearch=''; let discardedFrom=''; let discardedTo='';
-  function preserveDamagedData(raw,error){
+  async function preserveDamagedData(raw,error,options={}){
     dataRecoveryRequired=true;damagedDataRaw=String(raw??'');damagedDataReason=String(error?.message||error||'The saved inventory could not be read.');damagedDataCopyStored=false;damagedDataExported=false;
-    try{localStorage.setItem(DAMAGED_DATA_COPY_KEY,damagedDataRaw);damagedDataCopyStored=true}catch(copyError){console.warn('Could not create a separate local copy of damaged MedStock data; export will be required.',copyError)}
-  }
-  function load(){
-    let raw;
-    try{raw=localStorage.getItem(KEY)}catch(error){preserveDamagedData('',error);return defaultState()}
-    if(raw===null)return defaultState();
     try{
-      const parsed=JSON.parse(raw);
+      let copyEnvelope;
+      if(options.alreadyEncrypted&&isLocalInventoryEnvelope(options.storageRaw))copyEnvelope=String(options.storageRaw);
+      else copyEnvelope=JSON.stringify(await encryptLocalInventoryText(damagedDataRaw));
+      localStorage.setItem(DAMAGED_DATA_COPY_KEY,copyEnvelope);
+      if(!options.alreadyEncrypted&&options.storageRaw!==undefined&&localStorage.getItem(KEY)===String(options.storageRaw))localStorage.setItem(KEY,copyEnvelope);
+      damagedDataCopyStored=true;
+    }catch(copyError){
+      // Keep the original source untouched if encryption is unavailable; never replace
+      // recoverable user data with an empty/default inventory.
+      console.warn('Could not encrypt a separate damaged-data copy; the original saved data was left unchanged.',copyError);
+    }
+  }
+  async function load(){
+    let raw;
+    try{raw=localStorage.getItem(KEY)}catch(error){await preserveDamagedData('',error);return defaultState()}
+    if(raw===null)return defaultState();
+    let sourceText=raw,alreadyEncrypted=false;
+    try{
+      let parsedEnvelope=null;
+      try{parsedEnvelope=JSON.parse(raw)}catch{}
+      if(parsedEnvelope?.format===LOCAL_DATA_ENCRYPTION_FORMAT){
+        alreadyEncrypted=true;
+        sourceText=await decryptLocalInventoryText(parsedEnvelope);
+      }
+      const parsed=JSON.parse(sourceText);
       if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Saved inventory must be a JSON object.');
       if(!Array.isArray(parsed.products)||!Array.isArray(parsed.batches))throw new Error('Saved inventory is missing its product or batch list.');
       for(const key of ['products','batches','movements','discarded','alerts','equipment','certificates']){if(parsed[key]!==undefined&&!Array.isArray(parsed[key]))throw new Error('Saved inventory has an invalid '+key+' section.');if(Array.isArray(parsed[key])){const invalidIndex=parsed[key].findIndex(record=>!record||typeof record!=='object'||Array.isArray(record));if(invalidIndex>=0)throw new Error('Saved inventory has an invalid '+key+' record at row '+(invalidIndex+1)+'.')}}
@@ -404,10 +500,47 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       for(const batch of (Array.isArray(loaded.batches)?loaded.batches:[])){delete batch.warrantyExpiry;delete batch.calibrationDue;delete batch.maintenanceDue;delete batch.notes;}
       for(const key of Object.keys(loaded.settings))if(/^(?:brevo|whatsappApi|whatsappDailyReport)/i.test(key))delete loaded.settings[key];
       if(Array.isArray(loaded.alerts))for(const alert of loaded.alerts)if(alert&&typeof alert==='object')for(const key of Object.keys(alert))if(/^(?:emailStatus|brevo|emailError|emailSentAt)/i.test(key))delete alert[key];
+
+      // Upgrade legacy plaintext storage only after the full saved inventory validates.
+      if(!alreadyEncrypted){
+        const encrypted=JSON.stringify(await encryptLocalInventoryText(JSON.stringify(loaded)));
+        localStorage.setItem(KEY+'.encrypted-migration',encrypted);
+        localStorage.setItem(KEY,encrypted);
+        localStorage.removeItem(KEY+'.encrypted-migration');
+      }
+      const oldDamagedCopy=localStorage.getItem(DAMAGED_DATA_COPY_KEY);
+      if(oldDamagedCopy&&!isLocalInventoryEnvelope(oldDamagedCopy)){
+        try{localStorage.setItem(DAMAGED_DATA_COPY_KEY,JSON.stringify(await encryptLocalInventoryText(oldDamagedCopy)))}catch(error){console.warn('An older damaged-data copy could not be encrypted; it has been retained for recovery.',error)}
+      }
       return loaded;
-    }catch(error){preserveDamagedData(raw,error);return defaultState()}
+    }catch(error){
+      await preserveDamagedData(sourceText,error,{alreadyEncrypted,storageRaw:raw});
+      return defaultState();
+    }
   }
-  function save(){if(dataRecoveryRequired&&!recoveryWriteAllowed){updateHeader();toast('Saved data is protected. Restore a backup, export the damaged data, or deliberately start fresh before making changes.');return false}let previous=null;try{previous=localStorage.getItem(KEY)}catch{}try{localStorage.setItem(KEY,JSON.stringify(state))}catch(error){if(previous){try{state=JSON.parse(previous)}catch{}}updateHeader();toast('Could not save inventory on this device. Storage may be full; export a backup and free device space before continuing.');console.error('MedStock local save failed:',error);return false}updateHeader();queueNativeNotificationRefresh();return true}
+  async function persistLocalInventorySnapshot(snapshot){
+    const serialized=JSON.stringify(snapshot);
+    const operation=secureWriteQueue.then(async()=>{
+      const encrypted=JSON.stringify(await encryptLocalInventoryText(serialized));
+      localStorage.setItem(KEY,encrypted);
+    });
+    secureWriteQueue=operation.catch(()=>{});
+    await operation;
+    lastPersistedState=cloneLocalInventory(snapshot);
+  }
+  async function save(){
+    if(dataRecoveryRequired&&!recoveryWriteAllowed){updateHeader();toast('Saved data is protected. Restore a backup, export the damaged data, or deliberately start fresh before making changes.');return false}
+    const snapshot=cloneLocalInventory(state);
+    try{await persistLocalInventorySnapshot(snapshot)}
+    catch(error){
+      state=cloneLocalInventory(lastPersistedState);
+      updateHeader();
+      console.error('MedStock encrypted local save failed:',error);
+      toast('Could not encrypt and save inventory on this device. Your previous saved data was preserved. Check device storage and try again.');
+      return false;
+    }
+    updateHeader();queueNativeNotificationRefresh();return true;
+  }
   function updateHeader(){const name=String(state.settings.userName||'Operator').trim()||'Operator',email=String(authSession?.user?.email||'').trim();const topUser=$('#topUser'),topOrg=$('#topOrg'),avatar=$('#avatar'),profileName=$('#sidebarProfileName'),profileMeta=$('#sidebarProfileMeta'),profileAvatar=$('#sidebarProfileAvatar'),accountLabel=$('#authAccountLabel');if(topUser)topUser.textContent=name;if(topOrg)topOrg.textContent='On this device';if(avatar)avatar.textContent=name.charAt(0).toUpperCase();if(profileName)profileName.textContent=name;if(profileMeta)profileMeta.textContent=email|| (authSession?.user?'Google account':'Sign in with Google');if(profileAvatar)profileAvatar.textContent=name.charAt(0).toUpperCase();if(accountLabel)accountLabel.textContent=email||'Google sign-in';const unread=(state.alerts||[]).filter(a=>a.status==='new').length;const side=$('#navNotificationCount');if(side)side.textContent=unread;}
   function editProfileModal(){const current=String(state.settings.userName||'').trim();openModal('<div class="modal-head"><div><h2>Edit profile</h2><p>This name appears in the MedStock sidebar and on this device.</p></div><button class="x-btn" data-close aria-label="Close">×</button></div><form id="profileEditForm"><div class="modal-body"><label for="profileEditName">Profile name</label><input id="profileEditName" class="field" maxlength="60" autocomplete="name" value="'+esc(current)+'" required><p class="hint">Google account email: '+esc(authSession?.user?.email||'Not signed in')+'</p></div><div class="modal-foot"><button class="btn" type="button" data-close>Cancel</button><button class="btn btn-primary" type="submit">Save name</button></div></form>',true);$('#profileEditForm')?.addEventListener('submit',e=>{e.preventDefault();const name=String($('#profileEditName')?.value||'').trim();if(!name||name.length>60){toast('Enter a profile name up to 60 characters.');return}state.settings.userName=name;state.settings.profileNameSet=true;if(!save())return;closeModal();updateHeader();toast('Profile name saved.');});}
   function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),2800)}
@@ -911,11 +1044,18 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!items.length)return '';
     return `<section class="panel"><div class="panel-head"><div><div class="panel-title">Low-stock alerts</div><div class="panel-sub">${items.length} active batches at or below their minimum quantity</div></div><button class="btn btn-small" data-page-link="inventory">Open inventory</button></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Batch</th><th>Available</th><th>Minimum</th></tr></thead><tbody>${items.map(batch=>{const product=productOf(batch);return `<tr><td><strong>${esc(product.name)}</strong></td><td>${esc(batch.batchNumber||'—')}</td><td><strong>${Number(batch.currentQty).toLocaleString('en-IN')} ${esc(batch.unit||'units')}</strong></td><td>${Number(batch.minStock||threshold).toLocaleString('en-IN')} ${esc(batch.unit||'units')}</td></tr>`}).join('')}</tbody></table></div></section>`;
   }
-  function saveLocalWorkspace(rollbackState=null){
+  async function saveLocalWorkspace(rollbackState=null){
     if(dataRecoveryRequired&&!recoveryWriteAllowed){if(rollbackState)state=rollbackState;updateHeader();toast('Saved data is protected. Restore a backup, export the damaged data, or deliberately start fresh before making changes.');return false}
-    let previous=null;try{previous=localStorage.getItem(KEY)}catch{}
-    try{localStorage.setItem(KEY,JSON.stringify(state))}
-    catch(error){if(rollbackState)state=rollbackState;else if(previous!==null){try{state=JSON.parse(previous)}catch{}}updateHeader();toast('Could not save these local records. Device storage may be full; export a backup and free space before continuing.');console.error('MedStock local workspace save failed:',error);return false}
+    const snapshot=cloneLocalInventory(state);
+    try{await persistLocalInventorySnapshot(snapshot)}
+    catch(error){
+      if(rollbackState)state=rollbackState;
+      else state=cloneLocalInventory(lastPersistedState);
+      updateHeader();
+      console.error('MedStock encrypted local workspace save failed:',error);
+      toast('Could not encrypt and save these records. Your previous saved data was preserved. Check device storage and try again.');
+      return false;
+    }
     updateHeader();queueNativeNotificationRefresh();return true;
   }
   function canManageCertificates(){return true;}
