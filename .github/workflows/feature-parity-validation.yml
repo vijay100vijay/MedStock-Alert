@@ -88,6 +88,7 @@ jobs:
               ;;
             inventory-safety-and-versioning)
               node scripts/android-backup-regression-tests.js
+              node scripts/local-inventory-encryption-regression-tests.js
               node scripts/expired-batch-confirmation-regression-tests.js
               node scripts/sample-data-regression-tests.js
               node scripts/requirement-regression-tests.js
