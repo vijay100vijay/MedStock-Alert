@@ -108,8 +108,7 @@ function makeAddHandler(expiry){
     run:()=>handler({preventDefault(){},target:form}),
     state,toasts,form,
     get saves(){return saves},
-    get pending(){return pending},
-    waitForImport:()=>readerInstance?.pending||Promise.resolve()
+    get pending(){return pending}
   };
 }
 async function testManualAddCancelConfirmAndNonExpiredDates(){
@@ -179,7 +178,7 @@ function createLiveImport(expiry){
   );
   const target={files:[{name:'stock.csv',size:100}],value:'selected'};
   importer.run({target});
-  return {get state(){return importer.getState()},toasts,get pending(){return pending},get saves(){return saves},target};
+  return {get state(){return importer.getState()},toasts,get pending(){return pending},get saves(){return saves},target,waitForImport:()=>readerInstance?.pending||Promise.resolve()};
 }
 async function testCsvLiveImportConfirmAndCancel(){
   const cancelled=createLiveImport('2027-01-01');
@@ -232,7 +231,7 @@ function createExcelImport(expiry){
   );
   const target={files:[{name:'live-stock.xlsx'}],value:'selected'};
   importer.run({target});
-  return {get state(){return importer.getState()},toasts,get pending(){return pending},get saves(){return saves}};
+  return {get state(){return importer.getState()},toasts,get pending(){return pending},get saves(){return saves},waitForImport:()=>readerInstance?.pending||Promise.resolve()};
 }
 async function testExcelImportConfirmAndCancel(){
   const cancelled=createExcelImport('2027-01-01');
