@@ -90,7 +90,7 @@ function makeAddHandler(expiry){
   const state={settings:{customCategories:[]},products:[],batches:[],movements:[]};
   const toasts=[];let saves=0,pending=null,id=0;
   const form={values:{...formValues,expiryDate:expiry},querySelector(){return {focus(){}}}};
-  const source=extract('function submitAddStock(e){','  function returnableQuantityForBatch');
+  const source=extract('async function submitAddStock(e){','  function returnableQuantityForBatch');
   const handler=new Function(
     'FormData','activeExpiredBatchConfirmation','parseCustomReminderDays','customReminderDaysError',
     'toast','state','excelDate','isSaneInventoryDate','normalizedQuantityNumber','batchQuantityError',
@@ -108,12 +108,13 @@ function makeAddHandler(expiry){
     run:()=>handler({preventDefault(){},target:form}),
     state,toasts,form,
     get saves(){return saves},
-    get pending(){return pending}
+    get pending(){return pending},
+    waitForImport:()=>readerInstance?.pending||Promise.resolve()
   };
 }
-function testManualAddCancelConfirmAndNonExpiredDates(){
+async function testManualAddCancelConfirmAndNonExpiredDates(){
   const cancelled=makeAddHandler('2027-01-01');
-  cancelled.run();
+  await cancelled.run();
   assert.ok(cancelled.pending,'Yesterday must display the confirmation dialog.');
   assert.equal(cancelled.pending.items.length,1);
   assert.equal(cancelled.pending.items[0].productName,'Paracetamol');
@@ -131,8 +132,8 @@ function testManualAddCancelConfirmAndNonExpiredDates(){
   assert.equal(cancelled.form.values.batchNumber,'LOT-OLD');
 
   const confirmed=makeAddHandler('2027-01-01');
-  confirmed.run();
-  confirmed.pending.onConfirm();
+  await confirmed.run();
+  await confirmed.pending.onConfirm();
   confirmed.pending.onConfirm();
   assert.equal(confirmed.saves,1,'Confirm callback must commit once.');
   assert.equal(confirmed.state.products.length,1);
@@ -141,13 +142,13 @@ function testManualAddCancelConfirmAndNonExpiredDates(){
   assert.match(confirmed.toasts.at(-1),/Expired batch saved and marked as Expired/);
 
   const today=makeAddHandler('2027-01-02');
-  today.run();
+  await today.run();
   assert.equal(today.pending,null,'Expiry today must not ask for confirmation.');
   assert.equal(today.saves,1);
   assert.equal(today.state.batches.length,1);
 
   const tomorrow=makeAddHandler('2027-01-03');
-  tomorrow.run();
+  await tomorrow.run();
   assert.equal(tomorrow.pending,null,'Tomorrow must not ask for confirmation.');
   assert.equal(tomorrow.saves,1);
   assert.equal(tomorrow.state.batches.length,1);
@@ -157,7 +158,7 @@ function createLiveImport(expiry){
   let state={settings:{userName:'Tester'},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[]};
   const toasts=[];let saves=0,pending=null,uid=0;
   const row={'Product Name':'Insulin','Manufacturer':'Acme Pharma','Form / Model':'100 IU/mL vial','Batch Number':'INS-OLD','Expiry Date':expiry,'MFG Date':'2026-01-01','Current Quantity':'5','Opening Quantity':'5','Purchase Price':'0','Minimum Stock':'0','Unit':'vials','Category':'Medicine'};
-  class Reader{readAsText(){this.result='csv';this.onload()}}
+  let readerInstance;class Reader{constructor(){readerInstance=this}readAsText(){this.result='csv';this.pending=Promise.resolve(this.onload())}}
   const source=extract('function importLiveStock(e){','  function excelDate');
   const importer=new Function(
     'state','FileReader','ensureXlsx','window','cloudApplying','parseCsvRows','XLSX','confirm','uid',
@@ -180,8 +181,9 @@ function createLiveImport(expiry){
   importer.run({target});
   return {get state(){return importer.getState()},toasts,get pending(){return pending},get saves(){return saves},target};
 }
-function testCsvLiveImportConfirmAndCancel(){
+async function testCsvLiveImportConfirmAndCancel(){
   const cancelled=createLiveImport('2027-01-01');
+  await cancelled.waitForImport();
   assert.ok(cancelled.pending,'CSV import of an expired batch must wait for confirmation.');
   assert.equal(cancelled.pending.items[0].productName,'Insulin');
   assert.equal(cancelled.pending.items[0].batchNumber,'INS-OLD');
@@ -193,7 +195,8 @@ function testCsvLiveImportConfirmAndCancel(){
   assert.equal(cancelled.saves,0);
 
   const confirmed=createLiveImport('2027-01-01');
-  confirmed.pending.onConfirm();
+  await confirmed.waitForImport();
+  await confirmed.pending.onConfirm();
   assert.equal(confirmed.saves,1);
   assert.equal(confirmed.state.products.length,1);
   assert.equal(confirmed.state.batches.length,1);
@@ -209,7 +212,7 @@ function createExcelImport(expiry){
   const wb={SheetNames:['Batches'],Sheets:{}};
   for(const [name,rows] of Object.entries(sheets))wb.Sheets[name]={rows};
   const XLSX={read:()=>wb,utils:{sheet_to_json:sheet=>sheet.rows}};
-  class Reader{readAsArrayBuffer(){this.result=new ArrayBuffer(8);this.onload()}}
+  let readerInstance;class Reader{constructor(){readerInstance=this}readAsArrayBuffer(){this.result=new ArrayBuffer(8);this.pending=Promise.resolve(this.onload())}}
   const source=extract('function importExcel(e){','\n  let nativeNotificationTimer');
   const importer=new Function(
     'state','FileReader','ensureXlsx','window','XLSX','$','confirm','defaultState','uid','excelDate',
@@ -231,8 +234,9 @@ function createExcelImport(expiry){
   importer.run({target});
   return {get state(){return importer.getState()},toasts,get pending(){return pending},get saves(){return saves}};
 }
-function testExcelImportConfirmAndCancel(){
+async function testExcelImportConfirmAndCancel(){
   const cancelled=createExcelImport('2027-01-01');
+  await cancelled.waitForImport();
   assert.ok(cancelled.pending,'Excel import of an expired batch must wait for confirmation.');
   assert.equal(cancelled.pending.items[0].productName,'Vaccine A');
   assert.equal(cancelled.pending.items[0].batchNumber,'VAC-OLD');
@@ -244,7 +248,8 @@ function testExcelImportConfirmAndCancel(){
   assert.equal(cancelled.saves,0);
 
   const confirmed=createExcelImport('2027-01-01');
-  confirmed.pending.onConfirm();
+  await confirmed.waitForImport();
+  await confirmed.pending.onConfirm();
   assert.equal(confirmed.saves,1);
   assert.equal(confirmed.state.batches.length,1);
   assert.match(confirmed.toasts.at(-1),/1 expired/);
@@ -261,8 +266,10 @@ const tests=[
   ['Excel import confirms expired batches before the only save',testExcelImportConfirmAndCancel],
   ['Existing Expires today/Expired labels stay unchanged',testExpiryTodayStatusUnchanged]
 ];
-for(const [name,test] of tests){
-  test();
-  process.stdout.write('PASS  '+name+'\n');
-}
-process.stdout.write('All expired-batch confirmation regression tests passed.\n');
+(async()=>{
+  for(const [name,test] of tests){
+    await test();
+    process.stdout.write('PASS  '+name+'\n');
+  }
+  process.stdout.write('All expired-batch confirmation regression tests passed.\n');
+})().catch(error=>{console.error(error);process.exitCode=1});
