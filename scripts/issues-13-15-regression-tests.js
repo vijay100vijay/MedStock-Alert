@@ -15,8 +15,8 @@ function testReminders(){
  assert.deepEqual(parser.parseCustomReminderDays(''),{valid:true,values:[],invalid:[]});
  assert.equal(parser.parseCustomReminderDays('[5, 12]').valid,false);
  for(const bad of ['abc','500','-1','2.5']){const result=parser.parseCustomReminderDays(bad);assert.equal(result.valid,false);assert.ok(parser.customReminderDaysError(result).includes(bad));assert.ok(parser.customReminderDaysError(result).includes('1 to 365'))}
- const addForm=extract('function addStockModal(){','\\n  function submitAddStock(e){');
- const addSubmit=extract('function submitAddStock(e){','\\n  function returnableQuantityForBatch');
+ const addForm=extract('function addStockModal(){','\n  function submitAddStock(e){');
+ const addSubmit=extract('function submitAddStock(e){','\n  function returnableQuantityForBatch');
  assert.ok(!addForm.includes('customReminderDays')&&!addForm.includes('Additional custom reminder days'),'Add Stock must not display custom reminder days.');
  assert.ok(!addSubmit.includes('customReminderDays'),'Add Stock must not read or store custom reminder days.');
 }
@@ -31,8 +31,8 @@ function testImportRestore(){
  assert.ok(html.includes("'Custom Reminder Days'"));assert.ok(html.includes("parseCustomReminderDays(batch.customReminderDays??'')"));
 }
 function testEquipment(){
- const dateHelper=extract('function isValidEquipmentDate(value){','\\n  function submitEquipment(e){');
- const source=dateHelper+'\\n'+extract('function submitEquipment(e){','\\n  function equipmentPage(){');
+ const dateHelper=extract('function isValidEquipmentDate(value){','\n  function submitEquipment(e){');
+ const source=dateHelper+'\n'+extract('function submitEquipment(e){','\n  function equipmentPage(){');
  class FD{constructor(e){this.v=e.fields}get(k){return this.v[k]??''}}
  let stored='',saves=0,uid=0;
  const state={equipment:[{id:'old',name:'Old meter',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04'}],products:[{id:'p',name:'Medicine'}],batches:[{id:'b',productId:'p',currentQty:3}],movements:[{id:'m',quantity:3}]};
@@ -43,16 +43,16 @@ function testEquipment(){
  assert.equal(state.equipment[0].warrantyExpiry,undefined);assert.equal(state.equipment[0].calibrationDue,undefined);assert.equal(state.equipment[0].maintenanceDue,undefined);
  submit({preventDefault(){},target:{dataset:{id:'eq1'},fields:{name:'Digital balance updated',size:'12 kg',serialNumber:'SN-20'},querySelector(){return {focus(){}}}}});
  assert.equal(state.equipment.length,2);assert.equal(state.equipment[1].name,'Digital balance updated');assert.equal(state.equipment[1].warrantyExpiry,undefined);assert.equal(state.equipment[1].calibrationDue,undefined);assert.equal(state.equipment[1].maintenanceDue,undefined);assert.equal(saves,2);
- const page=extract('function equipmentPage(){','\\n  function unitBreakdown');
+ const page=extract('function equipmentPage(){','\n  function unitBreakdown');
  assert.ok(page.includes('data-action="add-equipment"'));assert.ok(!page.includes('warrantyExpiry')&&!page.includes('calibrationDue')&&!page.includes('maintenanceDue'));assert.ok(page.includes('legacyBatches'));
- const editor=extract('function equipmentModal(item=null){','\\n  function addEquipmentModal(){');
+ const editor=extract('function equipmentModal(item=null){','\n  function addEquipmentModal(){');
  assert.ok(!editor.includes('warrantyExpiry')&&!editor.includes('calibrationDue')&&!editor.includes('maintenanceDue'));
- const equipmentExport=extract('async function exportRecordSheet(kind){','\\n  function normalizeRecordSheetDate');
- const equipmentImport=extract('function importRecordSheet(event,kind){','\\n  function exportLiveStockCSV');
+ const equipmentExport=extract('async function exportRecordSheet(kind){','\n  function normalizeRecordSheetDate');
+ const equipmentImport=extract('function importRecordSheet(event,kind){','\n  function exportLiveStockCSV');
  assert.ok(equipmentExport.includes("isCertificate?'Certificates':'Equipment'")&&!equipmentExport.includes('warrantyExpiry')&&!equipmentExport.includes('calibrationDue')&&!equipmentExport.includes('maintenanceDue'));
  assert.ok(equipmentImport.includes("isCertificate?'Certificates':'Equipment'")&&!equipmentImport.includes('warrantyExpiry')&&!equipmentImport.includes('calibrationDue')&&!equipmentImport.includes('maintenanceDue'));
  assert.ok(html.includes("add('Equipment',state.equipment.map")&&html.includes("const equipmentRows=rows('Equipment').length?rows('Equipment'):rows('Equipment Care')"));
- const loaded=new Function('localStorage','KEY','defaultState',extract('function load(){','\\n  function save()')+';return load;')(
+ const loaded=new Function('localStorage','KEY','defaultState',extract('function load(){','\n  function save()')+';return load;')(
   {getItem:k=>k==='medstock-alert-v1'?JSON.stringify({products:[],batches:[],equipment:[{id:'old',name:'Old',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04'}],settings:{}}):null},
   'medstock-alert-v1',
   ()=>({products:[],batches:[],equipment:[],settings:{}})
@@ -69,4 +69,4 @@ function testArchive(){
  const inv=extract('function inventory(){','\n  function movementsPage');assert.ok(inv.includes('<option value="empty">Empty / Archived</option>'));assert.ok(inv.includes("state.batches.filter(b=>b.status==='inactive'||Number(b.currentQty||0)<=0)"));assert.ok(inv.includes("label:'Archived'")&&inv.includes("label:'Empty'"));assert.ok(inv.includes('data-action="delete-batch"'));
  const alerts=extract('function getAlertStages(batch){','\n  function generateAlerts(options={})');assert.ok(alerts.includes("['inactive','archived','deleted'].includes(String(batch.status||'').toLowerCase())")&&alerts.includes('Number(batch.currentQty)<=0'));
 }
-(async()=>{testReminders();testImportRestore();testEquipment();testArchive();process.stdout.write('PASS Issues 13–15 regression suite\\n')})().catch(e=>{process.stderr.write('FAIL '+(e.stack||e.message||e)+'\\n');process.exitCode=1});
+(async()=>{testReminders();testImportRestore();testEquipment();testArchive();process.stdout.write('PASS Issues 13–15 regression suite\n')})().catch(e=>{process.stderr.write('FAIL '+(e.stack||e.message||e)+'\n');process.exitCode=1});
