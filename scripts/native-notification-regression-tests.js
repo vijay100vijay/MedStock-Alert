@@ -14,7 +14,7 @@ const helperSource=extract('function nativeExpiryReminderEvents(','function form
 const contentSource=extract('function nativeExpiryNotificationContent(','let nativeNotificationActionListener');
 const planSource=extract("const REMINDER_LOG_KEY='medstock-alert-reminder-log-v1';",'async function scheduleNativeExpiryNotificationsRun(){');
 const helpers=new Function(helperSource+'\n'+contentSource+'\n'+planSource+
-  '\nreturn {nativeExpiryReminderEvents,buildNativeExpiryNotificationGroups,nativeExpiryNotificationContent,planMissedReminders,reconcilePendingCatchupQueue,recoverPendingCatchupEventKeys};')();
+  '\nreturn {nativeExpiryReminderEvents,buildNativeExpiryNotificationGroups,nativeExpiryNotificationContent,nativeDigestNeedsRefresh,planMissedReminders,reconcilePendingCatchupQueue,recoverPendingCatchupEventKeys};')();
 const at=(y,m,d,h=8,mi=0)=>new Date(y,m-1,d,h,mi,0,0);
 const prefs=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
 const name=r=>r.recordName||r.productName||r.name||'';
@@ -245,6 +245,26 @@ function testSameInAppTitlesAndNoStockOnlyDuplicate(){
   console.log('PASS: identical in-app expiry reminder titles and one stage per item across Stock, Equipment and Certificates');
 }
 
+function testPendingDigestRefreshesWhenMedicineNameChanges(){
+  const eventKeys=['stock-b123-1d'];
+  const oldContent=helpers.nativeExpiryNotificationContent({items:[
+    {name:'Old Medicine Name',identifier:'B123',intervalDays:1}
+  ]});
+  const existing={id:123,title:oldContent.title,body:oldContent.body,largeBody:oldContent.largeBody,
+    extra:{source:'medstock-alert',eventKeys}};
+  assert.equal(helpers.nativeDigestNeedsRefresh(existing,eventKeys,oldContent),false,
+    'An unchanged pending digest must not be rescheduled.');
+  const renamedContent=helpers.nativeExpiryNotificationContent({items:[
+    {name:'Renamed Medicine',identifier:'B123',intervalDays:1}
+  ]});
+  assert.equal(helpers.nativeDigestNeedsRefresh(existing,eventKeys,renamedContent),true,
+    'A pending digest must refresh when the medicine display name changes even if event IDs stay the same.');
+  const updated={...existing,title:renamedContent.title,body:renamedContent.body,largeBody:renamedContent.largeBody};
+  assert.equal(helpers.nativeDigestNeedsRefresh(updated,eventKeys,renamedContent),false,
+    'Once updated, the pending digest must remain stable on later refreshes.');
+  console.log('PASS: renamed medicine refreshes the existing pending Android digest without duplicating its event.');
+}
+
 function testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen(){
   const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
   assert.ok(scheduler.includes('planMissedReminders('),'The missed-reminder planner must be called.');
@@ -319,6 +339,7 @@ testDigestFormattingAndCategoryOrdering();
 testRequestedSixAlertDigestTextAndNearestDueFirst();
 testSameInAppTitlesAndNoStockOnlyDuplicate();
 testCatchupWordingIsGrammatical();
+testPendingDigestRefreshesWhenMedicineNameChanges();
 testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen();
 testPermissionsHeadsUpAndAppUpdateRestoration();
 testInAppAlertsAreCoalescedAndNeutral();

@@ -2907,6 +2907,18 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return {title,body:message,largeBody:message,summary:message,total};
   }
 
+  function nativeDigestNeedsRefresh(existing,eventKeys,content){
+    if(!existing)return true;
+    const extra=existing.extra||existing.data||{};
+    const previousKeys=new Set((Array.isArray(extra.eventKeys)?extra.eventKeys:[]).map(String));
+    const keys=[...new Set((Array.isArray(eventKeys)?eventKeys:[]).map(String))];
+    const sameEvents=previousKeys.size===keys.length&&keys.every(key=>previousKeys.has(key));
+    const sameContent=String(existing.title||'')===String(content?.title||'')&&
+      String(existing.body||'')===String(content?.body||'')&&
+      String(existing.largeBody??existing.body??'')===String(content?.largeBody??content?.body??'');
+    return !sameEvents||!sameContent;
+  }
+
   let nativeNotificationActionListener=null;
   let nativeNotificationActionSetup=null;
   async function setupNativeNotificationActionHandler(){
@@ -3160,17 +3172,14 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       const existingAt=existing?.schedule?.at instanceof Date?existing.schedule.at.getTime():
         (existing?.schedule?.at?new Date(existing.schedule.at).getTime():NaN);
       const eventKeys=[...new Set(group.items.flatMap(item=>item.kind==='catchup'?(item.missedEventKeys||[]):item.eventKey?[item.eventKey]:[]))];
-      const previousExtra=existing?.extra||existing?.data||{};
-      const previousKeys=new Set((Array.isArray(previousExtra.eventKeys)?previousExtra.eventKeys:[]).map(String));
-      const sameEvents=!!existing&&previousKeys.size===eventKeys.length&&eventKeys.every(key=>previousKeys.has(key));
-      if(sameEvents)continue;
+      const content=nativeExpiryNotificationContent(group);
+      if(!nativeDigestNeedsRefresh(existing,eventKeys,content))continue;
       if(existing&&Number.isFinite(existingAt)&&existingAt<=nowTime&&!group.hasCatchup){
         // A due normal digest remains untouched; only a catch-up digest may be merged in place.
         continue;
       }
       if(existing&&Number.isFinite(existingAt)&&existingAt<=nowTime&&group.hasCatchup)
         group.at=new Date(nowTime+1000);
-      const content=nativeExpiryNotificationContent(group);
       notifications.push({
         id,title:content.title,body:content.body,largeBody:content.largeBody,
         channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,isExactNotification:exactAlarm,
