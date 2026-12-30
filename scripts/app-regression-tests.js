@@ -538,7 +538,7 @@ async function testSafetyGuards() {
 
 
 async function test200BatchNotificationCoverage() {
-  const buildSource=extractFunction('function buildNativeExpiryNotificationGroups(','\n  function formatNativeExpiryDate(');
+  const buildSource=extractFunction('function nativeExpiryReminderEvents(','\n  function formatNativeExpiryDate(');
   const formatSource=extractFunction('function formatNativeExpiryDate(','\n  function nativeExpiryNotificationContent(');
   const contentSource=extractFunction('function nativeExpiryNotificationContent(','\n\n  let nativeNotificationActionListener');
   const helpers=new Function(buildSource+'\n'+formatSource+'\n'+contentSource+
