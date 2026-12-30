@@ -973,7 +973,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   function reminderTimeCard(){
     const [hour,minute]=reminderClock(),time=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');
-    return `<section class="settings-card" id="reminderTimeCard"><h3>Reminder time</h3><p>Expiry reminders arrive around this time. Android may delay them on some devices.</p>
+    return `<section class="settings-card" id="reminderTimeCard"><h3>Reminder time</h3><p>One combined daily digest arrives around this time when stock, equipment or certificates reach an enabled alert interval.</p>
       <label for="reminderTimeInput">Notification time</label><input id="reminderTimeInput" class="field" type="time" value="${time}">
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="saveReminderTime" type="button" data-action="save-reminder-time">Save time</button><button class="btn" type="button" data-action="fix-reminder-timing">Fix late reminders</button></div>
       <p class="hint" id="reminderTimeStatus" aria-live="polite">Reminders use Android idle-aware, inexact alarms.</p>
@@ -2373,7 +2373,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{if(await exactAlarmAllowed(plugin)){toast('Precise Alarms & reminders access is already enabled.');return}await plugin.changeExactNotificationSetting();if(await exactAlarmAllowed(plugin)){toast('Precise reminder access enabled. Refreshing reminders.');queueNativeNotificationRefresh()}else toast('Precise reminder access was not enabled. MedStock will continue using Android inexact reminders.')}catch(error){toast('Could not open Alarms & reminders settings: '+(error.message||'Please try again.'))}
   }
   function nativeNotificationId(key,used){let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}let id=(hash>>>0)&0x7fffffff;if(id===0)id=1;while(used.has(id)){id=id>=2147483646?1:id+1}used.add(id);return id}
-  function queueNativeNotificationRefresh(){if(!state.settings.deviceNotificationsEnabled||!getNativeLocalNotifications())return;clearTimeout(nativeNotificationTimer);nativeNotificationTimer=setTimeout(()=>scheduleNativeExpiryNotifications().catch(e=>console.warn('Android reminder scheduling:',e.message)),1800)}
+  function queueNativeNotificationRefresh(){if(!getNativeLocalNotifications())return;clearTimeout(nativeNotificationTimer);nativeNotificationTimer=setTimeout(()=>scheduleNativeExpiryNotifications().catch(e=>console.warn('Android reminder scheduling:',e.message)),1800)}
   window.addEventListener('pageshow',()=>queueNativeNotificationRefresh());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueNativeNotificationRefresh()});
 
@@ -2612,17 +2612,19 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
 
   async function scheduleNativeExpiryNotificationsRun(){
     const plugin=getNativeLocalNotifications();
-    if(!plugin||!state.settings.deviceNotificationsEnabled)return 0;
+    if(!plugin)return 0;
+    let previous=[];
+    try{const saved=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]');previous=Array.isArray(saved)?saved:[]}catch{}
+    // Purge every old individual, daily-check, test and catch-up reminder even
+    // if the user has since disabled notifications or revoked Android access.
+    await cancelManagedNativePendingNotifications(plugin,previous,true);
+    localStorage.setItem(NATIVE_NOTIFICATION_IDS_KEY,'[]');
+    if(!state.settings.deviceNotificationsEnabled)return 0;
     const permission=await getEffectiveNativeNotificationPermission(plugin);
     if(permission?.display!=='granted')return 0;
     await setupNativeNotificationActionHandler();
     await ensureMedStockNotificationChannel(plugin);
     const exactAlarm=await exactAlarmAllowed(plugin);
-    let previous=[];
-    try{const saved=JSON.parse(localStorage.getItem(NATIVE_NOTIFICATION_IDS_KEY)||'[]');previous=Array.isArray(saved)?saved:[]}catch{}
-    // Remove every old per-item, daily-check and catch-up reminder before the
-    // digest queue is rebuilt. Verify the Android queue is clear first.
-    await cancelManagedNativePendingNotifications(plugin,previous,true);
     const groups=buildNativeExpiryNotificationGroups(
       reminderRecords(),new Date(),reminderSettingsFor,
       batch=>batch.recordName||state.products.find(product=>product.id===batch.productId)?.name||'',
