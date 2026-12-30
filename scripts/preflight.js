@@ -251,6 +251,7 @@ const buildRequiredFiles = [
   'public/icon.svg',
   'www/icon.svg',
   'scripts/native-bridge-entry.js',
+  { path: 'android-resources/raw/medstock_notification.wav', minimumBytes: 1000 },
   'scripts/build-native-bridge.js',
   'scripts/build-vendor-libs.js',
   { path: 'native-bridge.js', minimumBytes: 10000 },
