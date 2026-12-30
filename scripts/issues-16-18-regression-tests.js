@@ -35,18 +35,18 @@ const parseImportMoney=new Function('roundMoney',moneyParserSource+';return pars
 const parseImportNumber=new Function('roundQuantity',quantityCore+numberParserSource+';return parseImportNumber;')(roundForImports);
 const excelDateSource=extract("function excelDate(v,role='expiry')","function importExcel(e)");
 const excelDate=new Function('iso','window',excelDateSource+';return excelDate;')(iso,{XLSX});
-const seedSource=extract('function seed(){','function repairSampleProductForms()');
+const seedSource=extract('async function seed(){','function repairSampleProductForms()');
 const sampleMigrationSource=extract('function repairSampleProductForms(){','function deleteSampleData()');
 const sampleMarkerSource=extract('function isSampleDataRecord(record){','function batchHasAvailableStock');
 
-function makeSampleState(){
+async function makeSampleState(){
   const state=defaultState();let sequence=0;
   const seed=new Function('state','iso','addMonths','dateObj','todayISO','uid','REMINDER_DEFAULTS','roundQuantity','save','render','toast',
     "const reminderSettingsDefaults=()=>({...REMINDER_DEFAULTS});"+seedSource+';return seed;')(
       state,iso,addMonths,dateObj,todayISO,()=> 'demo-'+(++sequence),
       {'1d':true,'7d':true,'30d':true,'45d':true,'90d':true},roundForImports,()=>true,()=>{},()=>{}
     );
-  seed();
+  await seed();
   return state;
 }
 
@@ -299,7 +299,7 @@ function deleteSamplesAndKeepRealInventory(state,label){
   assert.deepEqual(state.movements.map(m=>m.id),['real-movement-'+label],label+': sample history deletion must preserve real movement history.');
 }
 async function testSampleFormsExportImportRoundTrip(){
-  const sample=makeSampleState();
+  const sample=await makeSampleState();
   assert.equal(sample.products.length,7);
   assert.ok(sample.products.every(p=>String(p.form||'').trim()),'All sample products must have strength/form.');
   assert.equal(sample.products.find(p=>p.name==='Paracetamol 500 mg').form,'500 mg tablet');
