@@ -68,6 +68,28 @@ function testPendingDueReminderIsNotTreatedAsMissedOrCancelled(){
   console.log('PASS: due-but-pending, delivered and previously scheduled reminders are preserved and not duplicated');
 }
 
+function testPendingCatchupQueuePersistsAcrossFreshAppContexts(){
+  const queueSource=extract("const REMINDER_LOG_KEY='medstock-alert-reminder-log-v1';",'function recoverPendingCatchupEventKeys(');
+  const store=new Map();
+  const storage={
+    getItem(key){return store.has(key)?store.get(key):null;},
+    setItem(key,value){store.set(key,String(value));},
+    removeItem(key){store.delete(key);}
+  };
+  const createQueue=()=>new Function('localStorage',queueSource+
+    '\\nreturn {readPendingCatchupQueue,writePendingCatchupQueue};')(storage);
+  const firstContext=createQueue();
+  firstContext.writePendingCatchupQueue({eventKeys:['event-a','event-b','event-a'],scheduledAt:1800000000000});
+  const afterRestart=createQueue().readPendingCatchupQueue();
+  assert.deepEqual(afterRestart.eventKeys,['event-a','event-b'],'Catch-up event keys must survive a new app context and be deduplicated.');
+  assert.equal(afterRestart.scheduledAt,1800000000000,'The pending retry time must survive a new app context.');
+  createQueue().writePendingCatchupQueue({eventKeys:[],scheduledAt:0});
+  assert.equal(storage.getItem('medstock-alert-pending-catchups-v1'),null,'An empty queue must remove its separate local storage entry.');
+  assert.ok(html.includes("for(const key of [KEY,NATIVE_NOTIFICATION_IDS_KEY,REMINDER_LOG_KEY,PENDING_CATCHUP_KEY"));
+  assert.ok(html.includes('localStorage.removeItem(PENDING_CATCHUP_KEY);'),'Full local-data deletion and reset paths must clear the catch-up queue.');
+  console.log('PASS: catch-up queue persistence across fresh app contexts and explicit local-data reset');
+}
+
 function testPendingCatchupQueueSurvivesRefreshAndMergesRapidAdds(){
   const now=at(2027,1,1,10,0);
   const first=rec('rapid-1','Stock','2027-03-31');
@@ -249,6 +271,7 @@ function testDeviceTimezoneDrivesInAppDates(){
 testDeviceTimezoneDrivesInAppDates();
 testEveryThresholdAndAllThreeRecordTypes();
 testCatchupForNewlyAddedItemsIsSinglePerItem();
+testPendingCatchupQueuePersistsAcrossFreshAppContexts();
 testPendingCatchupQueueSurvivesRefreshAndMergesRapidAdds();
 testLegacyNegativeLogsAndPendingAlarmsAreRecovered();
 testPendingDueReminderIsNotTreatedAsMissedOrCancelled();
