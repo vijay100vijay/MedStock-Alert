@@ -113,7 +113,7 @@ function testCatchupWordingIsGrammatical(){
 function testSameInAppTitlesAndNoStockOnlyDuplicate(){
   const today='2027-01-01';
   const stockSource=extract('function getAlertStages(batch){','function getRecordAlertStages(');
-  const recordSource=extract('function getRecordAlertStages(','async function generateAlerts(options={})');
+  const recordSource=extract('function getRecordAlertStages(','\n  async function generateAlerts(options={}){');
   const daysBetween=(a,b)=>Math.round((b.getTime()-a.getTime())/86400000);
   const dateObj=value=>new Date(String(value)+'T00:00:00');
   const iso=value=>value.getFullYear()+'-'+String(value.getMonth()+1).padStart(2,'0')+'-'+String(value.getDate()).padStart(2,'0');
