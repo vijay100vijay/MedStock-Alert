@@ -93,7 +93,7 @@ function testLocalCertificatesAndEquipment() {
   const localSave = section('function save(){', 'function updateHeader()');
   assert.ok(!stockForm.includes('authModal()')&&!stockForm.includes('showFirstRunOrganisationSetup')&&!stockForm.includes('cloudOrgRole'));
   assert.ok(stockSubmit.includes('saveLocalWorkspace(previousState)'));
-  assert.ok(localSave.includes('localStorage.setItem(KEY,JSON.stringify(state))')&&localSave.includes('queueNativeNotificationRefresh()'));
+  assert.ok(localSave.includes('persistLocalInventorySnapshot(snapshot)')&&localSave.includes('queueNativeNotificationRefresh()'));
   assert.ok(!localSave.includes('scheduleCloudSync'));
 
 
