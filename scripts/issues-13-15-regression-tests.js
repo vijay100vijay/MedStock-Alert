@@ -31,18 +31,33 @@ function testImportRestore(){
  assert.ok(html.includes("'Custom Reminder Days'"));assert.ok(html.includes("parseCustomReminderDays(batch.customReminderDays??'')"));
 }
 function testEquipment(){
- const dateHelper=extract('function isValidEquipmentCareDate(value){','\n  function submitEquipment(e){');const source=dateHelper+'\n'+extract('function submitEquipment(e){','\n  function equipmentPage(){');
+ const dateHelper=extract('function isValidEquipmentDate(value){','\\n  function submitEquipment(e){');
+ const source=dateHelper+'\\n'+extract('function submitEquipment(e){','\\n  function equipmentPage(){');
  class FD{constructor(e){this.v=e.fields}get(k){return this.v[k]??''}}
- let stored='',saves=0,uid=0;const state={equipment:[{id:'old',name:'Old meter'}],products:[{id:'p',name:'Medicine'}],batches:[{id:'b',productId:'p',currentQty:3}],movements:[{id:'m',quantity:3}]};
- const before={products:JSON.stringify(state.products),batches:JSON.stringify(state.batches),movements:JSON.stringify(state.movements)};
+ let stored='',saves=0,uid=0;
+ const state={equipment:[{id:'old',name:'Old meter',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04'}],products:[{id:'p',name:'Medicine'}],batches:[{id:'b',productId:'p',currentQty:3}],movements:[{id:'m',quantity:3}]};
  const submit=new Function('FormData','state','toast','uid','saveLocalWorkspace','closeModal','render',source+';return submitEquipment;')(FD,state,()=>{},()=>'eq'+(++uid),()=>{saves++;stored=JSON.stringify(state);return true},()=>{},()=>{});
  submit({preventDefault(){},target:{dataset:{},fields:{name:'Digital balance',size:'10 kg',serialNumber:'SN-20',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04'},querySelector(){return {focus(){}}}}});
- assert.equal(saves,1);assert.equal(state.equipment.length,2);assert.equal(state.equipment[1].size,'10 kg');assert.deepEqual([state.equipment[1].name,state.equipment[1].serialNumber,state.equipment[1].warrantyExpiry,state.equipment[1].calibrationDue,state.equipment[1].maintenanceDue],['Digital balance','SN-20','2027-01-02','2027-02-03','2027-03-04']);
- submit({preventDefault(){},target:{dataset:{},fields:{name:'Microscope'},querySelector(){return {focus(){}}}}});assert.equal(state.equipment.length,3);assert.deepEqual([state.equipment[2].serialNumber,state.equipment[2].warrantyExpiry,state.equipment[2].calibrationDue,state.equipment[2].maintenanceDue],['','','','']);assert.equal(saves,2);
- assert.equal(JSON.stringify(state.products),before.products);assert.equal(JSON.stringify(state.batches),before.batches);assert.equal(JSON.stringify(state.movements),before.movements);
- const loaded=new Function('localStorage','KEY','defaultState',extract('function load(){','\n  function save()')+';return load;')({getItem:k=>k==='medstock-alert-v1'?stored:null},'medstock-alert-v1',()=>({equipment:[],products:[],batches:[],movements:[],settings:{}}))();assert.equal(loaded.equipment.length,3);
- const page=extract('function equipmentPage(){','\n  function unitBreakdown');assert.ok(page.includes('data-action="add-equipment"'));assert.ok(page.includes('dateText(item.warrantyExpiry)')&&page.includes('dateText(item.calibrationDue)')&&page.includes('dateText(item.maintenanceDue)'));assert.ok(page.includes('legacyBatches'));
- assert.ok(html.includes("equipment:Array.isArray(data.equipment)?data.equipment:[]"));assert.ok(html.includes("add('Equipment Care',state.equipment)"));assert.ok(html.includes("const equipmentRows=rows('Equipment Care')"));
+ assert.equal(saves,1);assert.equal(state.equipment.length,2);assert.equal(state.equipment[1].size,'10 kg');
+ assert.deepEqual([state.equipment[1].name,state.equipment[1].serialNumber,state.equipment[1].warrantyExpiry,state.equipment[1].calibrationDue,state.equipment[1].maintenanceDue],['Digital balance','SN-20',undefined,undefined,undefined]);
+ assert.equal(state.equipment[0].warrantyExpiry,undefined);assert.equal(state.equipment[0].calibrationDue,undefined);assert.equal(state.equipment[0].maintenanceDue,undefined);
+ submit({preventDefault(){},target:{dataset:{id:'eq1'},fields:{name:'Digital balance updated',size:'12 kg',serialNumber:'SN-20'},querySelector(){return {focus(){}}}}});
+ assert.equal(state.equipment.length,2);assert.equal(state.equipment[1].name,'Digital balance updated');assert.equal(state.equipment[1].warrantyExpiry,undefined);assert.equal(state.equipment[1].calibrationDue,undefined);assert.equal(state.equipment[1].maintenanceDue,undefined);assert.equal(saves,2);
+ const page=extract('function equipmentPage(){','\\n  function unitBreakdown');
+ assert.ok(page.includes('data-action="add-equipment"'));assert.ok(!page.includes('warrantyExpiry')&&!page.includes('calibrationDue')&&!page.includes('maintenanceDue'));assert.ok(page.includes('legacyBatches'));
+ const editor=extract('function equipmentModal(item=null){','\\n  function addEquipmentModal(){');
+ assert.ok(!editor.includes('warrantyExpiry')&&!editor.includes('calibrationDue')&&!editor.includes('maintenanceDue'));
+ const equipmentExport=extract('async function exportRecordSheet(kind){','\\n  function normalizeRecordSheetDate');
+ const equipmentImport=extract('function importRecordSheet(event,kind){','\\n  function exportLiveStockCSV');
+ assert.ok(equipmentExport.includes("isCertificate?'Certificates':'Equipment'")&&!equipmentExport.includes('warrantyExpiry')&&!equipmentExport.includes('calibrationDue')&&!equipmentExport.includes('maintenanceDue'));
+ assert.ok(equipmentImport.includes("isCertificate?'Certificates':'Equipment'")&&!equipmentImport.includes('warrantyExpiry')&&!equipmentImport.includes('calibrationDue')&&!equipmentImport.includes('maintenanceDue'));
+ assert.ok(html.includes("add('Equipment',state.equipment.map")&&html.includes("const equipmentRows=rows('Equipment').length?rows('Equipment'):rows('Equipment Care')"));
+ const loaded=new Function('localStorage','KEY','defaultState',extract('function load(){','\\n  function save()')+';return load;')(
+  {getItem:k=>k==='medstock-alert-v1'?JSON.stringify({products:[],batches:[],equipment:[{id:'old',name:'Old',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04'}],settings:{}}):null},
+  'medstock-alert-v1',
+  ()=>({products:[],batches:[],equipment:[],settings:{}})
+ );
+ assert.deepEqual(loaded.equipment,[{id:'old',name:'Old'}]);
 }
 function testArchive(){
  const activeSource=extract('function batchHasAvailableStock(batch){','\n  function remainingDays');
