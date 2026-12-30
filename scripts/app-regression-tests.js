@@ -1024,7 +1024,7 @@ async function testSettingsAndMobileLayout() {
 
 
 async function testLowStockDefaultZeroPreference() {
-  const saveSource=extractFunction("async function saveSettings(e){","\\n  async function download");
+  const saveSource=extractFunction("async function saveSettings(e){","\n  async function download");
   class FakeFormData { constructor(form){this.values=form.values} get(name){return this.values[name]??''} }
   const state={settings:{lowStockDefault:10,fontSize:'medium',theme:'light'},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[]};
   let persisted=null,saveCount=0,renderCount=0;
@@ -1038,7 +1038,7 @@ async function testLowStockDefaultZeroPreference() {
   assert.equal(saveCount,1,"The Settings save action must persist once.");
   assert.equal(renderCount,1,"The Settings page must rerender after the saved value changes.");
 
-  const settingsPageSource=extractFunction("function settingsPage(){","\\n\\n  const AUTH_CONFIG_KEY");
+  const settingsPageSource=extractFunction("function settingsPage(){","\n\n  const AUTH_CONFIG_KEY");
   assert.ok(settingsPageSource.includes("Number(state.settings.lowStockDefault??10)"),"The settings input must display a saved zero rather than replace it with 10.");
   assert.ok(html.includes("Number(state.settings.lowStockDefault??10)"),"The low-stock alert panel must preserve a configured global threshold of zero.");
   assert.ok(html.includes("Number(b.minStock??state.settings.lowStockDefault??10)"),"The dashboard low-stock filter must preserve zero-valued batch and global thresholds.");
