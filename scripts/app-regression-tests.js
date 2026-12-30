@@ -480,6 +480,8 @@ async function testExcelBadRowsAreSkippedIndividually() {
   // This catches the historical ReferenceError and proves later good rows still import.
   const settingsFullImportSource=extractFunction("function importExcel(e){","\n  let nativeNotificationTimer");
   const settingsSampleMarkerSource=extractFunction("function isSampleDataRecord(record){","\n  function batchHasAvailableStock");
+  const settingsProductNameKeySource=extractFunction("function productNameKey(value){","\n  function productOf(batch)");
+  const settingsProductNameKey=new Function(settingsProductNameKeySource+";return productNameKey;")();
   const settingsSampleMarker=new Function(settingsSampleMarkerSource+";return isSampleDataRecord;")();
   const settingsNormalizerSource=extractFunction("function normalizedQuantityNumber(value){","\n  function hasValidQuantityPrecision");
   const settingsNormalizer=new Function(quantityValidationSource+settingsNormalizerSource+";return normalizedQuantityNumber;")();
@@ -506,7 +508,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
     "settingsInitialState","window","FileReader","XLSX","$","confirm","defaultState","uid",
     "parseCustomReminderDays","customReminderDaysError","collectExcelBatchReminderRows",
     "roundQuantity","roundMoney","normalizedQuantityNumber","isValidBatchQuantity","batchQuantityError","quantityPrecisionError",
-    "excelDate","isSaneInventoryDate","save","render","toast","console","showImportSkippedRows","isSampleDataRecord",
+    "excelDate","isSaneInventoryDate","save","render","toast","console","showImportSkippedRows","isSampleDataRecord","productNameKey",
     "let state=settingsInitialState;let cloudApplying=false;"+settingsFullImportSource+
     ";return {run:importExcel,get state(){return state;}};"
   );
@@ -518,7 +520,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
     reminderHelpers.parseCustomReminderDays,reminderHelpers.customReminderDaysError,collect,
     quantityRules.roundQuantity,value=>Math.round(Number(value)*100)/100,settingsNormalizer,
     quantityRules.isValidBatchQuantity,quantityRules.batchQuantityError,quantityRules.quantityPrecisionError,settingsExcelDate,()=>true,
-    ()=>{settingsSaved++;return true;},()=>{settingsRendered++;},message=>settingsImportMessages.push(message),{error(error){throw error;}},settingsShowSkipped,settingsSampleMarker
+    ()=>{settingsSaved++;return true;},()=>{settingsRendered++;},message=>settingsImportMessages.push(message),{error(error){throw error;}},settingsShowSkipped,settingsSampleMarker,settingsProductNameKey
   );
   const settingsImportEvent={target:{files:[{name:"settings-import.xlsx"}],value:"settings-import.xlsx"}};
   settingsImporter.run(settingsImportEvent);
