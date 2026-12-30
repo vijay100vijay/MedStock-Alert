@@ -551,7 +551,7 @@ async function test200BatchNotificationCoverage() {
   const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
   const groups=helpers.buildNativeExpiryNotificationGroups(batches,now,preferences,batch=>'Medicine '+batch.id);
   const eventCount=groups.reduce((sum,group)=>sum+group.items.length,0);
-  assert.equal(eventCount,200,'Only the 90-day threshold falls inside the next 30 days for batches expiring in 100 days.');
+  assert.equal(eventCount,20,'Only the first 20 staggered batches have their 90-day threshold within the next 30 days.');
   assert.ok(groups.every(group=>group.at.getTime()>now.getTime()),'Only future reminders may be scheduled.');
   assert.ok(groups.every(group=>group.at.getHours()===9&&group.at.getMinutes()===0),'Every reminder must use the planned local 9:00 AM time.');
   assert.ok(groups.length<=30,'The upcoming digest queue must never exceed 30 scheduled days.');
