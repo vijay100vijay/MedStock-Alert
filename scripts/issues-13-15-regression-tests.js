@@ -15,7 +15,7 @@ function testReminders(){
  assert.deepEqual(parser.parseCustomReminderDays(''),{valid:true,values:[],invalid:[]});
  assert.equal(parser.parseCustomReminderDays('[5, 12]').valid,false);
  for(const bad of ['abc','500','-1','2.5']){const result=parser.parseCustomReminderDays(bad);assert.equal(result.valid,false);assert.ok(parser.customReminderDaysError(result).includes(bad));assert.ok(parser.customReminderDaysError(result).includes('1 to 365'))}
- const addForm=extract('function addStockModal(){','\n  function submitAddStock(e){');
+ const addForm=extract('function addStockModal(){','\n  async function submitAddStock(e){');
  const addSubmit=extract('function submitAddStock(e){','\n  function returnableQuantityForBatch');
  assert.ok(!addForm.includes('customReminderDays')&&!addForm.includes('Additional custom reminder days'),'Add Stock must not display custom reminder days.');
  assert.ok(!addSubmit.includes('customReminderDays'),'Add Stock must not read or store custom reminder days.');
