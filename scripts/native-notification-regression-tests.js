@@ -96,6 +96,39 @@ function testDigestFormattingAndCategoryOrdering(){
   console.log('PASS: combined digest shows category order and expiry-day/after-expiry reminders');
 }
 
+
+function testSameInAppTitlesAndNoStockOnlyDuplicate(){
+  const today='2027-01-01';
+  const stockSource=extract('function getAlertStages(batch){','function getRecordAlertStages(');
+  const recordSource=extract('function getRecordAlertStages(','function generateAlerts(options={})');
+  const daysBetween=(a,b)=>Math.round((b.getTime()-a.getTime())/86400000);
+  const dateObj=value=>new Date(String(value)+'T00:00:00');
+  const iso=value=>value.getFullYear()+'-'+String(value.getMonth()+1).padStart(2,'0')+'-'+String(value.getDate()).padStart(2,'0');
+  const stock=new Function('state','remainingDays','dateObj','todayISO','iso','reminderSettingsFor',
+    stockSource+';return getAlertStages;')(
+      {alerts:[]},batch=>daysBetween(dateObj(today),dateObj(batch.expiryDate)),dateObj,()=>today,iso,prefs
+    );
+  const records=new Function('state','daysBetween','dateObj','todayISO','reminderSettingsFor',
+    recordSource+';return getRecordAlertStages;')(
+      {alerts:[]},daysBetween,dateObj,()=>today,prefs
+    );
+  for(const [remaining,expected] of [[90,'90d'],[45,'45d'],[30,'30d'],[7,'7d'],[1,'1d'],[0,'0d'],[-1,'expired']]){
+    const expiry=iso(new Date(dateObj(today).getTime()+remaining*86400000));
+    const stockStages=stock({id:'stock-'+remaining,expiryDate:expiry,currentQty:10,status:'active'});
+    const itemStages=records('Equipment',{id:'equipment-'+remaining,name:'Equipment'},'Expiry',expiry);
+    const certStages=records('Certificate',{id:'cert-'+remaining,name:'Certificate'},'Expiry',expiry);
+    const stockTitle=stockStages[0]?.label;
+    assert.equal(itemStages[0]?.label,stockTitle,'Equipment reminder title must match Stock for '+remaining+' days.');
+    assert.equal(certStages[0]?.label,stockTitle,'Certificate reminder title must match Stock for '+remaining+' days.');
+    assert.equal(stockStages.length,1,'Stock must produce only one active stage for '+remaining+' days.');
+    assert.equal(itemStages.length,1);
+    assert.equal(certStages.length,1);
+  }
+  assert.ok(!stock({id:'stock-seven',expiryDate:'2027-01-08',currentQty:10,status:'active'}).some(stage=>stage.key==='urgent7'),
+    'The stock-only urgent7 alert must not duplicate the regular seven-day reminder.');
+  console.log('PASS: identical in-app expiry reminder titles and one stage per item across Stock, Equipment and Certificates');
+}
+
 function testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen(){
   const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
   assert.ok(scheduler.includes('planMissedReminders('),'The missed-reminder planner must be called.');
@@ -155,6 +188,7 @@ testCatchupForNewlyAddedItemsIsSinglePerItem();
 testPendingDueReminderIsNotTreatedAsMissedOrCancelled();
 testAllFutureDatesArePlannedWithoutThirtyDayCap();
 testDigestFormattingAndCategoryOrdering();
+testSameInAppTitlesAndNoStockOnlyDuplicate();
 testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen();
 testPermissionsHeadsUpAndAppUpdateRestoration();
 testInAppAlertsAreCoalescedAndNeutral();
