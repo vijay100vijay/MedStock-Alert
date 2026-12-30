@@ -104,6 +104,7 @@ jobs:
               node scripts/settings-support-regression-tests.js
               node scripts/data-restore-regression-tests.js
               node scripts/auth-flow-regression-tests.js
+              node scripts/security-hardening-regression-tests.js
               node scripts/password-security-regression-tests.js
               node scripts/crash-reporting-regression-tests.js
               ;;
