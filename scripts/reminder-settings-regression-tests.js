@@ -172,7 +172,8 @@ const beforeReminderDue=scheduledMissedHelper.planMissedReminders(new Date(2026,
 assert.equal(beforeReminderDue.items.length,0,'A scheduled future reminder must not be reported as missed before its time.');
 fakeLocalStorage.setItem('medstock-alert-reminder-log-v1',JSON.stringify(beforeReminderDue.next));
 const afterReminderDue=scheduledMissedHelper.planMissedReminders(new Date(2026,11,29,10,0));
-assert.ok(afterReminderDue.items.some(item=>item.kind==='catchup'&&item.batchId==='near-expiry'),'A due stage without a pending or delivered Android notification must be recovered as one catch-up.');
+assert.equal(afterReminderDue.items.length,0,'A past reminder with a prior positive schedule log is treated as already delivered, avoiding a duplicate catch-up.');
+assert.ok(afterReminderDue.next['Stock|near-expiry|2027-01-05|7']<0,'Previously scheduled past reminders must be marked handled.');
 fakeLocalStorage.setItem('medstock-alert-reminder-log-v1',JSON.stringify(afterReminderDue.next));
 const afterRecovery=scheduledMissedHelper.planMissedReminders(new Date(2026,11,29,10,1));
 assert.equal(afterRecovery.items.length,0,'Recovered reminders must be recorded and never repeat on subsequent app opens.');
