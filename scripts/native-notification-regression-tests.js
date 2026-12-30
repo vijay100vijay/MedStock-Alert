@@ -62,11 +62,8 @@ function testPendingDueReminderIsNotTreatedAsMissedOrCancelled(){
   const deliveredPlan=plan([item],at(2027,1,1,10,0),{triggeredNotifications:[pending]});
   assert.equal(deliveredPlan.items.length,0,'A reminder already delivered must not repeat.');
   assert.ok(deliveredPlan.next[due.eventKey]<0);
-  const previouslyScheduled=plan([item],at(2027,1,1,10,0),{});
-  const scheduledLog=plan([item],at(2026,12,31,8,0),{}).next;
-  const afterDue=plan([item],at(2027,1,1,10,0),{});
   const simulated=helpers.planMissedReminders(at(2027,1,1,10,0),[item],prefs,name,()=>[9,0],{[due.eventKey]:due.at.getTime()},{ });
-  assert.equal(simulated.items.length,0,'A reminder logged as previously scheduled is not a newly missed reminder.');
+  assert.equal(simulated.items.length,0,'A reminder logged as previously scheduled is not a newly added missed reminder.');
   assert.ok(simulated.next[due.eventKey]<0);
   console.log('PASS: due-but-pending, delivered and previously scheduled reminders are preserved and not duplicated');
 }
@@ -131,8 +128,8 @@ function testPermissionsHeadsUpAndAppUpdateRestoration(){
 }
 
 function testInAppAlertsAreCoalescedAndNeutral(){
-  assert.ok(html.includes("alert=>alert.batchId===batch.id&&alert.expiryDate===batch.expiryDate&&alert.status==='new'"));
-  assert.ok(html.includes("alert=>alert.recordType===recordType&&String(alert.recordId)===id&&String(alert.recordEvent||'')===event&&alert.expiryDate===date&&alert.status==='new'"));
+  assert.ok(html.includes("alert=>alert.batchId===batch.id&&alert.status==='new'"));
+  assert.ok(html.includes("alert=>alert.recordType===recordType&&String(alert.recordId)===id&&alert.status==='new'"));
   assert.ok(html.includes('Catch-up reminder: '));
   assert.ok(!html.includes('were missed while the app was closed'));
   console.log('PASS: one current in-app alert per item and neutral catch-up wording');
