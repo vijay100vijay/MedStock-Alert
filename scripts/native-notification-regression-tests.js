@@ -77,7 +77,7 @@ function testPendingCatchupQueuePersistsAcrossFreshAppContexts(){
     removeItem(key){store.delete(key);}
   };
   const createQueue=()=>new Function('localStorage',queueSource+
-    '\\nreturn {readPendingCatchupQueue,writePendingCatchupQueue};')(storage);
+    '\nreturn {readPendingCatchupQueue,writePendingCatchupQueue};')(storage);
   const firstContext=createQueue();
   firstContext.writePendingCatchupQueue({eventKeys:['event-a','event-b','event-a'],scheduledAt:1800000000000});
   const afterRestart=createQueue().readPendingCatchupQueue();
