@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-R1G+pWaV6ax49o2wK83dHSb7zVbhEN716LYgSq16UY8=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3yWU5El0NGDwiH+KCkIji7uw/E6y8tjW1Is58S6SMXE=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -1481,7 +1481,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   async function clearLocalDeviceDataAfterPinReset(){
     try{await cancelScheduledNativeReminders()}catch(error){console.warn('Could not cancel reminders during local reset:',error.message)}
     try{await supabaseClient?.auth?.signOut({scope:'local'})}catch{}
-    for(const key of [KEY,NATIVE_NOTIFICATION_IDS_KEY,REMINDER_LOG_KEY,APP_LOCK_STORAGE_KEY,APP_LOCK_ATTEMPTS_STORAGE_KEY,'medstock-lock-on-open',NOTIFICATION_PROMPT_KEY,NOTIFICATION_OPTOUT_KEY,'medstock-alert-notification-test-v1']){try{localStorage.removeItem(key)}catch{}}
+    for(const key of [KEY,NATIVE_NOTIFICATION_IDS_KEY,REMINDER_LOG_KEY,PENDING_CATCHUP_KEY,APP_LOCK_STORAGE_KEY,APP_LOCK_ATTEMPTS_STORAGE_KEY,'medstock-lock-on-open',NOTIFICATION_PROMPT_KEY,NOTIFICATION_OPTOUT_KEY,'medstock-alert-notification-test-v1']){try{localStorage.removeItem(key)}catch{}}
     clearLegacyCloudWorkspaceState();appLockConfig=null;appLockLocked=false;appLockNeedsReauth=false;
     authSession=null;deviceApprovalStatus='unknown';state=defaultState();$('#appLockOverlay')?.classList.remove('show');
     updateHeader();updateAuthButtons();render();return true;
@@ -1953,6 +1953,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!confirm('Start with an empty MedStock inventory? The damaged original will be kept in its separate recovery copy or the file you exported. This action replaces the current saved inventory.'))return;
     if(!await cancelScheduledNativeReminders()){toast('Existing reminders could not be safely cancelled. The saved inventory was not replaced.');return}
     localStorage.removeItem(REMINDER_LOG_KEY);
+    localStorage.removeItem(PENDING_CATCHUP_KEY);
     const fresh=defaultState();
     state=fresh;recoveryWriteAllowed=true;
     if(!await save()){recoveryWriteAllowed=false;toast('Could not start fresh because encrypted storage is unavailable. Your damaged data was not replaced.');return}
@@ -2838,9 +2839,50 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
 
   const REMINDER_LOG_KEY='medstock-alert-reminder-log-v1';
+  const PENDING_CATCHUP_KEY='medstock-alert-pending-catchups-v1';
   function readReminderLog(){
     try{const value=JSON.parse(localStorage.getItem(REMINDER_LOG_KEY)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}
     catch{return {}}
+  }
+  function readPendingCatchupQueue(){
+    try{
+      const value=JSON.parse(localStorage.getItem(PENDING_CATCHUP_KEY)||'{}');
+      return {eventKeys:[...new Set((Array.isArray(value?.eventKeys)?value.eventKeys:[]).map(String))],
+        scheduledAt:Number.isFinite(Number(value?.scheduledAt))?Number(value.scheduledAt):0};
+    }catch{return {eventKeys:[],scheduledAt:0}}
+  }
+  function writePendingCatchupQueue(queue){
+    const eventKeys=[...new Set((Array.isArray(queue?.eventKeys)?queue.eventKeys:[]).map(String))];
+    if(!eventKeys.length){localStorage.removeItem(PENDING_CATCHUP_KEY);return}
+    localStorage.setItem(PENDING_CATCHUP_KEY,JSON.stringify({
+      version:1,scheduledAt:Number.isFinite(Number(queue.scheduledAt))?Number(queue.scheduledAt):0,eventKeys
+    }));
+  }
+  function reconcilePendingCatchupQueue(pendingEventKeys,newItems,records,settingsForRecord,productNameForRecord,clockProvider,deliveredEventKeys,now){
+    const events=nativeExpiryReminderEvents(records,settingsForRecord,productNameForRecord,clockProvider);
+    const eventByKey=new Map(events.map(event=>[event.eventKey,event]));
+    const delivered=deliveredEventKeys instanceof Set?deliveredEventKeys:new Set(Array.isArray(deliveredEventKeys)?deliveredEventKeys.map(String):[]);
+    const keys=new Set([...(Array.isArray(pendingEventKeys)?pendingEventKeys:[]).map(String)]);
+    for(const item of Array.isArray(newItems)?newItems:[])
+      for(const key of Array.isArray(item?.missedEventKeys)?item.missedEventKeys:[])keys.add(String(key));
+    const retained=[...keys].filter(key=>eventByKey.has(key)&&!delivered.has(key));
+    const grouped=new Map();
+    for(const key of retained){
+      const event=eventByKey.get(key);
+      if(!grouped.has(event.recordKey))grouped.set(event.recordKey,[]);
+      grouped.get(event.recordKey).push(event);
+    }
+    const today=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+    const items=[...grouped.values()].map(recordEvents=>{
+      recordEvents.sort((a,b)=>a.at-b.at);
+      const first=recordEvents[0];
+      return {kind:'catchup',name:first.name,identifier:first.identifier,batch:first.batch,
+        expiryDate:first.expiryDate,daysUntilExpiry:Math.round((new Date(first.expiryDate+'T00:00:00').getTime()-today)/86400000),
+        batchId:first.batchId,recordType:first.recordType,recordEvent:first.recordEvent,
+        missedStages:[...new Set(recordEvents.map(event=>event.stageLabel))],
+        missedEventKeys:[...new Set(recordEvents.map(event=>event.eventKey))]};
+    });
+    return {eventKeys:retained,items};
   }
   function planMissedReminders(now,records=reminderRecords(),settingsForRecord=reminderSettingsFor,
     productNameForRecord=record=>record.recordName||record.name||'',
@@ -2848,6 +2890,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const next={...(reminderLog||{})},items=[],catchups=new Map();
     const nowTime=now instanceof Date?now.getTime():new Date(now).getTime();
     const pendingKeys=new Set(),triggeredKeys=new Set(),pendingRecordDates=new Set(),triggeredRecordDates=new Set();
+    const pendingCatchupKeys=new Set((Array.isArray(notificationState.pendingCatchupEventKeys)?notificationState.pendingCatchupEventKeys:[]).map(String));
     const collect=(notifications,keySet,recordDateSet)=>{
       for(const notification of Array.isArray(notifications)?notifications:[]){
         const extra=notification?.extra||notification?.data||{};
@@ -2865,16 +2908,12 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(triggeredKeys.has(event.eventKey)||triggeredRecordDates.has(event.date+'|'+String(event.batchId))){
         next[event.eventKey]=-Math.max(1,event.at.getTime());continue;
       }
-      if(pendingKeys.has(event.eventKey)||pendingRecordDates.has(event.date+'|'+String(event.batchId))){
-        next[event.eventKey]=event.at.getTime();continue;
+      if(pendingKeys.has(event.eventKey)||pendingRecordDates.has(event.date+'|'+String(event.batchId))||pendingCatchupKeys.has(event.eventKey)){
+        next[event.eventKey]=Number.isFinite(previous)&&previous>0?previous:event.at.getTime();continue;
       }
-      if(Number.isFinite(previous)&&previous>0){
-        // A positive log value proves this event was successfully queued earlier.
-        // Android removes it from the pending queue after delivery; do not create a duplicate catch-up.
-        next[event.eventKey]=previous<=nowTime?-previous:previous;
-        continue;
+      if(event.at.getTime()>nowTime&&(!Number.isFinite(previous)||previous>nowTime)){
+        next[event.eventKey]=Number.isFinite(previous)&&previous>0?previous:event.at.getTime();continue;
       }
-      if(event.at.getTime()>nowTime){next[event.eventKey]=event.at.getTime();continue}
       if(Number.isFinite(previous)&&previous<0)continue;
       let missed=catchups.get(event.recordKey);
       if(!missed){
@@ -2887,7 +2926,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       }
       missed.missedStages.push(event.stageLabel);
       missed.missedEventKeys.push(event.eventKey);
-      next[event.eventKey]=-Math.max(1,event.at.getTime());
+      // A catch-up remains pending until Android reports this event as TRIGGERED.
+      next[event.eventKey]=event.at.getTime();
     }
     for(const missed of catchups.values()){
       missed.missedStages=[...new Set(missed.missedStages)];
@@ -2918,66 +2958,109 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }
     const records=reminderRecords();
     const productName=record=>record.recordName||state.products.find(product=>product.id===record.productId)?.name||record.name||'';
-    const missedPlan=planMissedReminders(now,records,reminderSettingsFor,productName,reminderClock,
-      readReminderLog(),{pendingNotifications:pending,triggeredNotifications:triggered});
-    const groups=buildNativeExpiryNotificationGroups(records,now,reminderSettingsFor,productName,reminderClock);
-    if(missedPlan.items.length){
-      const [hour,minute]=reminderClock();
-      const todayAt=new Date(now.getFullYear(),now.getMonth(),now.getDate(),hour,minute,0,0);
-      const catchupAt=todayAt.getTime()>nowTime?todayAt:new Date(nowTime+5000);
-      const date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
-      let group=groups.find(item=>item.date===date);
-      if(!group){group={date,at:catchupAt,items:[],eventKeys:[]};groups.push(group)}
-      else if(catchupAt<group.at)group.at=catchupAt;
-      group.items.push(...missedPlan.items);
-      group.eventKeys.push(...missedPlan.items.flatMap(item=>item.missedEventKeys||[]));
-      group.eventKeys=[...new Set(group.eventKeys)];
-    }
-    groups.sort((a,b)=>a.at-b.at);
-    const used=new Set(),pendingById=new Map();
+    const pendingById=new Map();
     for(const notification of pending){
       const id=Number(notification?.id);
-      if(Number.isInteger(id)&&notification?.extra?.source==='medstock-alert')pendingById.set(id,notification);
+      if(Number.isInteger(id)&&(notification?.extra||notification?.data)?.source==='medstock-alert')pendingById.set(id,notification);
     }
-    const desiredIds=new Set(),notifications=[];
+    const pendingCatchupQueue=readPendingCatchupQueue();
+    const deliveredEventKeys=new Set();
+    for(const notification of triggered){
+      const extra=notification?.extra||notification?.data||{};
+      (Array.isArray(extra.eventKeys)?extra.eventKeys:[]).forEach(key=>deliveredEventKeys.add(String(key)));
+    }
+    const missedPlan=planMissedReminders(now,records,reminderSettingsFor,productName,reminderClock,
+      readReminderLog(),{pendingNotifications:pending,triggeredNotifications:triggered,
+        pendingCatchupEventKeys:pendingCatchupQueue.eventKeys});
+    const catchupPlan=reconcilePendingCatchupQueue(pendingCatchupQueue.eventKeys,missedPlan.items,
+      records,reminderSettingsFor,productName,reminderClock,deliveredEventKeys,now);
+    const groups=buildNativeExpiryNotificationGroups(records,now,reminderSettingsFor,productName,reminderClock);
+    const date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+    let scheduledCatchupAt=pendingCatchupQueue.scheduledAt;
+    if(catchupPlan.items.length){
+      const [hour,minute]=reminderClock();
+      const todayAt=new Date(now.getFullYear(),now.getMonth(),now.getDate(),hour,minute,0,0);
+      const todayDigestId=nativeNotificationId('medstock-daily-digest-'+date,new Set());
+      const existingToday=pendingById.get(todayDigestId);
+      const existingTodayAt=existingToday?.schedule?.at instanceof Date?existingToday.schedule.at.getTime():
+        (existingToday?.schedule?.at?new Date(existingToday.schedule.at).getTime():NaN);
+      if(Number.isFinite(existingTodayAt))scheduledCatchupAt=existingTodayAt;
+      else if(!Number.isFinite(scheduledCatchupAt)||scheduledCatchupAt<=nowTime)
+        scheduledCatchupAt=todayAt.getTime()>nowTime?todayAt.getTime():nowTime+5000;
+      const catchupAt=new Date(scheduledCatchupAt);
+      let group=groups.find(item=>item.date===date);
+      if(!group){group={date,at:catchupAt,items:[],eventKeys:[],hasCatchup:true,catchupEventKeys:[]};groups.push(group)}
+      else if(catchupAt<group.at)group.at=catchupAt;
+      group.items.push(...catchupPlan.items);
+      group.eventKeys.push(...catchupPlan.eventKeys);
+      group.eventKeys=[...new Set(group.eventKeys)];
+      group.hasCatchup=true;
+      group.catchupEventKeys=[...catchupPlan.eventKeys];
+    }else scheduledCatchupAt=0;
+    // Persist undelivered catch-up event keys before touching Android's alarm queue.
+    // A failed schedule or an app/process refresh therefore cannot discard the reminder.
+    writePendingCatchupQueue({eventKeys:catchupPlan.eventKeys,scheduledAt:scheduledCatchupAt});
+    groups.sort((a,b)=>a.at-b.at);
+    const used=new Set(),desiredIds=new Set(),notifications=[];
     for(const group of groups){
       const id=nativeNotificationId('medstock-daily-digest-'+group.date,used);
       desiredIds.add(id);
       const existing=pendingById.get(id);
       const existingAt=existing?.schedule?.at instanceof Date?existing.schedule.at.getTime():
         (existing?.schedule?.at?new Date(existing.schedule.at).getTime():NaN);
-      if(existing&&Number.isFinite(existingAt)&&existingAt<=nowTime){
-        // A due alarm that Android has not delivered yet is left untouched on app open.
+      const eventKeys=[...new Set(group.items.flatMap(item=>item.kind==='catchup'?(item.missedEventKeys||[]):item.eventKey?[item.eventKey]:[]))];
+      const previousExtra=existing?.extra||existing?.data||{};
+      const previousKeys=new Set((Array.isArray(previousExtra.eventKeys)?previousExtra.eventKeys:[]).map(String));
+      const sameEvents=!!existing&&previousKeys.size===eventKeys.length&&eventKeys.every(key=>previousKeys.has(key));
+      if(sameEvents)continue;
+      if(existing&&Number.isFinite(existingAt)&&existingAt<=nowTime&&!group.hasCatchup){
+        // A due normal digest remains untouched; only a catch-up digest may be merged in place.
         continue;
       }
+      if(existing&&Number.isFinite(existingAt)&&existingAt<=nowTime&&group.hasCatchup)
+        group.at=new Date(nowTime+1000);
       const content=nativeExpiryNotificationContent(group);
-      const eventKeys=[...new Set(group.items.flatMap(item=>item.kind==='catchup'?(item.missedEventKeys||[]):item.eventKey?[item.eventKey]:[]))];
       notifications.push({
         id,title:content.title,body:content.body,largeBody:content.largeBody,
         channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID,isExactNotification:exactAlarm,
         schedule:{at:group.at,allowWhileIdle:true},
         extra:{source:'medstock-alert',route:'notifications',date:group.date,digest:true,
+          catchup:!!group.hasCatchup,catchupEventKeys:group.catchupEventKeys||[],
           batchIds:[...new Set(group.items.map(item=>String(item.batchId)))],eventKeys}
       });
     }
     let warning=!exactAlarm;
-    for(let offset=0;offset<notifications.length;offset+=50){
-      const result=await plugin.schedule({notifications:notifications.slice(offset,offset+50)});
+    const updates=notifications.filter(notification=>pendingById.has(Number(notification.id)));
+    const additions=notifications.filter(notification=>!pendingById.has(Number(notification.id)));
+    for(let offset=0;offset<updates.length;offset+=50){
+      const batch=updates.slice(offset,offset+50);
+      const result=typeof plugin.update==='function'
+        ?await plugin.update({notifications:batch})
+        :await plugin.schedule({notifications:batch});
       warning=warning||!!result?.warning;
     }
-    // Remove only obsolete future alarms. A due alarm is never cancelled by an app-open refresh.
+    for(let offset=0;offset<additions.length;offset+=50){
+      const result=await plugin.schedule({notifications:additions.slice(offset,offset+50)});
+      warning=warning||!!result?.warning;
+    }
+    // Keep every pending notification that still owns an undelivered catch-up key.
+    const pendingCatchupKeys=new Set(catchupPlan.eventKeys);
+    const validEventKeys=new Set(nativeExpiryReminderEvents(records,reminderSettingsFor,productName,reminderClock).map(event=>event.eventKey));
     const obsolete=pending.filter(notification=>{
-      const id=Number(notification?.id);
-      if(notification?.extra?.source!=='medstock-alert'||!Number.isInteger(id)||desiredIds.has(id))return false;
+      const id=Number(notification?.id),extra=notification?.extra||notification?.data||{};
+      if(extra.source!=='medstock-alert'||!Number.isInteger(id)||desiredIds.has(id))return false;
+      const eventKeys=(Array.isArray(extra.eventKeys)?extra.eventKeys:[]).map(String);
+      if(eventKeys.some(key=>pendingCatchupKeys.has(key)))return false;
       const value=notification?.schedule?.at;
       const at=value instanceof Date?value.getTime():(value?new Date(value).getTime():NaN);
+      if(extra.catchup===true&&eventKeys.length&&!eventKeys.some(key=>validEventKeys.has(key)))return true;
       return Number.isFinite(at)&&at>nowTime;
     });
     if(obsolete.length)await plugin.cancel({notifications:obsolete.map(notification=>({id:Number(notification.id)}))});
     const preservedDueIds=pending.filter(notification=>{
       const value=notification?.schedule?.at;
       const at=value instanceof Date?value.getTime():(value?new Date(value).getTime():NaN);
-      return notification?.extra?.source==='medstock-alert'&&Number.isFinite(at)&&at<=nowTime&&
+      return (notification?.extra||notification?.data)?.source==='medstock-alert'&&Number.isFinite(at)&&at<=nowTime&&
         !obsolete.some(item=>Number(item.id)===Number(notification.id));
     }).map(notification=>Number(notification.id));
     localStorage.setItem(REMINDER_LOG_KEY,JSON.stringify(missedPlan.next));
@@ -3464,6 +3547,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }
     localStorage.removeItem(KEY);
     localStorage.removeItem(REMINDER_LOG_KEY);
+    localStorage.removeItem(PENDING_CATCHUP_KEY);
     try{await deleteLocalInventoryEncryptionKey()}catch(error){console.warn('Could not remove the local inventory encryption key after deletion:',error);toast('Records were deleted, but the encryption key could not be removed from secure storage.');}
     state=defaultState();lastPersistedState=cloneLocalInventory(state);
     updateHeader();
