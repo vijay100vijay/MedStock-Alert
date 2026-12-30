@@ -48,7 +48,8 @@ const notifications=section('function notificationsPage(){','function viewNotifi
 assert.ok(notifications.includes('lowStockAlertPanel()')&&notifications.includes('equipmentDuePanel()')&&notifications.includes('certificateDuePanel()')&&notifications.includes('alertsPage(false)'));
 assert.ok(notifications.includes('All medicine, stock, equipment and certificate alerts are collected here.')&&app.includes('data-page="notifications"')&&!app.includes('data-page="alerts"'));
 const settings=section('function settingsPage(){','const AUTH_CONFIG_KEY');
-for(const m of ['id="appTheme"','id="appFontSize"','id="defaultReminder90d"','id="settingsAllowReminders"','id="appLockNewPin"','id="lockOnOpen"','id="restoreFile"','id="excelImportFile"','data-action="delete-account"','Certificate'])assert.ok(settings.includes(m),'Settings must retain '+m);
+for(const m of ['id="appTheme"','id="appFontSize"','id="defaultReminder90d"','id="settingsAllowReminders"','id="appLockNewPin"','id="lockOnOpen"','id="excelImportFile"','data-action="delete-account"','Certificate'])assert.ok(settings.includes(m),'Settings must retain '+m);
+assert.ok(!settings.includes('id="restoreFile"')&&app.includes('function dataRestorePage()')&&app.includes('id="restoreFile"'),'JSON restore input must be on the separate Data & Restore page, not Settings.');
 for(const m of ['id="cloudWorkspaceCard"','id="cloudStaffRecordsCard"','id="backupPersonControls"','Email & WhatsApp manual sharing'])assert.ok(!settings.includes(m),'Retired Setting remains: '+m);
 assert.ok(!app.includes('function sendEmailDraft')&&!app.includes('function sendWhatsAppDraft')&&!app.includes('function saveNotificationChannels'));
 const signOut=section('async function signOut(){','async function deleteMedStockAccount(){');
