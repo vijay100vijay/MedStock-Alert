@@ -32,11 +32,13 @@ async function testCsvSkipReportAndTransactionalRowValidation(){
  const modal=[],esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  const show=new Function('esc','openModal',extract('function showImportSkippedRows(fileName,skippedRows){','\n  function importLiveStock(e){')+';return showImportSkippedRows;')(esc,s=>modal.push(s));
  const src=extract('function importLiveStock(e){','\n  function excelDate');
+ const productNameKeySource=extract('function productNameKey(value){','\n  function productOf(batch)');
+ const productNameKey=new Function(productNameKeySource+';return productNameKey;')();
  const state={settings:{userName:'Tester'},products:[{id:'p',name:'Existing',manufacturer:'Maker',form:'500 mg tablet',brand:'Original'}],batches:[],movements:[]};
  const csv=['Product Name,Manufacturer,Form / Model,Batch Number,Expiry Date,Current Quantity,Brand','Bad date,Maker,500 mg tablet,D1,31/02/2027,4,X','New medicine,Maker,500 mg tablet,N1,31/12/2027,bad,Y','Existing,Maker,500 mg tablet,E1,31/12/2027,bad,Changed'].join('\r\n');
  let readerInstance;class Reader{constructor(){readerInstance=this}readAsText(){this.result=csv;this.pending=Promise.resolve(this.onload())}}
- const report=[],run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows','isSampleDataRecord',quantityValidationSource+src+';return importLiveStock;')(
-  Reader,state,false,{},()=>true,parser,number,excel,sane,()=> 'id',()=>true,()=>true,()=>{},m=>report.push(m),{error(){}},today,days,date,show,isSampleDataRecord
+ const report=[],run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows','isSampleDataRecord','productNameKey',quantityValidationSource+src+';return importLiveStock;')(
+  Reader,state,false,{},()=>true,parser,number,excel,sane,()=> 'id',()=>true,()=>true,()=>{},m=>report.push(m),{error(){}},today,days,date,show,isSampleDataRecord,productNameKey
  );
  run({target:{files:[{name:'bad-rows.csv'}],value:'x'}});await (readerInstance?.pending||Promise.resolve());
  assert.equal(state.batches.length,0);assert.equal(state.products.length,1);assert.equal(state.products[0].brand,'Original');
