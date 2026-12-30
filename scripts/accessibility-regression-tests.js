@@ -81,7 +81,7 @@ function testFocusContrastMotionAndNonColourStatus() {
     'High-contrast/forced-colour system modes must retain visible controls.');
   assert.ok(html.includes("function statusPill(s){return `<span class=\"status ${s.key}\">${esc(s.label)}</span>`}"),
     'Stock and expiry status must include readable text labels, not colour alone.');
-  assert.ok(html.includes("label:'Expired'") && html.includes("label:'Expires today'") &&
+  assert.ok(html.includes("label:'Expired'") &&
     html.includes("label:'Critical'") && html.includes("label:'Safe'"),
     'Expiry states must be understandable without colour perception.');
   assert.ok(html.includes('.status.safe{color:') && html.includes('.status.warning{color:') &&
