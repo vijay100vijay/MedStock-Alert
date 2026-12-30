@@ -31,7 +31,10 @@ const pinStart = app.indexOf("const APP_LOCK_STORAGE_KEY='medstock-alert-device-
 const pinEnd = app.indexOf('function readAppLockConfig()', pinStart);
 assert.ok(pinStart >= 0 && pinEnd > pinStart);
 const pinSource = app.slice(pinStart, pinEnd);
-assert.ok(pinSource.includes('[30000,120000,600000,1800000,3600000]'), 'PIN lockout must escalate and cap at one hour.');
+assert.ok(pinSource.includes('APP_PIN_LOCKOUT_INITIAL_MS=15000'), 'The first PIN lockout must start at 15 seconds.');
+assert.ok(pinSource.includes('APP_PIN_LOCKOUT_MAX_MS=24*60*60*1000'), 'PIN lockout must cap at 24 hours.');
+assert.ok(pinSource.includes('APP_PIN_LOCKOUT_MAX_ROUNDS=14') && pinSource.includes('Math.pow(2,safeRound-1)'), 'PIN lockout must double after each five failed attempts.');
+assert.ok(pinSource.includes('Next lockout: ') && pinSource.includes('appLockFailureMessage()'), 'The lock screen must explain the current and next retry delay.');
 assert.ok(pinSource.includes('lockoutRounds') && pinSource.includes('APP_LOCK_ATTEMPTS_STORAGE_KEY'));
 assert.ok(pinSource.includes('clearExpiredAppLockout()') && pinSource.includes('registerAppLockFailure()'));
 
@@ -49,7 +52,7 @@ function createPinHarness() {
   return factory(fakeStorage, fakeDate, { warn() {} });
 }
 let pin = createPinHarness();
-const durations = [30000,120000,600000,1800000,3600000];
+const durations = Array.from({length:14},(_,index)=>Math.min(24*60*60*1000,15000*Math.pow(2,index)));
 for (let round = 0; round < durations.length; round++) {
   for (let attempt = 0; attempt < 5; attempt++) pin.registerAppLockFailure();
   const state = pin.getState();
