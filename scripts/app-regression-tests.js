@@ -871,13 +871,14 @@ async function testNotificationChannelConfig() {
   const created=[];
   const ensure=new Function('window','console','MEDSTOCK_NOTIFICATION_CHANNEL_ID',
     source+'; return ensureMedStockNotificationChannel;')(
-      {Capacitor:{getPlatform:()=> 'android'}},{warn(){}},'medstock-expiry-alerts-private-v2'
+      {Capacitor:{getPlatform:()=> 'android'}},{warn(){}},'medstock-expiry-alerts-heads-up-v3'
     );
   assert.equal(await ensure({createChannel:async value=>created.push(value)}),true);
   assert.deepEqual(created[0],{
-    id:'medstock-expiry-alerts-private-v2',
-    name:'Medicine expiry alerts',
-    description:'Expiry reminders for active medicine batches.',
+    id:'medstock-expiry-alerts-heads-up-v3',
+    name:'MedStock expiry reminders',
+    description:'Floating expiry reminder banners and expanded daily digests for active stock, equipment and certificates.',
+    sound:'medstock_notification.wav',
     importance:5,visibility:0,vibration:true,lights:true,lightColor:'#0F8B83'
   });
   assert.equal(await ensure({}),false,'Unsupported channel APIs must safely retain the plugin default channel');
