@@ -2490,7 +2490,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     for(const type of categories){
       const records=items.filter(item=>(item.recordType||'Stock')===type);
       if(!records.length)continue;
-      const lines=[type.toUpperCase()];
+      const lines=[type==='Certificate'?'CERTIFICATES':type.toUpperCase()];
       for(const days of [1,7,30,45,90]){
         const due=records.filter(item=>Number(item.intervalDays??item.daysUntilExpiry)===days);
         if(!due.length)continue;
