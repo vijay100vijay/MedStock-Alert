@@ -523,7 +523,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
   const settingsImportEvent={target:{files:[{name:"settings-import.xlsx"}],value:"settings-import.xlsx"}};
   settingsImporter.run(settingsImportEvent);
   await (settingsReaderInstance?.pending||Promise.resolve());
-  assert.equal(settingsImporter.state.batches.length,2,"Both valid rows, including the row after malformed data, must be imported.");
+  assert.equal(settingsImporter.state.batches.length,2,"Both valid rows, including the row after malformed data, must be imported. Actual batches: "+JSON.stringify(settingsImporter.state.batches.map(batch=>({batchNumber:batch.batchNumber,currentQty:batch.currentQty,openingQty:batch.openingQty,minStock:batch.minStock})))+"; skipped report: "+JSON.stringify(settingsImportModal)+"; messages: "+JSON.stringify(settingsImportMessages));
   assert.deepEqual(settingsImporter.state.batches.map(batch=>batch.batchNumber),["LOT-A","LOT-C"]);
   assert.deepEqual(settingsImporter.state.batches.map(batch=>batch.customReminderDays),[[7,30],[45]]);
   assert.deepEqual(settingsImporter.state.batches.map(batch=>batch.openingQty),[100000,1000000],"Settings Excel import accepts Indian grouping and preserves exact numeric values.");
