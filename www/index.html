@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TvrRqDmoFda60kPV4BMvZdS8ty0nWk83MnfqNh0AIQI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WJw7acMHcI3DpidVyU+8fM3MXtB6D1gU2pla62sBnDI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -1217,6 +1217,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     catch{}
     toast('Open Android Settings → Apps → MedStock Alert → Battery, then choose Unrestricted.');
   }
+  function reminderSetupOnboardingComplete(){
+    return !!authSession?.user&&!!appLockConfig&&!!String(state.settings.userName||'').trim()&&!pinSetupOpen;
+  }
   function reminderSetupHasBlockingDialog(){
     if(pinSetupOpen)return true;
     if(document.body?.classList?.contains('barcode-scanner-active'))return true;
@@ -1245,6 +1248,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     },750);
   }
   async function showReminderSetup(force=false){
+    if(!reminderSetupOnboardingComplete())return;
     const plugin=getNativeLocalNotifications();
     if(!plugin||document.getElementById('reminderSetup')||reminderSetupOpening)return;
     if(!force&&(localStorage.getItem(REMINDER_SETUP_KEY)==='1'||!state.settings.deviceNotificationsEnabled))return;
@@ -1252,6 +1256,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     reminderSetupOpening=true;
     try{
       const permission=await getEffectiveNativeNotificationPermission(plugin);
+      if(!reminderSetupOnboardingComplete())return;
       if(permission?.display!=='granted'){
         if(force)toast('Allow device notifications first in Settings.');
         return;
@@ -1259,6 +1264,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(reminderSetupHasBlockingDialog()){deferReminderSetupUntilUiIdle(force);return}
       if(document.getElementById('reminderSetup'))return;
       const exact=await exactAlarmAllowed(plugin);
+      if(!reminderSetupOnboardingComplete())return;
       if(reminderSetupHasBlockingDialog()){deferReminderSetupUntilUiIdle(force);return}
       if(document.getElementById('reminderSetup'))return;
       const box=document.createElement('div');
@@ -3290,6 +3296,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
 
 
   async function startNotificationPermissionFlow(){
+    if(!reminderSetupOnboardingComplete())return;
     if(notificationPermissionFlowStarted)return;
     notificationPermissionFlowStarted=true;
     const plugin=getNativeLocalNotifications();
