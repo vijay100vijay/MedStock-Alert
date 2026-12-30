@@ -75,7 +75,7 @@ assert.ok(setupSource.includes("localStorage.getItem(REMINDER_SETUP_KEY)==='1'")
 assert.ok(setupSource.includes("permission?.display!=='granted'"),'The setup prompt must never appear before Android notifications are allowed.');
 assert.ok(setupSource.includes('Get reminders on time')&&setupSource.includes('Open Alarms &amp; reminders')&&setupSource.includes('Open battery settings'));
 assert.ok(setupSource.includes('id="setupExact"')&&setupSource.includes('id="setupBattery"')&&setupSource.includes('id="setupDone"'));
-assert.ok(setupSource.includes('data-action=\\"open-exact-alarm-settings\\"')&&setupSource.includes('data-action=\\"open-battery-settings\\"'),'The setup buttons must invoke the Android settings actions through the app action dispatcher.');
+assert.ok(setupSource.includes('data-action=\"open-exact-alarm-settings\"')&&setupSource.includes('data-action=\"open-battery-settings\"'),'The setup buttons must invoke the Android settings actions through the app action dispatcher.');
 assert.ok(app.includes("if(a==='open-battery-settings')openBatteryReminderSettings()")&&app.includes("if(a==='open-exact-alarm-settings')openExactAlarmSettings()"),'The app action dispatcher must open both Android settings destinations.');
 assert.ok(app.includes("localStorage.setItem(REMINDER_SETUP_KEY,'1')"),'Done must suppress the automatic setup prompt on later launches.');
 assert.ok(app.includes("if(setup){setup.remove();showReminderSetup(true)")&&app.includes("showReminderSetup(false).catch(error=>console.warn('Could not refresh reminder setup:',error.message))"),'Returning from Android Settings must refresh the reminder setup/status.');
