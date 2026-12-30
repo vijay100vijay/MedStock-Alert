@@ -1077,6 +1077,19 @@ function testMenuNavigationAfterSignInEveryRole() {
 }
 (async()=>{
 
+async function testSearchInputIconPadding(){
+  const base='.field,.search input,select,textarea{border:1px solid #dfe7ed;background:#fff;border-radius:9px;padding:10px 11px;color:#203a4d;outline:none;font-size:calc(12px * var(--app-font-scale,1));width:100%}';
+  const searchPadding='.search input{padding-left:35px}';
+  const resetIndex=html.indexOf(base);
+  const paddingIndex=html.indexOf(searchPadding);
+  assert.ok(resetIndex>=0&&paddingIndex>resetIndex,
+    'The search-specific left padding must come after the shared input padding reset.');
+  assert.ok(html.includes('.search:before{content:\'⌕\';position:absolute;left:12px;'),
+    'Keep the search icon in its existing position.');
+  assert.ok(!html.includes('.search input{width:100%;padding-left:35px}'),
+    'Do not rely on the earlier rule that is overridden by the later padding shorthand.');
+}
+
 async function testGoogleSignInCopy() {
   assert.ok(html.includes('Sign in with Google, create your profile name, then set your 4–12 digit PIN.'), 'Sign-in screen must explain Google-only sign-in and profile/PIN onboarding.');
   assert.ok(!html.includes('Use Google or your verified email address.'), 'Outdated sign-in explanation must be removed');
@@ -1086,6 +1099,7 @@ async function testGoogleSignInCopy() {
   assert.ok(!html.includes('async function submitEmailAuth(e)') && !html.includes('signInWithPassword('), 'Email/password authentication must be absent from the app.');
 }
   const tests=[
+    ['Search input text clears the icon with 35px left padding',testSearchInputIconPadding],
     ['Google sign-in wording and unchanged sign-in methods',testGoogleSignInCopy],
     ['Step 1: missed/expired alerts, first-launch notifications, batch reminders, expired-stock blocking and Indian CSV dates',testPhaseOneSafetyRequirements],
     ['Indian date and month/year parsing',testDates],
