@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -2907,7 +2907,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return {title,body:message,largeBody:message,summary:message,total};
   }
 
-  function nativeDigestNeedsRefresh(existing,eventKeys,content){
+  function nativeDigestNeedsRefresh(existing,eventKeys,content,desiredAt){
     if(!existing)return true;
     const extra=existing.extra||existing.data||{};
     const previousKeys=new Set((Array.isArray(extra.eventKeys)?extra.eventKeys:[]).map(String));
@@ -2916,7 +2916,11 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const sameContent=String(existing.title||'')===String(content?.title||'')&&
       String(existing.body||'')===String(content?.body||'')&&
       String(existing.largeBody??existing.body??'')===String(content?.largeBody??content?.body??'');
-    return !sameEvents||!sameContent;
+    const currentAt=existing.schedule?.at instanceof Date?existing.schedule.at.getTime():
+      (existing.schedule?.at?new Date(existing.schedule.at).getTime():NaN);
+    const desiredTime=desiredAt instanceof Date?desiredAt.getTime():new Date(desiredAt).getTime();
+    const sameSchedule=Number.isFinite(currentAt)&&Number.isFinite(desiredTime)&&currentAt===desiredTime;
+    return !(sameEvents&&sameContent&&sameSchedule);
   }
 
   let nativeNotificationActionListener=null;
@@ -3173,7 +3177,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         (existing?.schedule?.at?new Date(existing.schedule.at).getTime():NaN);
       const eventKeys=[...new Set(group.items.flatMap(item=>item.kind==='catchup'?(item.missedEventKeys||[]):item.eventKey?[item.eventKey]:[]))];
       const content=nativeExpiryNotificationContent(group);
-      if(!nativeDigestNeedsRefresh(existing,eventKeys,content))continue;
+      if(!nativeDigestNeedsRefresh(existing,eventKeys,content,group.at))continue;
       if(existing&&Number.isFinite(existingAt)&&existingAt<=nowTime&&!group.hasCatchup){
         // A due normal digest remains untouched; only a catch-up digest may be merged in place.
         continue;

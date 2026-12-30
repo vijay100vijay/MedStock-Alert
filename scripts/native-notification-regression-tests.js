@@ -247,28 +247,49 @@ function testSameInAppTitlesAndNoStockOnlyDuplicate(){
 
 function testPendingDigestRefreshesWhenMedicineNameChanges(){
   const eventKeys=['stock-b123-1d'];
+  const dueAt=new Date('2027-01-01T09:00:00.000Z');
   const oldContent=helpers.nativeExpiryNotificationContent({items:[
     {name:'Old Medicine Name',identifier:'B123',intervalDays:1}
   ]});
   const existing={id:123,title:oldContent.title,body:oldContent.body,largeBody:oldContent.largeBody,
     extra:{source:'medstock-alert',eventKeys}};
-  assert.equal(helpers.nativeDigestNeedsRefresh(existing,eventKeys,oldContent),false,
+  assert.equal(helpers.nativeDigestNeedsRefresh(existing,eventKeys,oldContent,dueAt),false,
     'An unchanged pending digest must not be rescheduled.');
   const renamedContent=helpers.nativeExpiryNotificationContent({items:[
     {name:'Renamed Medicine',identifier:'B123',intervalDays:1}
   ]});
-  assert.equal(helpers.nativeDigestNeedsRefresh(existing,eventKeys,renamedContent),true,
+  assert.equal(helpers.nativeDigestNeedsRefresh(existing,eventKeys,renamedContent,dueAt),true,
     'A pending digest must refresh when the medicine display name changes even if event IDs stay the same.');
   const updated={...existing,title:renamedContent.title,body:renamedContent.body,largeBody:renamedContent.largeBody};
-  assert.equal(helpers.nativeDigestNeedsRefresh(updated,eventKeys,renamedContent),false,
+  assert.equal(helpers.nativeDigestNeedsRefresh(updated,eventKeys,renamedContent,dueAt),false,
     'Once updated, the pending digest must remain stable on later refreshes.');
   console.log('PASS: renamed medicine refreshes the existing pending Android digest without duplicating its event.');
+}
+
+function testPendingDigestRefreshesWhenReminderTimeChanges(){
+  const eventKeys=['stock-b123-1d'];
+  const content=helpers.nativeExpiryNotificationContent({items:[
+    {name:'Paracetamol',identifier:'B123',intervalDays:1}
+  ]});
+  const nineAM=new Date('2027-01-01T09:00:00.000Z');
+  const sixThirtyPM=new Date('2027-01-01T18:30:00.000Z');
+  const existing={id:124,title:content.title,body:content.body,largeBody:content.largeBody,
+    schedule:{at:nineAM},extra:{source:'medstock-alert',eventKeys}};
+  assert.equal(helpers.nativeDigestNeedsRefresh(existing,eventKeys,content,nineAM),false,
+    'An unchanged reminder time must not reschedule the pending digest.');
+  assert.equal(helpers.nativeDigestNeedsRefresh(existing,eventKeys,content,sixThirtyPM),true,
+    'Changing the saved reminder time from 09:00 to 18:30 must update the pending notification.');
+  const updated={...existing,schedule:{at:sixThirtyPM}};
+  assert.equal(helpers.nativeDigestNeedsRefresh(updated,eventKeys,content,sixThirtyPM),false,
+    'After the pending reminder is updated to 18:30 it must remain stable.');
+  console.log('PASS: changing reminder time from 09:00 to 18:30 refreshes the pending Android digest schedule.');
 }
 
 function testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen(){
   const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
   assert.ok(scheduler.includes('planMissedReminders('),'The missed-reminder planner must be called.');
   assert.ok(scheduler.includes('readPendingCatchupQueue()')&&scheduler.includes('recoverPendingCatchupEventKeys(')&&scheduler.includes('reconcilePendingCatchupQueue(')&&scheduler.includes('writePendingCatchupQueue('),'Undelivered and legacy catch-ups must be persisted and reconciled on every refresh.');
+  assert.ok(scheduler.includes('nativeDigestNeedsRefresh(existing,eventKeys,content,group.at)'), 'Pending digests must be reconciled against the saved reminder time.');
   assert.ok(scheduler.includes('plugin.update(')&&scheduler.includes('catchupEventKeys'),'An existing digest must be updated with merged catch-ups rather than replaced by only the newest item.');
   assert.ok(scheduler.includes('plugin.getPending()')&&scheduler.includes("plugin.getAll({state:'TRIGGERED'})"));
   assert.ok(scheduler.includes('existingAt<=nowTime&&!group.hasCatchup')&&scheduler.includes('existingAt<=nowTime&&group.hasCatchup'));
@@ -340,6 +361,7 @@ testRequestedSixAlertDigestTextAndNearestDueFirst();
 testSameInAppTitlesAndNoStockOnlyDuplicate();
 testCatchupWordingIsGrammatical();
 testPendingDigestRefreshesWhenMedicineNameChanges();
+testPendingDigestRefreshesWhenReminderTimeChanges();
 testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen();
 testPermissionsHeadsUpAndAppUpdateRestoration();
 testInAppAlertsAreCoalescedAndNeutral();
