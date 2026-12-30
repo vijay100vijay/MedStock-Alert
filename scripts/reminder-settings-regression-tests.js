@@ -138,6 +138,7 @@ async function runSetupRetry(){const retry=setupRetryTimer;setupRetryTimer=null;
   assert.equal(fakeElements.has('reminderSetup'),false,'Reminder setup must wait while the PIN unlock overlay is visible.');
   setupLockOpen=false;
   await runSetupRetry();
+  fakeElements.get('reminderSetup')?.remove();
   setupScannerActive=true;
   await showSetup(false);
   assert.equal(fakeElements.has('reminderSetup'),false,'Reminder setup must not cover an active barcode scanner.');
