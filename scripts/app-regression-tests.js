@@ -662,7 +662,7 @@ async function testBackupAndOperationalGuards() {
 
 
 async function testNativeGoogleAuthCallback() {
-  const source=extractFunction("const NATIVE_GOOGLE_OAUTH_PENDING_KEY='medstock-native-google-oauth-pending-v1';","\\n  async function setupNativeDeepLinks()");
+  const source=extractFunction("const NATIVE_GOOGLE_OAUTH_PENDING_KEY='medstock-native-google-oauth-pending-v1';","\n  async function setupNativeDeepLinks()");
   const exchanged=[],shown=[],closed={value:0},messages=[],opened=[],listeners={},removals={value:0};
   const client={auth:{
     exchangeCodeForSession:async code=>{exchanged.push(code);return {error:null}},
