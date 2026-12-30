@@ -545,14 +545,16 @@ async function testExcelBadRowsAreSkippedIndividually() {
 async function testImportRejectsMissingOrInvalidQuantities() {
   const importSource=extractFunction("function importLiveStock(e){","\n  function excelDate"),parserSource=extractFunction("function parseCsvRows(text){","\n  function parseImportNumber");
   const sampleMarkerSource=extractFunction("function isSampleDataRecord(record){","\n  function batchHasAvailableStock"),sampleMarker=new Function(sampleMarkerSource+";return isSampleDataRecord;")();
+  const nameKeySource=extractFunction("function productNameKey(value){","\n  function productOf(batch)");
+  const productNameKey=new Function(nameKeySource+";return productNameKey;")();
   const parseCsvRows=new Function(parserSource+'; return parseCsvRows;')(),numberSource=extractFunction("function parseImportMoney(value){","\n  function showImportSkippedRows"),parseImportNumber=new Function('roundQuantity',quantityValidationSource+numberSource+'; return parseImportNumber;')(quantityRules.roundQuantity),excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function "),excelDate=new Function('iso','window',excelSource+'; return excelDate;')(iso,{XLSX:null});
   const makeRun=async csv=>{
     const product={id:'p1',name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet',barcode:''},batch={id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:'',currentQty:10,openingQty:10,status:'active'};
     const state={settings:{userName:'Tester'},products:[product],batches:[batch],movements:[]},calls={movement:0,saved:0,messages:[]};
     let readerInstance;class Reader{constructor(){readerInstance=this}readAsText(){this.result=csv;this.pending=Promise.resolve(this.onload())}}
     const movement=(target,type,quantity)=>{calls.movement++;target.currentQty+=type==='adjustment-in'?quantity:-quantity;return true};
-    const run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','isSampleDataRecord',"const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+quantityValidationSource+numberSource+importSource+'; return importLiveStock;')(
-      Reader,state,false,{XLSX:null},()=>true,parseCsvRows,parseImportNumber,excelDate,()=>true,()=> 'test-id',movement,()=>{calls.saved++;return true},()=>{},message=>calls.messages.push(message),{error(){}},indiaTodayISO,daysBetween,dateObj,sampleMarker
+    const run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','isSampleDataRecord','productNameKey',"const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+quantityValidationSource+numberSource+importSource+'; return importLiveStock;')(
+      Reader,state,false,{XLSX:null},()=>true,parseCsvRows,parseImportNumber,excelDate,()=>true,()=> 'test-id',movement,()=>{calls.saved++;return true},()=>{},message=>calls.messages.push(message),{error(){}},indiaTodayISO,daysBetween,dateObj,sampleMarker,productNameKey
     );
     run({target:{files:[{name:'inventory.csv'}],value:''}});await (readerInstance?.pending||Promise.resolve());return {state,calls};
   };
