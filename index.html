@@ -2417,9 +2417,12 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const add=(record,type,event,date,key)=>{
       if(!date||!record||['inactive','archived','deleted'].includes(String(record.status||'').toLowerCase()))return;
       const id=String(record.id||record.serialNumber||record.name||records.length);
+      const digestIdentifier=type==='Equipment'
+        ?String(record.serialNumber||record.assetId||record.equipmentId||record.equipmentCode||'').trim()
+        :String(record.certificateNumber||record.certificateNo||record.referenceNumber||record.referenceNo||record.certRef||record.refNo||record.licenseNumber||'').trim();
       records.push({id:type.toLowerCase()+'-'+id+'-'+key,recordType:type,recordEvent:event,
-        recordName:String(record.name||'Unnamed '+type.toLowerCase()),batchNumber:'@'+type,
-        expiryDate:String(date),currentQty:1,status:record.status||'active'});
+        recordName:String(record.name||'Unnamed '+type.toLowerCase()),digestIdentifier,
+        batchNumber:'',expiryDate:String(date),currentQty:1,status:record.status||'active'});
     };
     (Array.isArray(state.equipment)?state.equipment:[]).forEach(item=>{
       add(item,'Equipment','Expiry',item.expiryDate,'expiry');
@@ -2459,7 +2462,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         const dayOffset=Math.round((new Date(at.getFullYear(),at.getMonth(),at.getDate())-today)/86400000);
         if(dayOffset<0||dayOffset>29||at.getTime()<=nowTime)continue;
         const type=record.recordType||'Stock';
-        add(at,{kind:'digest',name,batch:record.batchNumber||'—',expiryDate:record.expiryDate,
+        const identifier=String(record.digestIdentifier||record.batchNumber||'').trim();
+        add(at,{kind:'digest',name,identifier,batch:record.batchNumber||'',expiryDate:record.expiryDate,
           daysUntilExpiry:days,intervalDays:days,batchId:record.id,recordType:type,recordEvent:record.recordEvent||''});
       }
     }
@@ -2486,19 +2490,20 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     for(const type of categories){
       const records=items.filter(item=>(item.recordType||'Stock')===type);
       if(!records.length)continue;
-      const lines=[(type==='Certificate'?'Certificates':type)+' ('+records.length+')'];
-      for(const item of records){
-        const days=Number(item.intervalDays??item.daysUntilExpiry)||0;
-        const interval=days+' day'+(days===1?'':'s');
-        const date=formatNativeExpiryDate(item.expiryDate);
-        const detail=type==='Stock'
-          ?String(item.name||'Medicine')+', batch '+String(item.batch||'—')+' · expires '+date
-          :String(item.name||type)+' · '+String(item.recordEvent||'Expiry')+' due '+date;
-        lines.push('• '+interval+': '+detail);
+      const lines=[type.toUpperCase()];
+      for(const days of [1,7,30,45,90]){
+        const due=records.filter(item=>Number(item.intervalDays??item.daysUntilExpiry)===days);
+        if(!due.length)continue;
+        const names=due.map(item=>{
+          const name=String(item.name||'Unnamed item').trim();
+          const identifier=String(item.identifier||(type==='Stock'?item.batch:'')||'').trim();
+          return identifier?name+' ('+identifier+')':name;
+        });
+        lines.push('['+days+'d] '+names.join(', '));
       }
-      sections.push(lines.join('\n'));
+      sections.push(lines.join('\\n'));
     }
-    return {title,body:summary,largeBody:sections.join('\n\n'),summary,total};
+    return {title,body:summary,largeBody:sections.join('\\n\\n'),summary,total};
   }
 
   let nativeNotificationActionListener=null;
