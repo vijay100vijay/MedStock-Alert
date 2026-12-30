@@ -33,7 +33,7 @@ const quantityCore=extractFunction('const MAX_BATCH_QUANTITY=1000000;','\n  func
 const roundQuantity=new Function(quantityCore+';return roundQuantity;')();
 
 async function testSeedGuardAndLoad() {
-  const seedSource=extractFunction("async function seed(){","\n  function deleteSampleData");
+  const seedSource=extractFunction("async function seed(){","\n  async function deleteSampleData");
   const makeSeed=(state)=>{
     let id=0,saves=0;const messages=[];
     const run=new Function('state','iso','addMonths','dateObj','todayISO','uid','REMINDER_DEFAULTS','roundQuantity','save','render','toast',
