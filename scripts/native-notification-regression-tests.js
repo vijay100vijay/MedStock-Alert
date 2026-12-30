@@ -113,6 +113,9 @@ function testSchedulerCancelsLegacyQueueAndSchedulesOnlyDigestSlots(){
   assert.ok(!scheduler.includes('groups.slice(0,400)'));
   assert.ok(!scheduler.includes('schedule:{on:'));
   assert.ok(html.includes('queueNativeNotificationRefresh();'));
+  assert.ok(html.includes('record.serialNumber||record.serialNo||record.assetId||record.equipmentId||record.equipmentCode'));
+  assert.ok(html.includes('record.certificateNumber||record.certificateNo||record.referenceNumber||record.referenceNo||record.certificateRef||record.certRef'));
+  assert.ok(html.includes("const lines=[type==='Certificate'?'CERTIFICATES':type.toUpperCase()]"));
   assert.ok(html.includes('function saveLocalWorkspace(')&&html.includes('queueNativeNotificationRefresh();')&&html.includes("window.addEventListener('pageshow',()=>queueNativeNotificationRefresh())"));
   console.log('PASS old individual/daily/catch-up reminders are removed before scheduling; only max-30 digest slots remain');
 }
