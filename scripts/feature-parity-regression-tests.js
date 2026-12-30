@@ -73,7 +73,8 @@ function testLocalCertificatesAndEquipment() {
   assert.ok(!equipmentPage.includes('data-action="renew-equipment"'));
   assert.ok(!html.includes('function renewEquipment(id)'));
   assert.ok(!equipmentForm.includes('warrantyExpiry')&&!equipmentForm.includes('calibrationDue')&&!equipmentForm.includes('maintenanceDue'));
-  assert.ok(!equipmentSubmit.includes('warrantyExpiry')&&!equipmentSubmit.includes('calibrationDue')&&!equipmentSubmit.includes('maintenanceDue'));
+  assert.ok(!equipmentSubmit.includes("value('warrantyExpiry')")&&!equipmentSubmit.includes("value('calibrationDue')")&&!equipmentSubmit.includes("value('maintenanceDue')"));
+  assert.ok(equipmentSubmit.includes('delete existing.warrantyExpiry')&&equipmentSubmit.includes('delete existing.calibrationDue')&&equipmentSubmit.includes('delete existing.maintenanceDue'));
   assert.ok(equipmentForm.includes('name="mfgDate"')&&equipmentForm.includes('name="expiryDate"'));
   assert.ok(html.includes('function editEquipment(id)')&&html.includes('function deleteEquipment(id)'));
   assert.ok(equipmentPage.includes('data-action="edit-equipment"')&&equipmentPage.includes('data-action="delete-equipment"'));
