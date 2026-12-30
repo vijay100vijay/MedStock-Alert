@@ -30,17 +30,17 @@ function testImportRestore(){
  const excelHelper=extract('function collectExcelBatchReminderRows(','\n  function importExcel(e){');const excel=extract('function importExcel(e){','  let nativeNotificationTimer');assert.ok(excelHelper.includes('const customReminderValues=new Map()'));assert.ok(excel.includes('collectExcelBatchReminderRows(batchesIn,parseCustomReminderDays,customReminderDaysError,skipImportRow,rowFailure)'));assert.ok(excel.includes("parseCustomReminderDays(raw.customReminderDays??raw['Custom Reminder Days']??'')")||excelHelper.includes("parseCustomReminderDays(raw.customReminderDays??raw['Custom Reminder Days']??'')"));assert.ok(excel.includes('customReminderDays:customReminderValues.get(raw)||[]'));assert.ok(!excel.includes('rowIndex'));
  assert.ok(html.includes("'Custom Reminder Days'"));assert.ok(html.includes("parseCustomReminderDays(batch.customReminderDays??'')"));
 }
-function testEquipment(){
- const dateHelper=extract('function isValidEquipmentDate(value){','\n  function submitEquipment(e){');
- const source=dateHelper+'\n'+extract('function submitEquipment(e){','\n  function equipmentPage(){');
+async function testEquipment(){
+ const dateHelper=extract('function isValidEquipmentDate(value){','\n  async function submitEquipment(e){');
+ const source=dateHelper+'\n'+extract('async function submitEquipment(e){','\n  function equipmentPage(){');
  class FD{constructor(e){this.v=e.fields}get(k){return this.v[k]??''}}
  let stored='',saves=0,uid=0;
  const state={equipment:[{id:'old',name:'Old meter',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04'}],products:[{id:'p',name:'Medicine'}],batches:[{id:'b',productId:'p',currentQty:3}],movements:[{id:'m',quantity:3}]};
  const submit=new Function('FormData','state','toast','uid','saveLocalWorkspace','closeModal','render',source+';return submitEquipment;')(FD,state,()=>{},()=>'eq'+(++uid),()=>{saves++;stored=JSON.stringify(state);return true},()=>{},()=>{});
- submit({preventDefault(){},target:{dataset:{},fields:{name:'Digital balance',size:'10 kg',serialNumber:'SN-20',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04'},querySelector(){return {focus(){}}}}});
+ await submit({preventDefault(){},target:{dataset:{},fields:{name:'Digital balance',size:'10 kg',serialNumber:'SN-20',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04'},querySelector(){return {focus(){}}}}});
  assert.equal(saves,1);assert.equal(state.equipment.length,2);assert.equal(state.equipment[1].size,'10 kg');
  assert.deepEqual([state.equipment[1].name,state.equipment[1].serialNumber,state.equipment[1].warrantyExpiry,state.equipment[1].calibrationDue,state.equipment[1].maintenanceDue],['Digital balance','SN-20',undefined,undefined,undefined]);
- submit({preventDefault(){},target:{dataset:{id:'eq1'},fields:{name:'Digital balance updated',size:'12 kg',serialNumber:'SN-20'},querySelector(){return {focus(){}}}}});
+ await submit({preventDefault(){},target:{dataset:{id:'eq1'},fields:{name:'Digital balance updated',size:'12 kg',serialNumber:'SN-20'},querySelector(){return {focus(){}}}}});
  assert.equal(state.equipment.length,2);assert.equal(state.equipment[1].name,'Digital balance updated');assert.equal(state.equipment[1].warrantyExpiry,undefined);assert.equal(state.equipment[1].calibrationDue,undefined);assert.equal(state.equipment[1].maintenanceDue,undefined);assert.equal(saves,2);
  const page=extract('function equipmentPage(){','\n  function unitBreakdown');
  assert.ok(page.includes('data-action="add-equipment"'));assert.ok(!page.includes('warrantyExpiry')&&!page.includes('calibrationDue')&&!page.includes('maintenanceDue'));assert.ok(page.includes('legacyBatches'));
@@ -65,4 +65,4 @@ function testArchive(){
  const inv=extract('function inventory(){','\n  function movementsPage');assert.ok(inv.includes('<option value="empty">Empty / Archived</option>'));assert.ok(inv.includes("state.batches.filter(b=>b.status==='inactive'||Number(b.currentQty||0)<=0)"));assert.ok(inv.includes("label:'Archived'")&&inv.includes("label:'Empty'"));assert.ok(inv.includes('data-action="delete-batch"'));
  const alerts=extract('function getAlertStages(batch){','\n  async function generateAlerts(options={}){');assert.ok(alerts.includes("['inactive','archived','deleted'].includes(String(batch.status||'').toLowerCase())")&&alerts.includes('Number(batch.currentQty)<=0'));
 }
-(async()=>{testReminders();testImportRestore();testEquipment();testArchive();process.stdout.write('PASS Issues 13–15 regression suite\n')})().catch(e=>{process.stderr.write('FAIL '+(e.stack||e.message||e)+'\n');process.exitCode=1});
+(async()=>{testReminders();testImportRestore();await testEquipment();testArchive();process.stdout.write('PASS Issues 13–15 regression suite\n')})().catch(e=>{process.stderr.write('FAIL '+(e.stack||e.message||e)+'\n');process.exitCode=1});
