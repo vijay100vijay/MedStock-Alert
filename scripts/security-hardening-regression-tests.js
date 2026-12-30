@@ -146,7 +146,7 @@ for (const page of ['index.html','privacy.html','terms.html','delete-account.htm
   }
   for (const policy of [getMetaPolicy(source),headerPolicy]) {
     const script = scriptDirective(policy);
-    assert.ok(script.includes("'self'") && !script.includes("'unsafe-inline'") && !script.includes("'unsafe-eval''));
+    assert.ok(script.includes("'self'") && !script.includes("'unsafe-inline'") && !script.includes("'unsafe-eval'"));
     assert.ok(policy.includes("script-src-attr 'none'"));
     assert.ok(policy.includes('https://xvsagsfuejuzfkkysdgv.supabase.co') && policy.includes('wss://*.supabase.co'));
     assert.ok(policy.includes("style-src 'self' 'unsafe-inline'"), 'Inline styles must remain supported.');
