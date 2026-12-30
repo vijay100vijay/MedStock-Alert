@@ -48,7 +48,7 @@ function testEquipment(){
  assert.ok(!editor.includes('warrantyExpiry')&&!editor.includes('calibrationDue')&&!editor.includes('maintenanceDue'));
  const equipmentExport=extract('async function exportRecordSheet(kind){','\n  function normalizeRecordSheetDate');
  const equipmentImport=extract('function importRecordSheet(event,kind){','\n  async function exportDiscardedExcel');
- assert.ok(equipmentExport.includes("isCertificate?'Certificates':'Equipment'")&&equipmentExport.includes('const {warrantyExpiry,calibrationDue,maintenanceDue,renewals,...equipment}=item;return equipment;')&&!equipmentExport.includes('item.warrantyExpiry')&&!equipmentExport.includes('item.calibrationDue')&&!equipmentExport.includes('item.maintenanceDue'));
+ assert.ok(equipmentExport.includes("isCertificate?'Certificates':'Equipment'")&&equipmentExport.includes('const {warrantyExpiry,calibrationDue,maintenanceDue,renewals,...equipment}=item;return equipment}')&&!equipmentExport.includes('item.warrantyExpiry')&&!equipmentExport.includes('item.calibrationDue')&&!equipmentExport.includes('item.maintenanceDue'));
  assert.ok(equipmentImport.includes("isCertificate?'Certificates':'Equipment'")&&!equipmentImport.includes('warrantyExpiry')&&!equipmentImport.includes('calibrationDue')&&!equipmentImport.includes('maintenanceDue'));
  assert.ok(html.includes("add('Equipment',state.equipment.map")&&html.includes("const equipmentRows=rows('Equipment').length?rows('Equipment'):rows('Equipment Care')"));
  const loaded=new Function('localStorage','KEY','defaultState',extract('function load(){','\n  function save()')+';return load;')(
