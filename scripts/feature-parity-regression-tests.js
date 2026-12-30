@@ -128,6 +128,7 @@ function testNextFiveReferenceFeatures() {
   const reminders = section('function reminderRecords(){', 'function buildNativeExpiryNotificationGroups(');
   const missed = section('function planMissedReminders(', 'async function scheduleNativeExpiryNotificationsRun(){');
   assert.ok(reminders.includes("add(item,'Equipment','Expiry',item.expiryDate,'expiry')") && reminders.includes("add(item,'Certificate'"));
+  assert.ok(reminders.includes('reminderSettings:{...(record.reminderSettings||{})}') && reminders.includes('record.deletedAt') && reminders.includes('record.archivedAt'));
   assert.ok(missed.includes('nativeExpiryReminderEvents(records') && missed.includes("kind:'catchup'") && html.includes('planMissedReminders(now,records'));
   assert.ok(html.includes('id="deviceRemindersToggle"') && html.includes("reminderToggle.addEventListener('change'"));
   console.log('PASS  Reminder toggle/catch-up, certificate and equipment Excel import/export and sorting, and optional per-unit MRP');
