@@ -142,7 +142,7 @@ async function testNativeReminderGrouping() {
 }
 
 async function testAddStockGuards() {
-  const source=extractFunction("function submitAddStock(e){","\n  function stockActionModal(id)");
+  const source=extractFunction("async function submitAddStock(e){","\n  function stockActionModal(id)");
   class FakeFormData {
     constructor(target){this.values=target.fields}
     get(name){return this.values[name]??''}
@@ -159,20 +159,20 @@ async function testAddStockGuards() {
   const fields={name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet',batchNumber:'LOT-01',expiryDate:'2027-12-31',quantity:'10',barcode:'',category:'',customReminderDays:'',reminder_1d:true,reminder_7d:true,reminder_30d:true,reminder_45d:true,reminder_90d:true};
   const baseState={settings:{customCategories:[]},products:[{id:'p1',name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet'}],batches:[{id:'b1',productId:'p1',batchNumber:'lot-01',currentQty:10}],movements:[]};
   const message=[],saved={count:0},submit=makeSubmit(baseState,message,saved);
-  submit({preventDefault(){},target:{fields,querySelector(){return {focus(){}}}}});
+  await submit({preventDefault(){},target:{fields,querySelector(){return {focus(){}}}}});
   assert.equal(baseState.batches.length,1,'A duplicate medicine batch number must not be added');
   assert.equal(saved.count,0,'A duplicate batch must not be saved');
   assert.ok(message.some(x=>x.includes('already exists')));
   const nameState={settings:{customCategories:[]},products:[],batches:[],movements:[]},nameMessages=[],nameSubmit=makeSubmit(nameState,nameMessages,{count:0});
-  nameSubmit({preventDefault(){},target:{fields:{...fields,name:''},querySelector(){return {focus(){}}}}});
+  await nameSubmit({preventDefault(){},target:{fields:{...fields,name:''},querySelector(){return {focus(){}}}}});
   assert.equal(nameState.products.length,0,'An empty medicine name must be rejected');
   assert.ok(nameMessages.some(x=>x.includes('required')));
   const barcodeState={settings:{customCategories:[]},products:[{id:'other',name:'Another item',barcode:'890123'}],batches:[],movements:[]},barcodeMessages=[],barcodeSubmit=makeSubmit(barcodeState,barcodeMessages,{count:0});
-  barcodeSubmit({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-02',barcode:'890123'},querySelector(){return {focus(){}}}}});
+  await barcodeSubmit({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-02',barcode:'890123'},querySelector(){return {focus(){}}}}});
   assert.equal(barcodeState.products.length,1,'A barcode already assigned to another product must not be duplicated');
   assert.ok(barcodeMessages.some(x=>x.includes('already linked')));
   const successState={settings:{customCategories:[]},products:[],batches:[],movements:[]},successMessages=[],successSaved={count:0},successSubmit=makeSubmit(successState,successMessages,successSaved);
-  successSubmit({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-03',expiryDate:'2027-03-31',barcode:'890456'},querySelector(){return {focus(){}}}}});
+  await successSubmit({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-03',expiryDate:'2027-03-31',barcode:'890456'},querySelector(){return {focus(){}}}}});
   assert.equal(successState.products.length,1);
   assert.equal(successState.batches.length,1);
   assert.equal(successState.batches[0].expiryDate,'2027-03-31','The exact expiry date must be stored unchanged.');
@@ -180,7 +180,7 @@ async function testAddStockGuards() {
   assert.equal(successSaved.count,1);
 
   const fractionalStrips={settings:{customCategories:[]},products:[],batches:[],movements:[]},fractionalMessages=[],fractionalSaved={count:0};
-  makeSubmit(fractionalStrips,fractionalMessages,fractionalSaved)({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-FS',unit:'strips',quantity:'2.5'},querySelector(){return {focus(){}}}}});
+  await makeSubmit(fractionalStrips,fractionalMessages,fractionalSaved)({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-FS',unit:'strips',quantity:'2.5'},querySelector(){return {focus(){}}}}});
   assert.equal(fractionalStrips.batches.length,0,'Add-stock must reject 2.5 strips.');
   assert.ok(fractionalMessages.some(x=>x.includes('whole number')));
   const wholeStrips={settings:{customCategories:[]},products:[],batches:[],movements:[]};
