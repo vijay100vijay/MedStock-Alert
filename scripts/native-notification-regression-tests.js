@@ -10,131 +10,133 @@ function extract(start,end){
   assert.ok(i>=0&&j>i,'Missing notification source block: '+start);
   return html.slice(i,j).trim();
 }
-const buildSource=extract('function buildNativeExpiryNotificationGroups(','function formatNativeExpiryDate(');
-const formatSource=extract('function formatNativeExpiryDate(','function nativeExpiryNotificationContent(');
+const helperSource=extract('function nativeExpiryReminderEvents(','function formatNativeExpiryDate(');
 const contentSource=extract('function nativeExpiryNotificationContent(','let nativeNotificationActionListener');
-const helpers=new Function(buildSource+'\n'+formatSource+'\n'+contentSource+
-  '\nreturn {buildNativeExpiryNotificationGroups,nativeExpiryNotificationContent};')();
+const planSource=extract('function planMissedReminders(','async function scheduleNativeExpiryNotificationsRun(){');
+const helpers=new Function(helperSource+'\n'+contentSource+'\n'+planSource+
+  '\nreturn {nativeExpiryReminderEvents,buildNativeExpiryNotificationGroups,nativeExpiryNotificationContent,planMissedReminders};')();
 const at=(y,m,d,h=8,mi=0)=>new Date(y,m-1,d,h,mi,0,0);
-const prefs=r=>r.reminderSettings||{'1d':true,'7d':true,'30d':true,'45d':true,'90d':true,'3d':true};
+const prefs=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
 const name=r=>r.recordName||r.productName||r.name||'';
-const rec=(id,type,expiry,extra={})=>({id,recordType:type,recordName:id,productName:id,name:id,batchNumber:'B-'+id,expiryDate:expiry,currentQty:10,status:'active',...extra});
+const rec=(id,type,expiry,extra={})=>({id,recordType:type,recordName:id,productName:id,name:id,batchNumber:'B-'+id,expiryDate:expiry,currentQty:10,status:'active',reminderSettings:prefs(),...extra});
 const build=(records,now,clock=()=>[9,0])=>helpers.buildNativeExpiryNotificationGroups(records,now,prefs,name,clock);
+const plan=(records,now,notifications={})=>helpers.planMissedReminders(now,records,prefs,name,()=>[9,0],{},notifications);
 
-function testDigestGroupingOrderingAndDisplay(){
-  const records=[
-    rec('Stock-1d','Stock','2027-01-02',{reminderSettings:{'1d':true}}),
-    rec('Stock-7d','Stock','2027-01-08',{reminderSettings:{'7d':true}}),
-    rec('Stock-30d','Stock','2027-01-31',{reminderSettings:{'30d':true}}),
-    rec('Stock-45d','Stock','2027-02-15',{reminderSettings:{'45d':true}}),
-    rec('Stock-90d','Stock','2027-04-01',{reminderSettings:{'90d':true}}),
-    rec('Equipment-1d','Equipment','2027-01-02',{currentQty:1,digestIdentifier:'EQ-01',reminderSettings:{'1d':true},recordEvent:'Expiry'}),
-    rec('Equipment-7d','Equipment','2027-01-08',{currentQty:1,digestIdentifier:'EQ-07',reminderSettings:{'7d':true},recordEvent:'Expiry'}),
-    rec('Equipment-90d','Equipment','2027-04-01',{currentQty:1,digestIdentifier:'EQ-90',reminderSettings:{'90d':true},recordEvent:'Expiry'}),
-    rec('Certificate-1d','Certificate','2027-01-02',{currentQty:1,digestIdentifier:'CN-01',reminderSettings:{'1d':true},recordEvent:'Licence'}),
-    rec('Certificate-7d','Certificate','2027-01-08',{currentQty:1,digestIdentifier:'CN-07',reminderSettings:{'7d':true},recordEvent:'Licence'}),
-    rec('Certificate-45d','Certificate','2027-02-15',{currentQty:1,digestIdentifier:'PL-901',reminderSettings:{'45d':true},recordEvent:'Licence'}),
-    rec('Certificate-90d','Certificate','2027-04-01',{currentQty:1,digestIdentifier:'FN-22',reminderSettings:{'90d':true},recordEvent:'Licence'})
-  ];
+function testEveryThresholdAndAllThreeRecordTypes(){
+  const records=['Stock','Equipment','Certificate'].map(type=>rec(type,type,'2027-04-01',{digestIdentifier:type+'-REF'}));
   const groups=build(records,at(2027,1,1,8,0));
-  const digest=groups.find(g=>g.date==='2027-01-01');
-  assert.ok(digest,'All categories due on the same day must share one digest slot.');
-  assert.equal(groups.filter(g=>g.date==='2027-01-01').length,1);
-  assert.equal(digest.items.length,12);
-  assert.deepEqual(digest.items.map(x=>x.recordType),['Stock','Stock','Stock','Stock','Stock','Equipment','Equipment','Equipment','Certificate','Certificate','Certificate','Certificate']);
-  assert.deepEqual(digest.items.filter(x=>x.recordType==='Stock').map(x=>x.intervalDays),[1,7,30,45,90]);
-  assert.deepEqual(digest.items.filter(x=>x.recordType==='Equipment').map(x=>x.intervalDays),[1,7,90]);
-  assert.deepEqual(digest.items.filter(x=>x.recordType==='Certificate').map(x=>x.intervalDays),[1,7,45,90]);
-  const message=helpers.nativeExpiryNotificationContent(digest);
-  assert.equal(message.title,'MedStock Daily Digest (12 alerts)');
-  assert.equal(message.body,'Stock: 5 | Equipment: 3 | Certificates: 4');
-  assert.ok(message.largeBody.startsWith('STOCK\n[1d] Stock-1d (B-Stock-1d)'));
-  assert.ok(message.largeBody.indexOf('EQUIPMENT')>message.largeBody.indexOf('STOCK'));
-  assert.ok(message.largeBody.indexOf('CERTIFICATES')>message.largeBody.indexOf('EQUIPMENT'));
-  assert.ok(message.largeBody.includes('[1d] Equipment-1d (EQ-01)'));
-  assert.ok(message.largeBody.includes('[45d] Certificate-45d (PL-901)'));
-  assert.ok(!message.largeBody.includes('expires')&&!message.largeBody.includes('Expiry')&&!message.largeBody.includes('Licence'));
-  const stockSection=message.largeBody.split('EQUIPMENT')[0];
-  const stockLines=stockSection.split(String.fromCharCode(10)).filter(x=>/^\[\d+d\]/.test(x));
-  assert.deepEqual(stockLines.map(x=>Number(x.match(/^\[(\d+)d\]/)[1])),[1,7,30,45,90]);
-  console.log('PASS daily digest grouping, Stock/Equipment/Certificates section order, interval order and exact preview text');
+  assert.equal(groups.length,7,'90/45/30/7/1-day, expiry-day and after-expiry dates must all be scheduled.');
+  assert.deepEqual(groups.map(group=>group.date),[
+    '2027-01-01','2027-02-15','2027-03-02','2027-03-25','2027-03-31','2027-04-01','2027-04-02'
+  ]);
+  for(const group of groups)assert.equal(group.items.length,3,'Stock, equipment and certificates due on a day share one notification.');
+  assert.deepEqual(groups.map(group=>group.items[0].eventCode),['90','45','30','7','1','expiry','after']);
+  assert.ok(groups.every(group=>group.at.getHours()===9&&group.at.getMinutes()===0),'Use the saved local reminder clock.');
+  console.log('PASS: every reminder date and all three record types at 09:00 local time');
 }
 
-function testOnlyConfiguredThresholdsAndNonEmptyDaysAreScheduled(){
-  const records=[
-    rec('three-day-only','Stock','2027-01-04',{reminderSettings:{'3d':true}}),
-    rec('disabled-1d','Stock','2027-01-02',{reminderSettings:{'1d':false}}),
-    rec('zero-quantity','Stock','2027-01-02',{currentQty:0}),
-    rec('archived-equipment','Equipment','2027-01-08',{archived:true,reminderSettings:{'7d':true}}),
-    rec('one-real','Certificate','2027-01-08',{reminderSettings:{'7d':true}})
-  ];
-  const groups=build(records,at(2027,1,1,8,0));
-  assert.equal(groups.length,1,'Days without any due items must not get a notification.');
-  assert.equal(groups[0].date,'2027-01-01');
-  assert.equal(groups[0].items.length,1);
-  assert.equal(groups[0].items[0].recordType,'Certificate');
-  assert.equal(helpers.nativeExpiryNotificationContent(groups[0]).body,'Certificates: 1');
-  assert.equal(build([records[0]],at(2027,1,1,8,0)).length,0,'A date with no active 1/7/30/45/90-day items must not be scheduled.');
-  console.log('PASS disabled stages, unsupported 3-day stage, archived and empty records are skipped; empty dates create no slot');
+function testCatchupForNewlyAddedItemsIsSinglePerItem(){
+  const item=rec('new-89-day','Stock','2027-03-31');
+  const result=plan([item],at(2027,1,1,10,0));
+  assert.equal(result.items.length,1,'A new record with a passed 90-day reminder gets one catch-up item.');
+  assert.deepEqual(result.items[0].missedStages,['90-day reminder']);
+  assert.equal(result.items[0].kind,'catchup');
+  assert.ok(result.next['Stock|new-89-day|2027-03-31|90']<0,'The catch-up must be logged to prevent repeats.');
+  const nearExpiry=rec('new-near-expiry','Equipment','2027-01-08');
+  const combined=plan([nearExpiry],at(2027,1,1,10,0));
+  assert.equal(combined.items.length,1,'Several missed thresholds for one item collapse into one catch-up.');
+  assert.deepEqual(combined.items[0].missedStages,['90-day reminder','45-day reminder','30-day reminder','7-day reminder']);
+  const message=helpers.nativeExpiryNotificationContent({items:combined.items});
+  assert.ok(message.largeBody.includes('[catch-up: 90d, 45d, 30d, 7d]'));
+  assert.ok(!message.largeBody.includes('missed while the app was closed'));
+  console.log('PASS: fake-clock catch-up for newly added 89-day items; one notification per item');
 }
 
-function testConfiguredTimeTodayWindowAndThirtySlotLimit(){
-  const today=at(2027,1,1,8,0);
+function testPendingDueReminderIsNotTreatedAsMissedOrCancelled(){
+  const item=rec('pending-due','Certificate','2027-03-31');
+  const due=helpers.nativeExpiryReminderEvents([item],prefs,name,()=>[9,0]).find(event=>event.eventCode==='90');
+  const pending={id:123,extra:{source:'medstock-alert',date:due.date,batchIds:[item.id],eventKeys:[due.eventKey]},schedule:{at:due.at}};
+  const pendingPlan=plan([item],at(2027,1,1,10,0),{pendingNotifications:[pending]});
+  assert.equal(pendingPlan.items.length,0,'A due alarm still pending with Android must not create a catch-up.');
+  assert.ok(pendingPlan.next[due.eventKey]>0);
+  const deliveredPlan=plan([item],at(2027,1,1,10,0),{triggeredNotifications:[pending]});
+  assert.equal(deliveredPlan.items.length,0,'A reminder already delivered must not repeat.');
+  assert.ok(deliveredPlan.next[due.eventKey]<0);
+  console.log('PASS: due-but-pending and already-delivered reminders are preserved and not duplicated');
+}
+
+function testAllFutureDatesArePlannedWithoutThirtyDayCap(){
   const records=[];
-  for(let i=0;i<45;i++){
-    const due=new Date(2027,0,1+i,0,0,0,0);
-    const expiry=new Date(due.getFullYear(),due.getMonth(),due.getDate()+1);
-    const iso=expiry.getFullYear()+'-'+String(expiry.getMonth()+1).padStart(2,'0')+'-'+String(expiry.getDate()).padStart(2,'0');
-    records.push(rec('item-'+i,'Stock',iso,{reminderSettings:{'1d':true}}));
+  for(let i=0;i<50;i++){
+    const date=new Date(2027,3,1+i);
+    const expiry=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+    records.push(rec('long-range-'+i,'Stock',expiry));
   }
-  const groups=build(records,today,()=>[10,15]);
-  assert.equal(groups.length,30,'The upcoming queue must never exceed 30 scheduled days.');
-  assert.equal(groups[0].date,'2027-01-01');
-  assert.equal(groups[0].at.getHours(),10);
-  assert.equal(groups[0].at.getMinutes(),15);
-  assert.equal(groups[29].date,'2027-01-30');
-  const afterTime=build([rec('today-passed','Stock','2027-01-02',{reminderSettings:{'1d':true}})],at(2027,1,1,10,16),()=>[10,15]);
-  assert.equal(afterTime.length,0,'Do not schedule today after the configured alert time has passed.');
-  console.log('PASS configured alert time, today cutoff, rolling 30-day window and hard 30-slot cap');
+  const groups=build(records,at(2027,1,1,8,0));
+  assert.ok(groups.length>30,'The scheduler must retain every future date, not only the next 30 days.');
+  console.log('PASS: full future schedule exceeds 30 dates without truncation');
 }
 
-function testSchedulerCancelsLegacyQueueAndSchedulesOnlyDigestSlots(){
-  const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
-  const cancel=scheduler.indexOf('await cancelManagedNativePendingNotifications(plugin,previous,true)');
-  const build=scheduler.indexOf('buildNativeExpiryNotificationGroups(');
-  const schedule=scheduler.indexOf('plugin.schedule({notifications})');
-  assert.ok(cancel>=0&&build>cancel&&schedule>build,'Cancel and verify the old Android queue before building and scheduling the digest queue.');
-  assert.ok(scheduler.includes('groups.slice(0,30)'));
-  assert.ok(scheduler.includes('medstock-daily-digest-'));
-  assert.ok(scheduler.includes('digest:true'));
-  assert.ok(!scheduler.includes('medstock-daily-check'));
-  assert.ok(!scheduler.includes('medstock-catchup-'));
-  assert.ok(!scheduler.includes('planMissedReminders('));
-  assert.ok(!scheduler.includes('groups.slice(0,400)'));
-  assert.ok(!scheduler.includes('schedule:{on:'));
-  assert.ok(html.includes('queueNativeNotificationRefresh();'));
-  assert.ok(html.includes('record.serialNumber||record.serialNo||record.assetId||record.equipmentId||record.equipmentCode'));
-  assert.ok(html.includes('record.certificateNumber||record.certificateNo||record.referenceNumber||record.referenceNo||record.certificateRef||record.certRef'));
-  assert.ok(html.includes("const lines=[type==='Certificate'?'CERTIFICATES':type.toUpperCase()]"));
-  assert.ok(html.includes('function saveLocalWorkspace(')&&html.includes('queueNativeNotificationRefresh();')&&html.includes("window.addEventListener('pageshow',()=>queueNativeNotificationRefresh())"));
-  console.log('PASS old individual/daily/catch-up reminders are removed before scheduling; only max-30 digest slots remain');
-}
-
-function testDigestPreviewAndExpandedContentOmitEmptyCategories(){
+function testDigestFormattingAndCategoryOrdering(){
   const content=helpers.nativeExpiryNotificationContent({items:[
-    {recordType:'Stock',name:'Paracetamol',batch:'P-1',expiryDate:'2027-01-02',intervalDays:1},
-    {recordType:'Stock',name:'Amoxicillin',batch:'A-1',expiryDate:'2027-01-08',intervalDays:7}
+    {recordType:'Stock',name:'Paracetamol',batch:'P-1',intervalDays:90},
+    {recordType:'Equipment',name:'Vaccine Fridge',identifier:'EQ-04',intervalDays:0},
+    {recordType:'Certificate',name:'Pharmacy License',identifier:'PL-901',intervalDays:-1}
   ]});
-  assert.equal(content.title,'MedStock Daily Digest (2 alerts)');
-  assert.equal(content.body,'Stock: 2');
-  assert.ok(content.largeBody.startsWith('STOCK\n[1d] Paracetamol (P-1)\n[7d] Amoxicillin (A-1)'));
-  assert.ok(!content.largeBody.includes('EQUIPMENT'));
-  assert.ok(!content.largeBody.includes('CERTIFICATES'));
-  console.log('PASS digest preview omits zero-count categories and expanded text lists due items');
+  assert.equal(content.title,'MedStock Daily Digest (3 alerts)');
+  assert.equal(content.body,'Stock: 1 | Equipment: 1 | Certificates: 1');
+  assert.ok(content.largeBody.indexOf('STOCK')<content.largeBody.indexOf('EQUIPMENT'));
+  assert.ok(content.largeBody.indexOf('EQUIPMENT')<content.largeBody.indexOf('CERTIFICATES'));
+  assert.ok(content.largeBody.includes('[90d] Paracetamol (P-1)'));
+  assert.ok(content.largeBody.includes('[expiry day] Vaccine Fridge (EQ-04)'));
+  assert.ok(content.largeBody.includes('[after expiry] Pharmacy License (PL-901)'));
+  console.log('PASS: combined digest shows category order and expiry-day/after-expiry reminders');
 }
 
-testDigestGroupingOrderingAndDisplay();
-testOnlyConfiguredThresholdsAndNonEmptyDaysAreScheduled();
-testConfiguredTimeTodayWindowAndThirtySlotLimit();
-testSchedulerCancelsLegacyQueueAndSchedulesOnlyDigestSlots();
-testDigestPreviewAndExpandedContentOmitEmptyCategories();
+function testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen(){
+  const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
+  assert.ok(scheduler.includes('planMissedReminders('),'The missed-reminder planner must be called.');
+  assert.ok(scheduler.includes('plugin.getPending()')&&scheduler.includes("plugin.getAll({state:'TRIGGERED'})"));
+  assert.ok(scheduler.includes('if(existing&&Number.isFinite(existingAt)&&existingAt<=nowTime)'));
+  assert.ok(scheduler.includes('if(obsolete.length)await plugin.cancel'));
+  assert.ok(scheduler.includes('return Number.isFinite(at)&&at>nowTime'));
+  assert.ok(!scheduler.includes('cancelManagedNativePendingNotifications(plugin,previous,true)'));
+  assert.ok(!scheduler.includes('groups.slice(0,30)'));
+  assert.ok(!scheduler.includes('groups.slice(0,400)'));
+  assert.ok(scheduler.includes('foreground:true')&&scheduler.includes('schedule:{at:group.at,allowWhileIdle:true}'));
+  assert.ok(scheduler.includes('notifications.slice(offset,offset+50)'));
+  assert.ok(html.includes("window.addEventListener('pageshow',()=>queueNativeNotificationRefresh())"));
+  assert.ok(html.includes("function saveLocalWorkspace(")&&html.includes('updateHeader();queueNativeNotificationRefresh();return true;'));
+  console.log('PASS: reconcile-only scheduler preserves pending due alarms and schedules future dates in chunks');
+}
+
+function testPermissionsHeadsUpAndAppUpdateRestoration(){
+  assert.ok(html.includes('importance:5'),'Android notification channel must use high importance.');
+  assert.ok(html.includes('foreground:true'),'Android notification must request heads-up delivery.');
+  assert.ok(html.includes('Warning: Android notifications are off'));
+  assert.ok(html.includes('Warning: Alarms & reminders access is off'));
+  assert.ok(html.includes('allow this special Android access so reminders can arrive at your saved time'));
+  const resources=fs.readFileSync(path.join(__dirname,'add-android-resources.js'),'utf8');
+  assert.ok(resources.includes('LocalNotificationRestoreReceiver'));
+  assert.ok(resources.includes('android.intent.action.MY_PACKAGE_REPLACED'));
+  assert.ok(resources.includes('android.permission.SCHEDULE_EXACT_ALARM'));
+  assert.ok(resources.includes('android.permission.RECEIVE_BOOT_COMPLETED'));
+  console.log('PASS: channel, permission warnings and reboot/update restoration wiring');
+}
+
+function testInAppAlertsAreCoalescedAndNeutral(){
+  assert.ok(html.includes("alert=>alert.batchId===batch.id&&alert.expiryDate===batch.expiryDate&&alert.status==='new'"));
+  assert.ok(html.includes("alert=>alert.recordType===recordType&&String(alert.recordId)===id&&String(alert.recordEvent||'')===event&&alert.expiryDate===date&&alert.status==='new'"));
+  assert.ok(html.includes('Catch-up reminder: '));
+  assert.ok(!html.includes('were missed while the app was closed'));
+  console.log('PASS: one current in-app alert per item and neutral catch-up wording');
+}
+
+testEveryThresholdAndAllThreeRecordTypes();
+testCatchupForNewlyAddedItemsIsSinglePerItem();
+testPendingDueReminderIsNotTreatedAsMissedOrCancelled();
+testAllFutureDatesArePlannedWithoutThirtyDayCap();
+testDigestFormattingAndCategoryOrdering();
+testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen();
+testPermissionsHeadsUpAndAppUpdateRestoration();
+testInAppAlertsAreCoalescedAndNeutral();
