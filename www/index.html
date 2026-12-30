@@ -2418,8 +2418,8 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(!date||!record||['inactive','archived','deleted'].includes(String(record.status||'').toLowerCase()))return;
       const id=String(record.id||record.serialNumber||record.name||records.length);
       const digestIdentifier=type==='Equipment'
-        ?String(record.serialNumber||record.assetId||record.equipmentId||record.equipmentCode||'').trim()
-        :String(record.certificateNumber||record.certificateNo||record.referenceNumber||record.referenceNo||record.certRef||record.refNo||record.licenseNumber||'').trim();
+        ?String(record.serialNumber||record.serialNo||record.assetId||record.equipmentId||record.equipmentCode||'').trim()
+        :String(record.certificateNumber||record.certificateNo||record.referenceNumber||record.referenceNo||record.certificateRef||record.certRef||record.refNo||record.licenseNumber||record.licenseNo||record.licenceNumber||record.licenceNo||'').trim();
       records.push({id:type.toLowerCase()+'-'+id+'-'+key,recordType:type,recordEvent:event,
         recordName:String(record.name||'Unnamed '+type.toLowerCase()),digestIdentifier,
         batchNumber:'',expiryDate:String(date),currentQty:1,status:record.status||'active'});
