@@ -103,7 +103,10 @@ async function testNativeOneShotReminderSurvivesRefresh() {
   const groups=helpers([batch],now,preferences,()=> 'Test medicine');
   assert.equal(groups.length,0,'Already expired batches must remain in-app alerts and must never queue a late Android notification.');
   const todayBatch={...batch,id:'today-one',expiryDate:iso(today)};
-  assert.equal(helpers([todayBatch],now,preferences,()=> 'Test medicine').length,0,'The 9:00 AM expiry notice must not be queued after its due time has passed.');
+  const afterExpiry=helpers([todayBatch],now,preferences,()=> 'Test medicine');
+  assert.equal(afterExpiry.length,1,'A batch expiring today must retain its one after-expiry reminder for the following local day.');
+  assert.equal(afterExpiry[0].date,iso(new Date(today.getTime()+86400000)));
+  assert.ok(afterExpiry[0].items.every(item=>item.eventCode==='after'));
 }
 
 async function testNativeReminderGrouping() {
