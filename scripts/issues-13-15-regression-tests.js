@@ -47,7 +47,7 @@ function testEquipment(){
  const editor=extract('function equipmentModal(item=null){','\n  function addEquipmentModal(){');
  assert.ok(!editor.includes('warrantyExpiry')&&!editor.includes('calibrationDue')&&!editor.includes('maintenanceDue'));
  const equipmentExport=extract('async function exportRecordSheet(kind){','\n  function normalizeRecordSheetDate');
- const equipmentImport=extract('function importRecordSheet(event,kind){','\n  function exportLiveStockCSV');
+ const equipmentImport=extract('function importRecordSheet(event,kind){','\n  async function exportDiscardedExcel');
  assert.ok(equipmentExport.includes("isCertificate?'Certificates':'Equipment'")&&!equipmentExport.includes('warrantyExpiry')&&!equipmentExport.includes('calibrationDue')&&!equipmentExport.includes('maintenanceDue'));
  assert.ok(equipmentImport.includes("isCertificate?'Certificates':'Equipment'")&&!equipmentImport.includes('warrantyExpiry')&&!equipmentImport.includes('calibrationDue')&&!equipmentImport.includes('maintenanceDue'));
  assert.ok(html.includes("add('Equipment',state.equipment.map")&&html.includes("const equipmentRows=rows('Equipment').length?rows('Equipment'):rows('Equipment Care')"));
