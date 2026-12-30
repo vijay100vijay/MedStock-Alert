@@ -28,7 +28,7 @@ const dateLib=new Function('Date',dateCode+';return {deviceLocalISO,isBatchExpir
 function testDeviceLocalDateBoundaries(){
   assert.equal(dateLib.deviceLocalISO(new FixedDate()),'2027-01-02');
   assert.equal(dateLib.isBatchExpiredOnDeviceDate('2027-01-01'),true,'Yesterday is expired.');
-  assert.equal(dateLib.isBatchExpiredOnDeviceDate('2027-01-02'),false,'Expiry today must not require confirmation.');
+  assert.equal(dateLib.isBatchExpiredOnDeviceDate('2027-01-02'),true,'Expiry today is expired and must require confirmation.');
   assert.equal(dateLib.isBatchExpiredOnDeviceDate('2027-01-03'),false,'Tomorrow must not require confirmation.');
   assert.equal(dateLib.isBatchExpiredOnDeviceDate('not-a-date'),false,'Invalid date text must not be treated as expired.');
 }
@@ -142,9 +142,12 @@ async function testManualAddCancelConfirmAndNonExpiredDates(){
 
   const today=makeAddHandler('2027-01-02');
   await today.run();
-  assert.equal(today.pending,null,'Expiry today must not ask for confirmation.');
+  assert.ok(today.pending,'Expiry today must require the expired-batch confirmation.');
+  assert.equal(today.saves,0,'Do not save a batch expiring today before confirmation.');
+  await today.pending.onConfirm();
   assert.equal(today.saves,1);
   assert.equal(today.state.batches.length,1);
+  assert.match(today.toasts.at(-1),/Expired batch saved and marked as Expired/);
 
   const tomorrow=makeAddHandler('2027-01-03');
   await tomorrow.run();
@@ -201,6 +204,20 @@ async function testCsvLiveImportConfirmAndCancel(){
   assert.equal(confirmed.state.batches.length,1);
   assert.equal(confirmed.state.movements.length,1);
   assert.match(confirmed.toasts.at(-1),/1 expired/);
+
+  const todayCancelled=createLiveImport('2027-01-02');
+  await todayCancelled.waitForImport();
+  assert.ok(todayCancelled.pending,'CSV import expiry today must require confirmation.');
+  todayCancelled.pending.onCancel();
+  assert.equal(todayCancelled.saves,0);
+  assert.equal(todayCancelled.state.batches.length,0);
+  const todayConfirmed=createLiveImport('2027-01-02');
+  await todayConfirmed.waitForImport();
+  assert.ok(todayConfirmed.pending);
+  await todayConfirmed.pending.onConfirm();
+  assert.equal(todayConfirmed.saves,1);
+  assert.equal(todayConfirmed.state.batches.length,1);
+  assert.match(todayConfirmed.toasts.at(-1),/1 expired/);
 }
 
 function createExcelImport(expiry){
@@ -252,9 +269,76 @@ async function testExcelImportConfirmAndCancel(){
   assert.equal(confirmed.saves,1);
   assert.equal(confirmed.state.batches.length,1);
   assert.match(confirmed.toasts.at(-1),/1 expired/);
+
+  const todayCancelled=createExcelImport('2027-01-02');
+  await todayCancelled.waitForImport();
+  assert.ok(todayCancelled.pending,'Excel import expiry today must require confirmation.');
+  todayCancelled.pending.onCancel();
+  assert.equal(todayCancelled.saves,0);
+  assert.equal(todayCancelled.state.batches.length,0);
+  const todayConfirmed=createExcelImport('2027-01-02');
+  await todayConfirmed.waitForImport();
+  assert.ok(todayConfirmed.pending);
+  await todayConfirmed.pending.onConfirm();
+  assert.equal(todayConfirmed.saves,1);
+  assert.equal(todayConfirmed.state.batches.length,1);
+  assert.match(todayConfirmed.toasts.at(-1),/1 expired/);
 }
+function testExpiryTodayStockMovementsAreBlocked(){
+  const source=extract('function movement(batch,type,qty,reason,extra={})','  function setMobileSidebarOpen(');
+  const messages=[];
+  const move=new Function('remainingDays','toast',source+';return movement;')(
+    ()=>0,message=>messages.push(message)
+  );
+  assert.equal(move({currentQty:5,unit:'tablets'},'dispatched',1,'Test'),false,
+    'A batch expiring today must be blocked for stock issue/dispatch.');
+  assert.match(messages.at(-1),/EXPIRED STOCK \/ EXPIRES TODAY/);
+  messages.length=0;
+  assert.equal(move({currentQty:5,unit:'tablets'},'received',1,'Test'),false,
+    'A batch expiring today must be blocked for incoming stock receipt too.');
+  assert.match(messages.at(-1),/EXPIRED STOCK \/ EXPIRES TODAY/);
+}
+
+function testExpiryTodayAlertStagesAndStatuses(){
+  const today='2027-01-02';
+  const dateObj=value=>{const [y,m,d]=String(value).split('-').map(Number);return new Date(y,m-1,d)};
+  const daysBetween=(a,b)=>Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-
+    Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000);
+  const dateHelpers=extract('function remainingDays(batch){','  function qtySum(');
+  const status=new Function('todayISO','dateObj','daysBetween',dateHelpers+';return {remainingDays,expiryStatus};')(
+    ()=>today,dateObj,daysBetween
+  );
+  assert.equal(status.remainingDays({expiryDate:today}),0);
+  assert.equal(status.expiryStatus({expiryDate:today}).key,'expired',
+    'The inventory status must call day-zero expiry expired.');
+  assert.equal(status.expiryStatus({expiryDate:'2027-01-03'}).key,'critical',
+    'Tomorrow is still upcoming, not expired.');
+
+  const preferences=()=>({'90d':true,'45d':true,'30d':true,'7d':true,'1d':true});
+  const stockSource=extract('function getAlertStages(batch){','function getRecordAlertStages(');
+  const stockStages=new Function('state','remainingDays','dateObj','todayISO','iso','reminderSettingsFor',
+    stockSource+';return getAlertStages;')(
+      {alerts:[]},status.remainingDays,dateObj,()=>today,value=>value.getFullYear()+'-'+
+      String(value.getMonth()+1).padStart(2,'0')+'-'+String(value.getDate()).padStart(2,'0'),preferences
+    );
+  const stock=stockStages({id:'today-stock',expiryDate:today,currentQty:10,status:'active'});
+  assert.deepEqual(stock.map(stage=>stage.key),['expired'],'Stock expiring today must get an expired alert, not a 0d reminder.');
+
+  const recordSource=extract('function getRecordAlertStages(','\\n  async function generateAlerts(options={}){');
+  const recordStages=new Function('state','daysBetween','dateObj','todayISO','reminderSettingsFor',
+    recordSource+';return getRecordAlertStages;')({alerts:[]},daysBetween,dateObj,()=>today,preferences);
+  for(const type of ['Equipment','Certificate']){
+    const stages=recordStages(type,{id:type+'-today',name:type,expiryDate:today},'Expiry',today);
+    assert.deepEqual(stages.map(stage=>stage.key),['expired'],type+' expiring today must get an expired alert.');
+  }
+}
+
 function testExpiryTodayStatusUnchanged(){
-  assert.ok(html.includes('Expires today')&&html.includes('Expired'),'Existing expiry status labels must remain available.');
+  assert.ok(html.includes("if(n<=0)return {key:'expired',label:'Expired'}"),'The central batch status must classify expiry today as expired.');
+  assert.ok(html.includes("const expiredCount=allBatches.filter(b=>remainingDays(b)<=0).length"),'The expiry dashboard count must include batches expiring today.');
+  assert.ok(html.includes("if(expiryWindow==='expired')return n<=0;if(n<=0)return false"),'The expired filter must include today and hide it from future-expiry filters.');
+  assert.ok(html.includes('remaining>0&&remaining<=30'),'Equipment due-within-30-days metrics must not include expired records.');
+  assert.ok(html.includes("certificateDaysLeft(item.expiryDate)<=0).length"),'Certificate expiry-today records must be counted as expired.');
 }
 
 const tests=[
@@ -263,7 +347,9 @@ const tests=[
   ['Manual add requires confirmation only for expired batches and preserves form on cancel',testManualAddCancelConfirmAndNonExpiredDates],
   ['CSV live-stock import confirms expired batches before the only save',testCsvLiveImportConfirmAndCancel],
   ['Excel import confirms expired batches before the only save',testExcelImportConfirmAndCancel],
-  ['Existing Expires today/Expired labels stay unchanged',testExpiryTodayStatusUnchanged]
+  ['Expiry-today stock movements are blocked',testExpiryTodayStockMovementsAreBlocked],
+  ['Expiry-today stock/equipment/certificate statuses and alerts are expired',testExpiryTodayAlertStagesAndStatuses],
+  ['Expiry-today dashboard, filters and labels use expired boundaries',testExpiryTodayStatusUnchanged]
 ];
 (async()=>{
   for(const [name,test] of tests){
