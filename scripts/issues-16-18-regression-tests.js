@@ -74,7 +74,8 @@ async function testRecoveryDetectionAndSaveLock(){
   assert.deepEqual((await damaged.harness.load()).products,[]);
   assert.equal(damaged.harness.required,true);
   assert.equal(damaged.harness.raw,damagedRaw);
-  assert.equal(JSON.parse(damaged.storage.getItem('medstock-alert-v1')).format,'medstock-encrypted-local-data','Damaged source must be retained in encrypted local storage.');
+  const damagedEnvelope=damaged.storage.getItem('medstock-alert-v1');
+  assert.equal(JSON.parse(damagedEnvelope).format,'medstock-encrypted-local-data','Damaged source must be retained in encrypted local storage.');
   assert.equal(JSON.parse(damaged.storage.getItem('medstock-alert-damaged-copy-v1')).ciphertext,'test-encrypted:'+damagedRaw,'An encrypted separate copy must retain the original damaged source.');
   assert.equal(damaged.harness.copyStored,true);
   assert.ok(damaged.harness.reason);
@@ -85,7 +86,8 @@ async function testRecoveryDetectionAndSaveLock(){
   const malformedRecord=createLoader({'medstock-alert-v1':malformedRecordRaw});
   await malformedRecord.harness.load();
   assert.equal(malformedRecord.harness.required,true,'A null product row inside valid JSON must be treated as damaged storage.');
-  assert.equal(malformedRecord.storage.getItem('medstock-alert-v1'),malformedRecordRaw,'Malformed row data must remain preserved for recovery.');
+  assert.equal(JSON.parse(malformedRecord.storage.getItem('medstock-alert-v1')).format,'medstock-encrypted-local-data','Malformed row data must remain preserved in encrypted storage.');
+  assert.equal(JSON.parse(malformedRecord.storage.getItem('medstock-alert-damaged-copy-v1')).ciphertext,'test-encrypted:'+malformedRecordRaw,'The encrypted recovery copy must retain the malformed row source.');
   const malformedHistory=createLoader({'medstock-alert-v1':JSON.stringify({products:[],batches:[],movements:[null]})});
   await malformedHistory.harness.load();
   assert.equal(malformedHistory.harness.required,true,'Malformed history rows must be detected before history views render.');
@@ -96,7 +98,7 @@ async function testRecoveryDetectionAndSaveLock(){
       ()=>{throw Error('Cloud sync must remain blocked')},()=>{}
     );
   assert.equal(await save(),false);
-  assert.equal(damaged.storage.getItem('medstock-alert-v1'),damagedRaw,'Save attempts must not overwrite damaged data.');
+  assert.equal(damaged.storage.getItem('medstock-alert-v1'),damagedEnvelope,'Save attempts must not overwrite the encrypted damaged-data copy.');
   assert.ok(html.includes('async function save(){')&&html.includes('if(dataRecoveryRequired&&!recoveryWriteAllowed)'),'Saving must remain blocked while damaged local data is awaiting recovery.');
   assert.ok(html.includes('function showDataRecoveryWarning(){')&&html.includes('if(!dataRecoveryRequired)return;'),'Damaged local data must continue to show the recovery warning.');
   assert.ok(!html.includes('function scheduleCloudSync(')&&!html.includes('async function checkCloudUpdates(')&&!html.includes('async function syncCloudNow('),'Cloud sync and update hooks must be absent in local-only mode.');
@@ -621,12 +623,12 @@ async function testSampleFormsExportImportRoundTrip(){
   assert.ok(excelRows.every(row=>row['Is Sample']===true&&row['Sample Tag']==='medstock-demo'),'Live stock Excel export must preserve both sample markers on all seven rows.');
 
   const csvState=makeImportState(),csvSequence={value:0};
-  let csvResult=createLiveCsvImporter(exports.csv,csvState,csvSequence);
+  let csvResult=await createLiveCsvImporter(exports.csv,csvState,csvSequence);
   assert.equal(csvResult.skipped.length,0,'CSV round-trip must skip zero rows.');
   assert.equal(csvState.products.length,7);
   assert.equal(csvState.batches.length,7);
   assertSevenSampleRecords(csvState,'Live-stock CSV importer');
-  csvResult=createLiveCsvImporter(exports.csv,csvState,csvSequence);
+  csvResult=await createLiveCsvImporter(exports.csv,csvState,csvSequence);
   assert.equal(csvResult.skipped.length,0);
   assert.equal(csvState.products.length,7,'Repeated CSV import must not duplicate products.');
   assert.equal(csvState.batches.length,7,'Repeated CSV import must not duplicate batches.');
@@ -634,27 +636,27 @@ async function testSampleFormsExportImportRoundTrip(){
   deleteSamplesAndKeepRealInventory(csvState,'CSV');
 
   const liveExcelState=makeImportState(),liveExcelSequence={value:0};
-  const liveExcelResult=createLiveStockExcelImporter(exports.xlsx,liveExcelState,liveExcelSequence);
+  const liveExcelResult=await createLiveStockExcelImporter(exports.xlsx,liveExcelState,liveExcelSequence);
   assert.equal(liveExcelResult.skipped.length,0,'Live-stock Excel importer must accept its own export without skipped rows.');
   assertSevenSampleRecords(liveExcelState,'Live-stock Excel importer');
-  createLiveStockExcelImporter(exports.xlsx,liveExcelState,liveExcelSequence);
+  await createLiveStockExcelImporter(exports.xlsx,liveExcelState,liveExcelSequence);
   assertSevenSampleRecords(liveExcelState,'Repeated live-stock Excel importer');
   deleteSamplesAndKeepRealInventory(liveExcelState,'LiveExcel');
 
   const excelState=makeImportState(),excelSequence={value:0};
-  let excelResult=createXlsxImporter(exports.xlsx,excelState,excelSequence);
+  let excelResult=await createXlsxImporter(exports.xlsx,excelState,excelSequence);
   assert.equal(excelState.products.length,7,'All sample products must import from Excel.');
   assert.equal(excelState.batches.length,7,'All sample batches must import from Excel.');
   assertSevenSampleRecords(excelState,'All-data Excel importer receiving live-stock format');
   assert.ok(excelResult.messages.some(m=>m.includes('7 batch row(s) imported; 0 row(s) skipped')));
-  excelResult=createXlsxImporter(exports.xlsx,excelState,excelSequence);
+  excelResult=await createXlsxImporter(exports.xlsx,excelState,excelSequence);
   assert.equal(excelState.products.length,7,'Repeated XLSX import must not duplicate products.');
   assert.equal(excelState.batches.length,7,'Repeated XLSX import must not duplicate batches.');
   assertSevenSampleRecords(excelState,'Repeated all-data Excel importer receiving live-stock format');
   deleteSamplesAndKeepRealInventory(excelState,'ExcelFallback');
 
   const allDataBuffer=makeAllDataWorkbook(sample);
-  const allDataState=makeImportState(),allDataResult=createXlsxImporter(allDataBuffer,allDataState,{value:0});
+  const allDataState=makeImportState(),allDataResult=await createXlsxImporter(allDataBuffer,allDataState,{value:0});
   assertSevenSampleRecords(allDataState,'All-data workbook importer');
   assert.ok(allDataResult.messages.some(m=>m.includes('7 batch row(s) imported; 0 row(s) skipped')),'All-data workbook summary must report seven rows imported.');
   deleteSamplesAndKeepRealInventory(allDataState,'AllData');
@@ -664,7 +666,7 @@ async function testSampleFormsExportImportRoundTrip(){
   collisionState.products.push({...sampleProduct,id:'real-collision-product',isSample:false,sampleTag:''});
   collisionState.batches.push({...sampleBatch,id:'real-collision-batch',productId:'real-collision-product',isSample:false,sampleTag:''});
   collisionState.movements.push({id:'real-collision-movement',batchId:'real-collision-batch',productId:'real-collision-product',type:'received',quantity:8});
-  createXlsxImporter(allDataBuffer,collisionState,{value:0});
+  await createXlsxImporter(allDataBuffer,collisionState,{value:0});
   assert.equal(collisionState.products.length,8,'Sample import must keep a same-named real product separate.');
   assert.equal(collisionState.batches.length,8,'Sample import must keep the real batch separate from the sample lot.');
   assert.equal(collisionState.products.find(p=>p.id==='real-collision-product').isSample,false,'Import must not reclassify real product as sample.');
@@ -682,7 +684,7 @@ async function testSampleFormsExportImportRoundTrip(){
   const wrongFileState=makeImportState();
   wrongFileState.products.push({id:'keep-product',name:'Existing real medicine'});
   wrongFileState.batches.push({id:'keep-batch',productId:'keep-product',batchNumber:'KEEP-01',currentQty:9});
-  const wrongFileResult=createLiveStockExcelImporter(allDataBuffer,wrongFileState,{value:0});
+  const wrongFileResult=await createLiveStockExcelImporter(allDataBuffer,wrongFileState,{value:0});
   assert.ok(wrongFileResult.messages.some(m=>m.includes('Wrong Excel file')&&m.includes('All data backup workbook')&&m.includes('Settings')),'Live-stock importer must clearly identify an All data workbook and direct the user to the correct importer.');
   assert.equal(wrongFileState.products.length,1,'Wrong-file detection must not add or remove products.');
   assert.equal(wrongFileState.batches.length,1,'Wrong-file detection must not add or remove batches.');
