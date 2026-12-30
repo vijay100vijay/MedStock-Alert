@@ -5,7 +5,7 @@ const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 function section(start,end){const a=html.indexOf(start),b=html.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,'Missing source block: '+start);return html.slice(a,b)}
-const addModal=section('function addStockModal(){','  function submitAddStock(e){');
+const addModal=section('function addStockModal(){','  async function submitAddStock(e){');
 const addSubmit=section('function submitAddStock(e){','  function returnableQuantityForBatch');
 const manageModal=section('function stockActionModal(id){','  function submitStockAction(e){');
 const manageSubmit=section('function submitStockAction(e){','  function deleteBatch(id){');
