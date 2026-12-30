@@ -14,7 +14,7 @@ const helperSource=extract('function nativeExpiryReminderEvents(','function form
 const contentSource=extract('function nativeExpiryNotificationContent(','let nativeNotificationActionListener');
 const planSource=extract("const REMINDER_LOG_KEY='medstock-alert-reminder-log-v1';",'async function scheduleNativeExpiryNotificationsRun(){');
 const helpers=new Function(helperSource+'\n'+contentSource+'\n'+planSource+
-  '\nreturn {nativeExpiryReminderEvents,buildNativeExpiryNotificationGroups,nativeExpiryNotificationContent,planMissedReminders,reconcilePendingCatchupQueue};')();
+  '\nreturn {nativeExpiryReminderEvents,buildNativeExpiryNotificationGroups,nativeExpiryNotificationContent,planMissedReminders,reconcilePendingCatchupQueue,recoverPendingCatchupEventKeys};')();
 const at=(y,m,d,h=8,mi=0)=>new Date(y,m-1,d,h,mi,0,0);
 const prefs=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
 const name=r=>r.recordName||r.productName||r.name||'';
@@ -80,7 +80,7 @@ function testPendingCatchupQueueSurvivesRefreshAndMergesRapidAdds(){
   queue=helpers.reconcilePendingCatchupQueue(queue.eventKeys,secondPlan.items,[first,second],prefs,name,()=>[9,0],new Set(),now);
   assert.equal(queue.items.length,2,'A second medicine must merge with the first queued catch-up.');
   assert.equal(queue.eventKeys.length,new Set(queue.eventKeys).size,'Catch-up event keys must be unique.');
-  const thirdPlan=plan([first,second],now,{pendingCatchupEventKeys:queue.eventKeys});
+  const thirdPlan=plan([first,second,third],now,{pendingCatchupEventKeys:queue.eventKeys});
   queue=helpers.reconcilePendingCatchupQueue(queue.eventKeys,thirdPlan.items,[first,second,third],prefs,name,()=>[9,0],new Set(),now);
   assert.equal(queue.items.length,3,'A third rapid add must retain all three medicines.');
   const repeatPlan=plan([first,second,third],now,{pendingCatchupEventKeys:queue.eventKeys});
@@ -95,6 +95,25 @@ function testPendingCatchupQueueSurvivesRefreshAndMergesRapidAdds(){
   assert.deepEqual(activeOnly.items.map(item=>item.batchId),['rapid-1'],
     'Deleted, archived and zero-stock items must be removed from the pending queue.');
   console.log('PASS: persistent catch-up queue merges three rapid adds, survives refresh, deduplicates, and prunes inactive records');
+}
+
+function testLegacyNegativeLogsAndPendingAlarmsAreRecovered(){
+  const now=at(2027,1,1,10,0);
+  const medicine=rec('legacy-lost','Stock','2027-03-31');
+  const event=helpers.nativeExpiryReminderEvents([medicine],prefs,name,()=>[9,0]).find(item=>item.eventCode==='90');
+  const oldLog={[event.eventKey]:-event.at.getTime()};
+  const restored=helpers.recoverPendingCatchupEventKeys([],[],[medicine],prefs,name,()=>[9,0],new Set(),oldLog,now);
+  assert.deepEqual(restored,[event.eventKey],
+    'Negative reminder entries written by the old app must be recovered unless Android confirms delivery.');
+  const delivered=helpers.recoverPendingCatchupEventKeys([],[],[medicine],prefs,name,()=>[9,0],new Set([event.eventKey]),oldLog,now);
+  assert.deepEqual(delivered,[],'Android-triggered reminders must not be queued again.');
+  const pending={id:612,extra:{source:'medstock-alert',eventKeys:[event.eventKey]}};
+  const fromPending=helpers.recoverPendingCatchupEventKeys([], [pending], [medicine],prefs,name,()=>[9,0],new Set(),{},now);
+  assert.deepEqual(fromPending,[event.eventKey],'Due but pending Android alarms must be adopted by the durable queue.');
+  const pruned=helpers.recoverPendingCatchupEventKeys([event.eventKey],[],[{...medicine,status:'archived'}],
+    prefs,name,()=>[9,0],new Set(),oldLog,now);
+  assert.deepEqual(pruned,[],'Archived records must not be recovered.');
+  console.log('PASS: legacy negative logs and due pending Android alarms are recovered without duplicating delivered reminders');
 }
 
 function testAllFutureDatesArePlannedWithoutThirtyDayCap(){
@@ -174,7 +193,7 @@ function testSameInAppTitlesAndNoStockOnlyDuplicate(){
 function testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen(){
   const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
   assert.ok(scheduler.includes('planMissedReminders('),'The missed-reminder planner must be called.');
-  assert.ok(scheduler.includes('readPendingCatchupQueue()')&&scheduler.includes('reconcilePendingCatchupQueue(')&&scheduler.includes('writePendingCatchupQueue('),'Undelivered catch-ups must be persisted and reconciled on every refresh.');
+  assert.ok(scheduler.includes('readPendingCatchupQueue()')&&scheduler.includes('recoverPendingCatchupEventKeys(')&&scheduler.includes('reconcilePendingCatchupQueue(')&&scheduler.includes('writePendingCatchupQueue('),'Undelivered and legacy catch-ups must be persisted and reconciled on every refresh.');
   assert.ok(scheduler.includes('plugin.update(')&&scheduler.includes('catchupEventKeys'),'An existing digest must be updated with merged catch-ups rather than replaced by only the newest item.');
   assert.ok(scheduler.includes('plugin.getPending()')&&scheduler.includes("plugin.getAll({state:'TRIGGERED'})"));
   assert.ok(scheduler.includes('existingAt<=nowTime&&!group.hasCatchup')&&scheduler.includes('existingAt<=nowTime&&group.hasCatchup'));
@@ -231,6 +250,7 @@ testDeviceTimezoneDrivesInAppDates();
 testEveryThresholdAndAllThreeRecordTypes();
 testCatchupForNewlyAddedItemsIsSinglePerItem();
 testPendingCatchupQueueSurvivesRefreshAndMergesRapidAdds();
+testLegacyNegativeLogsAndPendingAlarmsAreRecovered();
 testPendingDueReminderIsNotTreatedAsMissedOrCancelled();
 testAllFutureDatesArePlannedWithoutThirtyDayCap();
 testDigestFormattingAndCategoryOrdering();
