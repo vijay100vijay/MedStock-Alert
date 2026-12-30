@@ -461,7 +461,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(remaining<0&&!already('expired'))result.push({key:'expired',label:event+' overdue',due:dateObj(date),missedStages:[]});
     return result;
   }
-  function generateAlerts(options={}){function generateAlerts(options={}){
+  function generateAlerts(options={}){
     if(!Array.isArray(state.alerts))state.alerts=[];
     let created=0;const newlyCreated=[],previousAlerts=state.alerts.slice();
     const addRecord=(recordType,record,event,date)=>{
@@ -2504,7 +2504,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }).sort((a,b)=>a.at-b.at);
   }
 
-  function formatNativeExpiryDate(function formatNativeExpiryDate(expiryDate){
+  function formatNativeExpiryDate(expiryDate){
     return new Date(String(expiryDate)+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
   }
 
@@ -2547,7 +2547,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return {title,body:summary,largeBody:sections.join('\n\n'),summary,total};
   }
 
-  let nativeNotificationActionListenerlet nativeNotificationActionListener=null;
+  let nativeNotificationActionListener=null;
   let nativeNotificationActionSetup=null;
   async function setupNativeNotificationActionHandler(){
     const plugin=getNativeLocalNotifications();
@@ -2742,7 +2742,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return groups.length;
   }
 
-  let notificationPermissionFlowStarted=false;let notificationPermissionFlowStarted=false;
+  let notificationPermissionFlowStarted=false;
   let notificationPermissionResumeTask=null;
 
   async function cancelScheduledNativeReminders(){
@@ -3006,7 +3006,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }
   }
 
-  async function requestNotifications(){async function requestNotifications(){
+  async function requestNotifications(){
     const plugin=getNativeLocalNotifications();
     if(plugin){
       try{
