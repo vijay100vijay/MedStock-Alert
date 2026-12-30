@@ -113,7 +113,11 @@ async function testSampleExpiryAlertsAndStockBlock(state) {
   const generateSource=extractFunction("function generateAlerts(options={}){","\n  const APP_LOCK_STORAGE_KEY");
   const productOf=batch=>state.products.find(p=>p.id===batch.productId)||{name:'Missing product'};
   let id=0,saves=0;
-  const generateAlerts=new Function('state','getAlertStages','getRecordAlertStages','productOf','remainingDays','dayLabel','iso','uid','saveLocalWorkspace','
+  const generateAlerts=new Function('state','getAlertStages','getRecordAlertStages','productOf','remainingDays','dayLabel','iso','uid','saveLocalWorkspace','$','window','Notification','catchupReminderDetail',
+    generateSource+'; return generateAlerts;')(
+    state,getAlertStages,getRecordAlertStages,productOf,remainingDays,dayLabel,iso,()=> 'alert-'+(++id),
+    ()=>{saves++;return true},()=>null,{},function Notification(){},catchupReminderDetail
+  );
   const created=generateAlerts({suppressExternal:true});
   assert.ok(created>0);
   assert.ok(state.alerts.some(x=>x.batchId===expired.id&&x.stage==='expired'));
