@@ -40,20 +40,20 @@ assert.ok(normalizeStart >= 0 && normalizeEnd > normalizeStart, 'Equipment/certi
 const normalizeSource = app.slice(normalizeStart, normalizeEnd);
 const serial = Math.round((Date.UTC(2027, 2, 5) - Date.UTC(1899, 11, 30)) / 86400000);
 
+const parseCsvRows = new Function(parserSource + ';return parseCsvRows;')();
+const parsedCsv = parseCsvRows('Product Name,Batch Number,Expiry Date' + String.fromCharCode(13, 10) + 'Paracetamol,LOT-1,05/03/2027');
+assert.equal(parsedCsv[0]['Expiry Date'], '05/03/2027', 'CSV parser must preserve day-first date text.');
+
 function runTimezone(timezone) {
   const childCode = [
     "'use strict';",
     "const assert=require('node:assert/strict');",
     "function iso(date){return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');}",
     "const excelDate=new Function('iso','window',"+JSON.stringify(excelSource)+"+';return excelDate;')(iso,{XLSX:null});",
-    "const parseCsvRows=new Function("+JSON.stringify(parserSource)+"+';return parseCsvRows;')();",
     "const serial="+String(serial)+";",
     "assert.equal(excelDate(serial),'2027-03-05','Excel serial must remain 5 March 2027 in '+process.env.TZ);",
     "assert.equal(excelDate('05/03/2027'),'2027-03-05','DD/MM/YYYY text must remain 5 March in '+process.env.TZ);",
     "assert.equal(excelDate('03/05/2027'),'2027-05-03','Ambiguous slash dates must remain DD/MM/YYYY in '+process.env.TZ);",
-    "const rows=parseCsvRows('Product Name,Batch Number,Expiry Date'+String.fromCharCode(13,10)+'Paracetamol,LOT-1,05/03/2027');",
-    "assert.equal(rows[0]['Expiry Date'],'05/03/2027');",
-    "assert.equal(excelDate(rows[0]['Expiry Date']),'2027-03-05','CSV parser output must store the exact DD/MM/YYYY calendar date.');",
     "const normalize=new Function('excelDate','isValidEquipmentDate',"+JSON.stringify(normalizeSource)+"+';return normalizeRecordSheetDate;')((value)=>excelDate(value),value=>String(value).length===10&&String(value)[4]==='-'&&String(value)[7]==='-');",
     "assert.equal(normalize(serial),'2027-03-05','Equipment/certificate sheet dates must use Excel serial conversion.');",
     "console.log('PASS timezone '+process.env.TZ+' Excel serial and CSV date checks');"
