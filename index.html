@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3yWU5El0NGDwiH+KCkIji7uw/E6y8tjW1Is58S6SMXE=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-sVXabIl1UL6rie++YY99l6QSjzQKbMqhnbj9WVyIh8M=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -2844,6 +2844,27 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{const value=JSON.parse(localStorage.getItem(REMINDER_LOG_KEY)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}
     catch{return {}}
   }
+  function recoverPendingCatchupEventKeys(queueEventKeys,pendingNotifications,records,settingsForRecord,
+    productNameForRecord,clockProvider,deliveredEventKeys,reminderLog,now){
+    const events=nativeExpiryReminderEvents(records,settingsForRecord,productNameForRecord,clockProvider);
+    const eventByKey=new Map(events.map(event=>[event.eventKey,event]));
+    const delivered=deliveredEventKeys instanceof Set?deliveredEventKeys:new Set(Array.isArray(deliveredEventKeys)?deliveredEventKeys.map(String):[]);
+    const keys=new Set((Array.isArray(queueEventKeys)?queueEventKeys:[]).map(String));
+    for(const notification of Array.isArray(pendingNotifications)?pendingNotifications:[]){
+      const extra=notification?.extra||notification?.data||{};
+      for(const value of Array.isArray(extra.eventKeys)?extra.eventKeys:[]){
+        const key=String(value),event=eventByKey.get(key);
+        if(event&&event.at.getTime()<=now.getTime()&&!delivered.has(key))keys.add(key);
+      }
+    }
+    for(const event of events){
+      if(event.at.getTime()>now.getTime()||delivered.has(event.eventKey))continue;
+      // Earlier app versions wrote negative values before the catch-up actually fired.
+      // Recover those active events unless Android confirms the notification was triggered.
+      if(Number(reminderLog?.[event.eventKey])<0)keys.add(event.eventKey);
+    }
+    return [...keys].filter(key=>eventByKey.has(key)&&!delivered.has(key));
+  }
   function readPendingCatchupQueue(){
     try{
       const value=JSON.parse(localStorage.getItem(PENDING_CATCHUP_KEY)||'{}');
@@ -2969,10 +2990,13 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       const extra=notification?.extra||notification?.data||{};
       (Array.isArray(extra.eventKeys)?extra.eventKeys:[]).forEach(key=>deliveredEventKeys.add(String(key)));
     }
+    const reminderLog=readReminderLog();
+    const recoveredCatchupKeys=recoverPendingCatchupEventKeys(pendingCatchupQueue.eventKeys,pending,
+      records,reminderSettingsFor,productName,reminderClock,deliveredEventKeys,reminderLog,now);
     const missedPlan=planMissedReminders(now,records,reminderSettingsFor,productName,reminderClock,
-      readReminderLog(),{pendingNotifications:pending,triggeredNotifications:triggered,
-        pendingCatchupEventKeys:pendingCatchupQueue.eventKeys});
-    const catchupPlan=reconcilePendingCatchupQueue(pendingCatchupQueue.eventKeys,missedPlan.items,
+      reminderLog,{pendingNotifications:pending,triggeredNotifications:triggered,
+        pendingCatchupEventKeys:recoveredCatchupKeys});
+    const catchupPlan=reconcilePendingCatchupQueue(recoveredCatchupKeys,missedPlan.items,
       records,reminderSettingsFor,productName,reminderClock,deliveredEventKeys,now);
     const groups=buildNativeExpiryNotificationGroups(records,now,reminderSettingsFor,productName,reminderClock);
     const date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
