@@ -29,7 +29,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.build_release_artifacts == 'yes') ||
-       (github.event_name == 'push' && github.event.head_commit.message == 'One-time MedStock signed APK build requested on 2026-12-31'))
+       (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release build correction:')))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -228,6 +228,15 @@ jobs:
           AAB_VERSION_CODE="$(java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base --xpath='/manifest/@android:versionCode' | tr -d '\r')"
           AAB_VERSION_NAME="$(java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base --xpath='/manifest/@android:versionName' | tr -d '\r')"
           AAB_DEBUGGABLE="$(java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base --xpath='/manifest/application/@android:debuggable' | tr -d '\r')"
+          # Android defaults android:debuggable to false when the manifest omits the attribute.
+          if [ -z "$AAB_DEBUGGABLE" ]; then
+            AAB_DEBUGGABLE="false"
+            echo "AAB manifest has no debuggable attribute; applying Android's default false."
+          fi
+          case "$AAB_DEBUGGABLE" in
+            true|false) ;;
+            *) echo "::error::Unexpected AAB debuggable value: $AAB_DEBUGGABLE"; exit 1 ;;
+          esac
           echo "AAB manifest: version=$AAB_VERSION_NAME ($AAB_VERSION_CODE), debuggable=$AAB_DEBUGGABLE"
           test "$AAB_VERSION_CODE" -gt 13
           test "$AAB_VERSION_CODE" = "$MEDSTOCK_VERSION_CODE"
