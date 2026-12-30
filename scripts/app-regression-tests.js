@@ -1067,6 +1067,8 @@ function testDeleteAllDataWarningUsesDeviceWording(){
   const clearSource=html.slice(start,end);
   assert.ok(clearSource.includes('saved on this device'),'Delete-all-data warning must describe local records as saved on this device.');
   assert.ok(!clearSource.includes('saved in this browser only'),'Android warning must not describe device-local app data as browser-only data.');
+  assert.ok(html.includes('All local MedStock data has been permanently deleted from this device.'),'Delete-all-data success message must describe deletion from this device, not a browser.');
+  assert.ok(!html.includes('permanently deleted from this browser'),'No user-facing deletion message may describe this device as a browser.');
 }
 
 function testMenuNavigationAfterSignInEveryRole() {
