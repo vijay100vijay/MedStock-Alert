@@ -453,9 +453,13 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const offsets=[90,45,30,7,1].filter(days=>prefs[days+'d']===true);
     const already=stage=>(state.alerts||[]).some(alert=>alert.recordType===recordType&&String(alert.recordId)===id&&String(alert.recordEvent||'')===event&&alert.stage===stage&&alert.expiryDate===date);
     const result=[];
-    offsets.filter(days=>remaining===days).forEach(days=>{const key=days+'d';if(!already(key))result.push({key,label:days+'-day reminder',due:dateObj(date),missedStages:[]})});
     const missed=offsets.filter(days=>remaining>=0&&remaining<days);
-    if(missed.length){const key='catchup_'+date;if(!already(key))result.push({key,label:'Catch-up expiry reminder',due:dateObj(todayISO()),missedStages:missed.map(days=>days+'-day reminder')});return result}
+    if(missed.length){
+      const key='catchup_'+date;
+      if(!already(key))result.push({key,label:'Catch-up expiry reminder',due:dateObj(todayISO()),missedStages:missed.map(days=>days+'-day reminder')});
+      return result;
+    }
+    offsets.filter(days=>remaining===days).forEach(days=>{const key=days+'d';if(!already(key))result.push({key,label:days+'-day reminder',due:dateObj(date),missedStages:[]})});
     if(remaining===0&&!already('0d'))result.push({key:'0d',label:'Expires today',due:dateObj(date),missedStages:[]});
     if(remaining<0&&!already('expired'))result.push({key:'expired',label:'Expired item alert',due:dateObj(date),missedStages:[]});
     return result;
