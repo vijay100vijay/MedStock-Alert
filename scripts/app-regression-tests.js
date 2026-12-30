@@ -520,13 +520,13 @@ async function testExpiredDispatchAndBatchArchive() {
   assert.equal(directMovement(removalBatch,'adjustment-out',2,'Documented expiry disposal'),true,'Documented expired-stock removal remains permitted.');
   assert.equal(removalBatch.currentQty,8);
 
-  const archiveSource=extractFunction("function deleteBatch(id){","async function saveSettings(e)");
+  const archiveSource=extractFunction("async function deleteBatch(id){","async function saveSettings(e)");
   const archiveState={batches:[{id:'archive-1',productId:'p1',batchNumber:'EMPTY-LOT',currentQty:0,status:'active'}]},archiveMessages=[];
   const archive=new Function('state','productOf','toast','confirm','save','closeModal','render',
     archiveSource+'; return deleteBatch;')(
       archiveState,()=>({name:'Paracetamol'}),message=>archiveMessages.push(message),()=>true,()=>true,()=>{},()=>{}
     );
-  archive('archive-1');
+  await archive('archive-1');
   assert.equal(archiveState.batches.length,1,'Archiving must preserve the batch record for stock history');
   assert.equal(archiveState.batches[0].status,'inactive','Archived batches must be excluded from live inventory');
   assert.ok(archiveMessages.some(message=>message.includes('historical links have been preserved')));
