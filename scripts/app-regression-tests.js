@@ -623,7 +623,7 @@ async function testBackupAndOperationalGuards() {
   assert.ok(html.includes("const badKeys=new Set(['__proto__','prototype','constructor'])"));
   assert.ok(!html.includes('Cloud conflict detected. Automatic upload stopped')&&!html.includes('function pushCloudSnapshot('));
   assert.ok(html.includes('Demo data is disabled once real inventory exists'));
-  assert.ok(html.includes('expiryMonthYear'));
+  assert.ok(!html.includes('expiryMonthYear'),'The Add Stock month/year expiry field must be removed.');
   assert.ok(html.includes('function lockApplication'));
   assert.ok(html.includes('function scanBarcodeForAddStock'));
   assert.ok(html.includes('if(!availability?.isAvailable)'),'Barcode availability must read the ML Kit isAvailable property.');
