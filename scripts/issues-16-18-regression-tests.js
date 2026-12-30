@@ -50,7 +50,7 @@ async function makeSampleState(){
   return state;
 }
 
-function testRecoveryDetectionAndSaveLock(){
+async function testRecoveryDetectionAndSaveLock(){
   const loaderSource=extract('function preserveDamagedData(raw,error){','function save(){');
   const createLoader=initial=>{
     const values=new Map(Object.entries(initial||{}));
@@ -89,13 +89,13 @@ function testRecoveryDetectionAndSaveLock(){
   const malformedHistory=createLoader({'medstock-alert-v1':JSON.stringify({products:[],batches:[],movements:[null]})});
   malformedHistory.harness.load();
   assert.equal(malformedHistory.harness.required,true,'Malformed history rows must be detected before history views render.');
-  const saveSource=extract('function save(){','function updateHeader()');
+  const saveSource=extract('async function save(){','function updateHeader()');
   const save=new Function('dataRecoveryRequired','recoveryWriteAllowed','authSession','cloudOrgId','cloudOrgRole','cloudApplying','localStorage','KEY','CLOUD_LOCAL_EDIT_KEY','updateHeader','toast','console','scheduleCloudSync','queueNativeNotificationRefresh',
     saveSource+';return save;')(
       true,false,null,'','',false,damaged.storage,'medstock-alert-v1','cloud-edit',()=>{},()=>{},{error(){}},
       ()=>{throw Error('Cloud sync must remain blocked')},()=>{}
     );
-  assert.equal(save(),false);
+  assert.equal(await save(),false);
   assert.equal(damaged.storage.getItem('medstock-alert-v1'),damagedRaw,'Save attempts must not overwrite damaged data.');
   assert.ok(html.includes("function save(){if(dataRecoveryRequired&&!recoveryWriteAllowed)"),'Saving must remain blocked while damaged local data is awaiting recovery.');
   assert.ok(html.includes('function showDataRecoveryWarning(){')&&html.includes('if(!dataRecoveryRequired)return;'),'Damaged local data must continue to show the recovery warning.');
@@ -106,7 +106,7 @@ function testRecoveryDetectionAndSaveLock(){
   assert.ok(html.includes("if(!damagedDataCopyStored&&!damagedDataExported)"));
 }
 
-function testBackupRestoreUnlocksRecovery(){
+async function testBackupRestoreUnlocksRecovery(){
   const validatorSource=extract('function validateBackupPayload(root){','function restoreBackup(e)');
   const restoreSource=extract('function restoreBackup(e){','function csvCell(v)');
   const validator=new Function('isSaneInventoryDate',quantityCore+reminderHelpers+validatorSource+';return validateBackupPayload;')(isSaneInventoryDate);
@@ -114,16 +114,16 @@ function testBackupRestoreUnlocksRecovery(){
     "let dataRecoveryRequired=true,recoveryWriteAllowed=false,state=defaultState(),saved=false,closed=false,rendered=false,authStarted=0,notices=[];",
     "const KEY='medstock-alert-v1',store=new Map([['medstock-alert-v1','DAMAGED ORIGINAL']]);",
     "const localStorage={setItem:(k,v)=>store.set(k,String(v)),getItem:k=>store.get(k)||null};",
-    "const FileReader=class{readAsText(file){this.result=backupText;this.onload()}};",
+    "let restorePending;const FileReader=class{readAsText(file){this.result=backupText;restorePending=this.onload()}};",
     "const confirm=()=>true,console={error(){}},closeModal=()=>{closed=true},render=()=>{rendered=true},initAuth=()=>{authStarted++},toast=x=>notices.push(x);",
     "function save(){if(dataRecoveryRequired&&!recoveryWriteAllowed)return false;store.set(KEY,JSON.stringify(state));saved=true;return true}",
     restoreSource,
-    "restoreBackup({target:{files:[{size:backupText.length,name:'backup.json'}],value:'selected'}});",
+    "restoreBackup({target:{files:[{size:backupText.length,name:'backup.json'}],value:'selected'}});await restorePending;",
     "return {state,dataRecoveryRequired,recoveryWriteAllowed,saved,closed,rendered,authStarted,notices,stored:store.get(KEY)};"
   ].join('\n');
-  const run=new Function('backupText','defaultState','validateBackupPayload',body);
+  const run=new Function('backupText','defaultState','validateBackupPayload','return (async()=>{'+body+'})()');
   const valid=JSON.stringify({data:{products:[{id:'rescue1',name:'Recovered medicine'}],batches:[],movements:[],discarded:[],alerts:[],equipment:[],settings:{}}});
-  const result=run(valid,defaultState,validator);
+  const result=await run(valid,defaultState,validator);
   assert.equal(result.saved,true,'Validated restore must be allowed to save during recovery.');
   assert.equal(result.dataRecoveryRequired,false);
   assert.equal(result.recoveryWriteAllowed,false);
@@ -144,7 +144,7 @@ function testBackupRestoreUnlocksRecovery(){
   ];
   for(const [label,mutate] of negativeCases){
     const bad=makeStockBackup();mutate(bad);
-    const rejected=run(JSON.stringify(bad),defaultState,validator);
+    const rejected=await run(JSON.stringify(bad),defaultState,validator);
     assert.equal(rejected.saved,false,label+' must be rejected before saving');
     assert.equal(rejected.stored,'DAMAGED ORIGINAL',label+' must not replace saved data');
     assert.equal(rejected.state.products.length,0,label+' must not mutate the live state');
@@ -161,13 +161,13 @@ function testBackupRestoreUnlocksRecovery(){
   ];
   for(const [label,mutate] of negativeDecimalCases){
     const bad=makeStockBackup();mutate(bad);
-    const rejected=run(JSON.stringify(bad),defaultState,validator);
+    const rejected=await run(JSON.stringify(bad),defaultState,validator);
     assert.equal(rejected.saved,false,label+' in an older backup must be rejected before saving');
     assert.equal(rejected.stored,'DAMAGED ORIGINAL',label+' must not replace saved data');
     assert.equal(rejected.state.products.length,0,label+' must not mutate live data');
     assert.ok(rejected.notices.some(x=>x.includes('Backup rejected for safety')),label+' must show a rejection notice');
   }
-  const validStock=run(JSON.stringify(makeStockBackup()),defaultState,validator);
+  const validStock=await run(JSON.stringify(makeStockBackup()),defaultState,validator);
   assert.equal(validStock.saved,true,'A valid backup with stock and history must still restore');
   assert.equal(validStock.state.batches[0].currentQty,5);
   assert.equal(validStock.state.movements[0].quantity,5);
@@ -177,7 +177,7 @@ function testBackupRestoreUnlocksRecovery(){
     decimalBackup.data.batches[0].unit=fractionalUnit;decimalBackup.data.batches[0].currentQty=2.5;decimalBackup.data.batches[0].openingQty=2.5;decimalBackup.data.batches[0].minStock=0.125;
     decimalBackup.data.movements[0].quantity=0.3;decimalBackup.data.movements[0].before=2.8;decimalBackup.data.movements[0].after=2.5;
     decimalBackup.data.discarded[0].quantity=0.125;
-    const restoredDecimals=run(JSON.stringify(decimalBackup),defaultState,validator);
+    const restoredDecimals=await run(JSON.stringify(decimalBackup),defaultState,validator);
     assert.equal(restoredDecimals.saved,true,'Older backups with valid fractional '+fractionalUnit+' stock and history must restore.');
     assert.equal(restoredDecimals.state.batches[0].currentQty,2.5);
     assert.equal(restoredDecimals.state.batches[0].openingQty,2.5);
@@ -186,22 +186,22 @@ function testBackupRestoreUnlocksRecovery(){
     assert.equal(restoredDecimals.state.discarded[0].quantity,0.125);
     const unwrappedLegacyBackup=JSON.parse(JSON.stringify(decimalBackup.data));
     assert.equal(unwrappedLegacyBackup.version,undefined,'Legacy unwrapped backup must remain versionless.');
-    const restoredLegacy=run(JSON.stringify(unwrappedLegacyBackup),defaultState,validator);
+    const restoredLegacy=await run(JSON.stringify(unwrappedLegacyBackup),defaultState,validator);
     assert.equal(restoredLegacy.saved,true,'Legacy unwrapped backup must restore valid fractional '+fractionalUnit+' stock.');
     assert.equal(restoredLegacy.state.batches[0].currentQty,2.5);
     assert.equal(restoredLegacy.state.movements[0].quantity,0.3);
   }
   const negativeLegacy=makeStockBackup().data;negativeLegacy.batches[0].unit='mL';negativeLegacy.batches[0].currentQty=-0.1;
-  const rejectedNegativeLegacy=run(JSON.stringify(negativeLegacy),defaultState,validator);
+  const rejectedNegativeLegacy=await run(JSON.stringify(negativeLegacy),defaultState,validator);
   assert.equal(rejectedNegativeLegacy.saved,false,'Legacy unwrapped backup must still reject negative fractional stock.');
   assert.equal(rejectedNegativeLegacy.stored,'DAMAGED ORIGINAL','Rejected legacy restore must not overwrite the saved data.');
   for(const invalidDecimal of [d=>{d.data.batches[0].unit='mL';d.data.batches[0].currentQty=1.2345},d=>{d.data.batches[0].unit='units';d.data.batches[0].currentQty=2.5},d=>{d.data.batches[0].unit='L';d.data.movements[0].quantity=1.2345}]){
     const invalid=makeStockBackup();invalidDecimal(invalid);
-    const rejected=run(JSON.stringify(invalid),defaultState,validator);
+    const rejected=await run(JSON.stringify(invalid),defaultState,validator);
     assert.equal(rejected.saved,false,'Restore must reject excess decimal precision or fractional countable stock.');
     assert.equal(rejected.stored,'DAMAGED ORIGINAL','Invalid fractional backup must not overwrite saved data.');
   }
-  const invalid=run('{"broken":',defaultState,validator);
+  const invalid=await run('{"broken":',defaultState,validator);
   assert.equal(invalid.dataRecoveryRequired,true,'Invalid restore must leave recovery mode active.');
   assert.equal(invalid.saved,false,'Invalid restore must not save.');
   assert.equal(invalid.stored,'DAMAGED ORIGINAL','Invalid restore must leave the saved damaged data unchanged.');
@@ -553,8 +553,8 @@ function testApplicationSyntaxAndRecoveryStartup(){
   assert.ok(html.includes('function saveLocalWorkspace('),'Local workspace persistence must remain available.');
 }
 (async()=>{
-  testRecoveryDetectionAndSaveLock();
-  testBackupRestoreUnlocksRecovery();
+  await testRecoveryDetectionAndSaveLock();
+  await testBackupRestoreUnlocksRecovery();
   await testSampleFormsExportImportRoundTrip();
   await testFractionalStockImports();
   testExcelQuantityGroupingAndMaximum();
