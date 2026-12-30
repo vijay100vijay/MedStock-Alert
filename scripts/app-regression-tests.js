@@ -74,7 +74,12 @@ async function testCatchUpAlerts() {
     remaining,dateObj,()=>today,()=>prefs,state,iso,dayLabel
   );
   const urgentDate=iso(new Date(dateObj(today).getTime()+5*86400000));
-  assert.ok(stages({id:'urgent',expiryDate:urgentDate,currentQty:25,status:'active'}).some(x=>x.key==='urgent7'));
+  assert.equal(stages({id:'urgent',expiryDate:urgentDate,currentQty:25,status:'active'}).length,0,
+    'Do not invent an extra stock-only urgent alert when reminder thresholds are disabled.');
+  prefs={'1d':false,'7d':true,'30d':false,'45d':false,'90d':false};
+  const sevenDayDate=iso(new Date(dateObj(today).getTime()+7*86400000));
+  assert.deepEqual(stages({id:'seven-day',expiryDate:sevenDayDate,currentQty:25,status:'active'}).map(x=>x.key),['7d'],
+    'A seven-day stock reminder must create one ordinary 7-day reminder, not an additional urgent alert.');
   const expiredDate=iso(new Date(dateObj(today).getTime()-86400000));
   assert.ok(stages({id:'expired',expiryDate:expiredDate,currentQty:5,status:'active'}).some(x=>x.key==='expired'));
   prefs={'1d':true,'7d':true,'30d':true,'45d':true,'90d':true};
