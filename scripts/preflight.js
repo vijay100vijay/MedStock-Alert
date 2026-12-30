@@ -201,6 +201,23 @@ if (!appHtml.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-
 if (appHtml.includes('Daily stock summary: ') || appHtml.includes('daily-review') || appHtml.includes('missedCount')) errors.push('Daily summary and catch-up push notifications must not be scheduled.');
 if (/id="(?:whatsappAccessToken|whatsappPhoneNumberId|brevoApiKey|brevoSenderEmail)"|data-action="(?:save-whatsapp-api-config|save-brevo-config|test-whatsapp-api|test-brevo-email)"/i.test(appHtml)) errors.push('Removed email/WhatsApp provider settings must not remain in the app interface.');
 if (appHtml.includes('function sendEmailDraft') || appHtml.includes('function sendWhatsAppDraft') || appHtml.includes('function saveNotificationChannels')) errors.push('Retired manual email/WhatsApp actions must remain removed from the simplified local-first app.');
+const localEncryptionPlugin = read('android-resources/java/MedStockSettingsPlugin.java.template') || '';
+const localEncryptionBridge = read('scripts/native-bridge-entry.js') || '';
+if (!appHtml.includes("const LOCAL_INVENTORY_ENCRYPTION_FORMAT='medstock-encrypted-local-data'") ||
+    !appHtml.includes('async function encryptLocalInventoryText(') ||
+    !appHtml.includes('async function decryptLocalInventoryText(') ||
+    !appHtml.includes('localStorage.setItem(KEY,encrypted)') ||
+    appHtml.includes('localStorage.setItem(KEY,JSON.stringify(state))')) {
+  errors.push('Local inventory must be encrypted before persistent writes and decrypted only after validation.');
+}
+if (!localEncryptionPlugin.includes('KeyStore.getInstance("AndroidKeyStore")') ||
+    !localEncryptionPlugin.includes('AES/GCM/NoPadding') ||
+    !localEncryptionPlugin.includes('setKeySize(256)') ||
+    !localEncryptionPlugin.includes('GCMParameterSpec(128, iv)') ||
+    !localEncryptionBridge.includes("registerPlugin('MedStockSettings')") ||
+    !localEncryptionBridge.includes('window.MedStockSettings = MedStockSettings')) {
+  errors.push('Android local inventory encryption must use the registered Android Keystore AES-256-GCM plugin.');
+}
 if (!appHtml.includes('function scanBarcodeForAddStock') || !appHtml.includes('name="barcode"')) errors.push('The product barcode scanner is missing.');
 if (!appHtml.includes("addListener?.('appRestoredResult'")) errors.push('The barcode scanner must recover scan results after Android process restoration.');
 if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot reminders must request Doze-aware delivery.');
