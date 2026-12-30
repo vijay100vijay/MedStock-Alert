@@ -1,4 +1,5 @@
 'use strict';
+// Run from the feature-parity regression matrix before existing app-core tests.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
