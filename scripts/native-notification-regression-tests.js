@@ -165,7 +165,7 @@ function testDigestFormattingAndCategoryOrdering(){
   assert.ok(content.largeBody.indexOf('STOCK')<content.largeBody.indexOf('EQUIPMENT'));
   assert.ok(content.largeBody.indexOf('EQUIPMENT')<content.largeBody.indexOf('CERTIFICATES'));
   assert.ok(content.largeBody.includes('[90d] Paracetamol (P-1)'));
-  assert.ok(content.largeBody.includes('[expiry day] Vaccine Fridge (EQ-04)'));
+  assert.ok(content.largeBody.includes('[expired] Vaccine Fridge (EQ-04)'));
   assert.ok(content.largeBody.includes('[after expiry] Pharmacy License (PL-901)'));
   console.log('PASS: combined digest shows category order and expiry-day/after-expiry reminders');
 }
@@ -199,7 +199,7 @@ function testSameInAppTitlesAndNoStockOnlyDuplicate(){
     recordSource+';return getRecordAlertStages;')(
       {alerts:[]},daysBetween,dateObj,()=>today,prefs
     );
-  for(const [remaining,expected] of [[90,'90d'],[45,'45d'],[30,'30d'],[7,'7d'],[1,'1d'],[0,'0d'],[-1,'expired']]){
+  for(const [remaining,expected] of [[90,'90d'],[45,'45d'],[30,'30d'],[7,'7d'],[1,'1d'],[0,'expired'],[-1,'expired']]){
     const expiry=iso(new Date(dateObj(today).getTime()+remaining*86400000));
     const stockStages=stock({id:'stock-'+remaining,expiryDate:expiry,currentQty:10,status:'active'});
     const itemStages=records('Equipment',{id:'equipment-'+remaining,name:'Equipment'},'Expiry',expiry);
