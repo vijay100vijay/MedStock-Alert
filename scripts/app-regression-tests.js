@@ -348,6 +348,16 @@ async function testCsvFormulaProtection() {
 }
 
 
+
+function testMobileModalStacksAboveNavigation() {
+  const css=html.slice(html.lastIndexOf("<style"),html.indexOf("</style>",html.lastIndexOf("<style")));
+  const rule=selector=>(css.match(new RegExp("\\\\."+selector+"\\\\{[^}]*\\}"))||[])[0]||"";
+  const z=selector=>Number((rule(selector).match(/z-index:(\\d+)/)||[])[1]||0);
+  assert.equal(z("modal-backdrop"),100,"Add-product popup must stack above the phone navigation bars.");
+  assert.ok(z("modal-backdrop")>z("topbar"),"Popup must appear above the top bar.");
+  assert.ok(z("modal-backdrop")>z("sidebar"),"Popup must appear above the bottom/navigation menu.");
+}
+
 async function testCsvMinimumStockRoundTrip() {
   const minimumStockValue=(...values)=>{const value=values.find(candidate=>candidate!==undefined&&candidate!==null&&String(candidate).trim()!=='');return value===undefined?0:value};
   const csvParserSource=extractFunction("function parseCsvRows(text){","\n  function parseImportNumber");
@@ -1221,6 +1231,7 @@ async function testGoogleSignInCopy() {
     ['Countable/fractional unit rules and one-million batch limit',testBatchQuantityRules],
     ['Offline CSV parsing and strict stock-number validation',testCsvParser],
     ['CSV formula-injection protection preserves real numeric values',testCsvFormulaProtection],
+    ['Mobile add-product popup appears above navigation bars',testMobileModalStacksAboveNavigation],
     ['CSV export and re-import round-trip with blank minimum stock',testCsvMinimumStockRoundTrip],
     ['Settings Excel import skips malformed rows individually and reports row numbers',testExcelBadRowsAreSkippedIndividually],
     ['Live-stock import protects balances from blank or malformed quantities',testImportRejectsMissingOrInvalidQuantities],
