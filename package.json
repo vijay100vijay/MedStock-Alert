@@ -4,6 +4,7 @@
   "private": true,
   "description": "MedStock Alert business inventory and batch expiry tracker",
   "scripts": {
+    "prepare:tour-video": "node scripts/prepare-tour-video.js",
     "preflight": "node scripts/preflight.js",
     "android:add": "cap add android && node scripts/configure-android-version.js",
     "android:sync": "npm run install:browser-libraries && npm run build:vendor-libs && npm run build:native-bridge && npx cap sync android && node scripts/add-android-resources.js && node scripts/configure-android-version.js",
