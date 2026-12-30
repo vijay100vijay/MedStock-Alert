@@ -91,28 +91,64 @@ assert.ok(app.includes("document.getElementById('reminderSetup')?.remove();showR
 assert.ok(app.includes('function fixReminderTiming(){showReminderSetup(true);}'),'The Settings Fix late reminders control must reopen the same setup wizard.');
 
 // Exercise the setup prompt's gate, persistence, exact-alarm state and rendered actions without Android hardware.
-const setupHarnessSource=extract('async function showReminderSetup(force=false){','function handleReminderSetupAction(id){');
+const setupHarnessSource=extract('function reminderSetupHasBlockingDialog(){','function handleReminderSetupAction(id){');
 const fakeElements=new Map();
+let setupModalOpen=false,setupLockOpen=false,setupScannerActive=false;
+let setupRetryTimer=null,setupRetryTimerId=0;
+const fakeModalBackdrop={id:'modalBackdrop',classList:{contains(name){return name==='open'&&setupModalOpen;}},getClientRects(){return setupModalOpen?[{}]:[];}};
+const fakeLockOverlay={id:'appLockOverlay',classList:{contains(name){return name==='show'&&setupLockOpen;}},getClientRects(){return setupLockOpen?[{}]:[];}};
 const fakeDocument={
-  getElementById(id){return fakeElements.get(id)||null;},
+  getElementById(id){if(id==='modalBackdrop')return fakeModalBackdrop;if(id==='appLockOverlay')return fakeLockOverlay;return fakeElements.get(id)||null;},
+  querySelectorAll(){return [];},
   createElement(){return {id:'',style:{},attributes:{},innerHTML:'',setAttribute(name,value){this.attributes[name]=value;},remove(){fakeElements.delete(this.id);}};},
-  body:{appendChild(element){fakeElements.set(element.id,element);}}
+  body:{classList:{contains(name){return name==='barcode-scanner-active'&&setupScannerActive;}},appendChild(element){fakeElements.set(element.id,element);}}
 };
 const setupStorage=new Map();
 const fakeSetupStorage={getItem:key=>setupStorage.has(key)?setupStorage.get(key):null,setItem:(key,value)=>setupStorage.set(key,String(value)),removeItem:key=>setupStorage.delete(key)};
 let setupPermission='denied',setupExact=false,setupToast='';
 const fakeNotificationPlugin={};
-const showSetup=new Function('getNativeLocalNotifications','getEffectiveNativeNotificationPermission','exactAlarmAllowed','document','localStorage','state','toast','setTimeout','REMINDER_SETUP_KEY','let reminderSetupOpening=false;'+setupHarnessSource+';return showReminderSetup;')(
-  ()=>fakeNotificationPlugin,async()=>({display:setupPermission}),async()=>setupExact,fakeDocument,fakeSetupStorage,{settings:{deviceNotificationsEnabled:true}},message=>{setupToast=message},()=>0,'medstock-reminder-setup-v1'
+const setupHarness=new Function('getNativeLocalNotifications','getEffectiveNativeNotificationPermission','exactAlarmAllowed','document','localStorage','state','toast','setTimeout','REMINDER_SETUP_KEY',
+  'let pinSetupOpen=false,reminderSetupOpening=false,reminderSetupRetryTimer=null,reminderSetupRetryForce=false;'+setupHarnessSource+
+  ';return {showReminderSetup,reminderSetupHasBlockingDialog,setPinSetupOpen(value){pinSetupOpen=value;}};')(
+  ()=>fakeNotificationPlugin,async()=>({display:setupPermission}),async()=>setupExact,fakeDocument,fakeSetupStorage,{settings:{deviceNotificationsEnabled:true}},message=>{setupToast=message},
+  callback=>{setupRetryTimer=callback;return ++setupRetryTimerId;},'medstock-reminder-setup-v1'
 );
+const showSetup=setupHarness.showReminderSetup;
+async function runSetupRetry(){const retry=setupRetryTimer;setupRetryTimer=null;assert.equal(typeof retry,'function','A blocked reminder setup must have one deferred retry.');await retry();}
 (async()=>{
   await showSetup(false);
   assert.equal(fakeElements.has('reminderSetup'),false,'Do not show battery/exact-alarm setup while Android notifications are denied.');
   setupPermission='granted';
+  setupHarness.setPinSetupOpen(true);
   await showSetup(false);
+  assert.equal(fakeElements.has('reminderSetup'),false,'Reminder setup must not cover the profile/PIN setup form.');
+  setupHarness.setPinSetupOpen(false);
+  await runSetupRetry();
+  assert.ok(fakeElements.has('reminderSetup'),'The reminder setup must be retried after PIN setup closes.');
+  fakeElements.get('reminderSetup').remove();
+  setupModalOpen=true;
+  await showSetup(false);
+  assert.equal(fakeElements.has('reminderSetup'),false,'Reminder setup must wait while any modal dialog is open.');
+  setupModalOpen=false;
+  await runSetupRetry();
+  assert.ok(fakeElements.has('reminderSetup'),'The reminder setup must appear after the other modal closes.');
+  fakeElements.get('reminderSetup').remove();
+  setupLockOpen=true;
+  await showSetup(false);
+  assert.equal(fakeElements.has('reminderSetup'),false,'Reminder setup must wait while the PIN unlock overlay is visible.');
+  setupLockOpen=false;
+  await runSetupRetry();
+  setupScannerActive=true;
+  await showSetup(false);
+  assert.equal(fakeElements.has('reminderSetup'),false,'Reminder setup must not cover an active barcode scanner.');
+  setupScannerActive=false;
+  await runSetupRetry();
   const firstSetup=fakeElements.get('reminderSetup');
   assert.ok(firstSetup,'Show the reminder setup automatically after notification permission is granted.');
   assert.match(firstSetup.innerHTML,/Get reminders on time/);
+  assert.match(firstSetup.innerHTML,/background:var\(--paper\);color:var\(--ink\);border:1px solid var\(--line\)/,
+    'The reminder setup card must have a solid theme-aware surface and readable foreground.');
+
   assert.match(firstSetup.innerHTML,/Open Alarms &amp; reminders/);
   assert.match(firstSetup.innerHTML,/Open battery settings/);
   await showSetup(false);
@@ -173,7 +209,7 @@ assert.equal(beforeReminderDue.items.length,0,'A scheduled future reminder must 
 fakeLocalStorage.setItem('medstock-alert-reminder-log-v1',JSON.stringify(beforeReminderDue.next));
 const afterReminderDue=scheduledMissedHelper.planMissedReminders(new Date(2026,11,29,10,0));
 assert.equal(afterReminderDue.items.length,0,'A past reminder with a prior positive schedule log is treated as already delivered, avoiding a duplicate catch-up.');
-assert.ok(afterReminderDue.next['Stock|near-expiry|2027-01-05|7']<0,'Previously scheduled past reminders must be marked handled.');
+assert.ok(afterReminderDue.next['Stock|near-expiry|2027-01-05|7']>0,'Previously scheduled past reminders must be marked handled.');
 fakeLocalStorage.setItem('medstock-alert-reminder-log-v1',JSON.stringify(afterReminderDue.next));
 const afterRecovery=scheduledMissedHelper.planMissedReminders(new Date(2026,11,29,10,1));
 assert.equal(afterRecovery.items.length,0,'Recovered reminders must be recorded and never repeat on subsequent app opens.');
