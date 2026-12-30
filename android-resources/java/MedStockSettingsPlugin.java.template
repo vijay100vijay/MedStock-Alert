@@ -2,6 +2,116 @@ package __PACKAGE_NAME__;
 
 @com.getcapacitor.annotation.CapacitorPlugin(name = "MedStockSettings")
 public class MedStockSettingsPlugin extends com.getcapacitor.Plugin {
+    private static final String INVENTORY_KEY_ALIAS = "medstock_inventory_aes_gcm_v1";
+    private static final int MAX_LOCAL_INVENTORY_BYTES = 40 * 1024 * 1024;
+
+    private javax.crypto.SecretKey getOrCreateInventoryKey() throws Exception {
+        java.security.KeyStore keyStore = java.security.KeyStore.getInstance("AndroidKeyStore");
+        keyStore.load(null);
+        if (keyStore.containsAlias(INVENTORY_KEY_ALIAS)) {
+            java.security.Key key = keyStore.getKey(INVENTORY_KEY_ALIAS, null);
+            if (!(key instanceof javax.crypto.SecretKey)) {
+                throw new java.security.GeneralSecurityException("The local inventory key is unavailable.");
+            }
+            return (javax.crypto.SecretKey) key;
+        }
+
+        javax.crypto.KeyGenerator generator = javax.crypto.KeyGenerator.getInstance(
+            android.security.keystore.KeyProperties.KEY_ALGORITHM_AES,
+            "AndroidKeyStore"
+        );
+        android.security.keystore.KeyGenParameterSpec spec =
+            new android.security.keystore.KeyGenParameterSpec.Builder(
+                INVENTORY_KEY_ALIAS,
+                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT |
+                    android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+            )
+            .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .setRandomizedEncryptionRequired(true)
+            .build();
+        generator.init(spec);
+        return generator.generateKey();
+    }
+
+    @com.getcapacitor.PluginMethod
+    public void encryptLocalInventory(com.getcapacitor.PluginCall call) {
+        String plaintext = call.getString("plaintext");
+        if (plaintext == null) {
+            call.reject("Local inventory data is missing.");
+            return;
+        }
+        try {
+            byte[] input = plaintext.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            if (input.length > MAX_LOCAL_INVENTORY_BYTES) {
+                call.reject("Local inventory exceeds the 40 MB encrypted-storage limit.");
+                return;
+            }
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, getOrCreateInventoryKey());
+            byte[] ciphertext = cipher.doFinal(input);
+
+            com.getcapacitor.JSObject result = new com.getcapacitor.JSObject();
+            result.put("version", 1);
+            result.put("algorithm", "AES-256-GCM");
+            result.put("iv", android.util.Base64.encodeToString(cipher.getIV(), android.util.Base64.NO_WRAP));
+            result.put("ciphertext", android.util.Base64.encodeToString(ciphertext, android.util.Base64.NO_WRAP));
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not encrypt local inventory. Existing saved data was not changed.", error);
+        }
+    }
+
+    @com.getcapacitor.PluginMethod
+    public void decryptLocalInventory(com.getcapacitor.PluginCall call) {
+        com.getcapacitor.JSObject envelope = call.getObject("envelope");
+        if (envelope == null || !Integer.valueOf(1).equals(envelope.getInteger("version")) ||
+            !"AES-256-GCM".equals(envelope.getString("algorithm"))) {
+            call.reject("The local inventory encryption format is invalid or unsupported.");
+            return;
+        }
+        try {
+            String ivText = envelope.getString("iv");
+            String ciphertextText = envelope.getString("ciphertext");
+            if (ivText == null || ciphertextText == null) {
+                call.reject("The encrypted local inventory is incomplete.");
+                return;
+            }
+            byte[] iv = android.util.Base64.decode(ivText, android.util.Base64.NO_WRAP);
+            byte[] ciphertext = android.util.Base64.decode(ciphertextText, android.util.Base64.NO_WRAP);
+            if (iv.length != 12 || ciphertext.length < 16 || ciphertext.length > MAX_LOCAL_INVENTORY_BYTES + 16) {
+                call.reject("The encrypted local inventory has an invalid size.");
+                return;
+            }
+
+            java.security.KeyStore keyStore = java.security.KeyStore.getInstance("AndroidKeyStore");
+            keyStore.load(null);
+            if (!keyStore.containsAlias(INVENTORY_KEY_ALIAS)) {
+                call.reject("The Android Keystore key for this inventory is missing. Do not clear app data or reinstall before recovery.");
+                return;
+            }
+            java.security.Key storedKey = keyStore.getKey(INVENTORY_KEY_ALIAS, null);
+            if (!(storedKey instanceof javax.crypto.SecretKey)) {
+                call.reject("The Android Keystore key for this inventory is unavailable.");
+                return;
+            }
+
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(
+                javax.crypto.Cipher.DECRYPT_MODE,
+                (javax.crypto.SecretKey) storedKey,
+                new javax.crypto.spec.GCMParameterSpec(128, iv)
+            );
+            byte[] plaintext = cipher.doFinal(ciphertext);
+            com.getcapacitor.JSObject result = new com.getcapacitor.JSObject();
+            result.put("plaintext", new String(plaintext, java.nio.charset.StandardCharsets.UTF_8));
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not decrypt local inventory. The encrypted data was left unchanged.", error);
+        }
+    }
+
     @com.getcapacitor.PluginMethod
     public void shouldShowNotificationPermissionRationale(com.getcapacitor.PluginCall call) {
         boolean shouldShow = false;
