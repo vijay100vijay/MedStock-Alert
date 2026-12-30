@@ -115,8 +115,12 @@ function testPendingCatchupQueueSurvivesRefreshAndMergesRapidAdds(){
     first,{...second,status:'archived'}, {...third,currentQty:0}
   ],prefs,name,()=>[9,0],new Set(),now);
   assert.deepEqual(activeOnly.items.map(item=>item.batchId),['rapid-1'],
-    'Deleted, archived and zero-stock items must be removed from the pending queue.');
-  console.log('PASS: persistent catch-up queue merges three rapid adds, survives refresh, deduplicates, and prunes inactive records');
+    'Archived and zero-stock items must be removed from the pending queue.');
+  const deletedRecord=rec('rapid-deleted','Stock','2027-03-31');
+  const deletedEvent=helpers.nativeExpiryReminderEvents([deletedRecord],prefs,name,()=>[9,0]).find(event=>event.eventCode==='90');
+  const deletedQueue=helpers.reconcilePendingCatchupQueue([deletedEvent.eventKey],[],[],prefs,name,()=>[9,0],new Set(),now);
+  assert.deepEqual(deletedQueue.eventKeys,[],'Physically deleted records must be removed from the pending queue.');
+  console.log('PASS: persistent catch-up queue merges three rapid adds, survives refresh, deduplicates, and prunes deleted, archived and zero-stock records');
 }
 
 function testLegacyNegativeLogsAndPendingAlarmsAreRecovered(){
