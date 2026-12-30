@@ -8,12 +8,12 @@ const faqStart=app.indexOf('id="settingsFaqTitle"'),faqEnd=app.indexOf('id="sett
 assert.ok(faqStart>=0&&faqEnd>faqStart,'Searchable FAQ section must be present.');
 const faq=app.slice(faqStart,faqEnd);
 assert.equal((faq.match(/<details class="settings-faq-item" data-faq-item>/g)||[]).length,14,'Settings must show 14 up-to-date FAQ answers after removing Watch Tour.');
-for(const text of ['Equipment or Certificates','MRP per unit','1, 3, 7, 30, 45 and 90 days','exact scheduling only when Android grants Alarms & reminders access','Close the welcome sign-in screen'])assert.ok(faq.includes(text),'FAQ must explain '+text+'.');
+for(const text of ['Equipment or Certificates','MRP per unit','1, 7, 30, 45 and 90 days','exact scheduling only when Android grants Alarms & reminders access','Close the welcome sign-in screen'])assert.ok(faq.includes(text),'FAQ must explain '+text+'.');
 assert.ok(!faq.includes('Watch tour')&&!faq.includes('English narration, captions and eight chapter buttons'),'Removed Watch Tour must not appear in Settings FAQ.');
 assert.ok(settings.includes('mailto:medstockalert01@gmail.com'),'Support email is not a sign-in method.');
 assert.ok(settings.includes('id="appTheme"')&&settings.includes('value="dark"')&&settings.includes('value="light"'));
 assert.ok(settings.includes('id="appFontSize"')&&settings.includes('id="defaultReminder3d"')&&settings.includes('id="defaultReminder90d"')&&settings.includes('id="settingsAllowReminders"'));
-assert.ok(settings.includes('reminderTimeCard()')&&app.includes('id="reminderTimeInput"')&&app.includes('id="dailyReminderInput"')&&app.includes('id="safetyAlertInput"'));
+assert.ok(settings.includes('reminderTimeCard()')&&app.includes('id="reminderTimeInput"')&&!app.includes('id="dailyReminderInput"')&&!app.includes('id="safetyAlertInput"'));
 assert.ok(settings.includes('id="appLockNewPin"')&&settings.includes('pattern="[0-9]{4,12}"')&&settings.includes('id="lockOnOpen"'));
 assert.ok(!settings.includes('id="restoreFile"')&&settings.includes('id="excelImportFile"')&&settings.includes('Certificates'));
 assert.ok(app.includes('function dataRestorePage()')&&app.includes('id="restoreFile"')&&app.includes('Data & Restore'));
