@@ -106,7 +106,7 @@ function testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen(){
   assert.ok(!scheduler.includes('cancelManagedNativePendingNotifications(plugin,previous,true)'));
   assert.ok(!scheduler.includes('groups.slice(0,30)'));
   assert.ok(!scheduler.includes('groups.slice(0,400)'));
-  assert.ok(scheduler.includes('foreground:true')&&scheduler.includes('schedule:{at:group.at,allowWhileIdle:true}'));
+  assert.ok(scheduler.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID')&&scheduler.includes('schedule:{at:group.at,allowWhileIdle:true}'));
   assert.ok(scheduler.includes('notifications.slice(offset,offset+50)'));
   assert.ok(html.includes("window.addEventListener('pageshow',()=>queueNativeNotificationRefresh())"));
   assert.ok(html.includes("function saveLocalWorkspace(")&&html.includes('updateHeader();queueNativeNotificationRefresh();return true;'));
@@ -115,7 +115,7 @@ function testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen(){
 
 function testPermissionsHeadsUpAndAppUpdateRestoration(){
   assert.ok(html.includes('importance:5'),'Android notification channel must use high importance.');
-  assert.ok(html.includes('foreground:true'),'Android notification must request heads-up delivery.');
+  assert.ok(html.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'Every Android digest must use the high-importance notification channel.');
   assert.ok(html.includes('Warning: Android notifications are off'));
   assert.ok(html.includes('Warning: Alarms & reminders access is off'));
   assert.ok(html.includes('allow this special Android access so reminders can arrive at your saved time'));
@@ -135,6 +135,21 @@ function testInAppAlertsAreCoalescedAndNeutral(){
   console.log('PASS: one current in-app alert per item and neutral catch-up wording');
 }
 
+function testDeviceTimezoneDrivesInAppDates(){
+  const source=extract('const todayISO=','function isBatchExpiredOnDeviceDate');
+  const today=new Function(source+';return todayISO;')();
+  const previous=process.env.TZ;
+  try{
+    process.env.TZ='America/Los_Angeles';
+    assert.equal(today(new Date('2027-01-01T00:30:00.000Z')),'2026-12-31',
+      'The in-app business date must use the phone timezone, not the fixed India timezone.');
+  }finally{
+    if(previous===undefined)delete process.env.TZ;else process.env.TZ=previous;
+  }
+  console.log('PASS: in-app expiry dates use the device timezone');
+}
+
+testDeviceTimezoneDrivesInAppDates();
 testEveryThresholdAndAllThreeRecordTypes();
 testCatchupForNewlyAddedItemsIsSinglePerItem();
 testPendingDueReminderIsNotTreatedAsMissedOrCancelled();
