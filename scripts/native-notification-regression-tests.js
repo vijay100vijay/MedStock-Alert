@@ -192,7 +192,7 @@ function testRequestedSixAlertDigestTextAndNearestDueFirst(){
     'CERTIFICATES',
     '[45d] Pharmacy License (PL-901)',
     '[90d] Fire NOC (FN-22)'
-  ].join('\\n'),'Expanded notification must match the requested category and nearest-due-first layout exactly.');
+  ].join('\n'),'Expanded notification must match the requested category and nearest-due-first layout exactly.');
   console.log('PASS: six-alert digest exact text, category counts and ascending due-date order');
 }
 
