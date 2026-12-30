@@ -2684,7 +2684,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return permission;
   }
 
-  function notificationPermissionLabel(){return state.settings.deviceNotificationsEnabled?'Expiry reminders are on.':'Reminders are off.'}
+  function notificationPermissionLabel(){return state.settings.deviceNotificationsEnabled?'Daily digest notifications are on.':'Reminders are off.'}
 
   function updateNotificationSettingsControls(permission){
     const available=!!getNativeLocalNotifications()||('Notification'in window);
@@ -2695,7 +2695,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const label=$('#permissionStatus');
     if(!label)return;
     if(!available)label.textContent='Device reminders are not available on this device.';
-    else if(state.settings.deviceNotificationsEnabled&&permission?.display==='granted')label.textContent='Stock, certificate and equipment reminders are on.';
+    else if(state.settings.deviceNotificationsEnabled&&permission?.display==='granted')label.textContent='Daily digest notifications are on.';
     else if(state.settings.browserNotifications)label.textContent='Stock, certificate and equipment reminders are on.';
     else label.textContent='Reminders are off. Turn on the switch or choose Allow. You can change this later in Settings.';
   }
@@ -2708,7 +2708,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const allow=$('button[data-action="request-notifications"]',banner);
     const deny=$('button[data-action="decline-notifications"]',banner);
     if(heading)heading.textContent='Turn on expiry reminders?';
-    if(detail)detail.textContent='Allow MedStock to remind you about stock, certificate and equipment due dates. You can change this later in Settings.';
+    if(detail)detail.textContent='Allow MedStock to send one combined daily digest for stock, equipment and certificate due dates. You can change this later in Settings.';
     if(allow)allow.textContent='Allow';
     if(deny)deny.textContent='Don\'t allow';
     const visible=!!show&&!state.settings.deviceNotificationsEnabled&&
