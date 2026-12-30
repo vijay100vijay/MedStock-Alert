@@ -551,14 +551,14 @@ async function test200BatchNotificationCoverage() {
   const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
   const groups=helpers.buildNativeExpiryNotificationGroups(batches,now,preferences,batch=>'Medicine '+batch.id);
   const eventCount=groups.reduce((sum,group)=>sum+group.items.length,0);
-  assert.equal(eventCount,1200,'All six future reminder stages for each of 200 batches must be represented in date digests.');
+  assert.equal(eventCount,200,'Only the 90-day threshold falls inside the next 30 days for batches expiring in 100 days.');
   assert.ok(groups.every(group=>group.at.getTime()>now.getTime()),'Only future reminders may be scheduled.');
   assert.ok(groups.every(group=>group.at.getHours()===9&&group.at.getMinutes()===0),'Every reminder must use the planned local 9:00 AM time.');
-  assert.ok(groups.length<449,'Grouping must keep 200-batch schedules within a manageable date-digest count.');
+  assert.ok(groups.length<=30,'The upcoming digest queue must never exceed 30 scheduled days.');
   assert.ok(groups.every(group=>group.items.length>0&&group.items.every(item=>item.batchId)),'Every grouped reminder must preserve the source batch IDs.');
   const scheduler=extractFunction('async function scheduleNativeExpiryNotificationsRun(){','\n  let notificationPermissionFlowStarted=false;');
-  assert.ok(scheduler.includes('isExactNotification:exactAlarm')&&scheduler.includes('const exactAlarm=await exactAlarmAllowed(plugin)')&&scheduler.includes('schedule:{at:group.at,allowWhileIdle:true}'),'Android reminders must use exact scheduling only when the OS grants access and otherwise allow inexact delivery while idle.');
-  assert.ok(!scheduler.includes('daily-review')&&!scheduler.includes('Daily stock summary'),'The Android scheduler must not send recurring daily stock summaries.');
+  assert.ok(scheduler.includes('isExactNotification:exactAlarm')&&scheduler.includes('const exactAlarm=await exactAlarmAllowed(plugin)')&&scheduler.includes('schedule:{at:group.at,allowWhileIdle:true}')&&scheduler.includes('groups.slice(0,30)'),'Android digest reminders must use the configured time, respect exact-alarm permission and remain within 30 slots.');
+  assert.ok(!scheduler.includes('daily-review')&&!scheduler.includes('Daily stock summary')&&!scheduler.includes('medstock-daily-check')&&!scheduler.includes('medstock-catchup-'),'The Android scheduler must not send separate daily checks, catch-up alerts or daily stock summaries.');
   assert.ok(scheduler.includes('MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'All expiry alerts must use the dedicated Android notification channel.');
 }
 
