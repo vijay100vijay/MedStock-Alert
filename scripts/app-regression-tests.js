@@ -1054,7 +1054,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes("addEventListener('visibilitychange'")&&html.includes('setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume().catch('),'Foreground browser/PWA use must run an expiry sweep after visibility changes and periodically.');
   assert.ok(!html.includes('Notification visibility check:'),'Document visibility must not launch a second competing native reschedule.');
   assert.ok(html.includes('importance:5')&&html.includes('visibility:0')&&html.includes('createChannel'),'Android notifications must use a high-importance channel with private lock-screen content by default.');
-  assert.ok(html.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'"),'A new private notification channel ID must replace previously public lock-screen channel settings.');
+  assert.ok(html.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-heads-up-v3'"),'A fresh private heads-up notification channel ID must replace prior channel settings and enable the updated digest sound.');
   assert.ok(html.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'Every Android scheduled alert must be attached to the visible MedStock channel.');
 
   assert.ok((html.match(/data-action="add-equipment"/g)||[]).length===1,'Equipment care must have one Add equipment button, not duplicate reminder actions.');
