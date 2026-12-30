@@ -1,10 +1,6 @@
 name: MANUAL ONLY - MedStock Alert signed release APK and Play Store AAB
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/android-release-aab.yml"
   workflow_dispatch:
     inputs:
       build_release_artifacts:
@@ -26,7 +22,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.build_release_artifacts == 'yes')
+    if: github.ref == 'refs/heads/main' && inputs.build_release_artifacts == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
