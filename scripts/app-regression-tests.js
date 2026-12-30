@@ -1022,6 +1022,30 @@ async function testSettingsAndMobileLayout() {
   assert.ok(html.includes("signInWithOAuth({provider:'google'")&&!html.includes('signInWithPassword(')&&!html.includes('signInWithOtp('),'The app must offer Google OAuth only.');
 }
 
+
+async function testLowStockDefaultZeroPreference() {
+  const saveSource=extractFunction("async function saveSettings(e){","\\n  async function download");
+  class FakeFormData { constructor(form){this.values=form.values} get(name){return this.values[name]??''} }
+  const state={settings:{lowStockDefault:10,fontSize:'medium',theme:'light'},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[]};
+  let persisted=null,saveCount=0,renderCount=0;
+  const save=()=>{saveCount++;persisted=JSON.parse(JSON.stringify(state));return true};
+  const saveSettings=new Function("FormData","state","save","applyFontSize","applyTheme","render","toast",saveSource+";return saveSettings;")(
+    FakeFormData,state,save,()=>{},()=>{},()=>{renderCount++},()=>{}
+  );
+  await saveSettings({preventDefault(){},target:{values:{lowStockDefault:"0",fontSize:"medium",theme:"light"}}});
+  assert.equal(state.settings.lowStockDefault,0,"Saving the value 0 must not fall back to 10.");
+  assert.equal(persisted.settings.lowStockDefault,0,"The persisted settings snapshot must retain zero.");
+  assert.equal(saveCount,1,"The Settings save action must persist once.");
+  assert.equal(renderCount,1,"The Settings page must rerender after the saved value changes.");
+
+  const settingsPageSource=extractFunction("function settingsPage(){","\\n\\n  const AUTH_CONFIG_KEY");
+  assert.ok(settingsPageSource.includes("Number(state.settings.lowStockDefault??10)"),"The settings input must display a saved zero rather than replace it with 10.");
+  assert.ok(html.includes("Number(state.settings.lowStockDefault??10)"),"The low-stock alert panel must preserve a configured global threshold of zero.");
+  assert.ok(html.includes("Number(b.minStock??state.settings.lowStockDefault??10)"),"The dashboard low-stock filter must preserve zero-valued batch and global thresholds.");
+  assert.ok(html.includes("Number(b.minStock??state.settings.lowStockDefault)"),"The inventory low-stock filter must not use truthy fallback for the default.");
+  assert.ok(!html.includes("lowStockDefault||10"),"No legacy truthy fallback may reset a zero low-stock default.");
+}
+
 async function testFontSizePreference() {
   const defaultStateSnippet=html.slice(html.indexOf('const defaultState='),html.indexOf('\n  let state=load()',html.indexOf('const defaultState=')));
   assert.ok(defaultStateSnippet.includes("fontSize:'medium'"),'Medium must remain the default font size for new installations.');
@@ -1246,6 +1270,7 @@ async function testGoogleSignInCopy() {
     ['Play Store account deletion and privacy policy',testPlayStoreAccountDeletionAndPrivacy],
     ['Android manifest, OAuth deep-link and phone backup resources',testAndroidBuildResources],
     ['Settings, alerts and mobile layout',testSettingsAndMobileLayout],
+    ['Low-stock threshold zero persists and remains zero after settings rerender',testLowStockDefaultZeroPreference],
     ['App font-size scaling, settings persistence and interface coverage',testFontSizePreference],
     ['Delete-all-data warning uses device-local wording',testDeleteAllDataWarningUsesDeviceWording],
     ['Menu navigation, Android Back and local-only access',testMenuNavigationAfterSignInEveryRole],
