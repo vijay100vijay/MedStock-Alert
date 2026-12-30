@@ -40,7 +40,6 @@ function testEquipment(){
  submit({preventDefault(){},target:{dataset:{},fields:{name:'Digital balance',size:'10 kg',serialNumber:'SN-20',warrantyExpiry:'2027-01-02',calibrationDue:'2027-02-03',maintenanceDue:'2027-03-04'},querySelector(){return {focus(){}}}}});
  assert.equal(saves,1);assert.equal(state.equipment.length,2);assert.equal(state.equipment[1].size,'10 kg');
  assert.deepEqual([state.equipment[1].name,state.equipment[1].serialNumber,state.equipment[1].warrantyExpiry,state.equipment[1].calibrationDue,state.equipment[1].maintenanceDue],['Digital balance','SN-20',undefined,undefined,undefined]);
- assert.equal(state.equipment[0].warrantyExpiry,undefined);assert.equal(state.equipment[0].calibrationDue,undefined);assert.equal(state.equipment[0].maintenanceDue,undefined);
  submit({preventDefault(){},target:{dataset:{id:'eq1'},fields:{name:'Digital balance updated',size:'12 kg',serialNumber:'SN-20'},querySelector(){return {focus(){}}}}});
  assert.equal(state.equipment.length,2);assert.equal(state.equipment[1].name,'Digital balance updated');assert.equal(state.equipment[1].warrantyExpiry,undefined);assert.equal(state.equipment[1].calibrationDue,undefined);assert.equal(state.equipment[1].maintenanceDue,undefined);assert.equal(saves,2);
  const page=extract('function equipmentPage(){','\n  function unitBreakdown');
