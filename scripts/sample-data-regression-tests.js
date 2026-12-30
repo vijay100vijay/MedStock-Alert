@@ -33,7 +33,7 @@ const quantityCore=extractFunction('const MAX_BATCH_QUANTITY=1000000;','\n  func
 const roundQuantity=new Function(quantityCore+';return roundQuantity;')();
 
 async function testSeedGuardAndLoad() {
-  const seedSource=extractFunction("function seed(){","\n  function deleteSampleData");
+  const seedSource=extractFunction("async function seed(){","\n  function deleteSampleData");
   const makeSeed=(state)=>{
     let id=0,saves=0;const messages=[];
     const run=new Function('state','iso','addMonths','dateObj','todayISO','uid','REMINDER_DEFAULTS','roundQuantity','save','render','toast',
@@ -48,7 +48,7 @@ async function testSeedGuardAndLoad() {
 
   const real={products:[{id:'real-product',name:'Real stock'}],batches:[{id:'real-batch',productId:'real-product',currentQty:5}],movements:[],discarded:[],alerts:[],equipment:[]};
   const blocked=makeSeed(real);
-  blocked.run();
+  await blocked.run();
   assert.equal(real.products.length,1,'Demo loader must not mix data into a real inventory.');
   assert.equal(real.batches.length,1);
   assert.equal(blocked.saves,0);
@@ -56,7 +56,7 @@ async function testSeedGuardAndLoad() {
 
   const state={products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[]};
   const demo=makeSeed(state);
-  demo.run();
+  await demo.run();
   assert.equal(state.products.length,7,'Seven demo products should load.');
   assert.equal(state.batches.length,7,'Seven corresponding batches should load.');
   assert.equal(state.movements.length,8,'Opening stock and demo disposal should create eight movement records.');
@@ -67,7 +67,7 @@ async function testSeedGuardAndLoad() {
   assert.ok(state.products.every(x=>String(x.form||'').trim()),'Every sample product must have a strength/form for export and import.');
   assert.ok(state.products.some(x=>x.form==='Demo only – not for dispensing'),'Test-only medicines must be visibly labeled in their form field.');
 
-  demo.run();
+  await demo.run();
   assert.equal(state.products.length,7,'Loading demo data a second time must not duplicate it.');
   assert.equal(demo.saves,1);
   assert.ok(demo.messages.some(message=>message.includes('already loaded')));
@@ -118,7 +118,7 @@ async function testSampleExpiryAlertsAndStockBlock(state) {
     state,getAlertStages,getRecordAlertStages,productOf,remainingDays,dayLabel,iso,()=> 'alert-'+(++id),
     ()=>{saves++;return true},()=>null,{},function Notification(){},catchupReminderDetail
   );
-  const created=generateAlerts({suppressExternal:true});
+  const created=await generateAlerts({suppressExternal:true});
   assert.ok(created>0);
   assert.ok(state.alerts.some(x=>x.batchId===expired.id&&x.stage==='expired'));
   assert.equal(state.alerts.filter(x=>x.batchId===dueToday.id&&x.status==='new').length,1,'Expiry-day stock must not create multiple unread in-app alerts.');
@@ -149,7 +149,7 @@ async function testSampleDeletionPreservesRealInventory(state) {
     deleteSource+'; return deleteSampleData;')(
     state,()=> 'DELETE SAMPLES',()=>{},()=>true,()=>{}
   );
-  remove();
+  await remove();
   assert.deepEqual(state.products.map(x=>x.id),['real-product-after-demo']);
   assert.deepEqual(state.batches.map(x=>x.id),['real-batch-after-demo']);
   assert.deepEqual(state.movements.map(x=>x.id),['real-movement']);
