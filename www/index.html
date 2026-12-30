@@ -2903,7 +2903,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         String(stage).replace(/-day reminder$/,'d').replace('expiry-day reminder','expired').replace('after-expiry reminder','after expiry'))))];
       lines.push('[catch-up'+(missed.length?' '+missed.join(', '):'')+'] '+catchups.map(displayName).join(', '));
     }
-    const message=lines.join('\\n');
+    const message=lines.join('\n');
     return {title,body:message,largeBody:message,summary:message,total};
   }
 

@@ -168,7 +168,7 @@ function testDigestFormattingAndCategoryOrdering(){
     '[7d] Pharmacy License (PL-901)',
     '[45d] Air Conditioner (EQ-05)',
     '[90d] Fire NOC (FN-22)'
-  ].join('\\n'),'All three record types must be combined and sorted by due-day priority, not category.');
+  ].join('\n'),'All three record types must be combined and sorted by due-day priority, not category.');
   assert.equal(content.body,content.largeBody,'The collapsed notification body must use the same day-first name-and-ID summary.');
   assert.ok(!content.largeBody.includes('STOCK')&&!content.largeBody.includes('EQUIPMENT')&&!content.largeBody.includes('CERTIFICATES'));
   assert.ok(!content.largeBody.includes('Stock:')&&!content.largeBody.includes('Equipment:')&&!content.largeBody.includes('Certificates:'));
@@ -193,7 +193,7 @@ function testRequestedSixAlertDigestTextAndNearestDueFirst(){
     '[30d] Vaccine Fridge (EQ-04)',
     '[45d] Pharmacy License (PL-901)',
     '[90d] Fire NOC (FN-22)'
-  ].join('\\n');
+  ].join('\n');
   assert.equal(content.title,'MedStock Daily Digest (6 alerts)');
   assert.equal(content.body,expected,'The notification body must contain only day groups, names and batch/record identifiers.');
   assert.equal(content.largeBody,expected,'The expanded notification must show the same combined day-first layout.');
