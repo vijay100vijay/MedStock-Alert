@@ -201,6 +201,14 @@ jobs:
           rm -f release-upload-cert.der
           echo "PASS: app=$APP_ID version=$VERSION_NAME ($VERSION_CODE), targetSdk=$TARGET_SDK, debuggable=$DEBUGGABLE, signerSha256=$ACTUAL_CERT"
 
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedStock-Alert-v3.16.0-signed-release-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Verify signed AAB version, non-debuggable manifest, upload certificate and bundled assets
         shell: bash
         run: |
@@ -251,14 +259,6 @@ jobs:
           set -euo pipefail
           zip -q -X -r "$RUNNER_TEMP/MedStock-Alert-v3.16.0-source.zip" . \
             -x ".git/*" "node_modules/*" "android/*" "npm-audit.json"
-
-      - name: Upload signed release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: MedStock-Alert-v3.16.0-signed-release-APK
-          path: android/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 30
 
       - name: Upload signed Play Store AAB
         uses: actions/upload-artifact@v4
