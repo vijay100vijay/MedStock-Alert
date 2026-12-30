@@ -1,6 +1,10 @@
-name: MANUAL ONLY - MedStock Alert signed release APK and Play Store AAB
+name: MedStock Alert signed release APK and Play Store AAB
 
 on:
+  # One-time release build trigger on the specifically named commit below.
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       build_release_artifacts:
@@ -22,7 +26,10 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main' && inputs.build_release_artifacts == 'yes'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.build_release_artifacts == 'yes') ||
+       (github.event_name == 'push' && github.event.head_commit.message == 'One-time MedStock signed APK build requested on 2026-12-31'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
