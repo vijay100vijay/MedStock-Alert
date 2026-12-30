@@ -95,7 +95,7 @@ async function testSampleExpiryAlertsAndStockBlock(state) {
   const reminderSettingsFor=new Function('REMINDER_DEFAULTS','reminderSettingsDefaults',reminderSource+'; return reminderSettingsFor;')(
     sampleReminderDefaults,()=>({...sampleReminderDefaults})
   );
-  const stagesSource=extractFunction("function getAlertStages(batch){","\n  function generateAlerts");
+  const stagesSource=extractFunction("function getAlertStages(batch){","\n  async function generateAlerts(options={}){");
   const getAlertStages=new Function('state','remainingDays','dateObj','todayISO','iso','reminderSettingsFor',
     stagesSource+'; return getAlertStages;')(
     state,remainingDays,dateObj,indiaTodayISO,iso,reminderSettingsFor
@@ -105,12 +105,12 @@ async function testSampleExpiryAlertsAndStockBlock(state) {
   assert.equal(dueTodayStages.length,1,'Expiry-day stock must have only one current in-app alert for the item.');
   assert.ok(dueTodayStages.some(x=>x.key.startsWith('catchup_')),'Missed thresholds through expiry day must be represented by one catch-up alert.');
 
-  const recordStagesSource=extractFunction("function getRecordAlertStages(","\n  function generateAlerts");
+  const recordStagesSource=extractFunction("function getRecordAlertStages(","\n  async function generateAlerts(options={}){");
   const getRecordAlertStages=new Function('state','reminderSettingsFor','daysBetween','dateObj','todayISO',
     recordStagesSource+'; return getRecordAlertStages;')(state,reminderSettingsFor,daysBetween,dateObj,indiaTodayISO);
   const catchupDetailSource=extractFunction("function catchupReminderDetail(","\n  function getAlertStages(batch){");
   const catchupReminderDetail=new Function('dayLabel',catchupDetailSource+'; return catchupReminderDetail;')(dayLabel);
-  const generateSource=extractFunction("function generateAlerts(options={}){","\n  const APP_LOCK_STORAGE_KEY");
+  const generateSource=extractFunction("async function generateAlerts(options={}){","\n  const APP_LOCK_STORAGE_KEY");
   const productOf=batch=>state.products.find(p=>p.id===batch.productId)||{name:'Missing product'};
   let id=0,saves=0;
   const generateAlerts=new Function('state','getAlertStages','getRecordAlertStages','productOf','remainingDays','dayLabel','iso','uid','saveLocalWorkspace','$','window','Notification','catchupReminderDetail',
@@ -137,7 +137,7 @@ async function testSampleExpiryAlertsAndStockBlock(state) {
 }
 
 async function testSampleDeletionPreservesRealInventory(state) {
-  const deleteSource=extractFunction("function deleteSampleData(){","\n  const tourSteps");
+  const deleteSource=extractFunction("async function deleteSampleData(){","\n  const tourSteps");
   state.products.push({id:'real-product-after-demo',name:'Real medicine'});
   state.batches.push({id:'real-batch-after-demo',productId:'real-product-after-demo',batchNumber:'REAL-01',currentQty:8});
   state.movements.push({id:'real-movement',batchId:'real-batch-after-demo',productId:'real-product-after-demo',type:'received',quantity:8});
