@@ -120,14 +120,14 @@ async function testNativeReminderGrouping() {
   }));
   const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
   const groups=helpers.buildNativeExpiryNotificationGroups(batches,now,preferences,batch=>'Medicine '+batch.id);
-  assert.equal(groups.length,3,'500 batches sharing an expiry should be grouped into the three future reminder dates.');
+  assert.equal(groups.length,2,'500 batches sharing an expiry should be grouped into the two future 1-day and 7-day digest dates within the 30-day window.');
   assert.ok(groups.every(group=>group.items.length===500),'Each date digest must retain all 500 batch details.');
   assert.ok(groups.every(group=>group.at.getHours()===9&&group.at.getMinutes()===0),'Expiry reminders must be planned for 9:00 AM local time.');
   assert.ok(groups.every(group=>group.items.length>0&&group.items.every(item=>item.batchId)),'Every digest must retain all batch IDs for in-app navigation.');
   assert.ok(groups.every(group=>{
     const message=helpers.nativeExpiryNotificationContent(group);
-    return message.title==='Medicine expiry reminders'&&message.body==='500 batches need attention. Tap to view.';
-  }),'A large same-date batch group must create one concise notification, not a separate notification per medicine.');
+    return message.title==='MedStock Daily Digest (500 alerts)'&&message.body==='Stock: 500'&&message.largeBody.split(String.fromCharCode(10)).filter(line=>line.startsWith('•')).length===500;
+  }),'A large same-date batch group must create one concise digest preview and retain every item in expanded content.');
   assert.ok(!html.includes('Daily stock summary')&&!html.includes('daily-review'),'Device notifications must remain focused on expiry reminders, not daily inventory summaries.');
 }
 
