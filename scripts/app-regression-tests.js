@@ -396,7 +396,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
   const settingsOverLimit={productName:"Over limit",manufacturer:"Acme Labs",form:"500 mg tablet",batchNumber:"LOT-OVER",expiryDate:"2030-12-31",openingQty:"10,00,001",currentQty:"10,00,001",minStock:0,unit:"tablets",purchasePrice:2,customReminderDays:"7"};
   const settingsImportSheets={"Products":[],"Batches":[settingsGoodFirst,settingsBadReminder,settingsBadGrouping,settingsMalformedRecord,settingsGoodAfter,settingsOverLimit],"Stock Movements":[],"Discarded History":[],"Alerts":[],"Equipment Care":[],"Settings":[]};
   const settingsMockXlsx={read(){return {Sheets:settingsImportSheets,SheetNames:Object.keys(settingsImportSheets)};},utils:{sheet_to_json(sheet){return sheet;}}};
-  class SettingsWorkbookReader{readAsArrayBuffer(){this.result=new ArrayBuffer(8);this.onload();}}
+  let settingsReaderInstance;class SettingsWorkbookReader{constructor(){settingsReaderInstance=this}readAsArrayBuffer(){this.result=new ArrayBuffer(8);this.pending=Promise.resolve(this.onload());}}
   const settingsInitialState={products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[],settings:{}};
   let settingsNextId=0,settingsSaved=0,settingsRendered=0;
   const settingsImporterFactory=new Function(
@@ -419,6 +419,7 @@ async function testExcelBadRowsAreSkippedIndividually() {
   );
   const settingsImportEvent={target:{files:[{name:"settings-import.xlsx"}],value:"settings-import.xlsx"}};
   settingsImporter.run(settingsImportEvent);
+  await (settingsReaderInstance?.pending||Promise.resolve());
   assert.equal(settingsImporter.state.batches.length,2,"Both valid rows, including the row after malformed data, must be imported.");
   assert.deepEqual(settingsImporter.state.batches.map(batch=>batch.batchNumber),["LOT-A","LOT-C"]);
   assert.deepEqual(settingsImporter.state.batches.map(batch=>batch.customReminderDays),[[7,30],[45]]);
