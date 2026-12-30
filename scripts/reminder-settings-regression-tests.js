@@ -94,12 +94,13 @@ assert.ok(app.includes('function fixReminderTiming(){showReminderSetup(true);}')
 const setupHarnessSource=extract('function reminderSetupHasBlockingDialog(){','function handleReminderSetupAction(id){');
 const fakeElements=new Map();
 let setupModalOpen=false,setupLockOpen=false,setupScannerActive=false;
+const setupOtherDialogs=[];
 let setupRetryTimer=null,setupRetryTimerId=0;
 const fakeModalBackdrop={id:'modalBackdrop',classList:{contains(name){return name==='open'&&setupModalOpen;}},getClientRects(){return setupModalOpen?[{}]:[];}};
 const fakeLockOverlay={id:'appLockOverlay',classList:{contains(name){return name==='show'&&setupLockOpen;}},getClientRects(){return setupLockOpen?[{}]:[];}};
 const fakeDocument={
   getElementById(id){if(id==='modalBackdrop')return fakeModalBackdrop;if(id==='appLockOverlay')return fakeLockOverlay;return fakeElements.get(id)||null;},
-  querySelectorAll(){return [];},
+  querySelectorAll(){return setupOtherDialogs;},
   createElement(){return {id:'',style:{},attributes:{},innerHTML:'',setAttribute(name,value){this.attributes[name]=value;},remove(){fakeElements.delete(this.id);}};},
   body:{classList:{contains(name){return name==='barcode-scanner-active'&&setupScannerActive;}},appendChild(element){fakeElements.set(element.id,element);}}
 };
@@ -133,6 +134,12 @@ async function runSetupRetry(){const retry=setupRetryTimer;setupRetryTimer=null;
   await runSetupRetry();
   assert.ok(fakeElements.has('reminderSetup'),'The reminder setup must appear after the other modal closes.');
   fakeElements.get('reminderSetup').remove();
+  setupOtherDialogs.push({id:'secondaryDialog',classList:{contains(){return false;}},getClientRects(){return [{}];}});
+  await showSetup(false);
+  assert.equal(fakeElements.has('reminderSetup'),false,'Reminder setup must wait for any visible dialog, even outside the main modal backdrop.');
+  setupOtherDialogs.length=0;
+  await runSetupRetry();
+  fakeElements.get('reminderSetup')?.remove();
   setupLockOpen=true;
   await showSetup(false);
   assert.equal(fakeElements.has('reminderSetup'),false,'Reminder setup must wait while the PIN unlock overlay is visible.');
