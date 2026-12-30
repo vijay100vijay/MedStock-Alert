@@ -53,6 +53,7 @@ const groups = [
       'legal-navigation-regression-tests.js',
       'settings-support-regression-tests.js',
       'auth-flow-regression-tests.js',
+      'security-hardening-regression-tests.js',
       'password-security-regression-tests.js',
       'crash-reporting-regression-tests.js'
     ]
