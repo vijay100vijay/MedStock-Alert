@@ -33,7 +33,7 @@ async function testPhaseOneSafetyRequirements() {
   assert.ok(html.includes("const catchupKey='catchup_'+iso(latest.due)")&&html.includes("result.push({key:'expired'"),'Missed reminder cycles and expired event types must be generated');
   assert.ok(html.includes('function generateAlerts(options={})')&&html.includes('function render(){generateAlerts();')&&/if\(!dataRecoveryRequired[^\n]*generateAlerts\(\)/.test(html),'Local alert events must be generated on startup and whenever a page renders, without cloud downloads.');
   assert.ok(html.includes('function nativeExpiryNotificationContent(group)')&&html.includes('buildNativeExpiryNotificationGroups(')&&!html.includes('Daily stock summary')&&!html.includes('daily-review'),'Device reminders must not create an unsolicited daily stock summary.');
-  assert.ok(html.includes("const thresholds=[1,7,30,45,90]")&&html.includes("reminderRecords()")&&html.includes("groups.slice(0,30)"),'Daily digest scheduling must include the five configured thresholds, all three record categories and no more than 30 slots.');
+  assert.ok(html.includes("const thresholds=[90,45,30,7,1]")&&html.includes("reminderRecords()")&&html.includes("nativeExpiryReminderEvents(")&&!html.includes("groups.slice(0,30)"),'Daily digest scheduling must include the five required thresholds, all three record categories and every future due date.');
   assert.ok(html.includes("MedStock Daily Digest (")&&html.includes("type==='Certificate'?'Certificates':type")&&html.includes("largeBody:sections.join(")&&html.includes("const notification=event?.notification||event?.notificationRequest||{}")&&html.includes("nav('notifications')"),'Daily digests must show category counts, expanded ordered sections and single Notification Centre tap routing.');
   assert.ok(!html.includes("medstock-daily-check")&&!html.includes("medstock-catchup-")&&!html.includes("schedule:{on:"),'Only one digest notification may be scheduled per due day; separate daily-check and catch-up slots are forbidden.');
   assert.ok(html.includes("const expiryDays=remainingDays(b),expired=expiryDays!==null&&expiryDays<=0;")&&html.includes("if(expired&&!['discarded','damaged','adjustment-out'].includes(type))"),'Expired batches and stock expiring today must block ordinary receive/return/dispatch/issue transactions');
@@ -92,7 +92,7 @@ async function testCatchUpAlerts() {
 }
 
 async function testNativeOneShotReminderSurvivesRefresh() {
-  const buildSource=extractFunction('function buildNativeExpiryNotificationGroups(','\n  function formatNativeExpiryDate(');
+  const buildSource=extractFunction('function nativeExpiryReminderEvents(','\n  function formatNativeExpiryDate(');
   const helpers=new Function(buildSource+';return buildNativeExpiryNotificationGroups;')();
   const today=dateObj(indiaTodayISO());
   const now=new Date(today.getFullYear(),today.getMonth(),today.getDate(),10,0,0,0);
@@ -120,13 +120,13 @@ async function testNativeReminderGrouping() {
   }));
   const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
   const groups=helpers.buildNativeExpiryNotificationGroups(batches,now,preferences,batch=>'Medicine '+batch.id);
-  assert.equal(groups.length,2,'500 batches sharing an expiry should be grouped into the two future 1-day and 7-day digest dates within the 30-day window.');
+  assert.equal(groups.length,4,'500 batches sharing an expiry should be grouped into future 7-day, 1-day, expiry-day and after-expiry digest dates.');
   assert.ok(groups.every(group=>group.items.length===500),'Each date digest must retain all 500 batch details.');
   assert.ok(groups.every(group=>group.at.getHours()===9&&group.at.getMinutes()===0),'Expiry reminders must be planned for 9:00 AM local time.');
   assert.ok(groups.every(group=>group.items.length>0&&group.items.every(item=>item.batchId)),'Every digest must retain all batch IDs for in-app navigation.');
   assert.ok(groups.every((group,index)=>{
     const message=helpers.nativeExpiryNotificationContent(group);
-    const interval=index===0?'[7d]':'[1d]';
+    const interval=['[7d]','[1d]','[expiry day]','[after expiry]'][index];
     return message.title==='MedStock Daily Digest (500 alerts)'&&message.body==='Stock: 500'&&message.largeBody.startsWith('STOCK\n'+interval+' Medicine b0 (LOT-0), Medicine b1 (LOT-1)')&&message.largeBody.split(', ').length===500&&!message.largeBody.includes('expires')&&!message.largeBody.includes('•');
   }),'A large same-date batch group must create one concise digest preview and retain every item in expanded content.');
   assert.ok(!html.includes('Daily stock summary')&&!html.includes('daily-review'),'Device notifications must remain focused on expiry reminders, not daily inventory summaries.');
@@ -552,13 +552,13 @@ async function test200BatchNotificationCoverage() {
   const preferences=()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true});
   const groups=helpers.buildNativeExpiryNotificationGroups(batches,now,preferences,batch=>'Medicine '+batch.id);
   const eventCount=groups.reduce((sum,group)=>sum+group.items.length,0);
-  assert.equal(eventCount,20,'Only the first 20 staggered batches have their 90-day threshold within the next 30 days.');
+  assert.equal(eventCount,140,'All 20 staggered batches must retain the five pre-expiry events, expiry-day event and one after-expiry event.');
   assert.ok(groups.every(group=>group.at.getTime()>now.getTime()),'Only future reminders may be scheduled.');
   assert.ok(groups.every(group=>group.at.getHours()===9&&group.at.getMinutes()===0),'Every reminder must use the planned local 9:00 AM time.');
-  assert.ok(groups.length<=30,'The upcoming digest queue must never exceed 30 scheduled days.');
+  assert.ok(groups.length>30,'The future digest queue must include dates beyond the former 30-day limit.');
   assert.ok(groups.every(group=>group.items.length>0&&group.items.every(item=>item.batchId)),'Every grouped reminder must preserve the source batch IDs.');
   const scheduler=extractFunction('async function scheduleNativeExpiryNotificationsRun(){','\n  let notificationPermissionFlowStarted=false;');
-  assert.ok(scheduler.includes('isExactNotification:exactAlarm')&&scheduler.includes('const exactAlarm=await exactAlarmAllowed(plugin)')&&scheduler.includes('schedule:{at:group.at,allowWhileIdle:true}')&&scheduler.includes('groups.slice(0,30)'),'Android digest reminders must use the configured time, respect exact-alarm permission and remain within 30 slots.');
+  assert.ok(scheduler.includes('isExactNotification:exactAlarm')&&scheduler.includes('const exactAlarm=await exactAlarmAllowed(plugin)')&&scheduler.includes('schedule:{at:group.at,allowWhileIdle:true}')&&scheduler.includes('planMissedReminders(')&&scheduler.includes('notifications.slice(offset,offset+50)')&&!scheduler.includes('groups.slice(0,30)'),'Android digest reminders must use saved time, catch up missed stages and schedule all future dates in safe chunks.');
   assert.ok(!scheduler.includes('daily-review')&&!scheduler.includes('Daily stock summary')&&!scheduler.includes('medstock-daily-check')&&!scheduler.includes('medstock-catchup-'),'The Android scheduler must not send separate daily checks, catch-up alerts or daily stock summaries.');
   assert.ok(scheduler.includes('MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'All expiry alerts must use the dedicated Android notification channel.');
 }
