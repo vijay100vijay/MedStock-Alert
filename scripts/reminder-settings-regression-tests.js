@@ -108,7 +108,7 @@ const fakeSetupStorage={getItem:key=>setupStorage.has(key)?setupStorage.get(key)
 let setupPermission='denied',setupExact=false,setupToast='';
 const fakeNotificationPlugin={};
 const setupHarness=new Function('getNativeLocalNotifications','getEffectiveNativeNotificationPermission','exactAlarmAllowed','document','localStorage','state','toast','setTimeout','REMINDER_SETUP_KEY',
-  'let pinSetupOpen=false,reminderSetupOpening=false,reminderSetupRetryTimer=null,reminderSetupRetryForce=false;'+setupHarnessSource+
+  'let pinSetupOpen=false,reminderSetupOpening=false;'+setupHarnessSource+
   ';return {showReminderSetup,reminderSetupHasBlockingDialog,setPinSetupOpen(value){pinSetupOpen=value;}};')(
   ()=>fakeNotificationPlugin,async()=>({display:setupPermission}),async()=>setupExact,fakeDocument,fakeSetupStorage,{settings:{deviceNotificationsEnabled:true}},message=>{setupToast=message},
   callback=>{setupRetryTimer=callback;return ++setupRetryTimerId;},'medstock-reminder-setup-v1'
