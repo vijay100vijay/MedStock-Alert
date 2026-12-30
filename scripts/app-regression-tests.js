@@ -66,7 +66,7 @@ async function testDates() {
 }
 
 async function testCatchUpAlerts() {
-  const source=extractFunction("function getAlertStages(batch){","\n  async function generateAlerts(options={}){");
+  const source=extractFunction("function getAlertStages(batch){","\n  function getRecordAlertStages(");
   let today=indiaTodayISO();const remaining=batch=>daysBetween(dateObj(today),dateObj(batch.expiryDate));
   let prefs={'1d':false,'7d':false,'30d':false,'45d':false,'90d':false};
   const state={alerts:[]};
