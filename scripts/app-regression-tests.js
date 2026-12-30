@@ -888,7 +888,7 @@ async function testSettingsAndMobileLayout() {
   assert.ok(!html.includes('scheduleNotificationSetupConfirmation')&&!html.includes('NOTIFICATION_TEST_ID')&&!html.includes('NOTIFICATION_TEST_KEY'),'Permission success must not send a synthetic setup/test notification.');
   assert.ok(!html.includes("if(state.settings.deviceNotificationsEnabled)setTimeout(()=>scheduleNativeExpiryNotifications"),'Android reminders must not be scheduled by a second startup timer.');
   assert.ok(html.includes("addListener?.('appStateChange'")&&html.includes('refreshExpiryStateOnResume().catch('),'Android resume must regenerate missed in-app alerts and refresh scheduled reminders.');
-  assert.ok(html.includes("addEventListener('visibilitychange'")&&html.includes('setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume()}'),'Foreground browser/PWA use must run an expiry sweep after visibility changes and periodically.');
+  assert.ok(html.includes("addEventListener('visibilitychange'")&&html.includes('setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume().catch('),'Foreground browser/PWA use must run an expiry sweep after visibility changes and periodically.');
   assert.ok(!html.includes('Notification visibility check:'),'Document visibility must not launch a second competing native reschedule.');
   assert.ok(html.includes('importance:5')&&html.includes('visibility:0')&&html.includes('createChannel'),'Android notifications must use a high-importance channel with private lock-screen content by default.');
   assert.ok(html.includes("MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-private-v2'"),'A new private notification channel ID must replace previously public lock-screen channel settings.');
