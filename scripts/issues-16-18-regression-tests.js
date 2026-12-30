@@ -36,7 +36,7 @@ const parseImportNumber=new Function('roundQuantity',quantityCore+numberParserSo
 const excelDateSource=extract("function excelDate(v,role='expiry')","function importExcel(e)");
 const excelDate=new Function('iso','window',excelDateSource+';return excelDate;')(iso,{XLSX});
 const seedSource=extract('async function seed(){','function repairSampleProductForms()');
-const sampleMigrationSource=extract('function repairSampleProductForms(){','function deleteSampleData()');
+const sampleMigrationSource=extract('function repairSampleProductForms(){','async function deleteSampleData()');
 const sampleMarkerSource=extract('function isSampleDataRecord(record){','function batchHasAvailableStock');
 
 async function makeSampleState(){
@@ -412,11 +412,11 @@ function fractionalImportRows(){
     {...common,productId:'frac-precision',productName:'Excess decimal stock',batchId:'frac-precision-batch',batchNumber:'LOT-PRECISION',openingQty:1.2345,currentQty:1.2345,unit:'mL',minStock:0}
   ];
 }
-async function testFractionalStockImports(){
+async async function testFractionalStockImports(){
   const rows=fractionalImportRows();
   const csvHeader='Product ID,Product Name,Manufacturer,Form / Model,Batch ID,Batch Number,MFG Date,Expiry Date,Opening Quantity,Current Quantity,Unit,Purchase Price,Minimum Stock';
   const csv=[csvHeader,...rows.map(row=>[row.productId,row.productName,row.manufacturer,row.form,row.batchId,row.batchNumber,row.mfgDate,row.expiryDate,row.openingQty,row.currentQty,row.unit,row.purchasePrice,row.minStock].join(','))].join('\r\n');
-  const csvState=makeImportState(),csvResult=createLiveCsvImporter(csv,csvState,{value:0});
+  const csvState=makeImportState(),csvResult=await createLiveCsvImporter(csv,csvState,{value:0});
   assert.equal(csvState.batches.length,4,'Live-stock CSV must import valid fractional mL, L, g and kg rows.');
   assert.equal(csvState.batches[0].unit,'L');
   assert.equal(csvState.batches[0].currentQty,2.5);
@@ -433,7 +433,7 @@ async function testFractionalStockImports(){
     'Purchase Price':row.purchasePrice,'Minimum Stock':row.minStock
   }))), 'Live Stock');
   const liveExcelBuffer=XLSX.write(workbook,{bookType:'xlsx',type:'array'});
-  const liveExcelState=makeImportState(),liveExcelResult=createLiveStockExcelImporter(liveExcelBuffer,liveExcelState,{value:0});
+  const liveExcelState=makeImportState(),liveExcelResult=await createLiveStockExcelImporter(liveExcelBuffer,liveExcelState,{value:0});
   assert.equal(liveExcelState.batches.length,4,'Live-stock Excel must import valid fractional mL, L, g and kg rows.');
   assert.equal(liveExcelState.batches[0].currentQty,2.5);
   assert.equal(liveExcelState.batches[0].openingQty,2.5);
@@ -442,7 +442,7 @@ async function testFractionalStockImports(){
 
   const mockSheets={Batches:{rows:rows.map(row=>({...row}))}};
   const mockXlsx={read:()=>({Sheets:mockSheets,SheetNames:['Batches']}),utils:{sheet_to_json:sheet=>sheet.rows}};
-  const fullState=makeImportState(),fullResult=createXlsxImporter(new Uint8Array([1]),fullState,{value:0},mockXlsx);
+  const fullState=makeImportState(),fullResult=await createXlsxImporter(new Uint8Array([1]),fullState,{value:0},mockXlsx);
   assert.equal(fullState.batches.length,4,'Settings all-data Excel import must import valid fractional mL, L, g and kg stock.');
   assert.equal(fullState.batches[0].currentQty,2.5);
   assert.equal(fullState.batches[0].openingQty,2.5);
@@ -450,13 +450,13 @@ async function testFractionalStockImports(){
   assert.deepEqual(fullState.batches.map(batch=>batch.unit).sort(),['L','g','kg','mL'].sort());
   assert.ok(fullResult.messages.some(message=>message.includes('4 batch row(s) imported; 2 row(s) skipped')),'Settings all-data Excel import reports both invalid fractional rows.');
 }
-function testExcelQuantityGroupingAndMaximum(){
+async function testExcelQuantityGroupingAndMaximum(){
   const valid={productName:'Indian maximum',manufacturer:'Test Labs',form:'500 mg tablet',batchNumber:'MAX-INDIA',expiryDate:'2027-12-31',openingQty:'10,00,000',currentQty:'10,00,000',minStock:'1,00,000',unit:'strips',purchasePrice:12.5};
   const malformed={productName:'Malformed grouping',manufacturer:'Test Labs',form:'500 mg tablet',batchNumber:'BAD-GROUP',expiryDate:'2027-12-31',openingQty:'1,0,0',currentQty:'1,0,0',minStock:0,unit:'strips',purchasePrice:12.5};
   const overLimit={productName:'Over the limit',manufacturer:'Test Labs',form:'500 mg tablet',batchNumber:'OVER-LIMIT',expiryDate:'2027-12-31',openingQty:1000001,currentQty:1000001,minStock:0,unit:'strips',purchasePrice:12.5};
   const rows=[valid,malformed,overLimit];
   const mockXlsx={read:()=>({Sheets:{Batches:{rows}},SheetNames:['Batches']}),utils:{sheet_to_json:sheet=>sheet.rows}};
-  const state=makeImportState(),result=createXlsxImporter(new Uint8Array([1]),state,{value:0},mockXlsx);
+  const state=makeImportState(),result=await createXlsxImporter(new Uint8Array([1]),state,{value:0},mockXlsx);
   assert.equal(state.batches.length,1,'Only the valid Indian-grouped maximum row should be imported from Excel.');
   assert.equal(state.batches[0].openingQty,1000000);
   assert.equal(state.batches[0].currentQty,1000000);
@@ -465,11 +465,11 @@ function testExcelQuantityGroupingAndMaximum(){
   assert.deepEqual(skipped.map(item=>item.rowNumber),['Batches row 3','Batches row 4'],'Excel import should report both invalid worksheet rows.');
   assert.ok(skipped.every(item=>/whole number|1,000,000/.test(item.reason)),'Each invalid Excel quantity row must show a clear reason.');
 }
-function testExcelImportSkipsOnlyTheBadRow(){
+async function testExcelImportSkipsOnlyTheBadRow(){
   const badRow={};Object.defineProperty(badRow,'productName',{get(){throw new ReferenceError('rowIndex is not defined')}});
   const goodRow={productName:'Valid medicine',manufacturer:'Test Labs',form:'500 mg tablet',batchNumber:'GOOD-01',expiryDate:'2027-12-31',openingQty:10,currentQty:10,minStock:0,unit:'strips',purchasePrice:12.5};
   const mockXlsx={read:()=>({Sheets:{Batches:{rows:[badRow,goodRow]}},SheetNames:['Batches']}),utils:{sheet_to_json:sheet=>sheet.rows}};
-  const state=makeImportState(),result=createXlsxImporter(new Uint8Array([1]),state,{value:0},mockXlsx);
+  const state=makeImportState(),result=await createXlsxImporter(new Uint8Array([1]),state,{value:0},mockXlsx);
   assert.equal(state.products.length,1,'Valid product after malformed row still imports.');
   assert.equal(state.batches.length,1,'Valid batch after malformed row still imports.');
   assert.equal(state.batches[0].currentQty,10,'Valid row quantity is preserved.');
@@ -560,8 +560,8 @@ function testApplicationSyntaxAndRecoveryStartup(){
   await testBackupRestoreUnlocksRecovery();
   await testSampleFormsExportImportRoundTrip();
   await testFractionalStockImports();
-  testExcelQuantityGroupingAndMaximum();
-  testExcelImportSkipsOnlyTheBadRow();
+  await testExcelQuantityGroupingAndMaximum();
+  await testExcelImportSkipsOnlyTheBadRow();
   testQuantityRoundingEveryPath();
   testApplicationSyntaxAndRecoveryStartup();
   process.stdout.write('PASS Issue 16: damaged data warning, exact preservation, save/cloud lock and validated restore\n');
