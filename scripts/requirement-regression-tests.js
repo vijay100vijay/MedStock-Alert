@@ -9,7 +9,7 @@ const today=()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata
 const date=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)},iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),days=(a,b)=>Math.round((b-a)/86400000);
 
 function testMissedCatchupShowsEveryStage(){
- const src=extract('function getAlertStages(batch){','\n  function generateAlerts'),state={alerts:[]};let now=today();
+ const src=extract('function getAlertStages(batch){','\n  async function generateAlerts(options={}){'),state={alerts:[]};let now=today();
  const stages=new Function('state','remainingDays','dateObj','todayISO','iso','reminderSettingsFor',src+';return getAlertStages;')(
   state,b=>days(date(b.expiryDate),date(now))*(-1),date,()=>now,iso,()=>({'1d':true,'7d':true,'30d':true,'45d':true,'90d':true})
  );
@@ -50,7 +50,7 @@ function testCsvSkipReportAndTransactionalRowValidation(){
 async function testCloudVersionConflictStopsOverwrite(){
   assert.ok(html.includes('const LOCAL_ONLY_WORKSPACE=true'));
   assert.ok(!html.includes('async function pushCloudSnapshot(')&&!html.includes('function scheduleCloudSync('));
-  assert.ok(html.includes('localStorage.setItem(KEY,JSON.stringify(state))'));
+  assert.ok(html.includes('async function save(){')&&html.includes('persistLocalInventorySnapshot(snapshot)')&&html.includes('queueNativeNotificationRefresh()'));
   const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261229212213_disable_local_only_cloud_features.sql'),'utf8');
   assert.ok(migration.includes('revoke all on function')&&migration.includes('inventory_snapshots'));
   assert.ok(migration.includes('organization_members'),'Authenticated access to shared workspace data must be revoked.');
