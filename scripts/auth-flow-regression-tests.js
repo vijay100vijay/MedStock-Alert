@@ -15,26 +15,29 @@ assert.ok(pin.includes('profile name')&&pin.includes('4–12 digit PIN')&&pin.in
 assert.ok(pin.includes('deriveAppPinHash(pin,saltText,iterations)')&&pin.includes('pinLength:pin.length')&&pin.includes('profileNameSet=true'));
 assert.ok(!pin.includes('localStorage.setItem(APP_LOCK_STORAGE_KEY,pin)'));
 assert.ok(app.includes('function editProfileModal()')&&app.includes('id="sidebarProfileName"')&&app.includes('data-action="edit-profile"'));
-const profileStart=app.indexOf('function profilePage()'),profileEnd=app.indexOf('function saveProfile(event)',profileStart);
+const profileStart=app.indexOf('function profilePage()'),profileEnd=app.indexOf('async function saveProfile(event)',profileStart);
 assert.ok(profileStart>=0&&profileEnd>profileStart&&app.slice(profileStart,profileEnd).includes('id="profileForm"'));
-const profileSaveStart=profileEnd,profileSaveEnd=app.indexOf('function settingsPage()',profileSaveStart);
+const profileSaveStart=profileEnd,profileSaveEnd=app.indexOf('function reminderTimeCard()',profileSaveStart);
 assert.ok(profileSaveEnd>profileSaveStart);
+(async()=>{
 const profileSaveSource=app.slice(profileSaveStart,profileSaveEnd);
 class FakeProfileFormData{constructor(form){this.fields=form.fields}get(name){return this.fields[name]??''}}
 let profileSaved=0,profileRendered=0,profileNotices=[];
 const profileState={settings:{userName:'Old Name',profileNameSet:false,dob:''}};
 const saveProfile=new Function('FormData','state','todayISO','save','render','toast',profileSaveSource+';return saveProfile;')(FakeProfileFormData,profileState,()=>'2026-12-29',()=>{profileSaved++;return true},()=>{profileRendered++},message=>profileNotices.push(message));
 const profileForm={fields:{userName:'Vijay',dob:'1990-06-16'}};
-saveProfile({preventDefault(){},target:profileForm});
+await saveProfile({preventDefault(){},target:profileForm});
 assert.equal(profileState.settings.userName,'Vijay');
 assert.equal(profileState.settings.dob,'1990-06-16');
 assert.equal(profileState.settings.profileNameSet,true);
 assert.equal(profileSaved,1);assert.equal(profileRendered,1);
 const beforeInvalid=profileSaved;
-saveProfile({preventDefault(){},target:{fields:{userName:'Vijay',dob:'2027-02-31'}}});
+await saveProfile({preventDefault(){},target:{fields:{userName:'Vijay',dob:'2027-02-31'}}});
 assert.equal(profileSaved,beforeInvalid,'Invalid calendar dates must not be saved.');
 assert.ok(profileNotices.includes('Profile saved.'));
 assert.ok(profileNotices.some(message=>message.includes('valid date of birth')));
+
+})().catch(error=>{console.error(error);process.exitCode=1});
 const forgotStart=app.indexOf('async function forgotAppPin()'),forgotEnd=app.indexOf('document.addEventListener(\'visibilitychange\'',forgotStart);
 assert.ok(forgotStart>=0&&forgotEnd>forgotStart);
 const forgotSource=app.slice(forgotStart,forgotEnd);
