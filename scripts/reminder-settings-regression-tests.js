@@ -59,7 +59,8 @@ const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){'
 assert.ok(scheduler.includes('reminderRecords()'),'Scheduler must include stock, equipment and certificate records.');
 assert.ok(!scheduler.includes('groups.slice(0,30)'));
 assert.ok(scheduler.includes('planMissedReminders('));
-assert.ok(scheduler.includes('notifications.slice(offset,offset+50)'));
+assert.ok(scheduler.includes('for(let offset=0;offset<updates.length;offset+=50)')&&scheduler.includes('updates.slice(offset,offset+50)'));
+assert.ok(scheduler.includes('for(let offset=0;offset<additions.length;offset+=50)')&&scheduler.includes('additions.slice(offset,offset+50)'));
 assert.ok(scheduler.includes('schedule:{at:group.at,allowWhileIdle:true}'));
 assert.ok(scheduler.includes('medstock-daily-digest-'));
 assert.ok(!scheduler.includes('dailyReminderEnabled'));
