@@ -3,7 +3,7 @@ name: MedStock Alert parallel feature and security regression
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, ui-polish-mobile-2026-12]
     paths:
       - "index.html"
       - "public/index.html"
@@ -72,7 +72,7 @@ jobs:
           set -euo pipefail
           case "$REGRESSION_GROUP" in
             tour-and-app-core)
-              node scripts/build-input-validation-regression-tests.js
+              node scripts/mobile-ui-regression-tests.js\n              node scripts/build-input-validation-regression-tests.js
               node scripts/form-removal-regression-tests.js
               node scripts/app-tour-regression-tests.js
               node scripts/app-regression-tests.js
