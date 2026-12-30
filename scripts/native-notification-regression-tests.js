@@ -47,7 +47,7 @@ function testCatchupForNewlyAddedItemsIsSinglePerItem(){
   assert.equal(combined.items.length,1,'Several missed thresholds for one item collapse into one catch-up.');
   assert.deepEqual(combined.items[0].missedStages,['90-day reminder','45-day reminder','30-day reminder','7-day reminder']);
   const message=helpers.nativeExpiryNotificationContent({items:combined.items});
-  assert.ok(message.largeBody.includes('[catch-up: 90d, 45d, 30d, 7d]'));
+  assert.ok(message.largeBody.includes('[catch-up 90d, 45d, 30d, 7d]'));
   assert.ok(!message.largeBody.includes('missed while the app was closed'));
   console.log('PASS: fake-clock catch-up for newly added 89-day items; one notification per item');
 }
@@ -156,18 +156,23 @@ function testAllFutureDatesArePlannedWithoutThirtyDayCap(){
 
 function testDigestFormattingAndCategoryOrdering(){
   const content=helpers.nativeExpiryNotificationContent({items:[
-    {recordType:'Stock',name:'Paracetamol',batch:'P-1',intervalDays:90},
-    {recordType:'Equipment',name:'Vaccine Fridge',identifier:'EQ-04',intervalDays:0},
-    {recordType:'Certificate',name:'Pharmacy License',identifier:'PL-901',intervalDays:-1}
+    {recordType:'Stock',name:'Fire NOC',identifier:'FN-22',intervalDays:90},
+    {recordType:'Equipment',name:'Vaccine Fridge',identifier:'EQ-04',intervalDays:1},
+    {recordType:'Certificate',name:'Pharmacy License',identifier:'PL-901',intervalDays:7},
+    {recordType:'Stock',name:'Paracetamol',batch:'P-1',intervalDays:1},
+    {recordType:'Equipment',name:'Air Conditioner',identifier:'EQ-05',intervalDays:45}
   ]});
-  assert.equal(content.title,'MedStock Daily Digest (3 alerts)');
-  assert.equal(content.body,'Stock: 1 | Equipment: 1 | Certificates: 1');
-  assert.ok(content.largeBody.indexOf('STOCK')<content.largeBody.indexOf('EQUIPMENT'));
-  assert.ok(content.largeBody.indexOf('EQUIPMENT')<content.largeBody.indexOf('CERTIFICATES'));
-  assert.ok(content.largeBody.includes('[90d] Paracetamol (P-1)'));
-  assert.ok(content.largeBody.includes('[expired] Vaccine Fridge (EQ-04)'));
-  assert.ok(content.largeBody.includes('[after expiry] Pharmacy License (PL-901)'));
-  console.log('PASS: combined digest shows category order and expiry-day/after-expiry reminders');
+  assert.equal(content.title,'MedStock Daily Digest (5 alerts)');
+  assert.equal(content.largeBody,[
+    '[1d] Vaccine Fridge (EQ-04), Paracetamol (P-1)',
+    '[7d] Pharmacy License (PL-901)',
+    '[45d] Air Conditioner (EQ-05)',
+    '[90d] Fire NOC (FN-22)'
+  ].join('\\n'),'All three record types must be combined and sorted by due-day priority, not category.');
+  assert.equal(content.body,content.largeBody,'The collapsed notification body must use the same day-first name-and-ID summary.');
+  assert.ok(!content.largeBody.includes('STOCK')&&!content.largeBody.includes('EQUIPMENT')&&!content.largeBody.includes('CERTIFICATES'));
+  assert.ok(!content.largeBody.includes('Stock:')&&!content.largeBody.includes('Equipment:')&&!content.largeBody.includes('Certificates:'));
+  console.log('PASS: one combined digest sorts all record types by due days and shows names plus identifiers only');
 }
 
 function testRequestedSixAlertDigestTextAndNearestDueFirst(){
@@ -182,21 +187,18 @@ function testRequestedSixAlertDigestTextAndNearestDueFirst(){
   const group=build(records,at(2027,1,1,8,0)).find(item=>item.date==='2027-01-01');
   assert.ok(group,'The six due reminder events should be combined into one daily digest.');
   const content=helpers.nativeExpiryNotificationContent(group);
-  assert.equal(content.title,'MedStock Daily Digest (6 alerts)');
-  assert.equal(content.body,'Stock: 3 | Equipment: 1 | Certificates: 2');
-  assert.equal(content.largeBody,[
-    'STOCK',
+  const expected=[
     '[1d] Paracetamol (B123), Amoxicillin (A405)',
     '[7d] Cetirizine (C88)',
-    '',
-    'EQUIPMENT',
     '[30d] Vaccine Fridge (EQ-04)',
-    '',
-    'CERTIFICATES',
     '[45d] Pharmacy License (PL-901)',
     '[90d] Fire NOC (FN-22)'
-  ].join('\n'),'The scheduled Android digest must preserve source order within category and show the nearest due date first.');
-  console.log('PASS: six-alert scheduled digest exact text, category counts, category order and ascending due-date order');
+  ].join('\\n');
+  assert.equal(content.title,'MedStock Daily Digest (6 alerts)');
+  assert.equal(content.body,expected,'The notification body must contain only day groups, names and batch/record identifiers.');
+  assert.equal(content.largeBody,expected,'The expanded notification must show the same combined day-first layout.');
+  assert.equal(group.items.length,6,'All six records must remain in one scheduled digest.');
+  console.log('PASS: six-alert combined digest exact day-first text, identifiers and single-notification grouping');
 }
 
 function testCatchupWordingIsGrammatical(){
