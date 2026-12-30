@@ -97,7 +97,7 @@ async function testRecoveryDetectionAndSaveLock(){
     );
   assert.equal(await save(),false);
   assert.equal(damaged.storage.getItem('medstock-alert-v1'),damagedRaw,'Save attempts must not overwrite damaged data.');
-  assert.ok(html.includes("function save(){if(dataRecoveryRequired&&!recoveryWriteAllowed)"),'Saving must remain blocked while damaged local data is awaiting recovery.');
+  assert.ok(html.includes('async function save(){')&&html.includes('if(dataRecoveryRequired&&!recoveryWriteAllowed)'),'Saving must remain blocked while damaged local data is awaiting recovery.');
   assert.ok(html.includes('function showDataRecoveryWarning(){')&&html.includes('if(!dataRecoveryRequired)return;'),'Damaged local data must continue to show the recovery warning.');
   assert.ok(!html.includes('function scheduleCloudSync(')&&!html.includes('async function checkCloudUpdates(')&&!html.includes('async function syncCloudNow('),'Cloud sync and update hooks must be absent in local-only mode.');
   assert.ok(html.includes('data-action="restore-damaged-backup"'));
