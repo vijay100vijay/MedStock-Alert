@@ -14,7 +14,7 @@ assert.match(app,/reminderSetupHasBlockingDialog\(\)\)\{deferReminderSetupUntilU
 assert.match(app,/background:var\(--paper\);color:var\(--ink\)/,'reminder panel must have a solid theme background');
 assert.match(app,/class="inventory-more"/,'inventory import/export must be grouped under More');
 assert.match(app,/class="mobile-bottom-nav"/,'mobile bottom navigation must be present');
-for(const page of ['dashboard','inventory','alerts'])assert.ok(app.includes('data-page="'+page+'"'),'missing bottom navigation page '+page);
+for(const page of ['dashboard','inventory','notifications'])assert.ok(app.includes('data-page="'+page+'"'),'missing bottom navigation page '+page);
 for(const filter of ['expired','expiring','low'])assert.ok(app.includes('data-dashboard-filter="'+filter+'"'),'missing dashboard filter '+filter);
 assert.match(app,/class="inventory-card-details"/,'MRP and warehouse must be available in expandable card Details');
 assert.match(app,/grid-template-areas:"product status" "batch batch" "expiry expiry" "quantity quantity" "actions actions"/,'mobile inventory cards must use compact information order');
