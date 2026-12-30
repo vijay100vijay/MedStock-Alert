@@ -51,7 +51,7 @@ async function makeSampleState(){
 }
 
 async function testRecoveryDetectionAndSaveLock(){
-  const loaderSource=extract('function preserveDamagedData(raw,error){','function save(){');
+  const loaderSource=extract('async function preserveDamagedData(raw,error){','async function save(){');
   const createLoader=initial=>{
     const values=new Map(Object.entries(initial||{}));
     const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k),values};
@@ -208,9 +208,9 @@ async function testBackupRestoreUnlocksRecovery(){
 }
 
 function makeImportState(){return {settings:{userName:'Test operator'},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[]}}
-function createLiveCsvImporter(csv,state,sequence){
+async function createLiveCsvImporter(csv,state,sequence){
   const skipped=[],messages=[];
-  class Reader{readAsText(){this.result=csv;this.onload()}}
+  let readerInstance;class Reader{constructor(){readerInstance=this}readAsText(){this.result=csv;this.pending=Promise.resolve(this.onload())}}
   const source=extract('function importLiveStock(e){','function excelDate');
   const importer=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','parseImportMoney','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows','ensureXlsx',
     quantityCore+reminderHelpers+sampleMarkerSource+source+';return importLiveStock;')(
@@ -220,11 +220,12 @@ function createLiveCsvImporter(csv,state,sequence){
       (name,rows)=>skipped.push(...rows),()=>{}
     );
   importer({target:{files:[{name:'medstock-live-stock.csv'}],value:''}});
+  await (readerInstance?.pending||Promise.resolve());
   return {skipped,messages};
 }
-function createLiveStockExcelImporter(buffer,state,sequence,xlsxOverride=XLSX){
+async function createLiveStockExcelImporter(buffer,state,sequence,xlsxOverride=XLSX){
   const messages=[],skipped=[],errors=[],xlsx=xlsxOverride;
-  class Reader{readAsArrayBuffer(){this.result=buffer;this.onload()}}
+  let readerInstance;class Reader{constructor(){readerInstance=this}readAsArrayBuffer(){this.result=buffer;this.pending=Promise.resolve(this.onload())}}
   const source=extract('function importLiveStock(e){','function excelDate');
   const factory=new Function('FileReader','state','cloudApplying','window','XLSX','confirm','parseCsvRows','parseImportNumber','parseImportMoney','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','showImportSkippedRows','ensureXlsx',
     quantityCore+reminderHelpers+sampleMarkerSource+source+';return importLiveStock;')(
@@ -234,9 +235,10 @@ function createLiveStockExcelImporter(buffer,state,sequence,xlsxOverride=XLSX){
       (name,rows)=>skipped.push(...rows),()=>{}
     );
   factory({target:{files:[{name:'medstock-live-stock.xlsx',size:buffer.length}],value:''}});
+  await (readerInstance?.pending||Promise.resolve());
   return {messages,skipped,errors};
 }
-function createXlsxImporter(buffer,state,sequence,xlsxOverride=XLSX){
+async function createXlsxImporter(buffer,state,sequence,xlsxOverride=XLSX){
   const messages=[],xlsx=xlsxOverride;
   class Reader{readAsArrayBuffer(){this.result=buffer;this.onload()}}
   const reminderRowHelper=extract('function collectExcelBatchReminderRows(','function importExcel(e){');
@@ -248,6 +250,7 @@ function createXlsxImporter(buffer,state,sequence,xlsxOverride=XLSX){
       ()=>true,()=>{},m=>messages.push(m),{error:error=>{throw error}},()=>null,defaultState
     );
   factory.importExcel({target:{files:[{name:'medstock-live-stock.xlsx',size:buffer.length}],value:''}});
+  await (readerInstance?.pending||Promise.resolve());
   return {messages,skippedReports:factory.importSkippedReports};
 }
 async function exportSamples(state){
@@ -287,13 +290,13 @@ function assertSevenSampleRecords(state,label){
   assert.ok(state.products.every(p=>p.isSample===true&&p.sampleTag==='medstock-demo'),label+': all seven products must retain sample markers.');
   assert.ok(state.batches.every(b=>b.isSample===true&&b.sampleTag==='medstock-demo'),label+': all seven batches must retain sample markers.');
 }
-function deleteSamplesAndKeepRealInventory(state,label){
+async function deleteSamplesAndKeepRealInventory(state,label){
   state.products.push({id:'real-product-'+label,name:'Real inventory item',manufacturer:'Real manufacturer',form:'500 mg tablet'});
   state.batches.push({id:'real-batch-'+label,productId:'real-product-'+label,batchNumber:'REAL-'+label,expiryDate:'2028-12-31',currentQty:8});
   state.movements.push({id:'real-movement-'+label,batchId:'real-batch-'+label,productId:'real-product-'+label,type:'received',quantity:8});
-  const removeSource=extract('function deleteSampleData(){','const tourSteps');
+  const removeSource=extract('async function deleteSampleData(){','const tourSteps');
   const remove=new Function('state','prompt','toast','save','render',removeSource+';return deleteSampleData;')(state,()=> 'DELETE SAMPLES',()=>{},()=>true,()=>{});
-  remove();
+  await remove();
   assert.deepEqual(state.products.map(p=>p.id),['real-product-'+label],label+': Delete sample data must remove only sample products.');
   assert.deepEqual(state.batches.map(b=>b.id),['real-batch-'+label],label+': Delete sample data must remove only sample batches.');
   assert.deepEqual(state.movements.map(m=>m.id),['real-movement-'+label],label+': sample history deletion must preserve real movement history.');
@@ -331,59 +334,59 @@ async function testSampleFormsExportImportRoundTrip(){
   assert.ok(excelRows.every(row=>row['Is Sample']===true&&row['Sample Tag']==='medstock-demo'),'Live stock Excel export must preserve both sample markers on all seven rows.');
 
   const csvState=makeImportState(),csvSequence={value:0};
-  let csvResult=createLiveCsvImporter(exports.csv,csvState,csvSequence);
+  let csvResult=await createLiveCsvImporter(exports.csv,csvState,csvSequence);
   assert.equal(csvResult.skipped.length,0,'CSV round-trip must skip zero rows.');
   assert.equal(csvState.products.length,7);
   assert.equal(csvState.batches.length,7);
   assertSevenSampleRecords(csvState,'Live-stock CSV importer');
-  csvResult=createLiveCsvImporter(exports.csv,csvState,csvSequence);
+  csvResult=await createLiveCsvImporter(exports.csv,csvState,csvSequence);
   assert.equal(csvResult.skipped.length,0);
   assert.equal(csvState.products.length,7,'Repeated CSV import must not duplicate products.');
   assert.equal(csvState.batches.length,7,'Repeated CSV import must not duplicate batches.');
   assertSevenSampleRecords(csvState,'Repeated live-stock CSV importer');
-  deleteSamplesAndKeepRealInventory(csvState,'CSV');
+  await deleteSamplesAndKeepRealInventory(csvState,'CSV');
 
   const liveExcelState=makeImportState(),liveExcelSequence={value:0};
-  const liveExcelResult=createLiveStockExcelImporter(exports.xlsx,liveExcelState,liveExcelSequence);
+  const liveExcelResult=await createLiveStockExcelImporter(exports.xlsx,liveExcelState,liveExcelSequence);
   assert.equal(liveExcelResult.skipped.length,0,'Live-stock Excel importer must accept its own export without skipped rows.');
   assertSevenSampleRecords(liveExcelState,'Live-stock Excel importer');
-  createLiveStockExcelImporter(exports.xlsx,liveExcelState,liveExcelSequence);
+  await createLiveStockExcelImporter(exports.xlsx,liveExcelState,liveExcelSequence);
   assertSevenSampleRecords(liveExcelState,'Repeated live-stock Excel importer');
-  deleteSamplesAndKeepRealInventory(liveExcelState,'LiveExcel');
+  await deleteSamplesAndKeepRealInventory(liveExcelState,'LiveExcel');
 
   const excelState=makeImportState(),excelSequence={value:0};
-  let excelResult=createXlsxImporter(exports.xlsx,excelState,excelSequence);
+  let excelResult=await createXlsxImporter(exports.xlsx,excelState,excelSequence);
   assert.equal(excelState.products.length,7,'All sample products must import from Excel.');
   assert.equal(excelState.batches.length,7,'All sample batches must import from Excel.');
   assertSevenSampleRecords(excelState,'All-data Excel importer receiving live-stock format');
   assert.ok(excelResult.messages.some(m=>m.includes('7 batch row(s) imported; 0 row(s) skipped')));
-  excelResult=createXlsxImporter(exports.xlsx,excelState,excelSequence);
+  excelResult=await createXlsxImporter(exports.xlsx,excelState,excelSequence);
   assert.equal(excelState.products.length,7,'Repeated XLSX import must not duplicate products.');
   assert.equal(excelState.batches.length,7,'Repeated XLSX import must not duplicate batches.');
   assertSevenSampleRecords(excelState,'Repeated all-data Excel importer receiving live-stock format');
-  deleteSamplesAndKeepRealInventory(excelState,'ExcelFallback');
+  await deleteSamplesAndKeepRealInventory(excelState,'ExcelFallback');
 
   const allDataBuffer=makeAllDataWorkbook(sample);
-  const allDataState=makeImportState(),allDataResult=createXlsxImporter(allDataBuffer,allDataState,{value:0});
+  const allDataState=makeImportState(),allDataResult=await createXlsxImporter(allDataBuffer,allDataState,{value:0});
   assertSevenSampleRecords(allDataState,'All-data workbook importer');
   assert.ok(allDataResult.messages.some(m=>m.includes('7 batch row(s) imported; 0 row(s) skipped')),'All-data workbook summary must report seven rows imported.');
-  deleteSamplesAndKeepRealInventory(allDataState,'AllData');
+  await deleteSamplesAndKeepRealInventory(allDataState,'AllData');
 
   const collisionState=makeImportState();
   const sampleProduct=sample.products[0],sampleBatch=sample.batches[0];
   collisionState.products.push({...sampleProduct,id:'real-collision-product',isSample:false,sampleTag:''});
   collisionState.batches.push({...sampleBatch,id:'real-collision-batch',productId:'real-collision-product',isSample:false,sampleTag:''});
   collisionState.movements.push({id:'real-collision-movement',batchId:'real-collision-batch',productId:'real-collision-product',type:'received',quantity:8});
-  createXlsxImporter(allDataBuffer,collisionState,{value:0});
+  await createXlsxImporter(allDataBuffer,collisionState,{value:0});
   assert.equal(collisionState.products.length,8,'Sample import must keep a same-named real product separate.');
   assert.equal(collisionState.batches.length,8,'Sample import must keep the real batch separate from the sample lot.');
   assert.equal(collisionState.products.find(p=>p.id==='real-collision-product').isSample,false,'Import must not reclassify real product as sample.');
   assert.equal(collisionState.batches.find(b=>b.id==='real-collision-batch').isSample,false,'Import must not reclassify real batch as sample.');
   assert.equal(collisionState.products.filter(p=>p.isSample===true&&p.sampleTag==='medstock-demo').length,7,'All seven imported samples must retain their tags beside duplicate real inventory.');
   assert.equal(collisionState.batches.filter(b=>b.isSample===true&&b.sampleTag==='medstock-demo').length,7,'All seven imported sample batches must remain independently tagged.');
-  const collisionDelete=extract('function deleteSampleData(){','const tourSteps');
+  const collisionDelete=extract('async function deleteSampleData(){','const tourSteps');
   const removeCollisions=new Function('state','prompt','toast','save','render',collisionDelete+';return deleteSampleData;')(collisionState,()=> 'DELETE SAMPLES',()=>{},()=>true,()=>{});
-  removeCollisions();
+  await removeCollisions();
   assert.deepEqual(collisionState.products.map(p=>p.id),['real-collision-product'],'Deleting imported samples must preserve the same-named real product.');
   assert.deepEqual(collisionState.batches.map(b=>b.id),['real-collision-batch'],'Deleting imported samples must preserve the real batch.');
   assert.deepEqual(collisionState.movements.map(m=>m.id),['real-collision-movement'],'Deleting imported samples must preserve real stock history.');
@@ -392,7 +395,7 @@ async function testSampleFormsExportImportRoundTrip(){
   const wrongFileState=makeImportState();
   wrongFileState.products.push({id:'keep-product',name:'Existing real medicine'});
   wrongFileState.batches.push({id:'keep-batch',productId:'keep-product',batchNumber:'KEEP-01',currentQty:9});
-  const wrongFileResult=createLiveStockExcelImporter(allDataBuffer,wrongFileState,{value:0});
+  const wrongFileResult=await createLiveStockExcelImporter(allDataBuffer,wrongFileState,{value:0});
   assert.ok(wrongFileResult.messages.some(m=>m.includes('Wrong Excel file')&&m.includes('All data backup workbook')&&m.includes('Settings')),'Live-stock importer must clearly identify an All data workbook and direct the user to the correct importer.');
   assert.equal(wrongFileState.products.length,1,'Wrong-file detection must not add or remove products.');
   assert.equal(wrongFileState.batches.length,1,'Wrong-file detection must not add or remove batches.');
