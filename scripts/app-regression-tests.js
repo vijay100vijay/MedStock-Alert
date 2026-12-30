@@ -284,11 +284,11 @@ async function testBatchQuantityRules() {
     assert.equal(fractionalBalance.currentQty,0);
   }
 
-  const stockActionModalSource=extractFunction("function stockActionModal(id){","function submitStockAction(e){");
+  const stockActionModalSource=extractFunction("function stockActionModal(id){","async function submitStockAction(e){");
   assert.ok(stockActionModalSource.includes('inputmode="decimal"'),'Stock-action quantity field must expose the decimal keypad.');
-  const stockActionSource=extractFunction("function submitStockAction(e){","\n  function deleteBatch(id)");
+  const stockActionSource=extractFunction("async function submitStockAction(e){","\n  function deleteBatch(id)");
   class StockActionFormData{constructor(form){this.values=form.fields}get(key){return this.values[key]??''}}
-  const runStockAction=(unit,currentQty,quantity)=>{
+  const runStockAction=async(unit,currentQty,quantity)=>{
     const actionMessages=[],actionState={batches:[{id:'stock-action-'+unit,productId:'p1',batchNumber:'STOCK-'+unit,currentQty,unit,expiryDate:'2027-12-31',status:'active',warehouse:'Main store'}],movements:[],discarded:[]};
     let actionSaves=0,actionId=0;
     const actionMovementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){","\n  const nav=");
@@ -300,18 +300,18 @@ async function testBatchQuantityRules() {
         StockActionFormData,actionState,message=>actionMessages.push(message),()=>30,()=>true,()=>0,
         actionMovement,()=>{actionSaves++;return true},()=>{},()=>{},()=> 'discard-'+(++actionId),()=> 'Tester',null,()=>true
       );
-    handler({preventDefault(){},target:{dataset:{id:actionState.batches[0].id},fields:{type:'dispatched',quantity,reason:'',reasonOther:'',warehouse:'',reference:''}}});
+    await handler({preventDefault(){},target:{dataset:{id:actionState.batches[0].id},fields:{type:'dispatched',quantity,reason:'',reasonOther:'',warehouse:'',reference:''}}});
     return {state:actionState,messages:actionMessages,saves:actionSaves};
   };
-  const fractionalAction=runStockAction('L',0.3,'0.3');
+  const fractionalAction=await runStockAction('L',0.3,'0.3');
   assert.equal(fractionalAction.state.batches[0].currentQty,0,'Stock-action form must accept dispatching exactly 0.3 L.');
   assert.equal(fractionalAction.state.movements[0].quantity,0.3);
   assert.equal(fractionalAction.saves,1);
-  const countableAction=runStockAction('units',5,'2.5');
+  const countableAction=await runStockAction('units',5,'2.5');
   assert.equal(countableAction.state.batches[0].currentQty,5,'Stock-action form must reject 2.5 generic units.');
   assert.equal(countableAction.saves,0);
   assert.ok(countableAction.messages.some(message=>message.includes('whole number')));
-  const precisionAction=runStockAction('mL',5,'1.2345');
+  const precisionAction=await runStockAction('mL',5,'1.2345');
   assert.equal(precisionAction.state.batches[0].currentQty,5,'Stock-action form must reject 1.2345 mL.');
   assert.equal(precisionAction.saves,0);
   assert.ok(precisionAction.messages.some(message=>message.includes('up to 3 decimal places')));
@@ -486,7 +486,7 @@ async function testExpiredDispatchAndBatchArchive() {
   assert.ok(!html.includes('function isExpiryQuarantineWarehouse(value){'),'Removed warehouse transfer helper must be absent.');
   assert.ok(!html.includes('value="transfer"'),'Manage Batch must not expose warehouse transfer.');
 
-  const dispatchSource=extractFunction("function submitStockAction(e){","\n  function deleteBatch(id)");
+  const dispatchSource=extractFunction("async function submitStockAction(e){","\n  function deleteBatch(id)");
   class FakeFormData { constructor(form){this.values=form.values} get(key){return this.values[key]??''} }
   for(const blockedType of ['received','returned','dispatched','issued','transfer']){
     const batch={id:'expired-'+blockedType,productId:'p1',batchNumber:'EXP-LOT',currentQty:10,unit:'strips',expiryDate:'2026-01-01',status:'active'};
@@ -496,7 +496,7 @@ async function testExpiredDispatchAndBatchArchive() {
         FakeFormData,state,()=>-1,message=>messages.push(message),()=>{counts.movement++},()=>{counts.saved++;return true},
         ()=>{},()=>{},()=>({name:'Paracetamol'}),()=>true,()=> 'new-id',()=> 'Tester',null
       );
-    dispatch({preventDefault(){},target:{dataset:{id:batch.id},values:{type:blockedType,quantity:'2',reason:'',reasonOther:''}}});
+    await dispatch({preventDefault(){},target:{dataset:{id:batch.id},values:{type:blockedType,quantity:'2',reason:'',reasonOther:''}}});
     assert.equal(batch.currentQty,10,'Expired stock quantity must not change after blocked '+blockedType);
     assert.equal(counts.movement,0,'Expired '+blockedType+' must not create a stock movement');
     assert.equal(counts.saved,0,'Expired '+blockedType+' must not be saved');
