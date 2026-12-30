@@ -88,7 +88,8 @@ async function testCatchUpAlerts() {
   assert.ok(laterCatchup&&laterCatchup.key!==firstCatchup.key,'A previous catch-up must not suppress a later missed 30-day reminder.');
   const alreadyExpired={id:'already-expired',expiryDate:iso(new Date(dateObj(today).getTime()-86400000)),currentQty:5,status:'active'};
   const expiredStages=stages(alreadyExpired);
-  assert.ok(expiredStages.some(x=>x.key.startsWith('catchup_'))&&expiredStages.some(x=>x.key==='expired'),'Reopening after expiry must preserve both missed-reminder history and the expired-stock alert.');
+  assert.equal(expiredStages.length,1,'An already-expired item must create only one current in-app alert.');
+  assert.ok(expiredStages.some(x=>x.key==='expired'),'An already-expired item must show its single overdue alert instead of multiple catch-up alerts.');
 }
 
 async function testNativeOneShotReminderSurvivesRefresh() {
