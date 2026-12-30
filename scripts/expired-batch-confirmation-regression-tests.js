@@ -324,7 +324,7 @@ function testExpiryTodayAlertStagesAndStatuses(){
   const stock=stockStages({id:'today-stock',expiryDate:today,currentQty:10,status:'active'});
   assert.deepEqual(stock.map(stage=>stage.key),['expired'],'Stock expiring today must get an expired alert, not a 0d reminder.');
 
-  const recordSource=extract('function getRecordAlertStages(','\\n  async function generateAlerts(options={}){');
+  const recordSource=extract('function getRecordAlertStages(','\n  async function generateAlerts(options={})');
   const recordStages=new Function('state','daysBetween','dateObj','todayISO','reminderSettingsFor',
     recordSource+';return getRecordAlertStages;')({alerts:[]},daysBetween,dateObj,()=>today,preferences);
   for(const type of ['Equipment','Certificate']){
