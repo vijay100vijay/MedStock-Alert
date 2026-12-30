@@ -170,7 +170,31 @@ function testDigestFormattingAndCategoryOrdering(){
   console.log('PASS: combined digest shows category order and expiry-day/after-expiry reminders');
 }
 
-
+function testRequestedSixAlertDigestTextAndNearestDueFirst(){
+  const content=helpers.nativeExpiryNotificationContent({items:[
+    {recordType:'Stock',name:'Paracetamol',identifier:'B123',intervalDays:1},
+    {recordType:'Stock',name:'Amoxicillin',identifier:'A405',intervalDays:1},
+    {recordType:'Stock',name:'Cetirizine',identifier:'C88',intervalDays:7},
+    {recordType:'Equipment',name:'Vaccine Fridge',identifier:'EQ-04',intervalDays:30},
+    {recordType:'Certificate',name:'Pharmacy License',identifier:'PL-901',intervalDays:45},
+    {recordType:'Certificate',name:'Fire NOC',identifier:'FN-22',intervalDays:90}
+  ]});
+  assert.equal(content.title,'MedStock Daily Digest (6 alerts)');
+  assert.equal(content.body,'Stock: 3 | Equipment: 1 | Certificates: 2');
+  assert.equal(content.largeBody,[
+    'STOCK',
+    '[1d] Paracetamol (B123), Amoxicillin (A405)',
+    '[7d] Cetirizine (C88)',
+    '',
+    'EQUIPMENT',
+    '[30d] Vaccine Fridge (EQ-04)',
+    '',
+    'CERTIFICATES',
+    '[45d] Pharmacy License (PL-901)',
+    '[90d] Fire NOC (FN-22)'
+  ].join('\\n'),'Expanded notification must match the requested category and nearest-due-first layout exactly.');
+  console.log('PASS: six-alert digest exact text, category counts and ascending due-date order');
+}
 
 function testCatchupWordingIsGrammatical(){
   const source=extract('function catchupReminderDetail(','function getAlertStages(batch){');
@@ -237,7 +261,9 @@ function testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen(){
 }
 
 function testPermissionsHeadsUpAndAppUpdateRestoration(){
-  assert.ok(html.includes('importance:5'),'Android notification channel must use high importance.');
+  assert.ok(html.includes("const MEDSTOCK_NOTIFICATION_CHANNEL_ID='medstock-expiry-alerts-heads-up-v3'"),'Use a fresh Android channel so existing installations receive the new heads-up sound and settings.');
+  assert.ok(html.includes("sound:'medstock_notification.wav'"),'The heads-up channel must use its bundled notification sound.');
+  assert.ok(html.includes('importance:5')&&html.includes('vibration:true'),'Android notification channel must use maximum importance and vibration for heads-up reminders.');
   assert.ok(html.includes('channelId:MEDSTOCK_NOTIFICATION_CHANNEL_ID'),'Every Android digest must use the high-importance notification channel.');
   assert.ok(html.includes('Warning: Android notifications are off'));
   assert.ok(html.includes('Warning: Alarms & reminders access is off'));
@@ -247,6 +273,10 @@ function testPermissionsHeadsUpAndAppUpdateRestoration(){
   assert.ok(resources.includes('android.intent.action.MY_PACKAGE_REPLACED'));
   assert.ok(resources.includes('android.permission.SCHEDULE_EXACT_ALARM'));
   assert.ok(resources.includes('android.permission.RECEIVE_BOOT_COMPLETED'));
+  assert.ok(resources.includes("['raw/medstock_notification.wav', 'raw/medstock_notification.wav']"),'Android build must copy the notification sound into res/raw.');
+  const sound=fs.readFileSync(path.join(root,'android-resources','raw','medstock_notification.wav'));
+  assert.equal(sound.toString('ascii',0,4),'RIFF');
+  assert.equal(sound.toString('ascii',8,12),'WAVE');
   console.log('PASS: channel, permission warnings and reboot/update restoration wiring');
 }
 
@@ -281,6 +311,7 @@ testLegacyNegativeLogsAndPendingAlarmsAreRecovered();
 testPendingDueReminderIsNotTreatedAsMissedOrCancelled();
 testAllFutureDatesArePlannedWithoutThirtyDayCap();
 testDigestFormattingAndCategoryOrdering();
+testRequestedSixAlertDigestTextAndNearestDueFirst();
 testSameInAppTitlesAndNoStockOnlyDuplicate();
 testCatchupWordingIsGrammatical();
 testSchedulerReconcilesAndNeverCancelsDueAlarmsOnAppOpen();
