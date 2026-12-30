@@ -126,7 +126,7 @@ async function testNativeReminderGrouping() {
   assert.ok(groups.every(group=>group.items.length>0&&group.items.every(item=>item.batchId)),'Every digest must retain all batch IDs for in-app navigation.');
   assert.ok(groups.every(group=>{
     const message=helpers.nativeExpiryNotificationContent(group);
-    return message.title==='MedStock Daily Digest (500 alerts)'&&message.body==='Stock: 500'&&message.largeBody.startsWith('STOCK\\n[1d] Medicine b0 (LOT-b0), Medicine b1 (LOT-b1)')&&message.largeBody.split(', ').length===500&&!message.largeBody.includes('expires')&&!message.largeBody.includes('•');
+    return message.title==='MedStock Daily Digest (500 alerts)'&&message.body==='Stock: 500'&&message.largeBody.startsWith('STOCK\n[1d] Medicine b0 (LOT-b0), Medicine b1 (LOT-b1)')&&message.largeBody.split(', ').length===500&&!message.largeBody.includes('expires')&&!message.largeBody.includes('•');
   }),'A large same-date batch group must create one concise digest preview and retain every item in expanded content.');
   assert.ok(!html.includes('Daily stock summary')&&!html.includes('daily-review'),'Device notifications must remain focused on expiry reminders, not daily inventory summaries.');
 }
@@ -809,7 +809,7 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
   assert.equal(deletionPrompt.split('\n')[0],'PERMANENT ACCOUNT DELETION','The confirmation heading must remain unchanged.');
   assert.ok(deletionPrompt.includes('\nThis permanently deletes your MedStock Google account.'),'Account deletion prompt must describe Google account deletion.');
   assert.ok(deletionPrompt.includes('\n\nType DELETE ACCOUNT to continue:'),'The required typed confirmation must remain after a blank line.');
-  assert.ok(!deletionPrompt.includes('\\n'),'The prompt must not display literal backslash-n text.');
+  assert.ok(!deletionPrompt.includes('\n'),'The prompt must not display literal backslash-n text.');
   assert.ok(html.includes("if(phrase!=='DELETE ACCOUNT')"),'Account deletion must continue requiring the exact DELETE ACCOUNT confirmation.');
   assert.ok(html.includes("client.functions.invoke('delete-account'") && html.includes("phrase!=='DELETE ACCOUNT'"),'In-app deletion must call the authenticated server function and require typed confirmation.');
   assert.ok(html.includes('href="./privacy.html"') && html.includes('href="./delete-account.html"'),'In-app settings must link to both privacy and deletion pages.');
@@ -1077,6 +1077,6 @@ async function testGoogleSignInCopy() {
     ['Menu navigation, Android Back and local-only access',testMenuNavigationAfterSignInEveryRole],
     ['Medicine safety and security guards',testSafetyGuards]
   ];
-  for(const [name,test] of tests){await test();process.stdout.write('PASS  '+name+'\\n')}
-  process.stdout.write('All MedStock regression tests passed.\\n');
-})().catch(error=>{process.stderr.write('FAIL  '+(error.stack||error.message||error)+'\\n');process.exitCode=1});
+  for(const [name,test] of tests){await test();process.stdout.write('PASS  '+name+'\n')}
+  process.stdout.write('All MedStock regression tests passed.\n');
+})().catch(error=>{process.stderr.write('FAIL  '+(error.stack||error.message||error)+'\n');process.exitCode=1});
