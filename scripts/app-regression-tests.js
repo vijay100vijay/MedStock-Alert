@@ -366,7 +366,9 @@ async function testCsvMinimumStockRoundTrip() {
   const invalid=minimumStockValue("not-a-number");
   assert.equal(quantityRules.isValidBatchQuantity(invalid,"tablets",true),false,"Non-empty invalid minimum-stock values must still be rejected.");
   const exportSource=extractFunction("async function exportCSV(){","\n  async function exportMovements");
-  assert.ok(exportSource.includes("batch.minStock??0"),"CSV export must write zero when the saved batch has no minimum-stock value.");
+  assert.ok(exportSource.includes("String(batch.minStock??'').trim()===''?0:batch.minStock"),"CSV export must write zero when the saved batch has an empty minimum-stock value.");
+  const exportedMinimumStock=value=>String(value??'').trim()===''?0:value;
+  assert.equal(exportedMinimumStock(undefined),0);assert.equal(exportedMinimumStock(''),0);assert.equal(exportedMinimumStock('   '),0);assert.equal(exportedMinimumStock(0),0);assert.equal(exportedMinimumStock(4),4);
   const importSource=extractFunction("function importExcel(e){","\n  let nativeNotificationTimer");
   assert.ok(importSource.includes("minStockRaw=[raw.minStock,raw['Minimum Stock']].find("),"Settings CSV import must skip blank strings before applying its zero default.");
   assert.ok(importSource.includes("String(candidate).trim()!==''"),"Blank and whitespace-only cells must be treated as empty.");
