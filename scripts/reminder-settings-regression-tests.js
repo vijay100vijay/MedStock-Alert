@@ -68,7 +68,7 @@ assert.ok(!scheduler.includes('medstock-catchup-'));
 assert.ok(!scheduler.includes('groups.slice(0,400)'));
 assert.ok(app.includes("window.addEventListener('pageshow',()=>queueNativeNotificationRefresh())"));
 assert.ok(scheduler.includes("route:'notifications'"),'Reminder taps must open the single Notification Centre.');
-assert.ok(app.includes("if(a==='save-reminder-time')saveReminderTimePreferences()"));
+assert.ok(app.includes("if(a==='save-reminder-time')await saveReminderTimePreferences()"));
 assert.ok(app.includes("reminderToggle.addEventListener('change'"),'The global reminder switch must turn native reminders on and off.');
 const plugin=fs.readFileSync(path.join(root,'android-resources/java/MedStockSettingsPlugin.java.template'),'utf8');
 assert.ok(plugin.includes('public void openBatterySettings('));
