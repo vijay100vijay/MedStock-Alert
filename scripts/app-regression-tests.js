@@ -1077,6 +1077,22 @@ function testMenuNavigationAfterSignInEveryRole() {
 }
 (async()=>{
 
+async function testInventoryMobileTableCards(){
+  const inventoryStart=html.indexOf('function inventoryPage(');
+  const inventoryEnd=html.indexOf('function movementsPage(',inventoryStart);
+  const inventory=inventoryStart>=0&&inventoryEnd>inventoryStart?html.slice(inventoryStart,inventoryEnd):html.slice(html.indexOf('Batch inventory')-1500,html.indexOf('Batch inventory')+5000);
+  assert.ok(inventory.includes('<table class="inventory-table">'),'Inventory table must have a dedicated mobile layout scope.');
+  for(const label of ['Product','Batch / manufacturer','MFG date','Expiry date','Available','MRP / unit','Warehouse','Status','Actions']){
+    assert.ok(inventory.includes('data-label="'+label+'"'),'Inventory data cells must expose a mobile label for '+label+'.');
+  }
+  assert.ok(inventory.includes('class="inventory-cell-value product-cell"')&&inventory.includes('class="inventory-cell-value inventory-actions"'),'Product identity and stock actions must remain grouped inside their card values.');
+  const css=html.slice(html.lastIndexOf('<style'),html.indexOf('</style>',html.lastIndexOf('<style')));
+  assert.ok(css.includes('@media(max-width:720px)')&&css.includes('.inventory-table thead{display:none}')&&css.includes('.inventory-table tbody{display:grid;gap:10px}'),'Phone layout must hide the wide header and separate batch rows into cards.');
+  assert.ok(css.includes('.inventory-table tbody td::before{content:attr(data-label)')&&css.includes('grid-template-columns:minmax(78px,31%) minmax(0,1fr)'),'Every mobile card value must be paired with a visible field label.');
+  assert.ok(css.includes('.inventory-actions{display:flex;justify-content:flex-end;flex-wrap:wrap')&&css.includes('min-width:0'),'Action buttons and long stock values must wrap instead of widening the phone screen.');
+  assert.ok(html.includes('table{width:100%;border-collapse:collapse;white-space:nowrap}'),'Other desktop and history tables must retain their normal table layout.');
+}
+
 async function testSearchInputIconPadding(){
   const base='.field,.search input,select,textarea{border:1px solid #dfe7ed;background:#fff;border-radius:9px;padding:10px 11px;color:#203a4d;outline:none;font-size:calc(12px * var(--app-font-scale,1));width:100%}';
   const searchPadding='.search input{padding-left:35px}';
@@ -1099,6 +1115,7 @@ async function testGoogleSignInCopy() {
   assert.ok(!html.includes('async function submitEmailAuth(e)') && !html.includes('signInWithPassword('), 'Email/password authentication must be absent from the app.');
 }
   const tests=[
+    ['Mobile inventory table renders as labelled, wrapping stock cards',testInventoryMobileTableCards],
     ['Search input text clears the icon with 35px left padding',testSearchInputIconPadding],
     ['Google sign-in wording and unchanged sign-in methods',testGoogleSignInCopy],
     ['Step 1: missed/expired alerts, first-launch notifications, batch reminders, expired-stock blocking and Indian CSV dates',testPhaseOneSafetyRequirements],
