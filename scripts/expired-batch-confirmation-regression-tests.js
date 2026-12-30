@@ -94,12 +94,12 @@ function makeAddHandler(expiry){
   const handler=new Function(
     'FormData','activeExpiredBatchConfirmation','parseCustomReminderDays','customReminderDaysError',
     'toast','state','excelDate','isSaneInventoryDate','normalizedQuantityNumber','batchQuantityError',
-    'isValidBatchQuantity','roundQuantity','roundMoney','uid','saveLocalWorkspace','closeModal','nav','currentOperator',
+    'isValidBatchQuantity','roundQuantity','roundMoney','parseImportMoney','uid','saveLocalWorkspace','closeModal','nav','currentOperator',
     'authSession','isBatchExpiredOnDeviceDate','confirmExpiredBatchesInApp',
     source+';return submitAddStock;'
   )(
     FakeFormData,null,()=>({valid:true,values:[]}),()=>'',message=>toasts.push(message),state,
-    value=>value,()=>true,value=>Number(value),()=>'',()=>true,value=>Number(value),value=>Number(value),
+    value=>value,()=>true,value=>Number(value),()=>'',()=>true,value=>Number(value),value=>Number(value),value=>Number(value),
     ()=>('id-'+(++id)),()=>{saves++;return true},()=>{},()=>{},()=>'Tester',
     {user:{id:'u',email:'tester@example.com'}},dateLib.isBatchExpiredOnDeviceDate,
     (items,onConfirm,onCancel)=>{pending={items,onConfirm,onCancel};return false}
