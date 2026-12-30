@@ -98,19 +98,19 @@ assert.ok(debugWorkflow.includes('timeout-minutes: 30') && debugWorkflow.include
 assert.ok(debugWorkflow.includes('MedStock-Alert-v3.16.0-debug-APK'), 'The debug workflow must publish the verified 3.16.0 APK artifact.');
 assert.ok(!debugWorkflow.includes('          name: MedStock-Alert-v3.16.0-source\n          path:'), 'The debug workflow may download the verified source ZIP for tour assets but must not upload a duplicate source ZIP.');
 const sourceWorkflow = read('.github/workflows/medstock-source-archive.yml');
-const tourWorkflowPaths = [
+const retiredTourWorkflowPaths = [
   '.github/workflows/feature-parity-validation.yml',
   '.github/workflows/medstock-source-archive.yml',
   '.github/workflows/android-debug-apk.yml'
 ];
-for (const workflowPath of tourWorkflowPaths) {
+for (const workflowPath of retiredTourWorkflowPaths) {
   const workflowSource = read(workflowPath);
-  assert.ok(workflowSource.includes('actions/download-artifact@v4') &&
-    workflowSource.includes('MedStock-Alert-v3.16.0-source') &&
-    workflowSource.includes('cmp scripts/prepare-tour-video.js'),
-    'Tour media must be restored from the verified source artifact and checked against the current generator in ' + workflowPath + '.');
-  assert.ok(workflowSource.includes('MEDSTOCK_PREVERIFIED_TOUR_MEDIA=1 node scripts/tour-video-regression-tests.js'),
-    'CI must verify hash-pinned tour media from the verified source artifact in ' + workflowPath + '.');
+  assert.ok(!workflowSource.includes('cmp scripts/prepare-tour-video.js') &&
+    !workflowSource.includes('MEDSTOCK_PREVERIFIED_TOUR_MEDIA=1 node scripts/tour-video-regression-tests.js'),
+    'Retired Watch Tour video assets must not be restored or validated by ' + workflowPath + '.');
+  assert.ok(!workflowSource.includes('actions/download-artifact@v4') ||
+    !workflowSource.includes('name: MedStock-Alert-v3.16.0-source'),
+    'No release workflow may download the source archive only to restore retired Watch Tour video assets: ' + workflowPath + '.');
 }
 assert.ok(sourceWorkflow.includes('source archive (no APK)'), 'The separate source archive workflow must remain source-only.');
 assert.ok(sourceWorkflow.includes('workflow_run:') && sourceWorkflow.includes('workflows: ["MedStock Alert parallel feature and security regression"]') && sourceWorkflow.includes('types: [completed]') && sourceWorkflow.includes('branches: [main]'), 'Source packaging must wait for the main-branch regression matrix workflow.');
