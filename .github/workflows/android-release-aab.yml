@@ -1,7 +1,7 @@
 name: MedStock Alert signed release APK and Play Store AAB
 
 on:
-  # One-time release build trigger on the specifically named commit below.
+  # Release correction trigger is gated by a one-off commit message prefix.
   push:
     branches:
       - main
@@ -227,8 +227,11 @@ jobs:
           curl -fL --retry 3 "https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar" -o "$BUNDLETOOL"
           AAB_VERSION_CODE="$(java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base --xpath='/manifest/@android:versionCode' | tr -d '\r')"
           AAB_VERSION_NAME="$(java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base --xpath='/manifest/@android:versionName' | tr -d '\r')"
+          echo "AAB manifest versionCode raw: <$AAB_VERSION_CODE>"
+          echo "AAB manifest versionName raw: <$AAB_VERSION_NAME>"
           AAB_DEBUGGABLE="$(java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base --xpath='/manifest/application/@android:debuggable' | tr -d '\r')"
           # Android defaults android:debuggable to false when the manifest omits the attribute.
+          echo "AAB manifest debuggable raw: <$AAB_DEBUGGABLE>"
           if [ -z "$AAB_DEBUGGABLE" ]; then
             AAB_DEBUGGABLE="false"
             echo "AAB manifest has no debuggable attribute; applying Android's default false."
