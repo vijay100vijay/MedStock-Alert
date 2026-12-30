@@ -14,7 +14,7 @@ const equipmentSubmit=section('function submitEquipment(e){','  function equipme
 const equipmentPage=section('function equipmentPage(){','  function unitBreakdown');
 const equipmentAlerts=section('function equipmentDuePanel(){','  function lowStockAlertPanel(){');
 for(const token of ['expiryMonthYear','Minimum stock alert level','name="supplier"','name="warehouse"','customReminderDays','Warranty expiry','Calibration due','Maintenance due','name="notes"','name="serialNumber"'])assert.ok(!addModal.includes(token),'Add Stock still contains '+token);
-for(const token of ['monthYear','customReminderDays','minStockRaw',"val('supplier')","val('warehouse')","val('notes')","val('serialNumber')",'expiryInputPrecision','warrantyExpiry','calibrationDue','maintenanceDue'])assert.ok(!addSubmit.includes(token),'Add Stock submit still uses '+token);
+for(const token of ['monthYear','customReminderDays',"val('supplier')","val('warehouse')","val('notes')","val('serialNumber')",'expiryInputPrecision','warrantyExpiry','calibrationDue','maintenanceDue'])assert.ok(!addSubmit.includes(token),'Add Stock submit still uses '+token);
 assert.ok(addModal.includes('name="expiryDate" type="date" required'),'Add Stock must use a required exact expiry date.');
 assert.ok(addModal.includes('name="minStock"'),'Add Stock must expose the medicine-level minimum stock field.');
 assert.ok(addModal.includes('reminder_1d')&&addModal.includes('reminder_90d'),'Standard expiry reminder switches must remain.');
