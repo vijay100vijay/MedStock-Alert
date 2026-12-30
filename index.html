@@ -2496,13 +2496,13 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const categories=['Stock','Equipment','Certificate'];
     const counts=categories.map(type=>[type,items.filter(item=>(item.recordType||'Stock')===type).length]).filter(([,count])=>count>0);
     const total=items.length;
-    const summary=counts.map(([type,count])=>type+': '+count).join(' | ');
+    const summary=counts.map(([type,count])=>(type==='Certificate'?'Certificates':type)+': '+count).join(' | ');
     const title='MedStock Daily Digest ('+total+' alerts)';
     const sections=[];
     for(const type of categories){
       const records=items.filter(item=>(item.recordType||'Stock')===type);
       if(!records.length)continue;
-      const lines=[type+' ('+records.length+')'];
+      const lines=[(type==='Certificate'?'Certificates':type)+' ('+records.length+')'];
       for(const item of records){
         const days=Number(item.intervalDays??item.daysUntilExpiry)||0;
         const interval=days+' day'+(days===1?'':'s');
