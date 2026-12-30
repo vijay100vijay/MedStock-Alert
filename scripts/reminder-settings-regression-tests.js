@@ -308,7 +308,7 @@ assert.ok(firstRunPermissionFlow.includes('finally{'),'The time choice must stil
   const prior=fakeState.settings.reminderTime;
   await harness.handleReminderTimeChoice('save');
   assert.equal(fakeState.settings.reminderTime,prior,'Reject invalid custom times without changing the stored setting.');
-  assert.equal(fakeStorage.getItem('medstock-reminder-time-onboarding-v1'),undefined);
+  assert.equal(fakeStorage.getItem('medstock-reminder-time-onboarding-v1'),null);
   assert.equal(status.textContent,'Choose a valid reminder time.');
 
   stored.clear();elements.clear();gate=false;
