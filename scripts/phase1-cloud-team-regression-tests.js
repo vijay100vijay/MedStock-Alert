@@ -7,7 +7,7 @@ assert.ok(html.includes('function clearLegacyCloudWorkspaceState()'));
 for(const retired of ['function showFirstRunOrganisationSetup()','function createCloudOrganisation(','function joinCloudOrganisation(','function inviteCloudMember(','function switchCloudOrganisation(','function loadCloudMemberships(','function loadCloudStaffRecords(','function renderCloudStaffRecords(','function saveCloudBackupPerson(','function cloudCanManageOrg(','function pushCloudSnapshot(','function scheduleCloudSync(','organisationOnboardingForm','cloudOrgSelect',"rpc('create_organisation'","rpc('accept_organisation_invite'","rpc('create_organisation_invite'","rpc('save_inventory_snapshot'"])assert.ok(!html.includes(retired),'Retired organisation feature remains: '+retired);
 assert.ok(html.includes('const canManageInventory=true;'));
 assert.ok(html.includes('function notificationsPage()')&&html.includes('function lowStockAlertPanel()')&&html.includes('function equipmentDuePanel()')&&html.includes('function certificateDuePanel()'));
-assert.ok(html.includes('function save(){')&&html.includes('localStorage.setItem(KEY,JSON.stringify(state))'));
+assert.ok(html.includes('async function save(){')&&html.includes('persistLocalInventorySnapshot(snapshot)')&&html.includes('queueNativeNotificationRefresh()'));
 assert.ok(pkg.scripts['test:logic'].includes('phase1-cloud-team-regression-tests.js'));
 for(const mirror of ['public/index.html','www/index.html'])assert.equal(fs.readFileSync(path.join(root,mirror),'utf8'),html);
 console.log('PASS Phase 1: organisation setup, invites, switching, staff directory/history and cloud inventory sync are removed; local inventory remains.');
