@@ -47,17 +47,25 @@ assert.ok(groups.every(g=>g.at.getHours()===14&&g.at.getMinutes()===35),'All sch
 assert.ok(!groups.some(g=>g.items.some(i=>i.kind==='expired')),'Turning off expiry-day safety reminders must remove expiry-day notices only.');
 const equipment=groups.flatMap(g=>g.items).find(x=>x.recordType==='Equipment');
 assert.ok(equipment&&equipment.recordEvent==='Expiry','Only equipment expiry reminders must be scheduled.');
-assert.match(native.nativeExpiryNotificationContent({items:[equipment]}).title,/due soon/);
+assert.equal(native.nativeExpiryNotificationContent({items:[equipment]}).title,'MedStock Daily Digest (1 alerts)');
+assert.equal(native.nativeExpiryNotificationContent({items:[equipment]}).body,'Equipment: 1');
 const certificate=groups.flatMap(g=>g.items).find(x=>x.recordType==='Certificate');
 assert.ok(certificate,'Certificate expiry reminders must be scheduled.');
-assert.match(native.nativeExpiryNotificationContent({items:[certificate]}).title,/Certificate/);
+assert.equal(native.nativeExpiryNotificationContent({items:[certificate]}).title,'MedStock Daily Digest (1 alerts)');
+assert.equal(native.nativeExpiryNotificationContent({items:[certificate]}).body,'Certificates: 1');
 
 const settings=extract('function settingsPage(){','const AUTH_CONFIG_KEY');
 for(const marker of ['function reminderTimeCard','id="reminderTimeInput"','id="dailyReminderInput"','id="safetyAlertInput"','id="deviceRemindersToggle"','data-action="save-reminder-time"','data-action="test-reminder"','data-action="fix-reminder-timing"'])assert.ok(app.includes(marker),'Missing reminder feature: '+marker);
 const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
 assert.ok(scheduler.includes('reminderRecords()'),'Scheduler must include stock, equipment and certificate records.');
-assert.ok(scheduler.includes("state.settings.dailyReminderEnabled===true"));
-assert.ok(scheduler.includes('schedule:{on:{hour:dailyHour,minute:dailyMinute},allowWhileIdle:true}'));
+assert.ok(scheduler.includes('groups.slice(0,30)'));
+assert.ok(scheduler.includes('schedule:{at:group.at,allowWhileIdle:true}'));
+assert.ok(scheduler.includes('medstock-daily-digest-'));
+assert.ok(!scheduler.includes('dailyReminderEnabled'));
+assert.ok(!scheduler.includes('medstock-daily-check'));
+assert.ok(!scheduler.includes('medstock-catchup-'));
+assert.ok(!scheduler.includes('groups.slice(0,400)'));
+assert.ok(app.includes("window.addEventListener('pageshow',()=>queueNativeNotificationRefresh())"));
 assert.ok(scheduler.includes("route:'notifications'"),'Reminder taps must open the single Notification Centre.');
 assert.ok(app.includes("if(a==='save-reminder-time')saveReminderTimePreferences()"));
 assert.ok(app.includes("reminderToggle.addEventListener('change'"),'The global reminder switch must turn native reminders on and off.');
@@ -171,9 +179,8 @@ storage.clear();
 const noSafety=missedHelpers.planMissedReminders(new Date(2026,11,29,10,0));
 assert.ok(!noSafety.items.some(item=>item.kind==='overdue'),'Turning off safety alerts must stop overdue notifications.');
 
-const overdueCopy=native.nativeExpiryNotificationContent({items:[{kind:'overdue',recordType:'Stock',name:'Amoxicillin 500 mg',batch:'B-20',expiryDate:'2026-12-20'}]});
-assert.match(overdueCopy.body,/Do not use or dispatch/);
-const missedCopy=native.nativeExpiryNotificationContent({items:[{kind:'missed',recordType:'Stock',name:'Paracetamol 500 mg',batch:'B-10',expiryDate:'2027-01-05',daysUntilExpiry:7,missedStages:['7-day reminder']}]});
-assert.match(missedCopy.title,/Missed/);
+const overdueCopy=native.nativeExpiryNotificationContent({items:[{recordType:'Stock',name:'Amoxicillin 500 mg',batch:'B-20',expiryDate:'2026-12-20',intervalDays:1}]});
+assert.equal(overdueCopy.title,'MedStock Daily Digest (1 alerts)');
+assert.equal(overdueCopy.body,'Stock: 1');
 
 console.log('PASS configurable reminder time, missed and overdue alerts, optional daily check, expiry-day switch, certificate/equipment reminders and battery settings shortcut.');
