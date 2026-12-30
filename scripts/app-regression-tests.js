@@ -492,7 +492,7 @@ async function testExpiredDispatchAndBatchArchive() {
     assert.ok(messages.some(message=>message.includes('EXPIRED STOCK')),'Expired '+blockedType+' must show a visible safety warning');
   }
 
-  const movementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){","\\n    const MENU_PAGES");
+  const movementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){","\n    const MENU_PAGES");
   const movementState={movements:[]},movementMessages=[];
   const directMovement=new Function('remainingDays','toast','state','uid','currentOperator','authSession',
     quantityValidationSource+movementSource+'; return movement;')(
