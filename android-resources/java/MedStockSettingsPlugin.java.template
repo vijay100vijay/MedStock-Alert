@@ -37,14 +37,17 @@ public class MedStockSettingsPlugin extends com.getcapacitor.Plugin {
     @com.getcapacitor.PluginMethod
     public void openBatterySettings(com.getcapacitor.PluginCall call) {
         try {
+            // Open MedStock's own App Info page; the user can choose Battery > Unrestricted.
+            // This is app-scoped and avoids sending the user to the generic all-apps list.
             android.content.Intent intent = new android.content.Intent(
-                android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
             );
+            intent.setData(android.net.Uri.fromParts("package", getContext().getPackageName(), null));
             intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(intent);
             call.resolve();
         } catch (Exception error) {
-            call.reject("Could not open Android battery optimization settings.", error);
+            call.reject("Could not open MedStock App Info. Open Android Settings > Apps > MedStock Alert > Battery.", error);
         }
     }
 }

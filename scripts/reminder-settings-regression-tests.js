@@ -63,7 +63,71 @@ assert.ok(app.includes("if(a==='save-reminder-time')saveReminderTimePreferences(
 assert.ok(app.includes("reminderToggle.addEventListener('change'"),'The global reminder switch must turn native reminders on and off.');
 const plugin=fs.readFileSync(path.join(root,'android-resources/java/MedStockSettingsPlugin.java.template'),'utf8');
 assert.ok(plugin.includes('public void openBatterySettings('));
-assert.ok(plugin.includes('Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS'));
+assert.ok(plugin.includes('Settings.ACTION_APPLICATION_DETAILS_SETTINGS'),'Battery shortcut must open MedStock App Info, not the generic battery-optimisation app list.');
+assert.ok(plugin.includes('Uri.fromParts("package", getContext().getPackageName(), null)'),'Battery shortcut must be scoped to the installed MedStock package.');
+assert.ok(!plugin.includes('Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS'),'Do not send users to the generic all-apps battery list.');
+assert.ok(plugin.includes('Battery > Unrestricted'),'Native battery shortcut must document the exact user setting.');
+
+const permissionFlow=extract('async function startNotificationPermissionFlow(){','async function showNotificationOnboarding');
+assert.ok(permissionFlow.includes('showReminderSetup(false)'),'After notification permission is granted, the automatic reminder setup must be offered.');
+const setupSource=extract('async function showReminderSetup(force=false){','function handleReminderSetupAction(id){');
+assert.ok(setupSource.includes("localStorage.getItem(REMINDER_SETUP_KEY)==='1'"),'The setup prompt must remember when the user has completed it.');
+assert.ok(setupSource.includes("permission?.display!=='granted'"),'The setup prompt must never appear before Android notifications are allowed.');
+assert.ok(setupSource.includes('Get reminders on time')&&setupSource.includes('Open Alarms &amp; reminders')&&setupSource.includes('Open battery settings'));
+assert.ok(setupSource.includes('id="setupExact"')&&setupSource.includes('id="setupBattery"')&&setupSource.includes('id="setupDone"'));
+assert.ok(setupSource.includes('data-action=\\"open-exact-alarm-settings\\"')&&setupSource.includes('data-action=\\"open-battery-settings\\"'),'The setup buttons must invoke the Android settings actions through the app action dispatcher.');
+assert.ok(app.includes("if(a==='open-battery-settings')openBatteryReminderSettings()")&&app.includes("if(a==='open-exact-alarm-settings')openExactAlarmSettings()"),'The app action dispatcher must open both Android settings destinations.');
+assert.ok(app.includes("localStorage.setItem(REMINDER_SETUP_KEY,'1')"),'Done must suppress the automatic setup prompt on later launches.');
+assert.ok(app.includes("if(setup){setup.remove();showReminderSetup(true)")&&app.includes("showReminderSetup(false).catch(error=>console.warn('Could not refresh reminder setup:',error.message))"),'Returning from Android Settings must refresh the reminder setup/status.');
+assert.ok(app.includes('function fixReminderTiming(){showReminderSetup(true);}'),'The Settings Fix late reminders control must reopen the same setup wizard.');
+
+// Exercise the setup prompt's gate, persistence, exact-alarm state and rendered actions without Android hardware.
+const setupHarnessSource=extract('async function showReminderSetup(force=false){','function handleReminderSetupAction(id){');
+const fakeElements=new Map();
+const fakeDocument={
+  getElementById(id){return fakeElements.get(id)||null;},
+  createElement(){return {id:'',style:{},attributes:{},innerHTML:'',setAttribute(name,value){this.attributes[name]=value;},remove(){fakeElements.delete(this.id);}};},
+  body:{appendChild(element){fakeElements.set(element.id,element);}}
+};
+const setupStorage=new Map();
+const fakeSetupStorage={getItem:key=>setupStorage.has(key)?setupStorage.get(key):null,setItem:(key,value)=>setupStorage.set(key,String(value)),removeItem:key=>setupStorage.delete(key)};
+let setupPermission='denied',setupExact=false,setupToast='';
+const fakeNotificationPlugin={};
+const showSetup=new Function('getNativeLocalNotifications','getEffectiveNativeNotificationPermission','exactAlarmAllowed','document','localStorage','state','toast','setTimeout','REMINDER_SETUP_KEY','let reminderSetupOpening=false;'+setupHarnessSource+';return showReminderSetup;')(
+  ()=>fakeNotificationPlugin,async()=>({display:setupPermission}),async()=>setupExact,fakeDocument,fakeSetupStorage,{settings:{deviceNotificationsEnabled:true}},message=>{setupToast=message},()=>0,'medstock-reminder-setup-v1'
+);
+(async()=>{
+  await showSetup(false);
+  assert.equal(fakeElements.has('reminderSetup'),false,'Do not show battery/exact-alarm setup while Android notifications are denied.');
+  setupPermission='granted';
+  await showSetup(false);
+  const firstSetup=fakeElements.get('reminderSetup');
+  assert.ok(firstSetup,'Show the reminder setup automatically after notification permission is granted.');
+  assert.match(firstSetup.innerHTML,/Get reminders on time/);
+  assert.match(firstSetup.innerHTML,/Open Alarms &amp; reminders/);
+  assert.match(firstSetup.innerHTML,/Open battery settings/);
+  await showSetup(false);
+  assert.equal(fakeElements.size,1,'Only one setup prompt may be displayed at a time.');
+  firstSetup.remove();
+  fakeSetupStorage.setItem('medstock-reminder-setup-v1','1');
+  await showSetup(false);
+  assert.equal(fakeElements.has('reminderSetup'),false,'Do not repeat a completed setup prompt during normal launch.');
+  await showSetup(true);
+  assert.equal(fakeElements.has('reminderSetup'),true,'The Settings Fix late reminders action can reopen a completed prompt.');
+  fakeElements.get('reminderSetup').remove();
+  setupExact=true;
+  await showSetup(true);
+  assert.match(fakeElements.get('reminderSetup').innerHTML,/Alarms &amp; reminders: <strong>On<\/strong>/,'Show the exact-alarm status when Android already allows it.');
+  assert.doesNotMatch(fakeElements.get('reminderSetup').innerHTML,/id="setupExact"/,'Hide the exact-alarm action when access is already granted.');
+  const actionSource=extract('function handleReminderSetupAction(id){','document.addEventListener(\'click\',event=>{');
+  const handleSetupAction=new Function('localStorage','document','REMINDER_SETUP_KEY',actionSource+';return handleReminderSetupAction;')(
+    fakeSetupStorage,fakeDocument,'medstock-reminder-setup-v1'
+  );
+  await handleSetupAction('setupDone');
+  assert.equal(fakeSetupStorage.getItem('medstock-reminder-setup-v1'),'1','Done must persist setup completion.');
+  assert.equal(fakeElements.has('reminderSetup'),false,'Done must close the setup prompt.');
+  console.log('PASS reminder setup visibility, permission gate, one-time persistence, manual reopen, exact-alarm status and settings actions.');
+})().catch(error=>{console.error(error);process.exitCode=1;});
 
 assert.ok(app.includes("const REMINDER_DEFAULTS={'1d':true,'3d':true,'7d':true,'30d':true,'45d':true,'90d':true}"),'A three-day reminder stage must remain enabled by default.');
 
@@ -112,4 +176,4 @@ assert.match(overdueCopy.body,/Do not use or dispatch/);
 const missedCopy=native.nativeExpiryNotificationContent({items:[{kind:'missed',recordType:'Stock',name:'Paracetamol 500 mg',batch:'B-10',expiryDate:'2027-01-05',daysUntilExpiry:7,missedStages:['7-day reminder']}]});
 assert.match(missedCopy.title,/Missed/);
 
-console.log('PASS configurable reminder time, missed and overdue alerts, optional daily check, expiry-day switch, certificate/equipment device reminders and battery-help shortcut.');
+console.log('PASS configurable reminder time, missed and overdue alerts, optional daily check, expiry-day switch, certificate/equipment reminders and battery settings shortcut.');

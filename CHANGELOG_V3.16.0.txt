@@ -96,3 +96,12 @@ LOCAL-ONLY WORKSPACE AND CLOUD TEAM DISABLEMENT — 30 DECEMBER 2026
 - Updated Privacy Policy, Terms, README and local-only regression tests.
 
 The update does not delete existing server-side organisation or inventory rows. It disables the app and authenticated database API paths that previously exposed those features.
+
+
+REMINDER SETUP PARITY FIX — 30 DECEMBER 2026
+===========================================
+- Restored the automatic “Get reminders on time” setup prompt after Android notification permission is granted.
+- Added the separate Alarms & reminders action, showing “On” when exact-alarm access is already enabled.
+- Added the Open battery settings action and made it open MedStock's own Android App Info page, where the user can select Battery > Unrestricted.
+- The setup prompt refreshes after returning from Android Settings, remembers Done, and remains available through Settings > Fix late reminders.
+- Added regression coverage for permission gates, prompt persistence, manual reopen, exact-alarm status and the package-scoped battery settings intent.
