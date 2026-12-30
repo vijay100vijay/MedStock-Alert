@@ -105,3 +105,11 @@ REMINDER SETUP PARITY FIX — 30 DECEMBER 2026
 - Added the Open battery settings action and made it open MedStock's own Android App Info page, where the user can select Battery > Unrestricted.
 - The setup prompt refreshes after returning from Android Settings, remembers Done, and remains available through Settings > Fix late reminders.
 - Added regression coverage for permission gates, prompt persistence, manual reopen, exact-alarm status and the package-scoped battery settings intent.
+
+
+FORM AND TOUR CLEANUP — 30 DECEMBER 2026
+- Add Stock no longer asks for expiry month/year, minimum stock level, supplier, warehouse, custom reminder offsets, equipment-care dates, equipment serial number or notes. New stock records retain the exact expiry date and standard reminder switches.
+- Manage Batch no longer asks for a reference/invoice number or destination warehouse. The warehouse-transfer action was removed because it cannot work without a destination.
+- Equipment no longer exposes warranty, calibration or maintenance dates, renewal controls, sorting or alerts. Basic equipment details and expiry remain available.
+- Removed the Watch Tour video feature and all Dashboard/Settings entry points. Quick Tour and Full Tour remain.
+- Existing saved records and history are retained; legacy care-date values are ignored rather than deleting user data.
