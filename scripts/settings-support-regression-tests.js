@@ -12,7 +12,7 @@ for(const text of ['Equipment or Certificates','MRP per unit','1, 7, 30, 45 and 
 assert.ok(!faq.includes('Watch tour')&&!faq.includes('English narration, captions and eight chapter buttons'),'Removed Watch Tour must not appear in Settings FAQ.');
 assert.ok(settings.includes('mailto:medstockalert01@gmail.com'),'Support email is not a sign-in method.');
 assert.ok(settings.includes('id="appTheme"')&&settings.includes('value="dark"')&&settings.includes('value="light"'));
-assert.ok(settings.includes('id="appFontSize"')&&settings.includes('id="defaultReminder3d"')&&settings.includes('id="defaultReminder90d"')&&settings.includes('id="settingsAllowReminders"'));
+assert.ok(settings.includes('id="appFontSize"')&&settings.includes('id="defaultReminder7d"')&&!settings.includes('id="defaultReminder3d"')&&settings.includes('id="defaultReminder90d"')&&settings.includes('id="settingsAllowReminders"'));
 assert.ok(settings.includes('reminderTimeCard()')&&app.includes('id="reminderTimeInput"')&&!app.includes('id="dailyReminderInput"')&&!app.includes('id="safetyAlertInput"'));
 assert.ok(settings.includes('id="appLockNewPin"')&&settings.includes('pattern="[0-9]{4,12}"')&&settings.includes('id="lockOnOpen"'));
 assert.ok(!settings.includes('id="restoreFile"')&&settings.includes('id="excelImportFile"')&&settings.includes('Certificates'));
