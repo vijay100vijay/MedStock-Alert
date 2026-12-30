@@ -637,6 +637,11 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     }catch(error){await stopBarcodeScan();toast('Barcode scan failed: '+(error.message||'Check camera permission and try again.'))}
   }
   function currentOperator(){return authSession?.user?.email||authSession?.user?.id||state.settings.userName||'Local operator'}
+  function isExpiryQuarantineWarehouse(value){
+    const label=String(value||'').trim().toLowerCase();
+    if(/\b(?:non|un|not)[\s_-]*expired\b/.test(label))return false;
+    return /\b(?:quarantine|quarantined|hold|expired)\b/.test(label);
+  }
   const MAX_BATCH_QUANTITY=1000000;
   function roundQuantity(value){const n=Number(value);if(!Number.isFinite(n))return 0;const rounded=Math.round((n+Math.sign(n)*Number.EPSILON*Math.max(1,Math.abs(n)))*1000)/1000;return Object.is(rounded,-0)?0:rounded}
   const FRACTIONAL_STOCK_UNITS=new Set(['ml','l','g','kg']);
@@ -679,12 +684,16 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function customReminderDaysError(result){return 'Invalid custom reminder day(s): '+result.invalid.join(', ')+'. Allowed range: whole numbers from '+CUSTOM_REMINDER_MIN_DAYS+' to '+CUSTOM_REMINDER_MAX_DAYS+'.'}
   function movement(batch,type,qty,reason,extra={}){
     const expiryDays=remainingDays(batch),expired=expiryDays!==null&&expiryDays<=0;
-    if(expired&&!['discarded','damaged','adjustment-out'].includes(type)){
+    if(expired&&!['discarded','damaged','adjustment-out','transfer'].includes(type)){
       toast('EXPIRED STOCK / EXPIRES TODAY: this stock movement is blocked. Do not receive, return, issue or dispatch medicine after its labelled expiry date.');
       return false;
     }
     if(expired&&['discarded','damaged','adjustment-out'].includes(type)&&!String(reason||'').trim()){
       toast('A documented reason is required when removing expired stock.');
+      return false;
+    }
+    if(expired&&type==='transfer'&&!isExpiryQuarantineWarehouse(extra.warehouse)){
+      toast('Expired stock may only be transferred to a clearly labelled quarantine/hold location.');
       return false;
     }
     const before=roundQuantity(batch.currentQty||0);let after=before;
