@@ -3417,7 +3417,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return created;
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshExpiryStateOnResume().catch(error=>console.warn('Could not refresh expiry state:',error))});
-  setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume()},15*60*1000);
+  setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume().catch(error=>console.warn('Could not refresh expiry state:',error))},15*60*1000);
   document.addEventListener('change',e=>{if(dataRecoveryRequired&&e.target.id!=='damagedRestoreFile')return;if(e.target.id==='damagedRestoreFile')restoreBackup(e);});
   document.addEventListener('input',e=>{const field=e.target,form=field.closest?.('form[data-password-meter]');if(!form)return;if(field.name==='confirmPassword')syncPasswordStrengthConfirmation(form);else if(field.name==='password'||field.name==='email')refreshPasswordStrength(form)});
   document.addEventListener('input',e=>{
