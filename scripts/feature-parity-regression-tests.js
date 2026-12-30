@@ -126,9 +126,9 @@ function testNextFiveReferenceFeatures() {
   assert.ok(html.includes("'MRP per Unit'") && html.includes('batch.mrp??') && html.includes('MRP per unit is invalid'));
   assert.ok(html.includes("batch.mrp!==undefined") && html.includes('invalid or negative MRP per unit'));
   const reminders = section('function reminderRecords(){', 'function buildNativeExpiryNotificationGroups(');
-  const missed = section('function planMissedReminders(now){', 'async function scheduleNativeExpiryNotificationsRun(){');
+  const missed = section('function planMissedReminders(', 'async function scheduleNativeExpiryNotificationsRun(){');
   assert.ok(reminders.includes("add(item,'Equipment','Expiry',item.expiryDate,'expiry')") && reminders.includes("add(item,'Certificate'"));
-  assert.ok(missed.includes('for(const batch of reminderRecords())') && missed.includes("kind:'missed'"));
+  assert.ok(missed.includes('nativeExpiryReminderEvents(records') && missed.includes("kind:'catchup'") && html.includes('planMissedReminders(now,records'));
   assert.ok(html.includes('id="deviceRemindersToggle"') && html.includes("reminderToggle.addEventListener('change'"));
   console.log('PASS  Reminder toggle/catch-up, certificate and equipment Excel import/export and sorting, and optional per-unit MRP');
 }
