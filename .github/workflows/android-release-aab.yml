@@ -213,15 +213,22 @@ jobs:
           AAB_VERSION_CODE="$(java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base --xpath='/manifest/@android:versionCode' | tr -d '\r')"
           AAB_VERSION_NAME="$(java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base --xpath='/manifest/@android:versionName' | tr -d '\r')"
           AAB_DEBUGGABLE="$(java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base --xpath='/manifest/application/@android:debuggable' | tr -d '\r')"
+          echo "AAB manifest: version=$AAB_VERSION_NAME ($AAB_VERSION_CODE), debuggable=$AAB_DEBUGGABLE"
           test "$AAB_VERSION_CODE" -gt 13
           test "$AAB_VERSION_CODE" = "$MEDSTOCK_VERSION_CODE"
           test "$AAB_VERSION_NAME" = "$MEDSTOCK_VERSION_NAME"
           test "$AAB_DEBUGGABLE" = "false"
-          jarsigner -verify -verbose -certs "$AAB" > aab-signature-check.txt
-          grep -E "jar verified|jar is signed" aab-signature-check.txt
+          if ! jarsigner -verify -verbose -certs "$AAB" > aab-signature-check.txt 2>&1; then
+            cat aab-signature-check.txt
+            echo "::error::jarsigner could not verify the Android App Bundle."
+            exit 1
+          fi
+          keytool -printcert -jarfile "$AAB" > aab-certificate.txt
+          cat aab-certificate.txt
           keytool -exportcert -keystore "$MEDSTOCK_KEYSTORE_FILE" -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD -file aab-upload-cert.der
-          EXPECTED_AAB_CERT="$(sha256sum aab-upload-cert.der | awk '{print $1}')"
-          AAB_CERT="$(keytool -printcert -jarfile "$AAB" | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([[:xdigit:]:]+)[[:space:]]*$/\1/p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED_AAB_CERT="$(sha256sum aab-upload-cert.der | awk '{print $1}' | tr '[:upper:]' '[:lower:]')"
+          AAB_CERT="$(awk 'tolower($1) == "sha256:" {print $2; exit}' aab-certificate.txt | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          echo "AAB signer SHA-256: $AAB_CERT"
           test -n "$AAB_CERT"
           test "$AAB_CERT" = "$EXPECTED_AAB_CERT"
           rm -f aab-upload-cert.der
