@@ -66,6 +66,7 @@ function makeHarness({initialRaw=null,plugin}={}){
   };
   const factory=new Function('window','localStorage','KEY','DAMAGED_DATA_COPY_KEY','defaultState','preserveDamagedData','console',
     encryptionSource+'\n'+loadSource+'\n'+persistSource+
+    '\nfunction cloneLocalInventory(value){return JSON.parse(JSON.stringify(value));}'+
     '\nlet secureWriteQueue=Promise.resolve();let lastPersistedState=defaultState();'+
     '\nreturn {load,persistLocalInventorySnapshot,encryptLocalInventoryText,decryptLocalInventoryText,isLocalInventoryEnvelope,getLastPersistedState:()=>lastPersistedState};'
   );
