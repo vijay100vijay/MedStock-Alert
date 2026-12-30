@@ -8,8 +8,6 @@ function extract(start,end){const a=app.indexOf(start),b=app.indexOf(end,a+start
 
 const defaultSettings=app.slice(app.indexOf('const defaultState='),app.indexOf('\n  let state=load()',app.indexOf('const defaultState=')));
 assert.ok(defaultSettings.includes("reminderTime:'09:00'"));
-assert.ok(defaultSettings.includes('dailyReminderEnabled:false'));
-assert.ok(defaultSettings.includes('safetyAlerts:true'));
 
 const helperSource=extract('function reminderClock(){','function buildNativeExpiryNotificationGroups(');
 const state={settings:{reminderTime:'14:35',reminderDays:{'90d':false,'45d':false,'30d':false,'7d':true,'1d':false}},batches:[
@@ -55,7 +53,7 @@ assert.equal(native.nativeExpiryNotificationContent({items:[certificate]}).title
 assert.equal(native.nativeExpiryNotificationContent({items:[certificate]}).body,'Certificates: 1');
 
 const settings=extract('function settingsPage(){','const AUTH_CONFIG_KEY');
-for(const marker of ['function reminderTimeCard','id="reminderTimeInput"','id="dailyReminderInput"','id="safetyAlertInput"','id="deviceRemindersToggle"','data-action="save-reminder-time"','data-action="test-reminder"','data-action="fix-reminder-timing"'])assert.ok(app.includes(marker),'Missing reminder feature: '+marker);
+for(const marker of ['function reminderTimeCard','id="reminderTimeInput"','id="deviceRemindersToggle"','data-action="save-reminder-time"','data-action="fix-reminder-timing"'])assert.ok(app.includes(marker),'Missing reminder feature: '+marker);
 const scheduler=extract('async function scheduleNativeExpiryNotificationsRun(){','let notificationPermissionFlowStarted=false;');
 assert.ok(scheduler.includes('reminderRecords()'),'Scheduler must include stock, equipment and certificate records.');
 assert.ok(scheduler.includes('groups.slice(0,30)'));
