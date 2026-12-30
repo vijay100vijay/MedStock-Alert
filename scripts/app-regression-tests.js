@@ -1108,11 +1108,13 @@ async function testInventoryMobileTableCards(){
 }
 
 async function testSearchInputIconPadding(){
-  const base='.field,.search input,select,textarea{border:1px solid #dfe7ed;background:#fff;border-radius:9px;padding:10px 11px;color:#203a4d;outline:none;font-size:calc(12px * var(--app-font-scale,1));width:100%}';
+  const sharedRuleStart=html.indexOf('.field,.search input,select,textarea{');
+  const sharedRuleEnd=html.indexOf('}',sharedRuleStart);
+  const sharedRule=html.slice(sharedRuleStart,sharedRuleEnd+1);
   const searchPadding='.search input{padding-left:35px}';
-  const resetIndex=html.indexOf(base);
+  const resetIndex=sharedRuleStart;
   const paddingIndex=html.indexOf(searchPadding);
-  assert.ok(resetIndex>=0&&paddingIndex>resetIndex,
+  assert.ok(resetIndex>=0&&sharedRule.includes('padding:10px 11px')&&sharedRule.includes('font-size:max(13px,calc(12px * var(--app-font-scale,1)))')&&paddingIndex>resetIndex,
     'The search-specific left padding must come after the shared input padding reset.');
   assert.ok(html.includes('.search:before{content:\'⌕\';position:absolute;left:12px;'),
     'Keep the search icon in its existing position.');
