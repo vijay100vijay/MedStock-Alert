@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-b24VfjC4VTVlCqwH44VsMomKF+f87TqzR7ZsjWj0v+I=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-toWNfj2D3t4hsanSG8MxzgzriYJjaMT3JS5CiDT4NTs=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -2779,10 +2779,10 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       }
     }
     const categoryOrder={Stock:0,Equipment:1,Certificate:2};
-    const stageOrder={90:0,45:1,30:2,7:3,1:4,expiry:5,after:6};
+    const stageOrder={1:0,7:1,30:2,45:3,90:4,expiry:5,after:6};
     return events.sort((a,b)=>a.at-b.at||
       (categoryOrder[a.recordType]??9)-(categoryOrder[b.recordType]??9)||
-      (stageOrder[a.eventCode]??9)-(stageOrder[b.eventCode]??9)||a.name.localeCompare(b.name));
+      (stageOrder[a.eventCode]??9)-(stageOrder[b.eventCode]??9));
   }
 
   function buildNativeExpiryNotificationGroups(records,now,reminderSettingsForBatch,productNameForBatch,clockProvider=()=>[9,0]){
@@ -2797,10 +2797,10 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(item.at<group.at)group.at=item.at;
     }
     const categoryOrder={Stock:0,Equipment:1,Certificate:2};
-    const stageIndex=days=>days===90?0:days===45?1:days===30?2:days===7?3:days===1?4:days===0?5:6;
+    const stageIndex=days=>days===1?0:days===7?1:days===30?2:days===45?3:days===90?4:days===0?5:6;
     return Array.from(groups.values()).map(group=>{
       group.items.sort((a,b)=>(categoryOrder[a.recordType]??9)-(categoryOrder[b.recordType]??9)||
-        stageIndex(a.intervalDays)-stageIndex(b.intervalDays)||a.name.localeCompare(b.name));
+        stageIndex(a.intervalDays)-stageIndex(b.intervalDays));
       group.eventKeys=[...new Set(group.eventKeys)];
       return group;
     }).sort((a,b)=>a.at-b.at);
