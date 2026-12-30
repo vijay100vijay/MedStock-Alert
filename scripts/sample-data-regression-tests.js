@@ -119,7 +119,7 @@ async function testSampleExpiryAlertsAndStockBlock(state) {
   assert.ok(state.alerts.some(x=>x.batchId===dueToday.id&&x.stage==='0d'));
   assert.equal(saves,1);
 
-  const movementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){","\n  const MENU_PAGES");
+  const movementSource=extractFunction("function movement(batch,type,qty,reason,extra={}){","\n    const MENU_PAGES");
   const movement=new Function('remainingDays','toast','state','uid','currentOperator','authSession',
     movementSource+'; return movement;')(
     remainingDays,()=>{},state,()=> 'movement-test',()=> 'Test operator',null
