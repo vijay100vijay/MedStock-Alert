@@ -445,7 +445,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function getRecordAlertStages(recordType,record,event,date){
     if(!date||!record||['inactive','archived','deleted'].includes(String(record.status||'').toLowerCase())||record.deleted===true||record.archived===true||record.deletedAt||record.archivedAt)return [];
     const remaining=daysBetween(dateObj(todayISO()),dateObj(date)),prefs=reminderSettingsFor(record),id=String(record.id||record.serialNumber||record.name||'unknown');
-    const offsets=[90,45,30,7,3,1].filter(days=>prefs[days+'d']!==false);
+    const offsets=[90,45,30,7,1].filter(days=>prefs[days+'d']===true);
     const already=stage=>(state.alerts||[]).some(alert=>alert.recordType===recordType&&String(alert.recordId)===id&&String(alert.recordEvent||'')===event&&alert.stage===stage&&alert.expiryDate===date);
     const result=[];
     offsets.filter(days=>remaining===days).forEach(days=>{const key=days+'d';if(!already(key))result.push({key,label:days+'-day '+event.toLowerCase()+' reminder',due:dateObj(date),missedStages:[]})});
