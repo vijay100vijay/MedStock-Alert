@@ -546,44 +546,44 @@ async function testImportRejectsMissingOrInvalidQuantities() {
   const importSource=extractFunction("function importLiveStock(e){","\n  function excelDate"),parserSource=extractFunction("function parseCsvRows(text){","\n  function parseImportNumber");
   const sampleMarkerSource=extractFunction("function isSampleDataRecord(record){","\n  function batchHasAvailableStock"),sampleMarker=new Function(sampleMarkerSource+";return isSampleDataRecord;")();
   const parseCsvRows=new Function(parserSource+'; return parseCsvRows;')(),numberSource=extractFunction("function parseImportMoney(value){","\n  function showImportSkippedRows"),parseImportNumber=new Function('roundQuantity',quantityValidationSource+numberSource+'; return parseImportNumber;')(quantityRules.roundQuantity),excelSource=extractFunction("function excelDate(v,role='expiry')","\n  function "),excelDate=new Function('iso','window',excelSource+'; return excelDate;')(iso,{XLSX:null});
-  const makeRun=csv=>{
+  const makeRun=async csv=>{
     const product={id:'p1',name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet',barcode:''},batch={id:'b1',productId:'p1',batchNumber:'LOT-1',expiryDate:'2027-12-31',mfgDate:'',currentQty:10,openingQty:10,status:'active'};
     const state={settings:{userName:'Tester'},products:[product],batches:[batch],movements:[]},calls={movement:0,saved:0,messages:[]};
-    class Reader{readAsText(){this.result=csv;this.onload()}}
+    let readerInstance;class Reader{constructor(){readerInstance=this}readAsText(){this.result=csv;this.pending=Promise.resolve(this.onload())}}
     const movement=(target,type,quantity)=>{calls.movement++;target.currentQty+=type==='adjustment-in'?quantity:-quantity;return true};
     const run=new Function('FileReader','state','cloudApplying','window','confirm','parseCsvRows','parseImportNumber','excelDate','isSaneInventoryDate','uid','movement','save','render','toast','console','todayISO','daysBetween','dateObj','isSampleDataRecord',"const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+quantityValidationSource+numberSource+importSource+'; return importLiveStock;')(
       Reader,state,false,{XLSX:null},()=>true,parseCsvRows,parseImportNumber,excelDate,()=>true,()=> 'test-id',movement,()=>{calls.saved++;return true},()=>{},message=>calls.messages.push(message),{error(){}},indiaTodayISO,daysBetween,dateObj,sampleMarker
     );
-    run({target:{files:[{name:'inventory.csv'}],value:''}});return {state,calls};
+    run({target:{files:[{name:'inventory.csv'}],value:''}});await (readerInstance?.pending||Promise.resolve());return {state,calls};
   };
   const header='Product ID,Product Name,Manufacturer,Form / Model,Batch Number,Expiry Date,Current Quantity\r\n';
-  const blank=makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,');
+  const blank=await makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,');
   assert.equal(blank.state.batches[0].currentQty,10);assert.equal(blank.calls.movement,0);
-  const malformed=makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,ten');
+  const malformed=await makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,ten');
   assert.equal(malformed.state.batches[0].currentQty,10);assert.equal(malformed.calls.movement,0);
-  const zero=makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,0');
+  const zero=await makeRun(header+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,0');
   assert.equal(zero.state.batches[0].currentQty,0,'Import failed: '+JSON.stringify(zero.calls.messages));assert.equal(zero.calls.movement,1);
 
   const unitHeader='Product ID,Product Name,Manufacturer,Form / Model,Batch Number,Expiry Date,Current Quantity,Unit\r\n';
-  const countable=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,strips');
+  const countable=await makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,strips');
   assert.equal(countable.state.batches[0].currentQty,10,'CSV import must reject fractional strips.');
-  const fractionalMl=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,mL');
+  const fractionalMl=await makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2.5,mL');
   assert.equal(fractionalMl.state.batches[0].currentQty,2.5,'CSV import accepts fractional mL quantities.');
-  const validIndian=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"1,00,000",strips');
+  const validIndian=await makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"1,00,000",strips');
   assert.equal(validIndian.state.batches[0].currentQty,100000,'CSV import accepts Indian comma-grouped whole quantities.');
-  const validMl=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2,mL');
+  const validMl=await makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,2,mL');
   assert.equal(validMl.state.batches[0].currentQty,2,'CSV import accepts whole mL quantities.');
-  const maxOk=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,1000000,strips');
+  const maxOk=await makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,1000000,strips');
   assert.equal(maxOk.state.batches[0].currentQty,1000000,'CSV import must accept the exact maximum.');
-  const maxBad=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,1000001,strips');
+  const maxBad=await makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,1000001,strips');
   assert.equal(maxBad.state.batches[0].currentQty,10,'CSV import must reject 1,000,001.');
-  const indianMaximum=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"10,00,000",strips');
+  const indianMaximum=await makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"10,00,000",strips');
   assert.equal(indianMaximum.state.batches[0].currentQty,1000000,'Live-stock CSV import accepts the Indian-grouped exact maximum.');
-  const wrongGrouping=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"1,0,0",strips');
+  const wrongGrouping=await makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"1,0,0",strips');
   assert.equal(wrongGrouping.state.batches[0].currentQty,10,'Live-stock CSV import rejects malformed comma grouping.');assert.equal(wrongGrouping.calls.movement,0);
-  const indianOverLimit=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"10,00,001",strips');
+  const indianOverLimit=await makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-1,31/12/2027,"10,00,001",strips');
   assert.equal(indianOverLimit.state.batches[0].currentQty,10,'Live-stock CSV import rejects Indian-grouped values above one million.');
-  const indianDateImport=makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-DATE,05/03/2027,2,strips');
+  const indianDateImport=await makeRun(unitHeader+'p1,Paracetamol,Acme Labs,500 mg tablet,LOT-DATE,05/03/2027,2,strips');
   const importedDateBatch=indianDateImport.state.batches.find(batch=>batch.batchNumber==='LOT-DATE');
   assert.equal(importedDateBatch?.expiryDate,'2027-03-05','Live-stock CSV DD/MM/YYYY must import 5 March, never 3 May.');
 
