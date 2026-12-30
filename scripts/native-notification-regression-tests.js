@@ -64,7 +64,7 @@ function testPendingDueReminderIsNotTreatedAsMissedOrCancelled(){
   assert.ok(deliveredPlan.next[due.eventKey]<0);
   const simulated=helpers.planMissedReminders(at(2027,1,1,10,0),[item],prefs,name,()=>[9,0],{[due.eventKey]:due.at.getTime()},{ });
   assert.equal(simulated.items.length,0,'A reminder logged as previously scheduled is not a newly added missed reminder.');
-  assert.ok(simulated.next[due.eventKey]<0);
+  assert.ok(simulated.next[due.eventKey]>0,'Previously queued reminders remain pending until Android reports delivery.');
   console.log('PASS: due-but-pending, delivered and previously scheduled reminders are preserved and not duplicated');
 }
 
