@@ -12,13 +12,13 @@ function testReminders(){
  const parser=new Function(validation+';return {parseCustomReminderDays,customReminderDaysError};')();
  assert.deepEqual(parser.parseCustomReminderDays('5, 12'),{valid:true,values:[5,12],invalid:[]});
  assert.deepEqual(parser.parseCustomReminderDays('5, 12, 5'),{valid:true,values:[5,12],invalid:[]});
- assert.deepEqual(parser.parseCustomReminderDays(''),{valid:true,values:[],invalid:[]});assert.equal(parser.parseCustomReminderDays('[5, 12]').valid,false);
+ assert.deepEqual(parser.parseCustomReminderDays(''),{valid:true,values:[],invalid:[]});
+ assert.equal(parser.parseCustomReminderDays('[5, 12]').valid,false);
  for(const bad of ['abc','500','-1','2.5']){const result=parser.parseCustomReminderDays(bad);assert.equal(result.valid,false);assert.ok(parser.customReminderDaysError(result).includes(bad));assert.ok(parser.customReminderDaysError(result).includes('1 to 365'))}
- const add=extract('function submitAddStock(e){','\n  function stockActionModal(id)');
- class FD{constructor(e){this.v=e.fields}get(k){return this.v[k]??''}has(k){return Object.prototype.hasOwnProperty.call(this.v,k)&&this.v[k]!==false}}
- const run=(value,state,messages,c)=>new Function('FormData','state','excelDate','isSaneInventoryDate','toast','uid','saveLocalWorkspace','closeModal','nav','currentOperator','authSession',"const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+validation+add+';return submitAddStock;')(FD,state,(v,role)=>role==='expiry'?'2027-03-31':'',()=>true,m=>messages.push(m),()=> 'id-'+(++c.n),()=>{c.saved++;return true},()=>{},()=>{},()=> 'Tester',null)({preventDefault(){},target:{fields:{name:'Test medicine',manufacturer:'Maker',form:'500 mg tablet',batchNumber:'LOT-'+value,expiryDate:'2027-12-31',quantity:'10',unit:'strips',minStock:'0',customReminderDays:value},querySelector(){return {focus(){}}}}});
- for(const bad of ['abc','500','-1','2.5']){const s={settings:{customCategories:[]},products:[],batches:[],movements:[]},m=[],c={n:0,saved:0};run(bad,s,m,c);assert.equal(s.batches.length,0);assert.equal(s.products.length,0);assert.equal(c.saved,0);assert.ok(m.some(x=>x.includes(bad)&&x.includes('1 to 365')))}
- const s={settings:{customCategories:[]},products:[],batches:[],movements:[]},m=[],c={n:0,saved:0};run('5, 12',s,m,c);assert.deepEqual(s.batches[0].customReminderDays,[5,12]);assert.equal(c.saved,1);
+ const addForm=extract('function addStockModal(){','\\n  function submitAddStock(e){');
+ const addSubmit=extract('function submitAddStock(e){','\\n  function returnableQuantityForBatch');
+ assert.ok(!addForm.includes('customReminderDays')&&!addForm.includes('Additional custom reminder days'),'Add Stock must not display custom reminder days.');
+ assert.ok(!addSubmit.includes('customReminderDays'),'Add Stock must not read or store custom reminder days.');
 }
 function testImportRestore(){
  const validator=extract('function validateBackupPayload(root){','\n  function restoreBackup(e)');

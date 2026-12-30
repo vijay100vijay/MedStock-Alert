@@ -161,10 +161,10 @@ async function testAddStockGuards() {
   assert.equal(barcodeState.products.length,1,'A barcode already assigned to another product must not be duplicated');
   assert.ok(barcodeMessages.some(x=>x.includes('already linked')));
   const successState={settings:{customCategories:[]},products:[],batches:[],movements:[]},successMessages=[],successSaved={count:0},successSubmit=makeSubmit(successState,successMessages,successSaved);
-  successSubmit({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-03',expiryDate:'',expiryMonthYear:'2027-03',barcode:'890456'},querySelector(){return {focus(){}}}}});
+  successSubmit({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-03',expiryDate:'2027-03-31',barcode:'890456'},querySelector(){return {focus(){}}}}});
   assert.equal(successState.products.length,1);
   assert.equal(successState.batches.length,1);
-  assert.equal(successState.batches[0].expiryDate,'2027-03-31','Month/year expiry must be stored as the last day of that month');
+  assert.equal(successState.batches[0].expiryDate,'2027-03-31','The exact expiry date must be stored unchanged.');
   assert.equal(successState.products[0].barcode,'890456');
   assert.equal(successSaved.count,1);
 
