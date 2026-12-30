@@ -486,7 +486,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{
       let parsedEnvelope=null;
       try{parsedEnvelope=JSON.parse(raw)}catch{}
-      if(parsedEnvelope?.format===LOCAL_DATA_ENCRYPTION_FORMAT){
+      if(parsedEnvelope?.format===LOCAL_INVENTORY_ENCRYPTION_FORMAT){
         alreadyEncrypted=true;
         sourceText=await decryptLocalInventoryText(parsedEnvelope);
       }
