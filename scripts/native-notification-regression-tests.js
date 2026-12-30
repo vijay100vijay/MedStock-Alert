@@ -121,7 +121,7 @@ function testDigestPreviewAndExpandedContentOmitEmptyCategories(){
   ]});
   assert.equal(content.title,'MedStock Daily Digest (2 alerts)');
   assert.equal(content.body,'Stock: 2');
-  assert.ok(content.largeBody.startsWith('STOCK\\n[1d] Paracetamol (P-1)\\n[7d] Amoxicillin (A-1)'));
+  assert.ok(content.largeBody.startsWith('STOCK\n[1d] Paracetamol (P-1)\n[7d] Amoxicillin (A-1)'));
   assert.ok(!content.largeBody.includes('EQUIPMENT'));
   assert.ok(!content.largeBody.includes('CERTIFICATES'));
   console.log('PASS digest preview omits zero-count categories and expanded text lists due items');
