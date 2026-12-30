@@ -104,10 +104,12 @@ function create5000BatchFixture() {
 }
 
 function makeRestoreHarness(initialState, options = {}) {
+  let readerInstance = null;
   class FakeFileReader {
+    constructor() { readerInstance = this; }
     readAsText(file) {
       this.result = file.contents;
-      if (typeof this.onload === 'function') this.onload();
+      if (typeof this.onload === 'function') this.pending = Promise.resolve(this.onload());
     }
   }
   const events = { renders: 0, closes: 0, toasts: [], errors: 0, initAuth: 0 };
@@ -143,7 +145,7 @@ function makeRestoreHarness(initialState, options = {}) {
     () => { events.initAuth++; },
     { error: () => { events.errors++; } }
   );
-  return { ...app, events };
+  return { ...app, events, waitForRestore:()=>readerInstance?.pending||Promise.resolve() };
 }
 
 function backupFile(data) {
@@ -170,7 +172,7 @@ function totals(data) {
   };
 }
 
-function test5000BatchBackupAndNewPhoneRestore() {
+async function test5000BatchBackupAndNewPhoneRestore() {
   const fixture = create5000BatchFixture();
   const file = backupFile(fixture);
   assert.ok(file.size < 25 * 1024 * 1024, 'The generated 5,000-batch JSON backup must fit the app 25 MB import limit.');
@@ -188,12 +190,14 @@ function test5000BatchBackupAndNewPhoneRestore() {
   };
   const firstPhone = makeRestoreHarness(oldState);
   firstPhone.restoreBackup({ target: { files: [file], value: 'selected.json' } });
+  await firstPhone.waitForRestore();
   assert.equal(firstPhone.getState().batches.length, 5000);
   assert.equal(firstPhone.events.closes, 1);
   assert.equal(firstPhone.getPersisted(), JSON.stringify(firstPhone.getState()));
 
   const secondPhone = makeRestoreHarness(makeDefaultState());
   secondPhone.restoreBackup({ target: { files: [file], value: 'selected.json' } });
+  await secondPhone.waitForRestore();
   const restored = JSON.parse(secondPhone.getPersisted());
   assert.deepEqual(totals(restored), totals(fixture), 'A simulated new phone must restore the same inventory and history totals.');
   assert.equal(restored.batches[4999].id, fixture.batches[4999].id);
@@ -205,7 +209,7 @@ function test5000BatchBackupAndNewPhoneRestore() {
   console.log('PASS  Simulated second-phone restore preserves inventory totals and history');
 }
 
-function testFailedRestoreNeverChangesExistingData() {
+async function testFailedRestoreNeverChangesExistingData() {
   const fixture = {
     ...makeDefaultState(),
     settings: { orgName: 'Small restore test', lowStockDefault: 10 },
@@ -236,6 +240,7 @@ function testFailedRestoreNeverChangesExistingData() {
   const invalidHarness = makeRestoreHarness(existing);
   const beforeInvalid = invalidHarness.getPersisted();
   invalidHarness.restoreBackup({ target: { files: [backupFile(invalidData)], value: 'bad.json' } });
+  await invalidHarness.waitForRestore();
   assert.deepEqual(invalidHarness.getState(), existing);
   assert.equal(invalidHarness.getPersisted(), beforeInvalid);
   assert.ok(invalidHarness.events.toasts.some(message => message.includes('Backup rejected for safety')));
@@ -243,18 +248,21 @@ function testFailedRestoreNeverChangesExistingData() {
   const quotaHarness = makeRestoreHarness(existing, { saveAllowed: false });
   const beforeQuota = quotaHarness.getPersisted();
   quotaHarness.restoreBackup({ target: { files: [validFile], value: 'full.json' } });
+  await quotaHarness.waitForRestore();
   assert.deepEqual(quotaHarness.getState(), existing, 'A failed local storage write must roll application state back.');
   assert.equal(quotaHarness.getPersisted(), beforeQuota, 'A failed restore must keep the previous persisted data.');
 
   const cancelHarness = makeRestoreHarness(existing, { confirmValue: false });
   const beforeCancel = cancelHarness.getPersisted();
   cancelHarness.restoreBackup({ target: { files: [validFile], value: 'cancel.json' } });
+  await cancelHarness.waitForRestore();
   assert.deepEqual(cancelHarness.getState(), existing);
   assert.equal(cancelHarness.getPersisted(), beforeCancel);
 
   const oversizedHarness = makeRestoreHarness(existing);
   const beforeOversized = oversizedHarness.getPersisted();
   oversizedHarness.restoreBackup({ target: { files: [{ size: 35 * 1024 * 1024 + 1, contents: validFile.contents }], value: 'large.json' } });
+  await oversizedHarness.waitForRestore();
   assert.deepEqual(oversizedHarness.getState(), existing);
   assert.equal(oversizedHarness.getPersisted(), beforeOversized);
   assert.ok(oversizedHarness.events.toasts.some(message => message.includes('35 MB safety limit')));
@@ -287,6 +295,8 @@ function testEightMegabyteCloudLimit() {
   console.log('PASS  Client preflight and server-side 8 MB cloud snapshot limits');
 }
 
-test5000BatchBackupAndNewPhoneRestore();
-testFailedRestoreNeverChangesExistingData();
-testEightMegabyteCloudLimit();
+(async()=>{
+  await test5000BatchBackupAndNewPhoneRestore();
+  await testFailedRestoreNeverChangesExistingData();
+  testEightMegabyteCloudLimit();
+})().catch(error=>{console.error(error);process.exitCode=1});
