@@ -207,7 +207,7 @@ if (!appHtml.includes('allowWhileIdle:true')) errors.push('Android one-shot remi
 if (!appHtml.includes('function exactAlarmAllowed(') ||
     !appHtml.includes('checkExactNotificationSetting') ||
     !appHtml.includes('isExactNotification:exactAlarm') ||
-    !appHtml.includes('Android may deliver reminders later than 9:00 AM.') ||
+    !appHtml.includes('Android may delay reminders beyond your saved reminder time.') ||
     !appHtml.includes('continue using Android inexact reminders')) errors.push('Android expiry reminders must use exact due-date scheduling only when Android grants the user-controlled access, fall back to inexact delivery otherwise, and explain timing only in Settings.');
 if (appHtml.includes('isExactNotification:true')) errors.push('Android reminders must never force exact alarms without checking the user-controlled Android permission.');
 const desktopSidebar = appHtml.match(/\.sidebar\{[^}]*\}/);
