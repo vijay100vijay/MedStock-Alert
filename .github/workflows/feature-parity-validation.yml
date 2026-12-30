@@ -25,7 +25,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: medstock-feature-parity-validation-${{ github.ref }}
+  group: medstock-feature-parity-validation-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
