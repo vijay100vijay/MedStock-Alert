@@ -25,6 +25,11 @@ try {
   assert.ok(fs.existsSync(path.join(mipmapDir, 'ic_launcher.webp')));
   assert.ok(fs.existsSync(path.join(mipmapDir, 'ic_launcher_round.webp')));
   assert.ok(fs.existsSync(path.join(drawableDir, 'splash.xml')));
+  const notificationSound = path.join(resRoot, 'raw', 'medstock_notification.wav');
+  assert.ok(fs.existsSync(notificationSound), 'Heads-up notification sound must be installed into Android res/raw.');
+  const soundBytes = fs.readFileSync(notificationSound);
+  assert.equal(soundBytes.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(soundBytes.toString('ascii', 8, 12), 'WAVE');
   for (const name of ['ic_launcher.png', 'ic_launcher_round.png']) {
     assert.equal(fs.existsSync(path.join(mipmapDir, name)), false, 'Generated PNG duplicate must be removed: ' + name);
   }
