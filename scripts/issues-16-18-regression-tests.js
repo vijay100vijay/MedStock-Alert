@@ -240,7 +240,7 @@ async function createLiveStockExcelImporter(buffer,state,sequence,xlsxOverride=X
 }
 async function createXlsxImporter(buffer,state,sequence,xlsxOverride=XLSX){
   const messages=[],xlsx=xlsxOverride;
-  class Reader{readAsArrayBuffer(){this.result=buffer;this.onload()}}
+  let readerInstance;class Reader{constructor(){readerInstance=this}readAsArrayBuffer(){this.result=buffer;this.pending=Promise.resolve(this.onload())}}
   const reminderRowHelper=extract('function collectExcelBatchReminderRows(','function importExcel(e){');
   const source=extract('function importExcel(e){','let nativeNotificationTimer');
   const moneyParserSource=extract('function parseImportMoney(value){',"function parseImportNumber(value,unit='units'){");
@@ -412,7 +412,7 @@ function fractionalImportRows(){
     {...common,productId:'frac-precision',productName:'Excess decimal stock',batchId:'frac-precision-batch',batchNumber:'LOT-PRECISION',openingQty:1.2345,currentQty:1.2345,unit:'mL',minStock:0}
   ];
 }
-async async function testFractionalStockImports(){
+async function testFractionalStockImports(){
   const rows=fractionalImportRows();
   const csvHeader='Product ID,Product Name,Manufacturer,Form / Model,Batch ID,Batch Number,MFG Date,Expiry Date,Opening Quantity,Current Quantity,Unit,Purchase Price,Minimum Stock';
   const csv=[csvHeader,...rows.map(row=>[row.productId,row.productName,row.manufacturer,row.form,row.batchId,row.batchNumber,row.mfgDate,row.expiryDate,row.openingQty,row.currentQty,row.unit,row.purchasePrice,row.minStock].join(','))].join('\r\n');
