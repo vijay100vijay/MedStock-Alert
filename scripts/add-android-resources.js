@@ -256,13 +256,10 @@ function main() {
   const xmlDir = path.join(appMain, 'res', 'xml');
   const filePathsPath = path.join(xmlDir, 'file_paths.xml');
   fs.mkdirSync(xmlDir, { recursive: true });
-  let filePaths = fs.existsSync(filePathsPath)
+  const generatedFilePaths = fs.existsSync(filePathsPath)
     ? fs.readFileSync(filePathsPath, 'utf8')
     : '<?xml version="1.0" encoding="utf-8"?>\n<paths xmlns:android="http://schemas.android.com/apk/res/android">\n</paths>\n';
-  if (!filePaths.includes('name="medstock_exports"')) {
-    if (!filePaths.includes('</paths>')) throw new Error('Capacitor Share file_paths.xml is missing its paths root element.');
-    filePaths = filePaths.replace('</paths>', '    <files-path name="medstock_exports" path="MedStockExports/" />\n</paths>');
-  }
+  const filePaths = configureShareFilePaths(generatedFilePaths);
   fs.writeFileSync(filePathsPath, filePaths, 'utf8');
 
   const valuesDir = path.join(appMain, 'res', 'values');
@@ -282,4 +279,22 @@ if (require.main === module) {
   try { main(); } catch (error) { console.error(error.message || error); process.exitCode = 1; }
 }
 
-module.exports = { configureBackupProtection, configureOAuthDeepLink, configureLocalNotificationRestoreOnAppUpdate, installBrandingResources };
+
+function configureShareFilePaths(filePaths) {
+  const source = String(filePaths || '');
+  const open = source.indexOf('<paths');
+  const close = source.indexOf('</paths>', open);
+  if (open < 0 || close < open) {
+    throw new Error('Capacitor Share file_paths.xml is missing a valid paths root element.');
+  }
+  // Only app-private data exports are shared. Remove all generated broad paths,
+  // including cache/external paths and path="." entries.
+  return [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<paths xmlns:android="http://schemas.android.com/apk/res/android">',
+    '    <files-path name="medstock_exports" path="MedStockExports/" />',
+    '</paths>',
+    ''
+  ].join('\n');
+}
+module.exports = { configureBackupProtection, configureOAuthDeepLink, configureLocalNotificationRestoreOnAppUpdate, installBrandingResources, configureShareFilePaths };

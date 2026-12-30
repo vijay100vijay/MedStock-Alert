@@ -654,11 +654,48 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
 
   const APP_LOCK_STORAGE_KEY='medstock-alert-device-lock-v1';
   const APP_LOCK_ATTEMPTS_STORAGE_KEY='medstock-alert-device-lock-attempts-v1';
-  function readAppLockAttempts(){try{const value=JSON.parse(localStorage.getItem(APP_LOCK_ATTEMPTS_STORAGE_KEY)||'{}');const failedAttempts=Math.max(0,Math.min(5,Number(value.failedAttempts)||0)),lockoutUntil=Math.max(0,Number(value.lockoutUntil)||0);return lockoutUntil&&lockoutUntil<=Date.now()?{failedAttempts:0,lockoutUntil:0}:{failedAttempts,lockoutUntil}}catch{return {failedAttempts:0,lockoutUntil:0}}}
-  function persistAppLockAttempts(){try{localStorage.setItem(APP_LOCK_ATTEMPTS_STORAGE_KEY,JSON.stringify({failedAttempts:appLockFailures,lockoutUntil:appLockBlockedUntil,updatedAt:Date.now()}))}catch(error){console.warn('Could not persist PIN attempt state:',error)}}
-  function resetAppLockAttempts(){appLockFailures=0;appLockBlockedUntil=0;try{localStorage.removeItem(APP_LOCK_ATTEMPTS_STORAGE_KEY)}catch{}}
+  const APP_PIN_LOCKOUT_DURATIONS_MS=[30000,120000,600000,1800000,3600000];
+  function readAppLockAttempts(){
+    try{
+      const value=JSON.parse(localStorage.getItem(APP_LOCK_ATTEMPTS_STORAGE_KEY)||'{}');
+      const rawFailures=Number(value.failedAttempts),rawUntil=Math.max(0,Number(value.lockoutUntil)||0);
+      const safeFailures=Number.isFinite(rawFailures)?Math.max(0,Math.floor(rawFailures)):0;
+      const storedRounds=Number(value.lockoutRounds);
+      const validRounds=Number.isFinite(storedRounds)?Math.max(0,Math.min(APP_PIN_LOCKOUT_DURATIONS_MS.length,Math.floor(storedRounds))):0;
+      const legacyRounds=(safeFailures>=5||rawUntil>Date.now())?1:0;
+      return {failedAttempts:safeFailures>=5?0:Math.min(4,safeFailures),lockoutRounds:Math.max(validRounds,legacyRounds),lockoutUntil:rawUntil>Date.now()?rawUntil:0};
+    }catch{return {failedAttempts:0,lockoutRounds:0,lockoutUntil:0}}
+  }
+  function persistAppLockAttempts(){
+    try{localStorage.setItem(APP_LOCK_ATTEMPTS_STORAGE_KEY,JSON.stringify({failedAttempts:appLockFailures,lockoutRounds:appLockLockoutRounds,lockoutUntil:appLockBlockedUntil,updatedAt:Date.now()}))}
+    catch(error){console.warn('Could not persist PIN attempt state:',error)}
+  }
+  function resetAppLockAttempts(){
+    appLockFailures=0;appLockLockoutRounds=0;appLockBlockedUntil=0;
+    try{localStorage.removeItem(APP_LOCK_ATTEMPTS_STORAGE_KEY)}catch{}
+  }
   const storedAppLockAttempts=readAppLockAttempts();
-  let appLockConfig=null,appLockLocked=false,pinSetupOpen=false,appLockNeedsReauth=false,appLockFailures=storedAppLockAttempts.failedAttempts,appLockBlockedUntil=storedAppLockAttempts.lockoutUntil,barcodeScanListener=null;
+  let appLockConfig=null,appLockLocked=false,pinSetupOpen=false,appLockNeedsReauth=false,appLockFailures=storedAppLockAttempts.failedAttempts,appLockLockoutRounds=storedAppLockAttempts.lockoutRounds,appLockBlockedUntil=storedAppLockAttempts.lockoutUntil,barcodeScanListener=null;
+  function registerAppLockFailure(){
+    appLockFailures++;
+    if(appLockFailures>=5){
+      appLockFailures=0;
+      appLockLockoutRounds=Math.min(APP_PIN_LOCKOUT_DURATIONS_MS.length,appLockLockoutRounds+1);
+      appLockBlockedUntil=Date.now()+APP_PIN_LOCKOUT_DURATIONS_MS[appLockLockoutRounds-1];
+    }
+    persistAppLockAttempts();
+  }
+  function clearExpiredAppLockout(){
+    if(appLockBlockedUntil&&appLockBlockedUntil<=Date.now()){
+      appLockBlockedUntil=0;
+      // Preserve escalation across lockout expiry and app restarts.
+      persistAppLockAttempts();
+    }
+  }
+  function appLockRetryMessage(){
+    const remaining=Math.max(0,appLockBlockedUntil-Date.now());
+    return remaining>=60000?'Too many incorrect PINs. Wait '+Math.ceil(remaining/60000)+' minutes.':'Too many incorrect PINs. Wait '+Math.max(1,Math.ceil(remaining/1000))+' seconds.';
+  }
   let pendingRestoredBarcode='';
   function readAppLockConfig(){try{const value=JSON.parse(localStorage.getItem(APP_LOCK_STORAGE_KEY)||'null');return value&&value.salt&&value.hash&&Number(value.iterations)>=100000?value:null}catch{return null}}
   function bytesToBase64(bytes){let raw='';for(const byte of bytes)raw+=String.fromCharCode(byte);return btoa(raw)}
@@ -685,12 +722,12 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   async function unlockApp(e){
     const pin=String($('#appUnlockPin')?.value||'');
-    const message=$('#appLockMessage');if(Date.now()<appLockBlockedUntil){if(message)message.textContent='Too many attempts. Try again in '+Math.ceil((appLockBlockedUntil-Date.now())/1000)+' seconds.';return}
-    if(appLockBlockedUntil&&appLockBlockedUntil<=Date.now())resetAppLockAttempts();
+    const message=$('#appLockMessage');if(Date.now()<appLockBlockedUntil){if(message)message.textContent=appLockRetryMessage();return}
+    clearExpiredAppLockout();
     try{
       if(await verifyAppPin(pin)){appLockLocked=false;appLockNeedsReauth=false;resetAppLockAttempts();$('#appLockOverlay')?.classList.remove('show');$('#appUnlockPin').value='';if(message)message.textContent='';startNotificationPermissionFlow();if(pendingRestoredBarcode){const value=pendingRestoredBarcode;pendingRestoredBarcode='';if(page==='inventory'&&!$('#addStockForm'))addStockModal();setScannedBarcode(value)}return}
-      appLockFailures++;if(appLockFailures>=5)appLockBlockedUntil=Date.now()+30000;persistAppLockAttempts();
-      if(message)message.textContent=appLockBlockedUntil>Date.now()?'Too many incorrect PINs. Wait 30 seconds.':'Incorrect PIN. Try again.';
+      registerAppLockFailure();
+      if(message)message.textContent=appLockBlockedUntil>Date.now()?appLockRetryMessage():'Incorrect PIN. Try again.';
       $('#appUnlockPin')?.select();
     }catch(error){if(message)message.textContent=error.message||'Could not verify PIN.'}
   }
@@ -1476,7 +1513,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(supabaseClientPromise)return supabaseClientPromise;
     supabaseClientPromise=(async()=>{
       await loadSupabaseSdk();
-      const client=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+      const client=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
       const {data,error}=await client.auth.getSession();
       if(error)throw error;
       authSession=data.session;
@@ -1562,12 +1599,37 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!readAuthConfig().url||!readAuthConfig().anonKey){openModal('<div class="modal-head"><div><h2>Google sign-in unavailable</h2><p>MedStock could not reach its account service.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><div class="note warning-note">Check your internet connection and try again. MedStock supports Google sign-in only.</div></div>',true);return}
     openModal('<div class="modal-head"><div><div class="eyebrow">SECURE ACCOUNT ACCESS</div><h2>Welcome to MedStock Alert</h2><p>Sign in with Google, then create your 4–12 digit device PIN.</p></div><button class="x-btn" data-close>×</button></div><div class="modal-body"><button class="btn btn-dark" style="width:100%;justify-content:center" type="button" data-action="auth-google">G &nbsp; Continue with Google</button></div>',true);
   }
+  const NATIVE_GOOGLE_OAUTH_PENDING_KEY='medstock-native-google-oauth-pending-v1';
+  const NATIVE_GOOGLE_OAUTH_PENDING_TTL_MS=30*60*1000;
   let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null,nativeGoogleOAuthCloseTimer=null,googleOAuthStarting=false;
-  function finishNativeGoogleOAuth(){nativeGoogleOAuthPending=false;googleOAuthStarting=false;if(nativeGoogleOAuthCloseTimer!==null){clearTimeout(nativeGoogleOAuthCloseTimer);nativeGoogleOAuthCloseTimer=null}const listener=nativeGoogleOAuthListener;nativeGoogleOAuthListener=null;if(listener?.remove)Promise.resolve(listener.remove()).catch(()=>{});const button=typeof document!=='undefined'?document.querySelector('[data-action="auth-google"]'):null;if(button){button.disabled=false;button.removeAttribute('aria-busy');button.textContent='G  Continue with Google'}}
+  function markNativeGoogleOAuthPending(){
+    try{localStorage.setItem(NATIVE_GOOGLE_OAUTH_PENDING_KEY,JSON.stringify({startedAt:Date.now(),version:1}))}
+    catch(error){throw new Error('MedStock could not safely save the pending Google sign-in. Please check this device storage and try again.')}
+    nativeGoogleOAuthPending=true;
+  }
+  function isNativeGoogleOAuthPending(){
+    try{
+      const value=JSON.parse(localStorage.getItem(NATIVE_GOOGLE_OAUTH_PENDING_KEY)||'null');
+      const startedAt=Number(value?.startedAt),age=Date.now()-startedAt;
+      if(!Number.isFinite(startedAt)||age<0||age>NATIVE_GOOGLE_OAUTH_PENDING_TTL_MS){
+        localStorage.removeItem(NATIVE_GOOGLE_OAUTH_PENDING_KEY);return false;
+      }
+      return value?.version===1;
+    }catch{return false}
+  }
+  function finishNativeGoogleOAuth(clearPersistentPending=true){
+    nativeGoogleOAuthPending=false;googleOAuthStarting=false;
+    if(clearPersistentPending){try{localStorage.removeItem(NATIVE_GOOGLE_OAUTH_PENDING_KEY)}catch{}}
+    if(nativeGoogleOAuthCloseTimer!==null){clearTimeout(nativeGoogleOAuthCloseTimer);nativeGoogleOAuthCloseTimer=null}
+    const listener=nativeGoogleOAuthListener;nativeGoogleOAuthListener=null;
+    if(listener?.remove)Promise.resolve(listener.remove()).catch(()=>{});
+    const button=typeof document!=='undefined'?document.querySelector('[data-action="auth-google"]'):null;
+    if(button){button.disabled=false;button.removeAttribute('aria-busy');button.textContent='G  Continue with Google'}
+  }
   async function openNativeGoogleOAuth(browser,url){
     if(!browser||typeof browser.open!=='function')throw new Error('Android secure browser plugin is missing. Reinstall the latest MedStock APK.');
     if(typeof browser.addListener!=='function')throw new Error('Android browser cancellation support is missing. Reinstall the latest MedStock APK.');
-    finishNativeGoogleOAuth();nativeGoogleOAuthPending=true;googleOAuthStarting=true;
+    finishNativeGoogleOAuth(false);nativeGoogleOAuthPending=true;googleOAuthStarting=true;
     const button=typeof document!=='undefined'?document.querySelector('[data-action="auth-google"]'):null;
     if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Connecting to Google…'}
     try{
@@ -1588,25 +1650,24 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!url)return false;
     let callback;try{callback=new URL(String(url))}catch{return false}
     if(callback.protocol!=='com.medstock.alert:'||callback.hostname!=='login-callback')return false;
-    finishNativeGoogleOAuth();
-    const query=callback.searchParams,fragment=new URLSearchParams(callback.hash.replace(/^#/,''));
+    // A timestamped local marker survives Android process death and rejects unsolicited deep links.
+    if(!isNativeGoogleOAuthPending())return false;
+    const query=callback.searchParams,fragment=new URLSearchParams(callback.hash.replace(/^#/,'')); 
     const providerError=query.get('error_description')||fragment.get('error_description')||query.get('error')||fragment.get('error');
-    if(providerError)throw new Error(providerError);
+    if(providerError){finishNativeGoogleOAuth();throw new Error(providerError)}
     const code=query.get('code')||fragment.get('code');
-    const client=await getSupabaseClient();
-    let error=null;
-    if(code){({error}=await client.auth.exchangeCodeForSession(code))}
-    else{
-      const access_token=query.get('access_token')||fragment.get('access_token'),refresh_token=query.get('refresh_token')||fragment.get('refresh_token');
-      if(!access_token||!refresh_token)throw new Error('Google returned to MedStock without an authorisation code. Check the Supabase redirect URL and Google OAuth configuration.');
-      ({error}=await client.auth.setSession({access_token,refresh_token}));
-    }
-    if(error)throw error;
-    const {data:sessionResult,error:sessionError}=await client.auth.getSession();
-    if(sessionError)throw sessionError;
-    if(!sessionResult?.session?.user)throw new Error('Google returned to MedStock, but no authenticated session was created. Please try signing in again.');
-    try{await window.MedStockBrowser?.close?.()}catch{}
-    toast('Google sign-in completed. Setting up your local MedStock profile.');return true;
+    if(!code){finishNativeGoogleOAuth();throw new Error('Google returned to MedStock without an authorisation code. Please start Google sign-in again.')}
+    try{
+      const client=await getSupabaseClient();
+      const {error}=await client.auth.exchangeCodeForSession(code);
+      if(error)throw error;
+      const {data:sessionResult,error:sessionError}=await client.auth.getSession();
+      if(sessionError)throw sessionError;
+      if(!sessionResult?.session?.user)throw new Error('Google returned to MedStock, but no authenticated session was created. Please try signing in again.');
+      finishNativeGoogleOAuth();
+      try{await window.MedStockBrowser?.close?.()}catch{}
+      toast('Google sign-in completed. Setting up your local MedStock profile.');return true;
+    }catch(error){finishNativeGoogleOAuth();throw error}
   }
   async function setupNativeDeepLinks(){
     const cap=window.Capacitor,app=window.MedStockApp;if(!cap||typeof cap.getPlatform!=='function'||cap.getPlatform()!=='android'||!app||nativeDeepLinkInitialized)return;
@@ -1634,6 +1695,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         if(!window.MedStockBrowser?.open)throw new Error('Android secure browser plugin is missing. Reinstall the latest MedStock APK.');
         await setupNativeDeepLinks();
         const nativeRedirectTo=authRedirectUrl();
+        markNativeGoogleOAuthPending();
         const {data,error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:nativeRedirectTo,skipBrowserRedirect:true}});
         if(error)throw error;
         if(!data?.url)throw new Error('Supabase did not return a Google authorisation URL.');
