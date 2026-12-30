@@ -37,6 +37,7 @@ async function testPhaseOneSafetyRequirements() {
   assert.ok(html.includes("MedStock Daily Digest (")&&html.includes("type==='Certificate'?'Certificates':type")&&html.includes("largeBody:sections.join(")&&html.includes("const notification=event?.notification||event?.notificationRequest||{}")&&html.includes("nav('notifications')"),'Daily digests must show category counts, expanded ordered sections and single Notification Centre tap routing.');
   assert.ok(!html.includes("medstock-daily-check")&&!html.includes("medstock-catchup-")&&!html.includes("schedule:{on:"),'Only one digest notification may be scheduled per due day; separate daily-check and catch-up slots are forbidden.');
   assert.ok(html.includes("const expiryDays=remainingDays(b),expired=expiryDays!==null&&expiryDays<=0;")&&html.includes("if(expired&&!['discarded','damaged','adjustment-out'].includes(type))"),'Expired batches and stock expiring today must block ordinary receive/return/dispatch/issue transactions');
+  assert.ok(html.includes("These expiry dates are today or earlier"),"Expiry-today confirmation text must match the expired status rule.");
   assert.ok(html.includes("function excelDate(v,role='expiry')")&&html.includes('const day=+m[1],mo=+m[2],y=+m[3]')&&html.includes('v.getUTCFullYear()'),'Indian CSV day/month text and Excel date cells must retain the correct calendar day');
 }
 
@@ -143,20 +144,23 @@ async function testNativeReminderGrouping() {
 
 async function testAddStockGuards() {
   const source=extractFunction("async function submitAddStock(e){","\n  function stockActionModal(id)");
+  const nameKeySource=extractFunction("function productNameKey(value){","\n  function productOf(batch)");
+  const numberSource=extractFunction("function parseImportMoney(value){","\n  function showImportSkippedRows");
   class FakeFormData {
     constructor(target){this.values=target.fields}
     get(name){return this.values[name]??''}
     has(name){return Object.prototype.hasOwnProperty.call(this.values,name)&&this.values[name]!==false}
   }
-  const makeSubmit=(state,toastMessages,saved)=>{
+  const makeSubmit=(state,toastMessages,saved,confirmDecision=true)=>{
     let counter=0;
-    return new Function('FormData','state','excelDate','isSaneInventoryDate','toast','uid','saveLocalWorkspace','closeModal','nav','currentOperator','authSession',
-      "const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};"+quantityValidationSource+source+'; return submitAddStock;')(
-      FakeFormData,state,(value,role)=>role==='expiry'?'2027-03-31':'',()=>true,
+    return new Function('FormData','confirm','state','excelDate','isSaneInventoryDate','toast','uid','saveLocalWorkspace','closeModal','nav','currentOperator','authSession',
+      "const roundMoney=value=>{const number=Number(value);return Number.isFinite(number)?Math.round((number+Math.sign(number)*Number.EPSILON*Math.max(1,Math.abs(number)))*100)/100:0};const money=value=>'₹'+roundMoney(value).toFixed(2);"+
+      nameKeySource+quantityValidationSource+numberSource+source+'; return submitAddStock;')(
+      FakeFormData,()=>confirmDecision,state,(value,role)=>role==='expiry'?'2027-03-31':'',()=>true,
       message=>toastMessages.push(message),()=>('test-'+(++counter)),()=>{saved.count++;return true},()=>{},()=>{},()=> 'Test operator',null
     );
   };
-  const fields={name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet',batchNumber:'LOT-01',expiryDate:'2027-12-31',quantity:'10',barcode:'',category:'',customReminderDays:'',reminder_1d:true,reminder_7d:true,reminder_30d:true,reminder_45d:true,reminder_90d:true};
+  const fields={name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet',batchNumber:'LOT-01',expiryDate:'2027-12-31',quantity:'10',minStock:'10',purchasePrice:'0',mrp:'',barcode:'',category:'',customReminderDays:'',reminder_1d:true,reminder_7d:true,reminder_30d:true,reminder_45d:true,reminder_90d:true};
   const baseState={settings:{customCategories:[]},products:[{id:'p1',name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet'}],batches:[{id:'b1',productId:'p1',batchNumber:'lot-01',currentQty:10}],movements:[]};
   const message=[],saved={count:0},submit=makeSubmit(baseState,message,saved);
   await submit({preventDefault(){},target:{fields,querySelector(){return {focus(){}}}}});
@@ -167,6 +171,12 @@ async function testAddStockGuards() {
   await nameSubmit({preventDefault(){},target:{fields:{...fields,name:''},querySelector(){return {focus(){}}}}});
   assert.equal(nameState.products.length,0,'An empty medicine name must be rejected');
   assert.ok(nameMessages.some(x=>x.includes('required')));
+  const spacedNameState={settings:{customCategories:[]},products:[{id:'p-space',name:'Paracetamol',manufacturer:'Acme Labs',form:'500 mg tablet'}],batches:[],movements:[]};
+  const spacedNameSubmit=makeSubmit(spacedNameState,[],{count:0});
+  await spacedNameSubmit({preventDefault(){},target:{fields:{...fields,name:'Para  cetamol',batchNumber:'LOT-SPACE'},querySelector(){return {focus(){}}}}});
+  assert.equal(spacedNameState.products.length,1,'Extra internal spaces must not create a second medicine catalogue entry.');
+  assert.equal(spacedNameState.batches.length,1);
+  assert.equal(spacedNameState.batches[0].productId,'p-space','A whitespace-only spelling variant must use the existing product.');
   const barcodeState={settings:{customCategories:[]},products:[{id:'other',name:'Another item',barcode:'890123'}],batches:[],movements:[]},barcodeMessages=[],barcodeSubmit=makeSubmit(barcodeState,barcodeMessages,{count:0});
   await barcodeSubmit({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-02',barcode:'890123'},querySelector(){return {focus(){}}}}});
   assert.equal(barcodeState.products.length,1,'A barcode already assigned to another product must not be duplicated');
@@ -177,7 +187,21 @@ async function testAddStockGuards() {
   assert.equal(successState.batches.length,1);
   assert.equal(successState.batches[0].expiryDate,'2027-03-31','The exact expiry date must be stored unchanged.');
   assert.equal(successState.products[0].barcode,'890456');
+  assert.equal(successState.products[0].minStock,10,'The medicine-level minimum stock must be saved on the product.');
+  assert.equal(successState.batches[0].minStock,10,'The batch keeps a compatibility copy of the medicine threshold.');
   assert.equal(successSaved.count,1);
+
+  const mrpRejected={settings:{customCategories:[]},products:[],batches:[],movements:[]},mrpRejectSaved={count:0},mrpRejectMessages=[];
+  await makeSubmit(mrpRejected,mrpRejectMessages,mrpRejectSaved,false)({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-MRP-NO',purchasePrice:'500',mrp:'5'},querySelector(){return {focus(){}}}}});
+  assert.equal(mrpRejected.batches.length,0,'A below-cost MRP must not save until the warning is acknowledged.');
+  assert.equal(mrpRejectSaved.count,0);
+  const mrpAccepted={settings:{customCategories:[]},products:[],batches:[],movements:[]},mrpAcceptSaved={count:0};
+  await makeSubmit(mrpAccepted,[],mrpAcceptSaved,true)({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-MRP-YES',purchasePrice:'500',mrp:'5'},querySelector(){return {focus(){}}}}});
+  assert.equal(mrpAccepted.batches.length,1,'A user may proceed after confirming the below-cost MRP warning.');
+  assert.equal(mrpAccepted.batches[0].purchasePrice,500);
+  assert.equal(mrpAccepted.batches[0].mrp,5);
+  assert.equal(mrpAcceptSaved.count,1);
+  assert.ok(html.includes('id="mrpPriceWarning"'),'The add form must show an inline warning when MRP is below purchase price.');
 
   const fractionalStrips={settings:{customCategories:[]},products:[],batches:[],movements:[]},fractionalMessages=[],fractionalSaved={count:0};
   await makeSubmit(fractionalStrips,fractionalMessages,fractionalSaved)({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-FS',unit:'strips',quantity:'2.5'},querySelector(){return {focus(){}}}}});
@@ -200,20 +224,63 @@ async function testAddStockGuards() {
   assert.equal(fractionalUnits.batches.length,0,'Add-stock must reject 2.5 generic units.');
   const decimalMinimum={settings:{customCategories:[]},products:[],batches:[],movements:[]};
   makeSubmit(decimalMinimum,[],{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-MIN-L',unit:'L',quantity:'2.5',minStock:'0.125'},querySelector(){return {focus(){}}}}});
-  assert.equal(decimalMinimum.batches[0].currentQty,2.5,'Add Stock must accept valid L quantity while ignoring removed minimum stock input.');
-  assert.equal(decimalMinimum.batches[0].minStock,undefined,'Removed per-batch minimum stock must not be stored.');
+  assert.equal(decimalMinimum.batches[0].currentQty,2.5,'Add Stock must accept valid fractional minimum-stock quantities.');
+  assert.equal(decimalMinimum.products[0].minStock,0.125);
+  assert.equal(decimalMinimum.batches[0].minStock,0.125);
   const legacyMinimum={settings:{customCategories:[]},products:[],batches:[],movements:[]};
   makeSubmit(legacyMinimum,[],{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-MIN-ML',unit:'mL',quantity:'2.5',minStock:'1.2345'},querySelector(){return {focus(){}}}}});
-  assert.equal(legacyMinimum.batches.length,1,'Old minimum values are ignored while valid quantity saves.');
-  assert.equal(legacyMinimum.batches[0].minStock,undefined);
+  assert.equal(legacyMinimum.batches.length,0,'An invalid minimum-stock quantity must block saving.');
   assert.ok(html.includes('name="quantity" type="text" inputmode="decimal"'),'Add Stock quantity field must expose the decimal keypad.');
-  assert.ok(!html.includes('name="minStock"'),'Add Stock must not expose the removed minimum stock input.');
+  assert.ok(html.includes('name="minStock"'),'Add Stock must expose the medicine-level minimum stock input.');
   const tooLarge={settings:{customCategories:[]},products:[],batches:[],movements:[]},largeMessages=[];
   makeSubmit(tooLarge,largeMessages,{count:0})({preventDefault(){},target:{fields:{...fields,batchNumber:'LOT-LARGE',unit:'strips',quantity:'1000001'},querySelector(){return {focus(){}}}}});
   assert.equal(tooLarge.batches.length,0);
   assert.ok(largeMessages.some(x=>x.includes('1,000,000')));
 }
 
+
+async function testLowStockUsesTotalMedicineQuantity() {
+  const source=extractFunction("function lowStockMedicineGroups(){","\n  function remainingDays");
+  const state={settings:{lowStockDefault:10},products:[
+    {id:"p1",name:"Paracetamol",minStock:10},
+    {id:"p2",name:"Amoxicillin",minStock:10},
+    {id:"p3",name:"Cetirizine",minStock:0},
+    {id:"p4",name:"Ibuprofen"}
+  ],batches:[
+    {id:"a1",productId:"p1",currentQty:6,unit:"strips",status:"active"},
+    {id:"a2",productId:"p1",currentQty:7,unit:"strips",status:"active"},
+    {id:"b1",productId:"p2",currentQty:5,unit:"strips",status:"active",minStock:10},
+    {id:"b2",productId:"p2",currentQty:3,unit:"strips",status:"active",minStock:10},
+    {id:"c1",productId:"p3",currentQty:1,unit:"strips",status:"active"},
+    {id:"d1",productId:"p4",currentQty:2,unit:"strips",status:"active",minStock:6},
+    {id:"d2",productId:"p4",currentQty:3,unit:"strips",status:"active",minStock:6},
+    {id:"archived",productId:"p2",currentQty:0,unit:"strips",status:"inactive"}
+  ]};
+  const active=()=>state.batches.filter(batch=>batch.status!=="inactive"&&Number(batch.currentQty)>0);
+  const productOf=batch=>state.products.find(product=>product.id===batch.productId)||{};
+  const roundQuantity=value=>Math.round(Number(value)*1000)/1000;
+  const getGroups=new Function("state","activeStockBatches","productOf","roundQuantity",source+";return lowStockMedicineGroups;")(state,active,productOf,roundQuantity);
+  const groups=getGroups();
+  assert.deepEqual(groups.map(group=>group.product.id).sort(),["p2","p4"],"Low stock must compare each medicine's total across all active batches, using a legacy batch threshold only when no product threshold exists.");
+  const amoxicillin=groups.find(group=>group.product.id==="p2");
+  assert.equal(amoxicillin.totalQty,8,"Two active batches of 5 and 3 must be evaluated as a total of 8, not as separate batch alerts.");
+  assert.deepEqual(amoxicillin.batches.map(batch=>batch.id).sort(),["b1","b2"],"The low-stock medicine group must retain all contributing batch records.");
+  assert.ok(!groups.some(group=>group.product.id==="p1"),"A medicine with total 13 must not be flagged merely because each 6/7 batch is individually below 10.");
+  assert.ok(!groups.some(group=>group.product.id==="p3"),"An explicit medicine minimum of zero must suppress low-stock alerts.");
+  assert.ok(html.includes("const lowStockBatchIds=new Set(lowStockMedicineGroups()")&&html.includes("lowStockBatchIds.has(b.id)"),"The inventory Low stock filter must include all batches belonging to a low-stock medicine.");
+  assert.ok(html.includes("LOW-STOCK MEDICINES")&&html.includes("<th>Total available</th><th>Minimum stock</th>"),"Dashboard and low-stock alert panel must report medicine-level totals.");
+}
+
+async function testExpiryTodayConfirmationAgreement() {
+  const expirySource=extractFunction("function isBatchExpiredOnDeviceDate(expiry,today=deviceLocalISO()){","\n  const dateObj=");
+  const isExpired=new Function("deviceLocalISO",expirySource+";return isBatchExpiredOnDeviceDate;")(()=>"2027-01-02");
+  assert.equal(isExpired("2027-01-01"),true,"An expiry date before today must require confirmation.");
+  assert.equal(isExpired("2027-01-02"),true,"An expiry date equal to today must require confirmation too.");
+  assert.equal(isExpired("2027-01-03"),false,"A future expiry date must not require confirmation.");
+  const confirmationSource=extractFunction("function confirmExpiredBatchesInApp(","\n    $('#modalBackdrop').addEventListener");
+  assert.ok(confirmationSource.includes("filter(item=>item&&isBatchExpiredOnDeviceDate(item.expiryDate))"),"The confirmation dialog must use the same expired-date predicate as inventory status.");
+  assert.ok(confirmationSource.includes("These expiry dates are today or earlier")&&!confirmationSource.includes("A batch expiring today is not treated as expired"),"The confirmation wording must agree that stock expiring today is treated as expired.");
+}
 
 async function testBatchQuantityRules() {
   assert.equal(quantityRules.isValidBatchQuantity('2.5','strips',false),false);
@@ -376,7 +443,7 @@ async function testCsvMinimumStockRoundTrip() {
   const invalid=minimumStockValue("not-a-number");
   assert.equal(quantityRules.isValidBatchQuantity(invalid,"tablets",true),false,"Non-empty invalid minimum-stock values must still be rejected.");
   const exportSource=extractFunction("async function exportCSV(){","\n  async function exportMovements");
-  assert.ok(exportSource.includes("String(batch.minStock??'').trim()===''?0:batch.minStock"),"CSV export must write zero when the saved batch has an empty minimum-stock value.");
+  assert.ok(exportSource.includes("String(product.minStock??batch.minStock??state.settings.lowStockDefault??10).trim()===''?0:(product.minStock??batch.minStock??state.settings.lowStockDefault??10)"),"CSV export must preserve the medicine-level minimum stock, with legacy batch/global fallbacks.");
   const exportedMinimumStock=value=>String(value??'').trim()===''?0:value;
   assert.equal(exportedMinimumStock(undefined),0);assert.equal(exportedMinimumStock(''),0);assert.equal(exportedMinimumStock('   '),0);assert.equal(exportedMinimumStock(0),0);assert.equal(exportedMinimumStock(4),4);
   const importSource=extractFunction("function importExcel(e){","\n  let nativeNotificationTimer");
@@ -1252,6 +1319,8 @@ async function testGoogleSignInCopy() {
     ['500-batch Android reminder grouping',testNativeReminderGrouping],
     ['200-batch reminder coverage and Doze delivery',test200BatchNotificationCoverage],
     ['Add-stock validation, duplicate-batch and barcode guards',testAddStockGuards],
+    ['Expiry-today confirmation and expired-status agreement',testExpiryTodayConfirmationAgreement],
+    ['Medicine total low-stock threshold across active batches',testLowStockUsesTotalMedicineQuantity],
     ['Countable/fractional unit rules and one-million batch limit',testBatchQuantityRules],
     ['Offline CSV parsing and strict stock-number validation',testCsvParser],
     ['CSV formula-injection protection preserves real numeric values',testCsvFormulaProtection],
