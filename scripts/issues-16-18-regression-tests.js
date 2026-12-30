@@ -51,43 +51,43 @@ async function makeSampleState(){
 }
 
 async function testRecoveryDetectionAndSaveLock(){
-  const loaderSource=extract('async function preserveDamagedData(raw,error){','async function save(){');
+  const loaderSource=extract('async function preserveDamagedData(raw,error,options={}){','async function save(){');
   const createLoader=initial=>{
     const values=new Map(Object.entries(initial||{}));
     const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k),values};
-    const factory=new Function('localStorage','KEY','DAMAGED_DATA_COPY_KEY','defaultState','console',
+    const factory=new Function('localStorage','KEY','DAMAGED_DATA_COPY_KEY','defaultState','console','LOCAL_INVENTORY_ENCRYPTION_FORMAT','encryptLocalInventoryText','decryptLocalInventoryText','isLocalInventoryEnvelope',
       'let dataRecoveryRequired=false,damagedDataRaw="",damagedDataReason="",damagedDataCopyStored=false,damagedDataExported=false,recoveryWriteAllowed=false;'+
       loaderSource+
       'return {load,get required(){return dataRecoveryRequired},get raw(){return damagedDataRaw},get reason(){return damagedDataReason},get copyStored(){return damagedDataCopyStored}};'
     );
-    return {storage,harness:factory(storage,'medstock-alert-v1','medstock-alert-damaged-copy-v1',defaultState,{warn(){}})};
+    return {storage,harness:factory(storage,'medstock-alert-v1','medstock-alert-damaged-copy-v1',defaultState,{warn(){}},'medstock-encrypted-local-data',async raw=>({format:'medstock-encrypted-local-data',ciphertext:'test-encrypted:'+raw}),async()=>{throw new Error('Unexpected encrypted test payload')},()=>false)};
   };
   const first=createLoader();
-  assert.deepEqual(first.harness.load().products,[]);
+  assert.deepEqual((await first.harness.load()).products,[]);
   assert.equal(first.harness.required,false,'First-time install must not show a damaged-data warning.');
   const validRaw=JSON.stringify({products:[{id:'p1',name:'Medicine'}],batches:[],movements:[],settings:{}});
   const normal=createLoader({'medstock-alert-v1':validRaw});
-  assert.equal(normal.harness.load().products.length,1);
+  assert.equal((await normal.harness.load()).products.length,1);
   assert.equal(normal.harness.required,false,'Valid saved data must open normally.');
   const damagedRaw='{"products":[{"id":"p1","name":"Medicine"}],"batches":';
   const damaged=createLoader({'medstock-alert-v1':damagedRaw});
-  assert.deepEqual(damaged.harness.load().products,[]);
+  assert.deepEqual((await damaged.harness.load()).products,[]);
   assert.equal(damaged.harness.required,true);
   assert.equal(damaged.harness.raw,damagedRaw);
-  assert.equal(damaged.storage.getItem('medstock-alert-v1'),damagedRaw,'Damaged original must remain byte-for-byte unchanged.');
-  assert.equal(damaged.storage.getItem('medstock-alert-damaged-copy-v1'),damagedRaw,'An exact separate copy must be stored.');
+  assert.equal(JSON.parse(damaged.storage.getItem('medstock-alert-v1')).format,'medstock-encrypted-local-data','Damaged source must be retained in encrypted local storage.');
+  assert.equal(JSON.parse(damaged.storage.getItem('medstock-alert-damaged-copy-v1')).ciphertext,'test-encrypted:'+damagedRaw,'An encrypted separate copy must retain the original damaged source.');
   assert.equal(damaged.harness.copyStored,true);
   assert.ok(damaged.harness.reason);
   const malformedShape=createLoader({'medstock-alert-v1':JSON.stringify({products:{},batches:[]})});
-  malformedShape.harness.load();
+  await malformedShape.harness.load();
   assert.equal(malformedShape.harness.required,true,'Structurally damaged state must also trigger recovery.');
   const malformedRecordRaw=JSON.stringify({products:[null],batches:[]});
   const malformedRecord=createLoader({'medstock-alert-v1':malformedRecordRaw});
-  malformedRecord.harness.load();
+  await malformedRecord.harness.load();
   assert.equal(malformedRecord.harness.required,true,'A null product row inside valid JSON must be treated as damaged storage.');
   assert.equal(malformedRecord.storage.getItem('medstock-alert-v1'),malformedRecordRaw,'Malformed row data must remain preserved for recovery.');
   const malformedHistory=createLoader({'medstock-alert-v1':JSON.stringify({products:[],batches:[],movements:[null]})});
-  malformedHistory.harness.load();
+  await malformedHistory.harness.load();
   assert.equal(malformedHistory.harness.required,true,'Malformed history rows must be detected before history views render.');
   const saveSource=extract('async function save(){','function updateHeader()');
   const save=new Function('dataRecoveryRequired','recoveryWriteAllowed','authSession','cloudOrgId','cloudOrgRole','cloudApplying','localStorage','KEY','CLOUD_LOCAL_EDIT_KEY','updateHeader','toast','console','scheduleCloudSync','queueNativeNotificationRefresh',
@@ -589,7 +589,7 @@ async function exportSamples(state){
 }
 
 async function testSampleFormsExportImportRoundTrip(){
-  const sample=makeSampleState();
+  const sample=await makeSampleState();
   assert.equal(sample.products.length,7);
   assert.ok(sample.products.every(p=>String(p.form||'').trim()),'All sample products must have strength/form.');
   assert.equal(sample.products.find(p=>p.name==='Paracetamol 500 mg').form,'500 mg tablet');
