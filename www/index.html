@@ -1316,7 +1316,7 @@ label,.hint,.panel-sub,.metric-foot,.eyebrow,.footer-note,small{font-size:max(13
     },750);
   }
   async function showReminderSetup(force=false){
-    if(!reminderSetupOnboardingComplete()||pinSetupOpen||!appLockConfig)return;
+    if(!reminderSetupOnboardingComplete())return;
     if(reminderSetupHasBlockingDialog()){deferReminderSetupUntilUiIdle(force);return;}
     const plugin=getNativeLocalNotifications();
     if(!plugin||document.getElementById('reminderSetup')||reminderSetupOpening)return;
