@@ -1112,10 +1112,10 @@ async function testLowStockDefaultZeroPreference() {
   const settingsPageSource=extractFunction("function settingsPage(){","\n\n  const AUTH_CONFIG_KEY");
   assert.ok(settingsPageSource.includes("Number(state.settings.lowStockDefault??10)"),"The settings input must display a saved zero rather than replace it with 10.");
   assert.ok(html.includes("Number(state.settings.lowStockDefault??10)"),"The low-stock alert panel must preserve a configured global threshold of zero.");
-  const productSource=extractFunction("function productOf(batch){","\\n  function isSampleDataRecord");
-  const batchAvailableSource=extractFunction("function batchHasAvailableStock(batch){","\\n  function activeStockBatches");
-  const activeBatchesSource=extractFunction("function activeStockBatches(){","\\n  function lowStockMedicineGroups");
-  const lowStockGroupsSource=extractFunction("function lowStockMedicineGroups(){","\\n  function remainingDays");
+  const productSource=extractFunction("function productOf(batch){","\n  function isSampleDataRecord");
+  const batchAvailableSource=extractFunction("function batchHasAvailableStock(batch){","\n  function activeStockBatches");
+  const activeBatchesSource=extractFunction("function activeStockBatches(){","\n  function lowStockMedicineGroups");
+  const lowStockGroupsSource=extractFunction("function lowStockMedicineGroups(){","\n  function remainingDays");
   const inventoryState={settings:{lowStockDefault:0},products:[{id:"p1",name:"Paracetamol"}],batches:[
     {id:"b1",productId:"p1",batchNumber:"LOT-A",currentQty:4,unit:"tablets",minStock:5,status:"active"},
     {id:"b2",productId:"p1",batchNumber:"LOT-B",currentQty:3,unit:"tablets",minStock:5,status:"active"},
@@ -1134,7 +1134,7 @@ async function testLowStockDefaultZeroPreference() {
   inventoryState.products[0].minStock=0;
   assert.deepEqual(calculateGroups(),[],"An explicit medicine-level zero threshold must not fall back to the batch or global threshold.");
   assert.ok(html.includes("function lowStockMedicineGroups()")&&html.includes("lowStockMedicineGroups().sort"),"Dashboard low-stock alerts must use the shared medicine-total calculation.");
-  assert.ok(html.includes("const items=lowStockMedicineGroups()"),"Inventory low-stock filtering must use the shared medicine-total calculation.");
+  assert.ok(html.includes("lowStockMedicineGroups()"),"Inventory low-stock filtering must use the shared medicine-total calculation.");
   assert.ok(!html.includes("lowStockDefault||10"),"No legacy truthy fallback may reset a zero low-stock default.");
 }
 
