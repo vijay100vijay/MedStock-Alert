@@ -203,16 +203,20 @@ function testRequestedSixAlertDigestTextAndNearestDueFirst(){
 
 function testCatchupWordingIsGrammatical(){
   const source=extract('function catchupReminderDetail(','function getAlertStages(batch){');
-  const helper=new Function('dayLabel',source+';return catchupReminderDetail;')(n=>Math.abs(n)+' '+(Math.abs(n)===1?'day':'days'));
+  const helper=new Function('dayLabel',source+';return catchupReminderDetail;')(
+    n=>Math.abs(n)+' '+(Math.abs(n)===1?'day':'days'));
+  assert.equal(helper({missedStages:['1-day reminder']},1),
+    'Catch-up reminder: The 1-day reminder is ready for review. 1 day remains before expiry.');
   assert.equal(helper({missedStages:['90-day reminder']},89),
     'Catch-up reminder: The 90-day reminder is ready for review. 89 days remain before expiry.');
   assert.equal(helper({missedStages:['90-day reminder','45-day reminder']},40),
     'Catch-up reminder: These reminder stages are ready for review (90-day, 45-day). 40 days remain before expiry.');
+  assert.ok(html.includes("'Only '+dayLabel(days)+(Math.abs(Number(days))===1?' remains':' remain')+'. Review urgently and apply FEFO;"),
+    'The urgent one-day stock alert must use “remains”, while plural alerts use “remain”.');
   assert.ok(!html.includes('90-day reminder were missed'));
   assert.ok(!html.includes('missed while the app was closed'));
-  console.log('PASS: catch-up wording is grammatical for one or multiple missed stages');
+  console.log('PASS: singular one-day and plural multi-day reminder grammar');
 }
-
 function testSameInAppTitlesAndNoStockOnlyDuplicate(){
   const today='2027-01-01';
   const stockSource=extract('function getAlertStages(batch){','function getRecordAlertStages(');

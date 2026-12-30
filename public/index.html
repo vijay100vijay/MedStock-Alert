@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-sqC9P78tdpRFifpq6eNPJU/duuwS/1qrOub5u9MuCtI=' 'sha256-Irvj6JIF62GS6FmsCYpALeXpWmKqEaqY9iPvdd2mugs=' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5v1d4hVGpoEsHd2JMwg0zpuz1fESIAzDSLWbJuyFWyQ=' 'sha256-sqC9P78tdpRFifpq6eNPJU/duuwS/1qrOub5u9MuCtI=' 'sha256-Irvj6JIF62GS6FmsCYpALeXpWmKqEaqY9iPvdd2mugs=' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -623,7 +623,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       :labels.length>1
         ?'These reminder stages are ready for review ('+labels.join(', ')+').'
         :'Previously due reminders are ready for review.';
-    const timing=days>0?dayLabel(days)+' remain before expiry.':days===0?'Expiry is today.':'Expiry is '+dayLabel(days)+' overdue.';
+    const timing=days>0?dayLabel(days)+(Math.abs(Number(days))===1?' remains':' remain')+' before expiry.':days===0?'Expiry is today.':'Expiry is '+dayLabel(days)+' overdue.';
     return 'Catch-up reminder: '+heading+' '+timing;
   }
   function getAlertStages(batch){
@@ -670,7 +670,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     };
     for(const batch of state.batches)for(const stage of getAlertStages(batch)){
       const product=productOf(batch),days=remainingDays(batch);
-      const isCatchup=stage.key==='catchup'||stage.key.startsWith('catchup_');const detail=stage.key==='expired'?'Expired on '+batch.expiryDate+'. Stop issue/dispatch and quarantine or dispose through the approved workflow.':stage.key==='urgent7'?'Only '+dayLabel(days)+' remain. Review urgently and apply FEFO; do not issue on or after expiry.':stage.key==='0d'?'Expires today. Do not issue or dispatch this batch.':isCatchup?catchupReminderDetail(stage,days):days===0?'Expires today':dayLabel(days)+' remaining';
+      const isCatchup=stage.key==='catchup'||stage.key.startsWith('catchup_');const detail=stage.key==='expired'?'Expired on '+batch.expiryDate+'. Stop issue/dispatch and quarantine or dispose through the approved workflow.':stage.key==='urgent7'?'Only '+dayLabel(days)+(Math.abs(Number(days))===1?' remains':' remain')+'. Review urgently and apply FEFO; do not issue on or after expiry.':stage.key==='0d'?'Expires today. Do not issue or dispatch this batch.':isCatchup?catchupReminderDetail(stage,days):days===0?'Expires today':dayLabel(days)+' remaining';
       const alert={id:uid(),batchId:batch.id,recordId:batch.id,recordType:'Stock',recordName:product.name,recordEvent:'Expiry',expiryDate:batch.expiryDate,stage:stage.key,title:stage.label,message:product.name+' · Batch '+(batch.batchNumber||'—')+' · '+Number(batch.currentQty).toLocaleString('en-IN')+' '+(batch.unit||'units')+' · '+detail,createdAt:new Date().toISOString(),scheduledFor:iso(stage.due),status:'new'};
       state.alerts.unshift(alert);newlyCreated.push(alert);created++;
     }
