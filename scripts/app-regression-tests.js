@@ -475,7 +475,7 @@ async function testExpiredDispatchAndBatchArchive() {
   assert.ok(!html.includes('function isExpiryQuarantineWarehouse(value){'),'Removed warehouse transfer helper must be absent.');
   assert.ok(!html.includes('value="transfer"'),'Manage Batch must not expose warehouse transfer.');
 
-  const dispatchSource=extractFunction("function submitStockAction(e){","\\n  function deleteBatch(id)");
+  const dispatchSource=extractFunction("function submitStockAction(e){","\n  function deleteBatch(id)");
   class FakeFormData { constructor(form){this.values=form.values} get(key){return this.values[key]??''} }
   for(const blockedType of ['received','returned','dispatched','issued','transfer']){
     const batch={id:'expired-'+blockedType,productId:'p1',batchNumber:'EXP-LOT',currentQty:10,unit:'strips',expiryDate:'2026-01-01',status:'active'};
@@ -508,7 +508,7 @@ async function testExpiredDispatchAndBatchArchive() {
   assert.equal(directMovement(removalBatch,'adjustment-out',2,'Documented expiry disposal'),true,'Documented expired-stock removal remains permitted.');
   assert.equal(removalBatch.currentQty,8);
 
-  const archiveSource=extractFunction("function deleteBatch(id){","\\n  function saveSettings(e)");
+  const archiveSource=extractFunction("function deleteBatch(id){","\n  function saveSettings(e)");
   const archiveState={batches:[{id:'archive-1',productId:'p1',batchNumber:'EMPTY-LOT',currentQty:0,status:'active'}]},archiveMessages=[];
   const archive=new Function('state','productOf','toast','confirm','save','closeModal','render',
     archiveSource+'; return deleteBatch;')(
