@@ -53,7 +53,7 @@ assert.equal(read('index.html'), read('www/index.html'), 'www app HTML must matc
 assert.match(read('index.html'), /const MEDSTOCK_APP_VERSION='3\.16\.0';/);
 assert.equal(read('service-worker.js'), read('public/service-worker.js'));
 assert.equal(read('service-worker.js'), read('www/service-worker.js'));
-assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v21';"));
+assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v22';"));
 assert.equal(JSON.parse(read('package.json')).dependencies['@capacitor/browser'], '9.0.3', 'Capacitor Browser must be a direct pinned dependency.');
 assert.equal(JSON.parse(read('package-lock.json')).packages[''].dependencies['@capacitor/browser'], '9.0.3', 'Capacitor Browser must remain locked to the same version.');
 const capacitor = JSON.parse(read('capacitor.config.json'));
