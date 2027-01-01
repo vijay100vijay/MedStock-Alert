@@ -43,7 +43,8 @@ const expectedMigrations = [
   "20261228101220_phase1_harden_legacy_notification_action_permissions.sql",
   "20261228102220_phase2_team_inbox_demo_escalation.sql",
   "20261229212213_disable_local_only_cloud_features.sql",
-  "20270101060527_medstock_groups.sql"
+  "20270101060527_medstock_groups.sql",
+  "20270101063234_medstock_group_update_sharing.sql"
 ];
 const actualMigrations = fs.readdirSync(path.join(root,'supabase','migrations'))
   .filter(name => name.endsWith('.sql')).sort();
@@ -54,7 +55,7 @@ assert.equal(read('index.html'), read('www/index.html'), 'www app HTML must matc
 assert.match(read('index.html'), /const MEDSTOCK_APP_VERSION='3\.16\.0';/);
 assert.equal(read('service-worker.js'), read('public/service-worker.js'));
 assert.equal(read('service-worker.js'), read('www/service-worker.js'));
-assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v22';"));
+assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v23';"));
 const capacitor = JSON.parse(read('capacitor.config.json'));
 assert.equal(capacitor.android.zoomEnabled, true, 'Android WebView zoom must remain enabled as in the 3.16.0 APK.');
 for (const resource of [
@@ -95,7 +96,7 @@ assert.ok(debugWorkflow.includes('workflow_run:') && debugWorkflow.includes('wor
 assert.ok(debugWorkflow.includes('push:') && debugWorkflow.includes('feature/offline-backup-groups-test'), 'The feature-testing branch must trigger its own debug APK build.');
 assert.ok(debugWorkflow.includes("if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success'"), 'Testing-branch pushes and manual dispatch are supported; main-branch automatic builds remain gated on successful regressions.');
 assert.ok(debugWorkflow.includes('npm run test:logic'), 'The debug APK workflow must run the complete regression suite before compiling.');
-assert.ok(debugWorkflow.includes("MEDSTOCK_VERSION_CODE: '14'") && debugWorkflow.includes('test "$VERSION_CODE" = "14"'), 'The testing APK must use versionCode 14 for test installation while retaining versionName 3.16.0.');
+assert.ok(debugWorkflow.includes("MEDSTOCK_VERSION_CODE: '15'") && debugWorkflow.includes('test "$VERSION_CODE" = "15"'), 'The testing APK must use versionCode 15 for test installation while retaining versionName 3.16.0.');
 assert.ok(debugWorkflow.includes("ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}"), 'Manual APK dispatch must use the selected ref; automatic APK builds must use the exact commit that passed the matrix.');
 assert.ok(debugWorkflow.includes('assembleDebug'), 'The 3.16.0 debug workflow must assemble a debug APK.');
 assert.ok(debugWorkflow.includes('timeout-minutes: 30') && debugWorkflow.includes('--console=plain --max-workers=2 assembleDebug'), 'Gradle APK assembly must have a finite step timeout, readable console output and limited worker concurrency.');
