@@ -45,7 +45,7 @@ for (const action of ['respond_request','set_sharing','remove_member','delete_gr
   assert.ok(edge.includes('action === "' + action + '"') || edge.includes("action === '" + action + "'"), 'Missing Groups admin action: ' + action);
 }
 assert.ok(edge.includes('can_share_data: false'), 'New members must default to no data sharing.');
-assert.ok(edge.includes('if (!membership.can_share_data)'), 'Data uploads must be blocked until the admin grants permission.');
+assert.ok(edge.includes('if (!membership.can_share_data || !membership.share_updates_enabled)'), 'Data uploads must require both admin permission and member opt-in.');
 assert.ok(edge.includes('action === "set_my_updates"'), 'Each member must control their own update-sharing opt-in.');
 assert.ok(edge.includes('membership.can_share_data || !membership.share_updates_enabled'), 'Uploads must require both admin permission and member opt-in.');
 assert.ok(edge.includes('share_updates_enabled'), 'Only members who opted in may be listed and viewed as shared-data sources.');
