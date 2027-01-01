@@ -8,6 +8,12 @@ assert.ok(app.includes("url:'https://arginrgfbqfygtvshhfv.supabase.co'"),'The ap
 assert.ok(app.includes("hostname==='xvsagsfuejuzfkkysdgv.supabase.co'"),'Existing installs must migrate from the previous built-in Supabase project.');
 assert.ok(app.includes("connect-src 'self' https://arginrgfbqfygtvshhfv.supabase.co wss://arginrgfbqfygtvshhfv.supabase.co"),'The Android CSP must allow the requested Supabase project.');
 assert.ok(app.includes("flowType:'pkce'")&&app.includes('persistSession:true'),'Supabase must use persistent PKCE sessions.');
+const crypto=require('node:crypto');
+const mainInlineScript=[...app.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script\\s*>/gi)].map(match=>match[1]).find(content=>content.trim());
+assert.ok(mainInlineScript,'The main app script must remain inline in the existing app shell.');
+const mainInlineHash='sha256-'+crypto.createHash('sha256').update(mainInlineScript,'utf8').digest('base64');
+const csp=app.match(/http-equiv=\"Content-Security-Policy\" content=\"([^\"]+)\"/);
+assert.ok(csp&&csp[1].includes(mainInlineHash),'The Content Security Policy must allow the exact current main app script hash.');
 const packageJson=JSON.parse(fs.readFileSync(path.join(__dirname,'..','package.json'),'utf8'));
 assert.equal(packageJson.dependencies['@capacitor/browser'],'9.0.3','The native OAuth Browser plugin must be a direct pinned dependency.');
 const nativeOAuth=section('function authRedirectUrl(){','async function signOut(){');
