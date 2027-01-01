@@ -174,7 +174,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "list_groups") {
       const { data: ownMemberships, error: membershipsError } = await admin.from("medstock_group_members")
-        .select("group_id,status,role,can_share_data").eq("user_id", userId).order("created_at", { ascending: false });
+        .select("group_id,status,role,can_share_data,share_updates_enabled").eq("user_id", userId).order("created_at", { ascending: false });
       if (membershipsError) throw membershipsError;
       const groups = [];
       for (const own of ownMemberships || []) {
@@ -183,7 +183,7 @@ Deno.serve(async (req: Request) => {
         if (groupError) throw groupError;
         if (!group) continue;
         const { data: members, error: membersError } = await admin.from("medstock_group_members")
-          .select("user_id,display_name,role,status,can_share_data,created_at")
+          .select("user_id,display_name,role,status,can_share_data,share_updates_enabled,created_at")
           .eq("group_id", own.group_id).order("created_at", { ascending: true });
         if (membersError) throw membersError;
         const { data: shared, error: sharedError } = await admin.from("medstock_group_data")
@@ -191,9 +191,9 @@ Deno.serve(async (req: Request) => {
         if (sharedError) throw sharedError;
         const memberNames = new Map((members || []).map((m) => [m.user_id, m.display_name]));
         groups.push({
-          ...group, my_status: own.status, my_role: own.role, my_can_share_data: own.can_share_data,
+          ...group, my_status: own.status, my_role: own.role, my_can_share_data: own.can_share_data, my_share_updates_enabled: own.share_updates_enabled,
           members: (members || []).filter((m) => m.status === "accepted" || (own.role === "admin" && m.status === "pending")),
-          shared_data: (shared || []).filter((s) => (members || []).some((m) => m.user_id === s.user_id && m.status === "accepted" && m.can_share_data))
+          shared_data: (shared || []).filter((s) => (members || []).some((m) => m.user_id === s.user_id && m.status === "accepted" && m.can_share_data && m.share_updates_enabled))
             .map((s) => ({ user_id: s.user_id, display_name: memberNames.get(s.user_id) || "Member", updated_at: s.updated_at })),
         });
       }
@@ -226,7 +226,7 @@ Deno.serve(async (req: Request) => {
       if (memberError) throw memberError;
       if (!member || member.status !== "accepted") throw new Error("Only approved members can be given sharing permission.");
       const { error } = await admin.from("medstock_group_members")
-        .update({ can_share_data: input.enabled, updated_at: new Date().toISOString() }).eq("group_id", groupId).eq("user_id", memberId);
+        .update({ can_share_data: input.enabled, ...(input.enabled ? {} : { share_updates_enabled: false }), updated_at: new Date().toISOString() }).eq("group_id", groupId).eq("user_id", memberId);
       if (error) throw error;
       if (!input.enabled) {
         const { error: deleteError } = await admin.from("medstock_group_data").delete().eq("group_id", groupId).eq("user_id", memberId);
@@ -277,11 +277,27 @@ Deno.serve(async (req: Request) => {
       return ok({ success: true, invite_code: code });
     }
 
+    if (action === "set_my_updates") {
+      const groupId = input.group_id;
+      if (!isUuid(groupId) || typeof input.enabled !== "boolean") return ok({ error: "Invalid group update-sharing setting." }, 400);
+      const membership = await acceptedMember(groupId);
+      if (input.enabled && !membership.can_share_data) return ok({ error: "The admin must enable sharing permission before you can share updates. Your records remain on this device." }, 403);
+      const { error: updateError } = await admin.from("medstock_group_members")
+        .update({ share_updates_enabled: input.enabled, updated_at: new Date().toISOString() })
+        .eq("group_id", groupId).eq("user_id", userId);
+      if (updateError) throw updateError;
+      if (!input.enabled) {
+        const { error: deleteError } = await admin.from("medstock_group_data").delete().eq("group_id", groupId).eq("user_id", userId);
+        if (deleteError) throw deleteError;
+      }
+      return ok({ success: true, share_updates_enabled: input.enabled });
+    }
+
     if (action === "sync_data") {
       const groupId = input.group_id;
       if (!isUuid(groupId)) return ok({ error: "Invalid group." }, 400);
       const membership = await acceptedMember(groupId);
-      if (!membership.can_share_data) return ok({ error: "The group admin has not enabled data sharing for your account. Your records remain on this device." }, 403);
+      if (!membership.can_share_data || !membership.share_updates_enabled) return ok({ error: "Turn on “Share all my data updates with everyone in this group” and make sure the admin has enabled your permission. Your records remain on this device." }, 403);
       const payload = safeGroupPayload(input.data);
       const serialized = JSON.stringify(payload);
       if (new TextEncoder().encode(serialized).length > 8 * 1024 * 1024) return ok({ error: "Your shareable records exceed the 8 MB group limit." }, 413);
@@ -297,9 +313,9 @@ Deno.serve(async (req: Request) => {
       if (!isUuid(groupId) || !isUuid(memberId)) return ok({ error: "Invalid group or member." }, 400);
       await acceptedMember(groupId);
       const { data: sourceMember, error: sourceError } = await admin.from("medstock_group_members")
-        .select("status,can_share_data,display_name").eq("group_id", groupId).eq("user_id", memberId).maybeSingle();
+        .select("status,can_share_data,share_updates_enabled,display_name").eq("group_id", groupId).eq("user_id", memberId).maybeSingle();
       if (sourceError) throw sourceError;
-      if (!sourceMember || sourceMember.status !== "accepted" || !sourceMember.can_share_data) return ok({ error: "This member has not shared data with the group." }, 403);
+      if (!sourceMember || sourceMember.status !== "accepted" || !sourceMember.can_share_data || !sourceMember.share_updates_enabled) return ok({ error: "This member has not enabled data sharing with the group." }, 403);
       const { data, error } = await admin.from("medstock_group_data")
         .select("payload,updated_at").eq("group_id", groupId).eq("user_id", memberId).maybeSingle();
       if (error) throw error;
