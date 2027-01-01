@@ -354,13 +354,14 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       <button class="nav-btn" data-page="movements"><span class="nav-icon">⇄</span>Stock history</button>
       <button class="nav-btn" data-page="discarded"><span class="nav-icon">▧</span>Discarded history</button>
       <button class="nav-btn" data-page="notifications" data-action="open-notifications"><span class="nav-icon">🔔</span>Notification centre <span class="nav-count" id="navNotificationCount">0</span></button>
+      <button class="nav-btn" data-page="groups"><span class="nav-icon">👥</span>Groups</button>
       <div class="nav-label" style="margin-top:14px">Management</div>
       <button class="nav-btn" data-page="equipment"><span class="nav-icon">⚙</span>Equipment care</button>
       <button class="nav-btn" data-page="reports"><span class="nav-icon">▥</span>Reports</button>
       <button class="nav-btn" data-page="data"><span class="nav-icon">⇧</span>Data & Restore</button>
       <button class="nav-btn" data-page="settings"><span class="nav-icon">⚙</span>Settings</button>
       <button class="nav-btn" data-page="certificates"><span class="nav-icon">▤</span>Certificate</button>
-      <div class="sidebar-bottom"><strong>Your data stays on this device</strong><p>Use Data & Restore to download a protected backup or restore your records on this phone.</p></div>
+      <div class="sidebar-bottom"><strong>Your inventory stays on this device</strong><p>Groups share records only when you enable permission and choose to sync them.</p></div>
     </aside>
     <main class="main" id="main" tabindex="-1" aria-label="Main content"></main>
   </div>
@@ -974,7 +975,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     state.movements.unshift({id:uid(),batchId:batch.id,productId:batch.productId,type,quantity:actionQty,before,after:batch.currentQty,reason:reason||'',date:new Date().toISOString(),performedBy:currentOperator(),performedByUserId:authSession?.user?.id||'',performedByEmail:authSession?.user?.email||'',warehouse:extra.warehouse||batch.warehouse||'',reference:extra.reference||''});
     return true;
   }
-    const MENU_PAGES=new Set(['profile','dashboard','inventory','movements','discarded','notifications','equipment','reports','data','settings','certificates']);
+    const MENU_PAGES=new Set(['profile','dashboard','inventory','movements','discarded','notifications','groups','equipment','reports','data','settings','certificates']);
   let mobileSidebarOpen=false;
   const isMobileNavigation=()=>Boolean(window.matchMedia?.('(max-width:720px)')?.matches);
   function setMobileSidebarOpen(open,restoreFocus=true){
@@ -1208,6 +1209,253 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function reportsPage(){const active=state.batches.filter(b=>b.status!=='inactive');const catCounts={};for(const p of state.products)catCounts[p.category]=(catCounts[p.category]||0)+1;const totalValue=roundMoney(active.reduce((n,b)=>n+Number(b.currentQty||0)*roundMoney(b.purchasePrice||0),0));const received=state.movements.filter(m=>m.type==='received').reduce((n,m)=>roundQuantity(n+roundQuantity(m.quantity||0)),0);const dispatched=state.movements.filter(m=>m.type==='dispatched').reduce((n,m)=>roundQuantity(n+roundQuantity(m.quantity||0)),0);return `${pageHead('Reports & analytics','A summary of the current local inventory records.',`<button class="btn" data-action="export-csv">↓ Export inventory CSV</button><button class="btn" data-action="backup">↓ Full backup</button>`)}<div class="metrics">${metric('ESTIMATED STOCK VALUE',money(totalValue),'Based on saved purchase price','₹','green')}${metric('RECEIPT RECORDS',state.movements.filter(m=>m.type==='received').length,'Recorded stock receipts','↑','blue')}${metric('DISPATCH RECORDS',state.movements.filter(m=>m.type==='dispatched').length,'Recorded stock issues','↓','amber')}${metric('DISPOSAL RECORDS',state.discarded.length,'Recorded stock write-offs','▧','red')}</div><div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><div class="panel-title">Product categories</div><div class="panel-sub">Unique products by category</div></div></div><div class="panel-body">${Object.keys(catCounts).length?Object.entries(catCounts).map(([k,v])=>`<div class="bar-row"><label>${esc(k)}</label><div class="bar-track"><div class="bar-fill" style="width:${v/Math.max(state.products.length,1)*100}%"></div></div><div class="bar-value">${v}</div></div>`).join(''):`<div class="empty"><strong>No category data yet</strong></div>`}</div></section><section class="panel"><div class="panel-head"><div><div class="panel-title">Stock on hand by unit</div><div class="panel-sub">Different units are kept separate to avoid misleading totals</div></div></div><div class="panel-body">${unitBreakdown(active)}</div></section></div>`}
   function notificationDeliveryLabel(){return '<span class="delivery-pill not-sent">In-app reminder</span>'}
   async function stopCloudTeamRealtime(){return false}
+
+  const MEDSTOCK_GROUPS_INVITE_PATTERN=/^[0-9]{5}[A-Z]{5}$/;
+  let medstockGroupsCache=[];
+  let medstockGroupsLoadToken=0;
+  const medstockGroupInviteCodes=new Map();
+
+  function groupsPage(){
+    return pageHead('Groups','Create a group or join one with an invitation code. Your inventory stays on this device until you explicitly choose to share it.')+
+      '<section class="settings-card" aria-labelledby="groupsPrivacyTitle"><h3 id="groupsPrivacyTitle">Private by default</h3><p>Creating or joining a group does not upload your inventory. A group admin must approve join requests, then separately grant sharing permission. Each member must also choose to share and press Sync my records. You can stop sharing at any time.</p></section>'+
+      '<section class="settings-card" id="groupsContent" aria-live="polite"><p class="hint">Checking your Google account and Groups service…</p></section>';
+  }
+
+  async function medstockGroupsRequest(action,payload){
+    const client=await getSupabaseClient();
+    const sessionResult=await client.auth.getSession();
+    if(sessionResult.error)throw sessionResult.error;
+    authSession=sessionResult.data?.session||null;
+    if(!isGoogleAuthSession(authSession))throw new Error('Sign in with Google to create or join a MedStock group.');
+    const response=await client.functions.invoke('medstock-groups',{body:Object.assign({action},payload||{})});
+    if(response.error){
+      let detail=response.data?.error||response.error.message||'Groups request failed.';
+      try{if(response.error.context&&typeof response.error.context.json==='function'){const body=await response.error.context.json();detail=body.error||body.message||detail}}catch{}
+      throw new Error(detail);
+    }
+    if(response.data?.error)throw new Error(response.data.error);
+    return response.data||{};
+  }
+
+  function medstockGroupsFormsMarkup(){
+    return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:14px 0">'+
+      '<section class="settings-card"><h3>Create a group</h3><p>Create a private group and become its admin. An invitation code is generated for people you choose to invite.</p><form id="groupsCreateForm"><label for="groupsCreateName">Group name</label><input id="groupsCreateName" class="field" maxlength="80" minlength="2" autocomplete="off" placeholder="e.g. City Pharmacy Team" required><button class="btn btn-primary" type="submit" style="margin-top:10px">＋ Create group</button></form></section>'+
+      '<section class="settings-card"><h3>Join a group</h3><p>Enter the 10-character invitation code shared by the group admin. Your request must be approved before you can see group members or shared records.</p><form id="groupsJoinForm"><label for="groupsJoinCode">Invitation code</label><input id="groupsJoinCode" class="field" maxlength="10" minlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="12345ABCDE" pattern="[0-9]{5}[A-Za-z]{5}" required><button class="btn" type="submit" style="margin-top:10px">Join with code</button></form></section>'+
+      '</div>';
+  }
+
+  function medstockGroupMemberMarkup(group,member){
+    const ownId=authSession?.user?.id||'';
+    const isOwn=member.user_id===ownId;
+    const admin=group.my_role==='admin';
+    const pending=member.status==='pending';
+    let actions='';
+    if(admin&&pending){
+      actions+='<button class="btn btn-small btn-primary" data-action="groups-respond-request" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(member.user_id)+'" data-decision="accept">Approve</button> '+
+        '<button class="btn btn-small" data-action="groups-respond-request" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(member.user_id)+'" data-decision="decline">Decline</button>';
+    }
+    if(admin&&!pending){
+      actions+='<button class="btn btn-small" data-action="groups-set-sharing" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(member.user_id)+'" data-enabled="'+String(!member.can_share_data)+'">'+(member.can_share_data?'Revoke sharing permission':'Allow data sharing')+'</button>';
+      if(!isOwn)actions+=' <button class="btn btn-small" data-action="groups-remove-member" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(member.user_id)+'">Remove</button>';
+    }
+    if(isOwn&&!pending){
+      if(member.can_share_data){
+        actions+='<button class="btn btn-small '+(member.share_updates_enabled?'':'btn-primary')+'" data-action="groups-set-my-updates" data-group-id="'+esc(group.id)+'" data-enabled="'+String(!member.share_updates_enabled)+'">'+(member.share_updates_enabled?'Stop sharing updates':'Share my records')+'</button>';
+        if(member.share_updates_enabled)actions+=' <button class="btn btn-small btn-primary" data-action="groups-sync-data" data-group-id="'+esc(group.id)+'">Sync my records</button>';
+      }else{
+        actions+='<span class="hint">The admin must allow your account to share data first.</span>';
+      }
+    }
+    const shareState=pending?'Join request pending':(member.can_share_data?(member.share_updates_enabled?'Sharing enabled':'Permission granted; sharing off'):'Sharing not enabled');
+    return '<div class="settings-card" style="margin:8px 0;padding:12px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><strong>'+esc(member.display_name||'Member')+(isOwn?' (you)':'')+'</strong><div class="hint">'+esc(member.role||'member')+' · '+esc(shareState)+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+actions+'</div></div></div>';
+  }
+
+  function medstockGroupCardMarkup(group){
+    const admin=group.my_role==='admin';
+    const code=medstockGroupInviteCodes.get(group.id)||'';
+    const members=Array.isArray(group.members)?group.members:[];
+    const memberMarkup=members.length?members.map(function(member){return medstockGroupMemberMarkup(group,member)}).join(''):'<p class="hint">No approved members yet. Share your invitation code to invite people.</p>';
+    const shared=Array.isArray(group.shared_data)?group.shared_data:[];
+    const sharedMarkup=shared.length?shared.map(function(item){
+      return '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border)"><div><strong>'+esc(item.display_name||'Member')+'</strong><div class="hint">Last shared: '+esc(item.updated_at?new Date(item.updated_at).toLocaleString('en-IN'):'Unknown')+'</div></div><button class="btn btn-small" data-action="groups-view-shared" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(item.user_id)+'">View shared records</button></div>';
+    }).join(''):'<p class="hint">No member has shared records with this group yet.</p>';
+    const inviteMarkup=admin?
+      '<div class="settings-card" style="margin:12px 0;padding:12px"><h4>Invite people</h4>'+(code?
+        '<p class="hint">This code is visible only on this device until you leave this page.</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code style="font-size:1.1rem;letter-spacing:.08em">'+esc(code)+'</code><button class="btn btn-small btn-primary" data-action="groups-copy-invite" data-group-id="'+esc(group.id)+'">Copy code</button></div>':
+        '<p class="hint">Generate an invitation code. Rotating it invalidates the previous code.</p>')+
+        '<button class="btn btn-small" style="margin-top:8px" data-action="groups-rotate-code" data-group-id="'+esc(group.id)+'">'+(code?'Create a new code':'Generate invitation code')+'</button></div>':'';
+    const ownStatus=group.my_status==='pending'?'<span class="status warning">Waiting for admin approval</span>':'<span class="status safe">Approved member</span>';
+    const groupActions=admin?
+      '<button class="btn btn-small" data-action="groups-delete" data-group-id="'+esc(group.id)+'">Delete group</button>':
+      '<button class="btn btn-small" data-action="groups-leave" data-group-id="'+esc(group.id)+'">Leave group</button>';
+    return '<article class="settings-card" style="margin:14px 0"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h3>'+esc(group.name||'MedStock group')+'</h3><p class="hint">'+(admin?'Group admin':'Group member')+' · '+ownStatus+'</p></div><div class="head-actions">'+groupActions+'</div></div>'+
+      inviteMarkup+
+      '<h4>Members and join requests</h4>'+memberMarkup+
+      (group.my_status==='accepted'?'<h4 style="margin-top:16px">Shared inventory</h4>'+sharedMarkup:'<p class="hint">You will see group records after the admin approves your request.</p>')+
+      '</article>';
+  }
+
+  function medstockGroupsContentMarkup(groups){
+    const content=groups.length?groups.map(medstockGroupCardMarkup).join(''):'<section class="settings-card"><h3>No groups yet</h3><p>Create your first group or join an existing group with an invitation code. Group membership alone never uploads your inventory.</p></section>';
+    return medstockGroupsFormsMarkup()+'<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3>Your groups</h3><button class="btn btn-small" data-action="groups-refresh">↻ Refresh groups</button></div>'+content;
+  }
+
+  async function loadGroupsPage(){
+    const mount=$('#groupsContent');
+    if(!mount||page!=='groups')return;
+    const token=++medstockGroupsLoadToken;
+    mount.innerHTML='<p class="hint">Connecting securely to Groups…</p>';
+    try{
+      const client=await getSupabaseClient();
+      const sessionResult=await client.auth.getSession();
+      if(sessionResult.error)throw sessionResult.error;
+      authSession=sessionResult.data?.session||null;
+      updateHeader();
+      if(!isGoogleAuthSession(authSession)){
+        mount.innerHTML='<h3>Google sign-in required</h3><p>Groups are available only to a verified Google account. Your local inventory remains on this device.</p><button class="btn btn-primary" data-action="auth-google">Continue with Google</button>';
+        return;
+      }
+      await medstockGroupsRequest('health_check');
+      const response=await medstockGroupsRequest('list_groups');
+      if(token!==medstockGroupsLoadToken||page!=='groups'||!$('#groupsContent'))return;
+      medstockGroupsCache=Array.isArray(response.groups)?response.groups:[];
+      mount.innerHTML=medstockGroupsContentMarkup(medstockGroupsCache);
+    }catch(error){
+      if(token!==medstockGroupsLoadToken||page!=='groups'||!$('#groupsContent'))return;
+      mount.innerHTML='<h3>Could not load Groups</h3><p class="note warning-note">'+esc(error?.message||'The Groups service could not be reached.')+'</p><p class="hint">Your local inventory is unchanged. Check the connection and try again.</p><button class="btn btn-primary" data-action="groups-refresh">Retry</button>';
+    }
+  }
+
+  function medstockGroupsSharePayload(){
+    const clone=value=>JSON.parse(JSON.stringify(value===undefined||value===null?[]:value));
+    const rawThreshold=Number(state.settings?.lowStockDefault??10);
+    return {
+      products:clone(state.products),
+      batches:clone(state.batches),
+      movements:clone(state.movements),
+      discarded:clone(state.discarded),
+      alerts:clone(state.alerts),
+      equipment:clone(state.equipment),
+      certificates:clone(state.certificates),
+      settings:{
+        lowStockDefault:Number.isFinite(rawThreshold)?rawThreshold:10,
+        customCategories:Array.isArray(state.settings?.customCategories)?clone(state.settings.customCategories):[]
+      }
+    };
+  }
+
+  async function createMedStockGroup(event){
+    event.preventDefault();
+    const form=event.target,button=form.querySelector('button[type="submit"]');
+    const name=String($('#groupsCreateName')?.value||'').trim();
+    if(name.length<2||name.length>80){toast('Enter a group name between 2 and 80 characters.');return}
+    if(button)button.disabled=true;
+    try{
+      const result=await medstockGroupsRequest('create_group',{name});
+      if(result.group?.id&&result.invite_code)medstockGroupInviteCodes.set(result.group.id,result.invite_code);
+      toast('Group created. Copy the invitation code and share it with people you trust.');
+      await loadGroupsPage();
+    }catch(error){toast(error?.message||'Could not create the group.')}
+    finally{if(button)button.disabled=false}
+  }
+
+  async function joinMedStockGroup(event){
+    event.preventDefault();
+    const form=event.target,button=form.querySelector('button[type="submit"]');
+    const code=String($('#groupsJoinCode')?.value||'').replace(/\s+/g,'').toUpperCase();
+    if(!MEDSTOCK_GROUPS_INVITE_PATTERN.test(code)){toast('Enter the 10-character invitation code: 5 digits followed by 5 letters.');return}
+    if(button)button.disabled=true;
+    try{
+      const result=await medstockGroupsRequest('join_group',{code});
+      toast(result.message||'Your group request was submitted.');
+      await loadGroupsPage();
+    }catch(error){toast(error?.message||'Could not join the group.')}
+    finally{if(button)button.disabled=false}
+  }
+
+  function medstockGroupDataModal(result){
+    const payload=result.data||{};
+    const products=Array.isArray(payload.products)?payload.products:[];
+    const batches=Array.isArray(payload.batches)?payload.batches:[];
+    const movements=Array.isArray(payload.movements)?payload.movements:[];
+    const equipment=Array.isArray(payload.equipment)?payload.equipment:[];
+    const certificates=Array.isArray(payload.certificates)?payload.certificates:[];
+    const productMap=new Map(products.map(function(product){return [String(product.id||''),product.name||'Unnamed product']}));
+    const batchRows=batches.slice(0,150).map(function(batch){
+      const product=productMap.get(String(batch.productId||''))||'Unknown product';
+      return '<tr><td>'+esc(product)+'</td><td>'+esc(batch.batchNumber||'—')+'</td><td>'+esc(batch.expiryDate||'—')+'</td><td>'+esc(batch.currentQty??batch.quantity??'—')+'</td></tr>';
+    }).join('');
+    const table=batchRows?'<div style="overflow:auto"><table class="data-table"><thead><tr><th>Product</th><th>Batch</th><th>Expiry</th><th>Quantity</th></tr></thead><tbody>'+batchRows+'</tbody></table></div>':'<p class="hint">No batch rows were shared.</p>';
+    openModal('<div class="modal-head"><div><h2>Shared records · '+esc(result.display_name||'Member')+'</h2><p>Read-only view. These records do not replace inventory saved on this device.</p></div><button class="x-btn" data-close aria-label="Close">×</button></div><div class="modal-body"><div class="metrics">'+
+      metric('PRODUCTS',products.length,'Shared catalogue','▤')+metric('BATCHES',batches.length,'Shared batch rows','▣')+metric('MOVEMENTS',movements.length,'Stock history rows','⇄')+metric('EQUIPMENT',equipment.length,'Equipment records','⚙')+
+      '</div><p class="hint">'+certificates.length+' certificate records · Last updated '+esc(result.updated_at?new Date(result.updated_at).toLocaleString('en-IN'):'unknown')+'</p>'+table+(batches.length>150?'<p class="hint">Showing the first 150 batch rows.</p>':'')+'</div>',true);
+  }
+
+  async function handleMedStockGroupsAction(action,button){
+    const groupId=button.dataset.groupId||'';
+    const userId=button.dataset.userId||'';
+    const enabled=button.dataset.enabled==='true';
+    const oldLabel=button.textContent;
+    button.disabled=true;
+    try{
+      if(action==='groups-refresh'){await loadGroupsPage();return}
+      if(action==='groups-copy-invite'){
+        const code=medstockGroupInviteCodes.get(groupId)||'';
+        if(!code){toast('Generate a new invitation code before copying.');return}
+        try{await navigator.clipboard.writeText(code);toast('Invitation code copied.')}
+        catch{toast('Clipboard access is unavailable. Select and copy the code displayed on the page.')}
+        return;
+      }
+      if(action==='groups-rotate-code'){
+        if(!confirm('Generate a new invitation code? The previous code will stop working.'))return;
+        const result=await medstockGroupsRequest('rotate_code',{group_id:groupId});
+        if(result.invite_code)medstockGroupInviteCodes.set(groupId,result.invite_code);
+        await loadGroupsPage();toast('New invitation code generated. Share the new code with invited people.');return;
+      }
+      if(action==='groups-respond-request'){
+        const decision=button.dataset.decision==='accept'?'accept':'decline';
+        await medstockGroupsRequest('respond_request',{group_id:groupId,user_id:userId,decision});
+        await loadGroupsPage();toast(decision==='accept'?'Member approved.':'Join request declined.');return;
+      }
+      if(action==='groups-set-sharing'){
+        if(!confirm(enabled?'Allow this member to share their inventory records with the group?':'Revoke this member’s sharing permission and remove their shared snapshot?'))return;
+        await medstockGroupsRequest('set_sharing',{group_id:groupId,user_id:userId,enabled});
+        await loadGroupsPage();toast(enabled?'Sharing permission granted.':'Sharing permission revoked.');return;
+      }
+      if(action==='groups-set-my-updates'){
+        if(enabled&&!confirm('Share your current products, batches, stock history, alerts, equipment and certificates with this group? Only the business records listed here are shared; your PIN and profile details are not.'))return;
+        if(!enabled&&!confirm('Stop sharing your records? Your shared snapshot will be deleted from this group.'))return;
+        await medstockGroupsRequest('set_my_updates',{group_id:groupId,enabled});
+        await loadGroupsPage();toast(enabled?'You have enabled sharing. Press Sync my records to upload the current snapshot.':'Your shared snapshot was removed.');return;
+      }
+      if(action==='groups-sync-data'){
+        if(!confirm('Upload a snapshot of your current business records to this group now? This does not enable automatic background syncing.'))return;
+        const result=await medstockGroupsRequest('sync_data',{group_id:groupId,data:medstockGroupsSharePayload()});
+        await loadGroupsPage();toast(result.updated_at?'Your records were shared with the group.':'Group sync completed.');return;
+      }
+      if(action==='groups-view-shared'){
+        const result=await medstockGroupsRequest('get_group_data',{group_id:groupId,user_id:userId});
+        medstockGroupDataModal(result);return;
+      }
+      if(action==='groups-remove-member'){
+        if(!confirm('Remove this member from the group? Their group membership and shared snapshot will be removed.'))return;
+        await medstockGroupsRequest('remove_member',{group_id:groupId,user_id:userId});
+        await loadGroupsPage();toast('Member removed.');return;
+      }
+      if(action==='groups-leave'){
+        if(!confirm('Leave this group? Your local inventory on this device will not be deleted.'))return;
+        await medstockGroupsRequest('leave_group',{group_id:groupId});
+        medstockGroupInviteCodes.delete(groupId);await loadGroupsPage();toast('You left the group.');return;
+      }
+      if(action==='groups-delete'){
+        if(!confirm('Delete this group for everyone? All memberships and group-shared snapshots will be removed. This cannot be undone.'))return;
+        await medstockGroupsRequest('delete_group',{group_id:groupId});
+        medstockGroupInviteCodes.delete(groupId);await loadGroupsPage();toast('Group deleted. Your local inventory is unchanged.');return;
+      }
+    }catch(error){toast(error?.message||'The Groups action could not be completed.')}
+    finally{button.disabled=false;button.textContent=oldLabel}
+  }
+
   function notificationsPage(){
     const all=[...(state.alerts||[])].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
     const items=all.filter(a=>notificationFilter==='all'||(notificationFilter==='unread'&&a.status==='new')||(notificationFilter==='read'&&a.status!=='new'));
@@ -1971,7 +2219,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     });
   }
 
-  function render(){generateAlerts().catch(error=>console.warn('Could not persist generated alerts:',error));updateHeader();applyFontSize();applyTheme();const main=$('#main');const html={profile:profilePage,dashboard:dash,inventory,movements:()=>movementsPage(false),discarded:discardedPage,alerts:notificationsPage,equipment:equipmentPage,reports:reportsPage,data:dataRestorePage,settings:settingsPage,notifications:notificationsPage,certificates:certificatesPage}[page]();main.innerHTML=html;ensureAccessibleControlNames(main);if(page==='settings')setTimeout(refreshNotificationPermissionStatus,0);if(page==='data')$('#restoreFile')?.addEventListener('change',restoreBackup);if(page==='certificates')$('#certificateExcelImportFile')?.addEventListener('change',event=>importRecordSheet(event,'certificates'));if(page==='equipment')$('#equipmentExcelImportFile')?.addEventListener('change',event=>importRecordSheet(event,'equipment'));if(page==='inventory'){const q=$('#inventorySearch');q.addEventListener('input',e=>{inventorySearch=e.target.value;const pos=e.target.selectionStart;render();const nq=$('#inventorySearch');nq.focus();nq.setSelectionRange(pos,pos)});$('#inventoryFilter').value=inventoryFilter;$('#inventoryFilter').addEventListener('change',e=>{inventoryFilter=e.target.value;render()});const categorySelect=$('#inventoryCategoryFilter');const categoryOptions=[...new Set(state.products.map(p=>String(p.category||'Other').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));categorySelect.innerHTML='<option value="all">All categories</option>'+categoryOptions.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');categorySelect.value=inventoryCategoryFilter;categorySelect.addEventListener('change',e=>{inventoryCategoryFilter=e.target.value;render()});$('#liveStockImportFile').addEventListener('change',importLiveStock)}if(page==='alerts'||page==='notifications'){$('#alertFilter').value=alertFilter;$('#alertFilter').addEventListener('change',e=>{alertFilter=e.target.value;render()});$('#expiryWindowFilter').value=expiryWindow;$('#expiryWindowFilter').addEventListener('change',e=>{expiryWindow=e.target.value;render()});$('#expirySort').value=expirySort;$('#expirySort').addEventListener('change',e=>{expirySort=e.target.value;render()})}if(page==='discarded'){$('#discardReasonFilter').value=discardedReasonFilter;$('#discardReasonFilter').addEventListener('change',e=>{discardedReasonFilter=e.target.value;render()});$('#discardSort').value=discardedSort;$('#discardSort').addEventListener('change',e=>{discardedSort=e.target.value;render()});$('#discardSearch').addEventListener('input',e=>{discardedSearch=e.target.value;render();const q=$('#discardSearch');q.focus();q.setSelectionRange(q.value.length,q.value.length)});$('#discardFrom').addEventListener('change',e=>{discardedFrom=e.target.value;render()});$('#discardTo').addEventListener('change',e=>{discardedTo=e.target.value;render()})}if(page==='profile')$('#profileForm')?.addEventListener('submit',saveProfile);if(page==='settings'){const lockOnOpen=$('#lockOnOpen');if(lockOnOpen){lockOnOpen.checked=state.settings.lockOnOpen!==false;lockOnOpen.addEventListener('change',async()=>{const previous=state.settings.lockOnOpen!==false;state.settings.lockOnOpen=lockOnOpen.checked;if(!await save()){state.settings.lockOnOpen=previous;lockOnOpen.checked=previous;return}try{localStorage.setItem('medstock-lock-on-open',lockOnOpen.checked?'1':'0')}catch{}if(!state.settings.lockOnOpen)appLockNeedsReauth=false;toast(state.settings.lockOnOpen?'App lock will be required when reopening or returning from the background.':'App lock on reopening and background return is turned off.')})}const reminderToggle=$('#deviceRemindersToggle');if(reminderToggle)reminderToggle.addEventListener('change',()=>{if(reminderToggle.checked)requestNotifications();else disableDeviceNotifications()});$('#settingsForm').addEventListener('submit',saveSettings);$('#excelImportFile').addEventListener('change',importExcel);$('#excelImportFileSample').addEventListener('change',importExcel);const crashOptIn=$('#crashReportsOptIn');if(crashOptIn){crashOptIn.checked=isCrashReportingEnabled();crashOptIn.addEventListener('change',()=>setCrashReportingEnabled(crashOptIn.checked))}}if(page==='notifications'){$('#notificationFilter').value=notificationFilter;$('#notificationFilter').addEventListener('change',e=>{notificationFilter=e.target.value;render()})}}
+  function render(){generateAlerts().catch(error=>console.warn('Could not persist generated alerts:',error));updateHeader();applyFontSize();applyTheme();const main=$('#main');const html={profile:profilePage,dashboard:dash,inventory,movements:()=>movementsPage(false),discarded:discardedPage,alerts:notificationsPage,groups:groupsPage,equipment:equipmentPage,reports:reportsPage,data:dataRestorePage,settings:settingsPage,notifications:notificationsPage,certificates:certificatesPage}[page]();main.innerHTML=html;ensureAccessibleControlNames(main);if(page==='groups')loadGroupsPage();if(page==='settings')setTimeout(refreshNotificationPermissionStatus,0);if(page==='data')$('#restoreFile')?.addEventListener('change',restoreBackup);if(page==='certificates')$('#certificateExcelImportFile')?.addEventListener('change',event=>importRecordSheet(event,'certificates'));if(page==='equipment')$('#equipmentExcelImportFile')?.addEventListener('change',event=>importRecordSheet(event,'equipment'));if(page==='inventory'){const q=$('#inventorySearch');q.addEventListener('input',e=>{inventorySearch=e.target.value;const pos=e.target.selectionStart;render();const nq=$('#inventorySearch');nq.focus();nq.setSelectionRange(pos,pos)});$('#inventoryFilter').value=inventoryFilter;$('#inventoryFilter').addEventListener('change',e=>{inventoryFilter=e.target.value;render()});const categorySelect=$('#inventoryCategoryFilter');const categoryOptions=[...new Set(state.products.map(p=>String(p.category||'Other').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));categorySelect.innerHTML='<option value="all">All categories</option>'+categoryOptions.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');categorySelect.value=inventoryCategoryFilter;categorySelect.addEventListener('change',e=>{inventoryCategoryFilter=e.target.value;render()});$('#liveStockImportFile').addEventListener('change',importLiveStock)}if(page==='alerts'||page==='notifications'){$('#alertFilter').value=alertFilter;$('#alertFilter').addEventListener('change',e=>{alertFilter=e.target.value;render()});$('#expiryWindowFilter').value=expiryWindow;$('#expiryWindowFilter').addEventListener('change',e=>{expiryWindow=e.target.value;render()});$('#expirySort').value=expirySort;$('#expirySort').addEventListener('change',e=>{expirySort=e.target.value;render()})}if(page==='discarded'){$('#discardReasonFilter').value=discardedReasonFilter;$('#discardReasonFilter').addEventListener('change',e=>{discardedReasonFilter=e.target.value;render()});$('#discardSort').value=discardedSort;$('#discardSort').addEventListener('change',e=>{discardedSort=e.target.value;render()});$('#discardSearch').addEventListener('input',e=>{discardedSearch=e.target.value;render();const q=$('#discardSearch');q.focus();q.setSelectionRange(q.value.length,q.value.length)});$('#discardFrom').addEventListener('change',e=>{discardedFrom=e.target.value;render()});$('#discardTo').addEventListener('change',e=>{discardedTo=e.target.value;render()})}if(page==='profile')$('#profileForm')?.addEventListener('submit',saveProfile);if(page==='settings'){const lockOnOpen=$('#lockOnOpen');if(lockOnOpen){lockOnOpen.checked=state.settings.lockOnOpen!==false;lockOnOpen.addEventListener('change',async()=>{const previous=state.settings.lockOnOpen!==false;state.settings.lockOnOpen=lockOnOpen.checked;if(!await save()){state.settings.lockOnOpen=previous;lockOnOpen.checked=previous;return}try{localStorage.setItem('medstock-lock-on-open',lockOnOpen.checked?'1':'0')}catch{}if(!state.settings.lockOnOpen)appLockNeedsReauth=false;toast(state.settings.lockOnOpen?'App lock will be required when reopening or returning from the background.':'App lock on reopening and background return is turned off.')})}const reminderToggle=$('#deviceRemindersToggle');if(reminderToggle)reminderToggle.addEventListener('change',()=>{if(reminderToggle.checked)requestNotifications();else disableDeviceNotifications()});$('#settingsForm').addEventListener('submit',saveSettings);$('#excelImportFile').addEventListener('change',importExcel);$('#excelImportFileSample').addEventListener('change',importExcel);const crashOptIn=$('#crashReportsOptIn');if(crashOptIn){crashOptIn.checked=isCrashReportingEnabled();crashOptIn.addEventListener('change',()=>setCrashReportingEnabled(crashOptIn.checked))}}if(page==='notifications'){$('#notificationFilter').value=notificationFilter;$('#notificationFilter').addEventListener('change',e=>{notificationFilter=e.target.value;render()})}}
   let modalReturnFocus=null;
   let modalHeadingIdSequence=0;
   function modalFocusableElements(){
@@ -3783,7 +4031,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     render();
     toast('All local MedStock data has been permanently deleted from this device.');
   }
-  document.addEventListener('click',async e=>{if(dataRecoveryRequired&&!e.target.closest('[data-action="restore-damaged-backup"],[data-action="export-damaged-data"],[data-action="start-fresh-data"],[data-action="cancel-backup-password"]'))return;const close=e.target.closest('[data-close]');if(close){closeModal();return}const pl=e.target.closest('[data-page-link]');if(pl){nav(pl.dataset.pageLink);return}const btn=e.target.closest('[data-action]');if(!btn)return;const a=btn.dataset.action;if(a==='close-welcome-login')closeWelcomeLogin();if(a==='cancel-backup-password')cancelBackupPasswordDialog();if(a==='restore-damaged-backup')$('#damagedRestoreFile')?.click();if(a==='export-damaged-data')exportDamagedData();if(a==='start-fresh-data')startFreshAfterDataRecovery();if(a==='add-stock')addStockModal();if(a==='add-equipment')addEquipmentModal();if(a==='edit-equipment')editEquipment(btn.dataset.id);if(a==='delete-equipment')await deleteEquipment(btn.dataset.id);if(a==='add-certificate')addCertificateModal();if(a==='renew-certificate')renewCertificate(btn.dataset.id);if(a==='delete-certificate')await deleteCertificate(btn.dataset.id);if(a==='save-app-lock')await saveAppLock();if(a==='lock-app')lockApplication(true,true);if(a==='disable-app-lock')disableAppLock();if(a==='forgot-pin')forgotAppPin();if(a==='scan-barcode')scanBarcodeForAddStock();if(a==='cancel-barcode-scan')stopBarcodeScan();if(a==='stock-action')stockActionModal(btn.dataset.id);if(a==='delete-batch')await deleteBatch(btn.dataset.id);if(a==='seed')await seed();if(a==='delete-samples')await deleteSampleData();if(a==='start-tour-first-run'){finishFirstRunTourOffer('started');startTour()}if(a==='skip-tour-first-run'){finishFirstRunTourOffer('skipped');render();toast('You can take the app tour anytime from the Dashboard.')}if(a==='start-quick-tour')startTour('quick');if(a==='start-full-tour')startTour('full');if(a==='start-tour')startTour('full');if(a==='save-reminder-settings')await saveReminderSettings();if(a==='save-reminder-time')await saveReminderTimePreferences();if(a==='reminder-time-default')await handleReminderTimeChoice('default');if(a==='reminder-time-custom')await handleReminderTimeChoice('custom');if(a==='reminder-time-save')await handleReminderTimeChoice('save');if(a==='reminder-time-back')await handleReminderTimeChoice('back');if(a==='fix-reminder-timing')fixReminderTiming();if(a==='setup-reminder-done')handleReminderSetupAction('setupDone');if(a==='open-battery-settings')openBatteryReminderSettings();if(a==='open-exact-alarm-settings')openExactAlarmSettings();if(a==='restore-batch')await restoreBatch(btn.dataset.id);if(a==='export-live-stock-csv')exportLiveStockCSV();if(a==='tour-speak')speakTourStep(btn.dataset.step);if(a==='tour-stop-speech')stopTourSpeech();if(a==='tour-chapter')showTourStep(Number(btn.dataset.step));if(a==='tour-next'){if(tourIndex<activeTourSteps().length-1)showTourStep(tourIndex+1);else{closeTourGuide();toast('App tour completed.')}}if(a==='tour-prev')showTourStep(tourIndex-1);if(a==='tour-skip'){closeTourGuide();toast('App tour skipped.')}if(a==='tour-exit'){closeTourGuide();toast('App tour closed.')}if(a==='export-csv')exportCSV();if(a==='export-movements')exportMovements();if(a==='export-excel')exportExcel();if(a==='export-certificates-excel')exportRecordSheet('certificates');if(a==='export-equipment-excel')exportRecordSheet('equipment');if(a==='export-discarded-excel')exportDiscardedExcel();if(a==='export-live-stock-excel')exportLiveStockExcel();if(a==='reset-discard-filters'){discardedSearch='';discardedReasonFilter='all';discardedSort='newest';discardedFrom='';discardedTo='';render()}if(a==='backup')backup();if(a==='clear-data')await clearData();if(a==='request-notifications')await requestNotifications();if(a==='decline-notifications')await disableDeviceNotifications();if(a==='privacy-reject')rejectPrivacyAcceptance();if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}if(a==='disable-device-notifications')await disableDeviceNotifications();if(a==='auth-signin')authModal();if(a==='edit-profile')editProfileModal();if(a==='mfa-signout')signOutFromGoogleMfa();if(a==='mfa-retry')retryGoogleMfa();if(a==='copy-mfa-secret'){if(googleMfaPendingSecret)navigator.clipboard?.writeText(googleMfaPendingSecret).then(()=>toast('Authenticator setup key copied.')).catch(()=>toast('Could not copy the setup key.'))}if(a==='auth-signout')signOut();if(a==='delete-account')deleteMedStockAccount();if(a==='auth-google')authGoogle();if(a==='view-notification')viewNotification(btn.dataset.id);if(a==='read-notification')await reviewAlert(btn.dataset.id);if(a==='mark-all-notifications-read')await markAllNotificationsRead();if(a==='open-notifications')nav('notifications');if(a==='refresh-alerts'){const n=await generateAlerts();render();toast(n?`${n} new reminder(s) generated.`:'Expiry checks are up to date.')}if(a==='review-alert')await reviewAlert(btn.dataset.id)});
+  document.addEventListener('click',async e=>{if(dataRecoveryRequired&&!e.target.closest('[data-action="restore-damaged-backup"],[data-action="export-damaged-data"],[data-action="start-fresh-data"],[data-action="cancel-backup-password"]'))return;const close=e.target.closest('[data-close]');if(close){closeModal();return}const pl=e.target.closest('[data-page-link]');if(pl){nav(pl.dataset.pageLink);return}const btn=e.target.closest('[data-action]');if(!btn)return;const a=btn.dataset.action;if(a==='close-welcome-login')closeWelcomeLogin();if(a==='cancel-backup-password')cancelBackupPasswordDialog();if(a==='restore-damaged-backup')$('#damagedRestoreFile')?.click();if(a==='export-damaged-data')exportDamagedData();if(a==='start-fresh-data')startFreshAfterDataRecovery();if(a==='add-stock')addStockModal();if(a==='add-equipment')addEquipmentModal();if(a==='edit-equipment')editEquipment(btn.dataset.id);if(a==='delete-equipment')await deleteEquipment(btn.dataset.id);if(a==='add-certificate')addCertificateModal();if(a==='renew-certificate')renewCertificate(btn.dataset.id);if(a==='delete-certificate')await deleteCertificate(btn.dataset.id);if(a==='save-app-lock')await saveAppLock();if(a==='lock-app')lockApplication(true,true);if(a==='disable-app-lock')disableAppLock();if(a==='forgot-pin')forgotAppPin();if(a==='scan-barcode')scanBarcodeForAddStock();if(a==='cancel-barcode-scan')stopBarcodeScan();if(a==='stock-action')stockActionModal(btn.dataset.id);if(a==='delete-batch')await deleteBatch(btn.dataset.id);if(a==='seed')await seed();if(a==='delete-samples')await deleteSampleData();if(a==='start-tour-first-run'){finishFirstRunTourOffer('started');startTour()}if(a==='skip-tour-first-run'){finishFirstRunTourOffer('skipped');render();toast('You can take the app tour anytime from the Dashboard.')}if(a==='start-quick-tour')startTour('quick');if(a==='start-full-tour')startTour('full');if(a==='start-tour')startTour('full');if(a==='save-reminder-settings')await saveReminderSettings();if(a==='save-reminder-time')await saveReminderTimePreferences();if(a==='reminder-time-default')await handleReminderTimeChoice('default');if(a==='reminder-time-custom')await handleReminderTimeChoice('custom');if(a==='reminder-time-save')await handleReminderTimeChoice('save');if(a==='reminder-time-back')await handleReminderTimeChoice('back');if(a==='fix-reminder-timing')fixReminderTiming();if(a==='setup-reminder-done')handleReminderSetupAction('setupDone');if(a==='open-battery-settings')openBatteryReminderSettings();if(a==='open-exact-alarm-settings')openExactAlarmSettings();if(a==='restore-batch')await restoreBatch(btn.dataset.id);if(a==='export-live-stock-csv')exportLiveStockCSV();if(a==='tour-speak')speakTourStep(btn.dataset.step);if(a==='tour-stop-speech')stopTourSpeech();if(a==='tour-chapter')showTourStep(Number(btn.dataset.step));if(a==='tour-next'){if(tourIndex<activeTourSteps().length-1)showTourStep(tourIndex+1);else{closeTourGuide();toast('App tour completed.')}}if(a==='tour-prev')showTourStep(tourIndex-1);if(a==='tour-skip'){closeTourGuide();toast('App tour skipped.')}if(a==='tour-exit'){closeTourGuide();toast('App tour closed.')}if(a==='export-csv')exportCSV();if(a==='export-movements')exportMovements();if(a==='export-excel')exportExcel();if(a==='export-certificates-excel')exportRecordSheet('certificates');if(a==='export-equipment-excel')exportRecordSheet('equipment');if(a==='export-discarded-excel')exportDiscardedExcel();if(a==='export-live-stock-excel')exportLiveStockExcel();if(a==='reset-discard-filters'){discardedSearch='';discardedReasonFilter='all';discardedSort='newest';discardedFrom='';discardedTo='';render()}if(a==='backup')backup();if(a==='clear-data')await clearData();if(a==='request-notifications')await requestNotifications();if(a==='decline-notifications')await disableDeviceNotifications();if(a==='privacy-reject')rejectPrivacyAcceptance();if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}if(a==='disable-device-notifications')await disableDeviceNotifications();if(a==='auth-signin')authModal();if(a==='edit-profile')editProfileModal();if(a==='mfa-signout')signOutFromGoogleMfa();if(a==='mfa-retry')retryGoogleMfa();if(a==='copy-mfa-secret'){if(googleMfaPendingSecret)navigator.clipboard?.writeText(googleMfaPendingSecret).then(()=>toast('Authenticator setup key copied.')).catch(()=>toast('Could not copy the setup key.'))}if(a==='auth-signout')signOut();if(a==='delete-account')deleteMedStockAccount();if(a==='auth-google')authGoogle();if(a==='view-notification')viewNotification(btn.dataset.id);if(a==='read-notification')await reviewAlert(btn.dataset.id);if(a==='mark-all-notifications-read')await markAllNotificationsRead();if(a==='open-notifications')nav('notifications');if(a==='refresh-alerts'){const n=await generateAlerts();render();toast(n?`${n} new reminder(s) generated.`:'Expiry checks are up to date.')}if(a==='review-alert')await reviewAlert(btn.dataset.id);if(a.startsWith('groups-'))await handleMedStockGroupsAction(a,btn)});
   async function refreshExpiryStateOnResume(){
     const created=await generateAlerts();
     const modalOpen=$('#modalBackdrop')?.classList.contains('open');
@@ -3794,6 +4042,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshExpiryStateOnResume().catch(error=>console.warn('Could not refresh expiry state:',error))});
   setInterval(()=>{if(!document.hidden)refreshExpiryStateOnResume().catch(error=>console.warn('Could not refresh expiry state:',error))},15*60*1000);
+  document.addEventListener('submit',async event=>{if(event.target?.id==='groupsCreateForm')await createMedStockGroup(event);else if(event.target?.id==='groupsJoinForm')await joinMedStockGroup(event)});
   document.addEventListener('change',e=>{if(dataRecoveryRequired&&e.target.id!=='damagedRestoreFile')return;if(e.target.id==='damagedRestoreFile')restoreBackup(e);});
   document.addEventListener('input',e=>{const field=e.target,form=field.closest?.('form[data-password-meter]');if(!form)return;if(field.name==='confirmPassword')syncPasswordStrengthConfirmation(form);else if(field.name==='password'||field.name==='email')refreshPasswordStrength(form)});
   document.addEventListener('input',e=>{
