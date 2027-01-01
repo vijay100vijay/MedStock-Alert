@@ -21,7 +21,7 @@ const certificatesIndex = app.indexOf('data-page="certificates"');
 assert.ok(settingsIndex >= 0 && settingsIndex < groupsIndex && groupsIndex < certificatesIndex,
   'Groups must appear in the sidebar directly below Settings & backup.');
 assert.ok(app.includes("'groups'") && app.includes('groups:groupsPage'), 'Groups must be included in navigation and page rendering.');
-assert.ok(app.includes('function groupsPage()') && app.includes('function loadGroupsPage()'), 'Groups page and loader must exist.');
+assert.ok(app.includes('function groupsPage()') && /function loadGroupsPage\\(/.test(app), 'Groups page and loader must exist.');
 assert.ok(app.includes("GROUPS_FUNCTION_NAME='medstock-groups'") && app.includes("functions.invoke(GROUPS_FUNCTION_NAME"),
   'Groups actions must use the authenticated Supabase Edge Function.');
 assert.ok(app.includes("function activeTourSteps(){if(tourMode==='backup')return backupTourSteps;if(tourMode==='groups')return groupsTourSteps"),
