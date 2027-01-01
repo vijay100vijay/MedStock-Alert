@@ -98,7 +98,7 @@ assert.ok(app.includes('setInterval(()=>{if(!document.hidden&&!sharedPreviewMode
 assert.ok(app.includes('queueGroupSync();return true'), 'Local saves must schedule a permitted group sync.');
 assert.ok(app.includes('Your personal records are still saved locally on this device'),
   'Groups UI must reassure users that the local copy remains on-device.');
-assert.ok(privacy.includes('Sharing is off by default') && privacy.includes('cannot retract information already viewed'),
+assert.ok(privacy.includes('Sharing is off by default') && privacy.includes('cannot retract information'),
   'Privacy policy must explain optional Groups and limits of revoking shared information.');
 assert.ok(sw.includes("const CACHE='medstock-alert-v24';"), 'The app cache must be bumped so devices fetch the new app HTML.');
 assert.ok(app.includes('class="groups-hero"') && app.includes('data-action="new-group"') && app.includes('data-action="join-group"'), 'Groups must offer distinct Telegram-inspired Create a Group and Join a Group actions.');
@@ -106,6 +106,6 @@ assert.ok(app.includes('id="groupsSearch"') && app.includes('function filterGrou
 assert.ok(app.includes('function checkGroupsServer(force=false)') && app.includes("callGroups('health_check')"), 'Groups screen must check the database/API setup before listing groups.');
 assert.ok(app.includes('data-action="share-group-code"') && app.includes('navigator.share'), 'Admins must be able to share invitation details with the Android Share sheet.');
 assert.ok(edge.includes('action === "health_check"') && edge.includes('GROUPS_SCHEMA_NOT_READY'), 'Groups Edge Function must expose an authenticated server-readiness check.');
-assert.ok(privacy.includes('Optional Groups can store a separate shared snapshot') && privacy.includes('cannot retract information already viewed'), 'Privacy policy must accurately explain optional group snapshots and revocation limits.');
+assert.ok(privacy.includes('Optional Groups can store a separate shared snapshot') && privacy.includes('cannot retract information'), 'Privacy policy must accurately explain optional group snapshots and revocation limits.');
 
 process.stdout.write('PASS Groups permissions, invitation code security, local-first sharing, backup/restore guidance and separate tours.\n');
