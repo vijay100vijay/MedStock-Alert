@@ -145,8 +145,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Install and launch the debug APK on an Android emulator
-        timeout-minutes: 12
+      - name: Install, foreground-soak and launch-check on Android emulator
+        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -160,13 +160,15 @@ jobs:
             adb install -r "$APK"
             adb shell am force-stop com.medstock.alert || true
             adb shell monkey -p com.medstock.alert -c android.intent.category.LAUNCHER 1
-            sleep 15
-            adb shell pidof com.medstock.alert
+            echo "Starting five-minute foreground stability soak..."
+            for minute in 1 2 3 4 5; do
+              sleep 60
+              adb shell pidof com.medstock.alert
+              adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "com.medstock.alert"
+              echo "Foreground stability check passed: minute $minute"
+            done
             adb logcat -d -s AndroidRuntime:E > "$RUNNER_TEMP/medstock-android-runtime.log"
             if grep -q "FATAL EXCEPTION" "$RUNNER_TEMP/medstock-android-runtime.log"; then
               cat "$RUNNER_TEMP/medstock-android-runtime.log"
               exit 1
             fi
-            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep -q "com.medstock.alert"
-
-
