@@ -97,6 +97,13 @@ Deno.serve(async (req: Request) => {
   const { data: authData, error: authError } = await caller.auth.getUser(tokenMatch[1]);
   if (authError || !authData.user) return ok({ error: "Your Google session is not valid. Sign in again." }, 401);
   const user = authData.user;
+  const authProviders = new Set([
+    user.app_metadata?.provider,
+    ...(user.identities || []).map((identity) => identity.provider),
+  ].filter((provider) => typeof provider === "string"));
+  if (!authProviders.has("google")) {
+    return ok({ error: "Only verified Google accounts can use MedStock Groups." }, 403);
+  }
   const userId = user.id;
   const displayName = cleanText(user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "Member", 80) || "Member";
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
