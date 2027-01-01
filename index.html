@@ -1284,14 +1284,14 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         '<p class="hint">This code is visible only on this device until you leave this page.</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code style="letter-spacing:.08em">'+esc(code)+'</code><button class="btn btn-small btn-primary" data-action="groups-copy-invite" data-group-id="'+esc(group.id)+'">Copy code</button></div>':
         '<p class="hint">Generate an invitation code. Rotating it invalidates the previous code.</p>')+
         '<button class="btn btn-small" style="margin-top:8px" data-action="groups-rotate-code" data-group-id="'+esc(group.id)+'">'+(code?'Create a new code':'Generate invitation code')+'</button></div>':'';
-    const ownStatus=group.my_status==='pending'?'<span class="status warning">Waiting for admin approval</span>':'<span class="status safe">Approved member</span>';
+    const ownStatus=group.my_status==='pending'?'<span class="status warning">Waiting for admin approval</span>':group.my_status==='declined'?'<span class="status warning">Request declined</span>':'<span class="status safe">Approved member</span>';
     const groupActions=admin?
       '<button class="btn btn-small" data-action="groups-delete" data-group-id="'+esc(group.id)+'">Delete group</button>':
       '<button class="btn btn-small" data-action="groups-leave" data-group-id="'+esc(group.id)+'">Leave group</button>';
     return '<article class="settings-card" style="margin:14px 0"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h3>'+esc(group.name||'MedStock group')+'</h3><p class="hint">'+(admin?'Group admin':'Group member')+' · '+ownStatus+'</p></div><div class="head-actions">'+groupActions+'</div></div>'+
       inviteMarkup+
       '<h4>Members and join requests</h4>'+memberMarkup+
-      (group.my_status==='accepted'?'<h4 style="margin-top:16px">Shared inventory</h4>'+sharedMarkup:'<p class="hint">You will see group records after the admin approves your request.</p>')+
+      (group.my_status==='accepted'?'<h4 style="margin-top:16px">Shared inventory</h4>'+sharedMarkup:group.my_status==='declined'?'<p class="hint">Your previous request was declined. You can submit the invitation code again if the group admin allows it.</p>':'<p class="hint">You will see group records after the admin approves your request.</p>')+
       '</article>';
   }
 
