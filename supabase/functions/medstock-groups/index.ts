@@ -110,7 +110,7 @@ Deno.serve(async (req: Request) => {
     return data;
   }
   async function acceptedMember(groupId: string) {
-    const { data, error } = await admin.from("medstock_group_members").select("status,role,can_share_data,display_name").eq("group_id", groupId).eq("user_id", userId).maybeSingle();
+    const { data, error } = await admin.from("medstock_group_members").select("status,role,can_share_data,share_updates_enabled,display_name").eq("group_id", groupId).eq("user_id", userId).maybeSingle();
     if (error) throw error;
     if (!data || data.status !== "accepted") throw new Error("You must be an approved group member to do this.");
     return data;
