@@ -92,7 +92,10 @@ assert.ok(apkInventory.includes('DEX bytecode'), 'APK recovery inventory must di
 const debugWorkflow = read('.github/workflows/android-debug-apk.yml');
 assert.ok(debugWorkflow.includes('Build MedStock Alert 3.16.0 Debug APK from selected branch'), 'The debug workflow must build the selected 3.16.0 Android source branch.');
 assert.ok(debugWorkflow.includes('workflow_run:') && debugWorkflow.includes('workflows: ["MedStock Alert parallel feature and security regression"]') && debugWorkflow.includes('types: [completed]') && debugWorkflow.includes('branches: [main]'), 'Automatic debug builds must wait for the main-branch regression matrix workflow.');
-assert.ok(debugWorkflow.includes("if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'"), 'Automatic APK builds must be gated on a successful regression matrix; manual dispatch remains supported.');
+assert.ok(debugWorkflow.includes('push:') && debugWorkflow.includes('feature/offline-backup-groups-test'), 'The feature-testing branch must trigger its own debug APK build.');
+assert.ok(debugWorkflow.includes("if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success'"), 'Testing-branch pushes and manual dispatch are supported; main-branch automatic builds remain gated on successful regressions.');
+assert.ok(debugWorkflow.includes('npm run test:logic'), 'The debug APK workflow must run the complete regression suite before compiling.');
+assert.ok(debugWorkflow.includes("MEDSTOCK_VERSION_CODE: '14'") && debugWorkflow.includes('test "$VERSION_CODE" = "14"'), 'The testing APK must use versionCode 14 for test installation while retaining versionName 3.16.0.');
 assert.ok(debugWorkflow.includes("ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}"), 'Manual APK dispatch must use the selected ref; automatic APK builds must use the exact commit that passed the matrix.');
 assert.ok(debugWorkflow.includes('assembleDebug'), 'The 3.16.0 debug workflow must assemble a debug APK.');
 assert.ok(debugWorkflow.includes('timeout-minutes: 30') && debugWorkflow.includes('--console=plain --max-workers=2 assembleDebug'), 'Gradle APK assembly must have a finite step timeout, readable console output and limited worker concurrency.');
