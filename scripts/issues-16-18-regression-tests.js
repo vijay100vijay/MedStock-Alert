@@ -546,7 +546,18 @@ function testQuantityRoundingEveryPath(){
 function testApplicationSyntaxAndRecoveryStartup(){
   const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
   assert.ok(scripts.length);
-  for(const script of scripts)new Function(script);
+  for(let scriptIndex=0;scriptIndex<scripts.length;scriptIndex++){
+    try{new Function(scripts[scriptIndex])}
+    catch(error){
+      const diagnosticPath=path.join('/tmp','medstock-inline-script-'+scriptIndex+'.js');
+      fs.writeFileSync(diagnosticPath,scripts[scriptIndex],'utf8');
+      const {spawnSync}=require('node:child_process');
+      const checked=spawnSync(process.execPath,['--check',diagnosticPath],{encoding:'utf8'});
+      console.error('Inline script syntax failure at block',scriptIndex,error.message);
+      console.error(checked.stderr||checked.stdout||'No node --check diagnostics returned.');
+      throw error;
+    }
+  }
   assert.ok(html.includes('if(!dataRecoveryRequired&&repairSampleProductForms())save();generateAlerts();setMobileSidebarOpen(false,false);render();if(dataRecoveryRequired)showDataRecoveryWarning();else if(!hasAcceptedPrivacyPolicy())showPrivacyAcceptance();else{initAuth();if(!appLockConfig){showWelcomeLogin();startNotificationPermissionFlow()}}'));
   assert.ok(html.includes('function showDataRecoveryWarning(){')&&html.includes('if(!dataRecoveryRequired)return;'));
   assert.ok(!html.includes('async function checkCloudUpdates(')&&!html.includes('function applyCloudPayload('),'Cloud restore/update code must be absent in local-only mode.');
