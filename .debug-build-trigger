@@ -5,3 +5,5 @@ Google OAuth PKCE callback and CSP regression suite passed; build the repair-bra
 Retry debug APK after updating preflight callback validation to the active Supabase project.
 
 Five-minute Android foreground stability soak after install and launch; duplicate dependency entry removed.
+
+Rebuild from the fully regression-verified repair branch after Supabase security hardening and index migrations.
