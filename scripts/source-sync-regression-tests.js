@@ -43,7 +43,7 @@ const expectedMigrations = [
   "20261228101220_phase1_harden_legacy_notification_action_permissions.sql",
   "20261228102220_phase2_team_inbox_demo_escalation.sql",
   "20261229212213_disable_local_only_cloud_features.sql",
-  "20270101090000_medstock_groups.sql"
+  "20270101060527_medstock_groups.sql"
 ];
 const actualMigrations = fs.readdirSync(path.join(root,'supabase','migrations'))
   .filter(name => name.endsWith('.sql')).sort();
