@@ -99,6 +99,8 @@ jobs:
         run: npm run build:native-bridge
 
       - name: Run complete regression suite (Groups, backup/restore, tours and existing app features)
+        env:
+          MEDSTOCK_PREVERIFIED_TOUR_MEDIA: '1'
         run: npm run test:logic
 
       - name: Validate source mirrors and required app inputs
