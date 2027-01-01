@@ -1868,7 +1868,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         if(!access_token||!refresh_token)throw new Error('Google returned to MedStock without an authorisation code. Check the Supabase redirect URL and Google OAuth configuration.');
         ({error}=await client.auth.setSession({access_token,refresh_token}));
       }
-      if(error)throw error;
+      if(error)throw new Error(String(error.message||error.code||'Google authorisation code could not be exchanged.'));
       const {data:sessionResult,error:sessionError}=await client.auth.getSession();
       if(sessionError)throw sessionError;
       if(!sessionResult?.session?.user)throw new Error('Google returned to MedStock, but no authenticated session was created. Please try signing in again.');
