@@ -43,6 +43,9 @@ const expectedMigrations = [
   "20261228101220_phase1_harden_legacy_notification_action_permissions.sql",
   "20261228102220_phase2_team_inbox_demo_escalation.sql",
   "20261229212213_disable_local_only_cloud_features.sql",
+  "20270101060527_medstock_groups.sql",
+  "20270101063234_medstock_group_update_sharing.sql",
+  "20270101070449_medstock_groups_readiness_indexes.sql",
   "20270101083606_add_missing_foreign_key_indexes.sql",
   "20270101083624_add_organization_member_user_index.sql",
   "20270101083642_deny_direct_api_access_to_service_managed_tables.sql"
