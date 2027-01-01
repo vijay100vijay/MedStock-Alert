@@ -54,6 +54,8 @@ assert.match(read('index.html'), /const MEDSTOCK_APP_VERSION='3\.16\.0';/);
 assert.equal(read('service-worker.js'), read('public/service-worker.js'));
 assert.equal(read('service-worker.js'), read('www/service-worker.js'));
 assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v21';"));
+assert.equal(JSON.parse(read('package.json')).dependencies['@capacitor/browser'], '9.0.3', 'Capacitor Browser must be a direct pinned dependency.');
+assert.equal(JSON.parse(read('package-lock.json')).packages[''].dependencies['@capacitor/browser'], '9.0.3', 'Capacitor Browser must remain locked to the same version.');
 const capacitor = JSON.parse(read('capacitor.config.json'));
 assert.equal(capacitor.android.zoomEnabled, true, 'Android WebView zoom must remain enabled as in the 3.16.0 APK.');
 for (const resource of [
@@ -90,8 +92,8 @@ assert.ok(apkInventory.includes('scripts/native-bridge-entry.js'), 'APK recovery
 assert.ok(apkInventory.includes('DEX bytecode'), 'APK recovery inventory must distinguish compiled bytecode from editable source.');
 const debugWorkflow = read('.github/workflows/android-debug-apk.yml');
 assert.ok(debugWorkflow.includes('Build MedStock Alert 3.16.0 Debug APK from selected branch'), 'The debug workflow must build the selected 3.16.0 Android source branch.');
-assert.ok(debugWorkflow.includes('workflow_run:') && debugWorkflow.includes('workflows: ["MedStock Alert parallel feature and security regression"]') && debugWorkflow.includes('types: [completed]') && debugWorkflow.includes('branches: [main, digest-format-popup-2026-12, fix/notification-newline-rendering]'), 'Automatic debug builds must wait for a successful regression matrix on the selected release/test branches.');
-assert.ok(debugWorkflow.includes('push:') && debugWorkflow.includes('branches: [main, digest-format-popup-2026-12, fix/notification-newline-rendering]'), 'The selected test branch must also support an isolated debug-build trigger.');
+assert.ok(debugWorkflow.includes('workflow_run:') && debugWorkflow.includes('workflows: ["MedStock Alert parallel feature and security regression"]') && debugWorkflow.includes('types: [completed]') && debugWorkflow.includes('branches: [main, digest-format-popup-2026-12, fix/notification-newline-rendering, fix/google-oauth-callback-2027-01-01]'), 'Automatic debug builds must wait for a successful regression matrix on the selected release/test branches.');
+assert.ok(debugWorkflow.includes('push:') && debugWorkflow.includes('branches: [main, digest-format-popup-2026-12, fix/notification-newline-rendering, fix/google-oauth-callback-2027-01-01]'), 'The selected test branch must also support an isolated debug-build trigger.');
 assert.ok(debugWorkflow.includes("if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success'"), 'APK builds must be gated on regression success for workflow_run, while an isolated branch trigger and manual dispatch remain supported.');
 assert.ok(debugWorkflow.includes("ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}"), 'Manual APK dispatch must use the selected ref; automatic APK builds must use the exact commit that passed the matrix.');
 assert.ok(debugWorkflow.includes('assembleDebug'), 'The 3.16.0 debug workflow must assemble a debug APK.');
