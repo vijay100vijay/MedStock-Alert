@@ -8,7 +8,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 const app = read('index.html');
 const edge = read('supabase/functions/medstock-groups/index.ts');
-const migration = read('supabase/migrations/20270101090000_medstock_groups.sql');
+const migration = read('supabase/migrations/20270101060527_medstock_groups.sql');
 const privacy = read('privacy.html');
 const sw = read('service-worker.js');
 const config = read('supabase/config.toml');
