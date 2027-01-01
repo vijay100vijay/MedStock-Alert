@@ -9,3 +9,5 @@ Five-minute Android foreground stability soak after install and launch; duplicat
 Rebuild from the fully regression-verified repair branch after Supabase security hardening and index migrations.
 
 Rebuild 3.16.0 debug APK after Groups UI, pending-member privacy guard, CSP and source-tracked Groups migrations; run five-minute emulator foreground soak.
+
+Final rebuild from latest verified Groups v8 source and declined-membership UI, with updated SHA-256 CSP hash.
