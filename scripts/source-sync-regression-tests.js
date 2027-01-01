@@ -42,7 +42,8 @@ const expectedMigrations = [
   "20261228100936_phase1_backup_action_categories_staff_audit.sql",
   "20261228101220_phase1_harden_legacy_notification_action_permissions.sql",
   "20261228102220_phase2_team_inbox_demo_escalation.sql",
-  "20261229212213_disable_local_only_cloud_features.sql"
+  "20261229212213_disable_local_only_cloud_features.sql",
+  "20270101090000_medstock_groups.sql"
 ];
 const actualMigrations = fs.readdirSync(path.join(root,'supabase','migrations'))
   .filter(name => name.endsWith('.sql')).sort();
@@ -53,7 +54,7 @@ assert.equal(read('index.html'), read('www/index.html'), 'www app HTML must matc
 assert.match(read('index.html'), /const MEDSTOCK_APP_VERSION='3\.16\.0';/);
 assert.equal(read('service-worker.js'), read('public/service-worker.js'));
 assert.equal(read('service-worker.js'), read('www/service-worker.js'));
-assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v21';"));
+assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v22';"));
 const capacitor = JSON.parse(read('capacitor.config.json'));
 assert.equal(capacitor.android.zoomEnabled, true, 'Android WebView zoom must remain enabled as in the 3.16.0 APK.');
 for (const resource of [
@@ -140,7 +141,7 @@ assert.ok(!scheduler.includes('createClient')&&!scheduler.includes('organization
 const localOnlyMigration=read('supabase/migrations/20261229212213_disable_local_only_cloud_features.sql');
 assert.ok(localOnlyMigration.includes('cron.unschedule(r.jobid)')&&localOnlyMigration.includes('inventory_snapshots')&&localOnlyMigration.includes('organization_members'));
 const config = read('supabase/config.toml');
-for (const [slug, expected] of [['device-approval','false'],['delete-account','false'],['medstock-crash-report','true'],['medstock-scheduler','true']]) {
+for (const [slug, expected] of [['device-approval','false'],['delete-account','false'],['medstock-crash-report','true'],['medstock-scheduler','true'],['medstock-groups','true']]) {
   assert.ok(config.includes('[functions.'+slug+']') && config.includes('verify_jwt = '+expected), 'JWT configuration missing for '+slug+'.');
 }
 process.stdout.write('PASS Supabase migrations, scheduled function, app mirrors and service-worker cache.\\n');
