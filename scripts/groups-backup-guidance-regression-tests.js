@@ -84,7 +84,7 @@ assert.ok(app.includes('function validateBackupPayload(root)'), 'Backup restore 
 assert.ok(app.includes('function openSharedPreview(data,meta)') && app.includes('function closeSharedPreview(showMessage=true)'), 'Shared records must open in a closable full-app preview.');
 assert.ok(app.includes('Read-only preview') && app.includes('Your own records are safe and unchanged'), 'The shared preview must clearly state that it is read-only and leaves local records unchanged.');
 assert.ok(app.includes('function save(){if(sharedPreviewMode){'), 'Local save must be blocked while shared preview is open.');
-assert.ok(app.includes('SHARED_PREVIEW_PAGES') && app.includes("sharedPreviewMode&&!SHARED_PREVIEW_PAGES.has(p)"), 'Settings, Groups and profile pages must be unavailable during shared preview.');
+assert.ok(app.includes('SHARED_PREVIEW_PAGES') && app.includes("document.body?.classList?.contains('shared-preview-mode')&&!SHARED_PREVIEW_PAGES.has(p)"), 'Settings, Groups and profile pages must be unavailable during shared preview.');
 assert.ok(app.includes("data-action='close-shared-preview'") || app.includes('data-action="close-shared-preview"'), 'Shared preview must have a top Close control.');
 assert.ok(app.includes('Share all my data updates with everyone in this group'), 'Group settings must provide a member-controlled full-data sharing opt-in.');
 assert.ok(app.includes('function groupUpdateNoticeMarkup()') && app.includes('data-action="dismiss-group-update"'), 'New incoming group updates must show Open and Close notices.');
