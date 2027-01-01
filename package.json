@@ -25,6 +25,7 @@
     "@capacitor/share": "9.0.3",
     "@capacitor/app": "9.0.3",
     "@capacitor/browser": "9.0.3",
+    "@capacitor/browser": "9.0.3",
     "@capacitor-mlkit/barcode-scanning": "9.0.0"
   },
   "devDependencies": {
