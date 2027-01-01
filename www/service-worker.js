@@ -1,4 +1,4 @@
-const CACHE='medstock-alert-v23';
+const CACHE='medstock-alert-v24';
 const CORE_FILES=['./','./index.html','./manifest.webmanifest','./icon.svg','./native-bridge.js'];
 
 self.addEventListener('install',event=>{

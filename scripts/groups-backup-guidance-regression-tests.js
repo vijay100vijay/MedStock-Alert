@@ -10,6 +10,7 @@ const app = read('index.html');
 const edge = read('supabase/functions/medstock-groups/index.ts');
 const migration = read('supabase/migrations/20270101060527_medstock_groups.sql');
 const updateMigration = read('supabase/migrations/20270101063234_medstock_group_update_sharing.sql');
+const readinessMigration = read('supabase/migrations/20270101070000_medstock_groups_readiness_indexes.sql');
 const privacy = read('privacy.html');
 const sw = read('service-worker.js');
 const config = read('supabase/config.toml');
@@ -50,6 +51,7 @@ assert.ok(edge.includes('action === "set_my_updates"'), 'Each member must contro
 assert.ok(edge.includes('membership.can_share_data || !membership.share_updates_enabled'), 'Uploads must require both admin permission and member opt-in.');
 assert.ok(edge.includes('share_updates_enabled'), 'Only members who opted in may be listed and viewed as shared-data sources.');
 assert.ok(updateMigration.includes('add column if not exists share_updates_enabled boolean not null default false'), 'Member sharing consent must default to OFF in the database.');
+assert.ok(readinessMigration.includes('medstock_group_data_group_updated_idx') && readinessMigration.includes("notify pgrst, 'reload schema'"), 'Groups server readiness migration must add lookup indexes and refresh the Data API schema cache.');
 
 assert.ok(edge.includes("action === \"sync_data\"") || edge.includes("action === 'sync_data'"), 'Members must be able to sync their permitted business records.');
 assert.ok(edge.includes('action === "get_group_data"') || edge.includes("action === 'get_group_data'"), 'Approved members must be able to read shared group snapshots.');
@@ -98,6 +100,12 @@ assert.ok(app.includes('Your personal records are still saved locally on this de
   'Groups UI must reassure users that the local copy remains on-device.');
 assert.ok(privacy.includes('Sharing is off by default') && privacy.includes('cannot retract information already viewed'),
   'Privacy policy must explain optional Groups and limits of revoking shared information.');
-assert.ok(sw.includes("const CACHE='medstock-alert-v23';"), 'The app cache must be bumped so devices fetch the new app HTML.');
+assert.ok(sw.includes("const CACHE='medstock-alert-v24';"), 'The app cache must be bumped so devices fetch the new app HTML.');
+assert.ok(app.includes('class="groups-hero"') && app.includes('data-action="new-group"') && app.includes('data-action="join-group"'), 'Groups must offer distinct Telegram-inspired Create a Group and Join a Group actions.');
+assert.ok(app.includes('id="groupsSearch"') && app.includes('function filterGroupsList()'), 'Members must be able to search their groups.');
+assert.ok(app.includes('function checkGroupsServer(force=false)') && app.includes("callGroups('health_check')"), 'Groups screen must check the database/API setup before listing groups.');
+assert.ok(app.includes('data-action="share-group-code"') && app.includes('navigator.share'), 'Admins must be able to share invitation details with the Android Share sheet.');
+assert.ok(edge.includes('action === "health_check"') && edge.includes('GROUPS_SCHEMA_NOT_READY'), 'Groups Edge Function must expose an authenticated server-readiness check.');
+assert.ok(privacy.includes('Optional Groups can store a separate shared snapshot') && privacy.includes('cannot retract information already viewed'), 'Privacy policy must accurately explain optional group snapshots and revocation limits.');
 
 process.stdout.write('PASS Groups permissions, invitation code security, local-first sharing, backup/restore guidance and separate tours.\n');

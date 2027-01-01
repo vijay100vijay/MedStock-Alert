@@ -117,6 +117,26 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    if (action === "health_check") {
+      const checks = await Promise.all([
+        admin.from("medstock_groups").select("id", { count: "exact", head: true }),
+        admin.from("medstock_group_members").select("group_id", { count: "exact", head: true }),
+        admin.from("medstock_group_data").select("group_id", { count: "exact", head: true }),
+        admin.from("medstock_group_join_attempts").select("id", { count: "exact", head: true }),
+      ]);
+      const labels = ["groups", "members", "shared_records", "join_rate_limit"];
+      const failed = checks.map((check, index) => check.error ? { table: labels[index], code: check.error.code || "DB_ERROR" } : null).filter(Boolean);
+      if (failed.length) {
+        console.error("MedStock Groups schema readiness failed:", JSON.stringify(failed));
+        return ok({
+          error: "Groups server setup is incomplete. One or more required tables are not available to the server Data API. Apply the MedStock Groups migrations and reload the schema cache.",
+          error_code: "GROUPS_SCHEMA_NOT_READY",
+          tables_ready: false,
+        }, 503);
+      }
+      return ok({ status: "ok", tables_ready: true, checked_at: new Date().toISOString() });
+    }
+
     if (action === "create_group") {
       const name = cleanText(input.name, 80);
       if (name.length < 2) return ok({ error: "Enter a group name containing at least 2 characters." }, 400);
@@ -325,7 +345,15 @@ Deno.serve(async (req: Request) => {
 
     return ok({ error: "Unknown Groups action." }, 400);
   } catch (error) {
-    console.error("MedStock Groups request failed:", String(error?.message || error));
-    return ok({ error: cleanText(error?.message || "Groups request failed.", 240) }, 400);
+    const code = cleanText(error?.code || "GROUPS_REQUEST_FAILED", 40);
+    const message = cleanText(error?.message || "Groups request failed.", 240);
+    console.error("MedStock Groups request failed:", code, message);
+    const schemaFailure = code === "PGRST205" || code === "42P01" || /schema cache|could not find (?:the )?table|does not exist/i.test(message);
+    return ok({
+      error: schemaFailure
+        ? "Groups server schema is not ready. The expected MedStock Groups tables must be present in the public schema and visible to the Supabase Data API. Reload the schema cache after applying the Groups migrations."
+        : message,
+      error_code: schemaFailure ? "GROUPS_SCHEMA_NOT_READY" : code,
+    }, schemaFailure ? 503 : 400);
   }
 });
