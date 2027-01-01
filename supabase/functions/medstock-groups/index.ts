@@ -49,15 +49,13 @@ function safeGroupPayload(value: unknown): Json {
     throw new Error("The settings section is invalid.");
   }
 
-  // Device-specific identity and delivery preferences are deliberately kept private.
-  // Inventory, batch, transaction, discarded, alert, equipment, certificate and
-  // non-personal organisation settings remain part of the full shared record set.
-  const settings = { ...((input.settings || {}) as Json) };
-  for (const key of [
-    "userName", "profileNameSet", "dob", "emailRecipients", "whatsappRecipient",
-    "emailNotificationsEnabled", "whatsappNotificationsEnabled", "browserNotifications",
-    "deviceNotificationsEnabled", "reminderTime", "reminderDays",
-  ]) delete settings[key];
+  // Share only business-wide settings. Identity, DOB, themes, PIN state,
+  // reminder schedules and device notification choices are never shared.
+  const rawSettings = (input.settings || {}) as Json;
+  const settings: Json = {};
+  for (const key of ["orgName", "lowStockDefault", "customCategories"]) {
+    if (Object.prototype.hasOwnProperty.call(rawSettings, key)) settings[key] = rawSettings[key];
+  }
 
   return {
     products: input.products,
