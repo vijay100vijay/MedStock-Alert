@@ -1129,7 +1129,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const host=$('#groupContent');if(!host)return;
     if(!isGroupsAccountReady()){host.innerHTML='<div class="note warning-note">Sign in with Google and connect to the internet to create or join a group. Your personal records are still saved locally on this device.</div><button class="btn btn-primary" type="button" data-action="auth-signin">Continue with Google</button>';groupsCache=[];return}
     host.innerHTML='<p class="hint">Checking group membership…</p>';
-    try{const result=await callGroups('list_groups');groupsCache=Array.isArray(result.groups)?result.groups:[];refreshPendingGroupUpdates(groupsCache);if(page!=='groups'||!$('#groupContent'))return;$('#groupContent').innerHTML=groupsCache.length?groupsCache.map(groupCardHtml).join(''):'<div class="empty"><div class="empty-icon">👥</div><strong>No groups yet</strong><p>Create a group for your pharmacy team or enter an invitation code to request access to an existing group.</p></div>';queueGroupSync()}
+    try{const result=await callGroups('list_groups');groupsCache=Array.isArray(result.groups)?result.groups:[];refreshPendingGroupUpdates(groupsCache);if(page!=='groups'||!$('#groupContent'))return;$('#groupContent').innerHTML=groupsCache.length?groupsCache.map(groupCardHtml).join(''):'<div class="empty"><div class="empty-icon">👥</div><strong>No groups yet</strong><p>Create a group for your pharmacy team or enter an invitation code to request access to an existing group.</p></div>}
     catch(error){if(page==='groups'&&$('#groupContent'))$('#groupContent').innerHTML='<div class="note warning-note">'+esc(error.message||'Could not load groups.')+'</div><button class="btn" type="button" data-action="refresh-groups">Try again</button>'}
   }
   function openCreateGroupDialog(){
@@ -1267,7 +1267,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       await callGroups('set_my_updates',{group_id:groupId,enabled});
       toast(enabled?'Your full business-record updates are now shared with this group.':'Your future updates are private. Your saved group copy has been removed.');
       await loadGroupsPage();
-      if(enabled)await syncSharedGroupData(false,groupId);
+      if(enabled){if(groupSyncTimer){clearTimeout(groupSyncTimer);groupSyncTimer=null}await syncSharedGroupData(false,groupId)}
     }catch(error){toast(error.message||'Could not change your group sharing preference.')}
   }
 
@@ -1370,7 +1370,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
         try{save()}catch(error){console.warn('Could not save Google profile name:',error.message)}
       }
       deviceApprovalStatus='not-required';
-      updateHeader();updateAuthButtons();render();startNotificationPermissionFlow();offerPinSetup();setCloudStatus();
+      updateHeader();updateAuthButtons();render();refreshGroupUpdates(true);startNotificationPermissionFlow();offerPinSetup();setCloudStatus();
     }else{
       deviceApprovalStatus='unknown';setCloudStatus();updateHeader();updateAuthButtons();setTimeout(showWelcomeLogin,0);
     }
