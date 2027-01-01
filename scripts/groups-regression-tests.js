@@ -22,6 +22,7 @@ for(const action of ['create_group','join_group','list_groups','respond_request'
   assert.ok(backend.includes('action === "'+action+'"'),'Backend action missing: '+action);
 }
 assert.ok(backend.includes('caller.auth.getUser(tokenMatch[1])'),'Groups must validate the bearer token against Supabase Auth.');
+assert.ok(backend.includes('authProviders.has("google")'),'The server must enforce Google provider independently of the client UI.');
 assert.ok(backend.includes('if (authError || !authData.user)'),'Invalid sessions must be rejected.');
 assert.ok(backend.includes('const serviceKey = envKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY")'));
 assert.ok(backend.includes('async function isCreator(groupId: string)'),'Admin actions must verify original group ownership.');
@@ -42,6 +43,7 @@ assert.ok(sharePayload.includes('certificates:clone(state.certificates)')&&share
 assert.ok(app.includes("if(action==='groups-sync-data')")&&app.includes('Upload a snapshot of your current business records'));
 assert.ok(!app.includes('scheduleGroupSync')&&!app.includes('groupsAutoSync'),'Groups must not background-sync inventory.');
 assert.ok(app.includes('Share my records')&&app.includes('Stop sharing updates'));
+assert.ok(app.includes('Request declined')&&app.includes('Your previous request was declined'),'Declined invitations must not appear as approved memberships.');
 assert.ok(app.includes('Your local inventory on this device will not be deleted'));
 assert.ok(config.includes('[functions.medstock-groups]')&&config.includes('verify_jwt = true'),'The Groups Edge Function must require JWT verification.');
 for(const migration of [
