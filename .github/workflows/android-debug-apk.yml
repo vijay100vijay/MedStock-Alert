@@ -123,7 +123,7 @@ jobs:
 
       - name: Set and verify Android version 3.16.0 test build
         env:
-          MEDSTOCK_VERSION_CODE: '14'
+          MEDSTOCK_VERSION_CODE: '15'
         run: |
           node scripts/configure-android-version.js
           node scripts/check-android-sdk.js
@@ -154,7 +154,7 @@ jobs:
           DEBUGGABLE="$("$APKANALYZER" manifest debuggable "$APK" | tr -d '\r')"
           test "$APP_ID" = "com.medstock.alert"
           test "$VERSION_NAME" = "3.16.0"
-          test "$VERSION_CODE" = "14"
+          test "$VERSION_CODE" = "15"
           test "$TARGET_SDK" = "37"
           test "$DEBUGGABLE" = "true"
           node scripts/verify-android-apk-abis.js "$APK" debug
