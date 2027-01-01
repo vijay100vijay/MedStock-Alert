@@ -1,5 +1,5 @@
 'use strict';
-// Re-run the full security regression suite after aligning every published page CSP.
+// Re-run security regression checks after synchronising the published CSP script hashes.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
