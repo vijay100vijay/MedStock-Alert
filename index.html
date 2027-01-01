@@ -321,6 +321,32 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     @media(prefers-reduced-motion:reduce){.tour-guide-panel{animation:none}}
 
     .password-strength{border:1px solid var(--line);border-radius:11px;padding:12px;background:var(--paper);color:var(--ink);display:grid;gap:9px}.password-strength-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:calc(11px * var(--app-font-scale,1))}.password-strength-head strong{color:var(--ink)}.password-strength-head [data-password-strength-label]{font-weight:800}.password-strength-track{height:8px;border-radius:20px;background:var(--line);overflow:hidden}.password-strength-track span{display:block;height:100%;width:25%;border-radius:20px;transition:width .18s ease,background-color .18s ease}.password-strength[data-level="red"] .password-strength-head [data-password-strength-label]{color:var(--red)}.password-strength[data-level="red"] .password-strength-track span{background:var(--red)}.password-strength[data-level="yellow"] .password-strength-head [data-password-strength-label]{color:var(--amber)}.password-strength[data-level="yellow"] .password-strength-track span{background:var(--amber)}.password-strength[data-level="green"] .password-strength-head [data-password-strength-label]{color:var(--green)}.password-strength[data-level="green"] .password-strength-track span{background:var(--green)}.password-strength-rules{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:calc(10px * var(--app-font-scale,1));color:var(--muted)}.password-strength-rules span{line-height:1.4}.password-strength-rules span.complete{color:var(--green);font-weight:700}.password-strength-message,.password-match-message{font-size:calc(10px * var(--app-font-scale,1));line-height:1.4;color:var(--muted);margin:0}.password-match-message:empty{display:none}html[data-theme="dark"] .password-strength{background:#182633;border-color:var(--line);color:var(--ink)}html[data-theme="dark"] .password-strength-rules{color:#b7c7d1}html[data-theme="dark"] .password-strength-rules span.complete{color:#72d4a6}@media(max-width:620px){.password-strength-rules{grid-template-columns:1fr}}
+
+  .group-share-preference{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .group-share-preference>div{min-width:200px;flex:1}
+  .group-share-preference p{margin:5px 0 0;max-width:760px}
+  .group-shared-update,.group-update-notice-row{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;padding:12px;border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--surface)}
+  .group-update-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+  .group-update-notice{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 5px 18px rgba(0,0,0,.07)}
+  .group-update-notice-row{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:9px 0}
+  .group-update-notice-row:last-child{border-bottom:0}
+  .group-update-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:grid;place-items:center;background:var(--primary-soft);color:var(--primary);font-weight:800}
+  .group-update-copy{flex:1;min-width:150px;display:grid;gap:3px}
+  .group-update-copy span{font-size:.8rem;color:var(--muted)}
+  .shared-preview-banner{position:sticky;top:0;z-index:1100;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 5px 18px rgba(0,0,0,.12)}
+  .shared-preview-title{display:grid;gap:3px;min-width:180px}
+  .shared-preview-title span{font-size:.82rem;color:var(--muted)}
+  .shared-preview-banner button{flex:0 0 auto}
+  body.shared-preview-mode .nav-btn[data-page="settings"],
+  body.shared-preview-mode .nav-btn[data-page="groups"],
+  body.shared-preview-mode .nav-btn[data-page="profile"]{display:none!important}
+  body.shared-preview-mode #main form,
+  body.shared-preview-mode #main [data-action]:not([data-action="close-shared-preview"]),
+  body.shared-preview-mode #main input:not([type="search"]),
+  body.shared-preview-mode #main textarea,
+  body.shared-preview-mode #main label[for*="Import"],
+  body.shared-preview-mode #main label[for*="import"]{display:none!important}
+
 </style>
 </head>
 <body>
@@ -392,6 +418,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const esc=(v)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const defaultState=()=>({settings:{orgName:'My Organisation',userName:'',profileNameSet:false,dob:'',lowStockDefault:10,fontSize:'medium',theme:'light',reminderTime:'09:00',dailyReminderEnabled:false,safetyAlerts:true,customCategories:[],reminderDays:{'1d':true,'7d':true,'30d':true,'45d':true,'90d':true},browserNotifications:false,deviceNotificationsEnabled:false,emailNotificationsEnabled:false,whatsappNotificationsEnabled:false,emailRecipients:'',whatsappRecipient:'',},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[],certificates:[]});
   let state=load();
+  let sharedPreviewMode=false,sharedPreviewOriginalState=null,sharedPreviewReturnPage='dashboard',sharedPreviewMeta=null;
   if(state.settings.lockOnOpen===undefined){let legacyLockPreference=null;try{legacyLockPreference=localStorage.getItem('medstock-lock-on-open')}catch{}state.settings.lockOnOpen=legacyLockPreference==='0'?false:true;}
   applyFontSize(); applyTheme(); let page='dashboard'; let pageHistory=[]; let notificationFilter='all'; let certificateSort='near',certificateCategory='all',equipmentSort='name'; let inventoryFilter='all'; let inventorySearch=''; let inventoryCategoryFilter='all'; let historyTab='all'; let alertFilter='all';
   let expiryWindow='all'; let expirySort='nearest'; let discardedReasonFilter='all'; let discardedSort='newest'; let discardedSearch=''; let discardedFrom=''; let discardedTo='';
@@ -415,7 +442,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       return loaded;
     }catch(error){preserveDamagedData(raw,error);return defaultState()}
   }
-  function save(){if(dataRecoveryRequired&&!recoveryWriteAllowed){updateHeader();toast('Saved data is protected. Restore a backup, export the damaged data, or deliberately start fresh before making changes.');return false}let previous=null;try{previous=localStorage.getItem(KEY)}catch{}try{localStorage.setItem(KEY,JSON.stringify(state))}catch(error){if(previous){try{state=JSON.parse(previous)}catch{}}updateHeader();toast('Could not save inventory on this device. Storage may be full; export a backup and free device space before continuing.');console.error('MedStock local save failed:',error);return false}updateHeader();queueNativeNotificationRefresh();queueGroupSync();return true}
+  function save(){if(sharedPreviewMode){toast('This is a read-only shared preview. Close the preview to return to your own inventory.');return false}if(dataRecoveryRequired&&!recoveryWriteAllowed){updateHeader();toast('Saved data is protected. Restore a backup, export the damaged data, or deliberately start fresh before making changes.');return false}let previous=null;try{previous=localStorage.getItem(KEY)}catch{}try{localStorage.setItem(KEY,JSON.stringify(state))}catch(error){if(previous){try{state=JSON.parse(previous)}catch{}}updateHeader();toast('Could not save inventory on this device. Storage may be full; export a backup and free device space before continuing.');console.error('MedStock local save failed:',error);return false}updateHeader();queueNativeNotificationRefresh();queueGroupSync();return true}
   function updateHeader(){const name=String(state.settings.userName||'Operator').trim()||'Operator',email=String(authSession?.user?.email||'').trim();const topUser=$('#topUser'),topOrg=$('#topOrg'),avatar=$('#avatar'),profileName=$('#sidebarProfileName'),profileMeta=$('#sidebarProfileMeta'),profileAvatar=$('#sidebarProfileAvatar'),accountLabel=$('#authAccountLabel');if(topUser)topUser.textContent=name;if(topOrg)topOrg.textContent='On this device';if(avatar)avatar.textContent=name.charAt(0).toUpperCase();if(profileName)profileName.textContent=name;if(profileMeta)profileMeta.textContent=email|| (authSession?.user?'Google account':'Sign in with Google');if(profileAvatar)profileAvatar.textContent=name.charAt(0).toUpperCase();if(accountLabel)accountLabel.textContent=email||'Google sign-in';const unread=(state.alerts||[]).filter(a=>a.status==='new').length;const side=$('#navNotificationCount');if(side)side.textContent=unread;}
   function editProfileModal(){const current=String(state.settings.userName||'').trim();openModal('<div class="modal-head"><div><h2>Edit profile</h2><p>This name appears in the MedStock sidebar and on this device.</p></div><button class="x-btn" data-close aria-label="Close">×</button></div><form id="profileEditForm"><div class="modal-body"><label for="profileEditName">Profile name</label><input id="profileEditName" class="field" maxlength="60" autocomplete="name" value="'+esc(current)+'" required><p class="hint">Google account email: '+esc(authSession?.user?.email||'Not signed in')+'</p></div><div class="modal-foot"><button class="btn" type="button" data-close>Cancel</button><button class="btn btn-primary" type="submit">Save name</button></div></form>',true);$('#profileEditForm')?.addEventListener('submit',e=>{e.preventDefault();const name=String($('#profileEditName')?.value||'').trim();if(!name||name.length>60){toast('Enter a profile name up to 60 characters.');return}state.settings.userName=name;state.settings.profileNameSet=true;if(!save())return;closeModal();updateHeader();toast('Profile name saved.');});}
   function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),2800)}
@@ -754,8 +781,10 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
     });
   }
+  const SHARED_PREVIEW_PAGES=new Set(['dashboard','inventory','movements','discarded','notifications','equipment','reports','certificates']);
   const nav=(p,options={})=>{
     if(p==='alerts')p='notifications';
+    if(sharedPreviewMode&&!SHARED_PREVIEW_PAGES.has(p)){toast('Settings, Groups and profile controls are unavailable while viewing someone else’s data.');return false}
     if(dataRecoveryRequired||!MENU_PAGES.has(p))return false;
     if(p!==page){if(options.replace)pageHistory=[];else{pageHistory.push(page);if(pageHistory.length>40)pageHistory.shift()}page=p}
     setActiveNavigation();
@@ -1062,7 +1091,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return result.data||{};
   }
   function groupsPage(){
-    return pageHead('Groups','Optional online sharing for approved staff. Your personal inventory stays on this phone unless the admin enables sharing.')+
+    return pageHead('Groups','Optional online sharing for approved staff. Your personal inventory stays on this phone unless the admin enables sharing. New shared updates appear as Open / Close notices while the app is online.')+
       '<section class="settings-card" id="groupsIntro"><h3>How Groups work</h3><p>Create a group as its permanent admin, or request to join using the 10-character invitation code. The original creator remains the admin and cannot transfer that role. New members are pending until approved.</p><div class="note"><strong>Sharing is off by default.</strong><p style="margin:5px 0 0">Only the admin can turn full business-record sharing on or off for each approved member, remove members or delete the group. Shared records include medicines, batches, quantities, manufacturers, stock history, discarded records, alerts, equipment and certificates. Personal profile details, PIN, Google session and device notification preferences are not shared.</p></div><div class="dashboard-tour-actions" style="margin-top:12px"><button class="btn btn-primary" type="button" data-action="new-group">＋ Create group</button><button class="btn" type="button" data-action="join-group">Join with code</button><button class="btn" type="button" data-action="start-groups-tour">▶ Take the separate Groups tour</button></div></section>'+
       '<section class="settings-card" id="groupContent" aria-live="polite"><p class="hint">Loading your groups…</p></section>';
   }
@@ -1070,29 +1099,37 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function groupMemberHtml(group,member,admin,sharedByUser){
     const isCreator=member.user_id===group.created_by,name=esc(member.display_name||'Member');
     if(member.status==='pending')return '<div class="list-row" style="display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><strong>'+name+'</strong><div class="hint">Join request waiting for approval</div></div>'+(admin?'<div style="display:flex;gap:6px"><button class="btn btn-small btn-primary" data-action="approve-group-request" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(member.user_id)+'">Accept</button><button class="btn btn-small" data-action="decline-group-request" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(member.user_id)+'">Decline</button></div>':'')+'</div>';
-    const shared=sharedByUser.get(member.user_id),sharing=member.can_share_data===true;
+    const shared=sharedByUser.get(member.user_id),permissionOn=member.can_share_data===true,updatesOn=member.share_updates_enabled===true;
     const label=isCreator?'Permanent admin':'Member';
-    const syncText=shared?' · Last sync: '+esc(new Date(shared.updated_at).toLocaleString('en-IN')):(sharing?' · Waiting for first sync':'');
-    const view=shared?'<button class="btn btn-small" data-action="view-group-data" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(member.user_id)+'">View / restore data</button>':'';
-    const permission=admin?'<button class="btn btn-small" data-action="toggle-group-share" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(member.user_id)+'" data-enabled="'+(sharing?'false':'true')+'">'+(sharing?'Turn sharing off':'Enable full sharing')+'</button>':'';
+    const syncText=shared?' · Last update: '+esc(new Date(shared.updated_at).toLocaleString('en-IN')):(updatesOn?' · Waiting for first update':'');
+    const view=shared?'<button class="btn btn-small" data-action="view-group-data" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(member.user_id)+'">Open shared preview</button>':'';
+    const permission=admin&&!isCreator?'<button class="btn btn-small" data-action="toggle-group-share" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(member.user_id)+'" data-enabled="'+(permissionOn?'false':'true')+'">'+(permissionOn?'Revoke permission':'Allow sharing')+'</button>':'';
     const remove=admin&&!isCreator?'<button class="btn btn-small btn-danger" data-action="remove-group-member" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(member.user_id)+'">Remove</button>':'';
-    return '<div class="list-row" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0"><div style="min-width:150px;flex:1"><strong>'+name+'</strong><div class="hint">'+label+' · '+(sharing?'Full record sharing is ON':'Sharing is OFF')+syncText+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap">'+view+permission+remove+'</div></div>';
+    const shareStatus=updatesOn?'Updates shared with this group':'Updates not shared';
+    return '<div class="list-row" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0"><div style="min-width:150px;flex:1"><strong>'+name+'</strong><div class="hint">'+label+' · Admin permission '+(permissionOn?'ON':'OFF')+' · '+shareStatus+syncText+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap">'+view+permission+remove+'</div></div>';
   }
   function groupCardHtml(group){
     const admin=group.created_by===authSession?.user?.id,sharedByUser=new Map((group.shared_data||[]).map(item=>[item.user_id,item]));
     if(group.my_status==='pending')return '<section class="settings-card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>'+esc(group.name)+'</h3><span class="status upcoming">Request pending</span></div><p>Your request has been sent. The admin must accept it before you can see group data.</p></section>';
     if(group.my_status==='declined')return '<section class="settings-card"><h3>'+esc(group.name)+'</h3><p class="note warning-note">Your previous join request was declined. Ask the admin for a current code before requesting again.</p></section>';
     const memberRows=(group.members||[]).map(member=>groupMemberHtml(group,member,admin,sharedByUser)).join('');
-    const sharedRows=(group.shared_data||[]).map(item=>'<div class="hint">'+esc(item.display_name)+' shared records · Updated '+esc(new Date(item.updated_at).toLocaleString('en-IN'))+'</div>').join('');
+    const sharedRows=(group.shared_data||[]).map(item=>{
+      const pending=isGroupUpdatePending(group.id,item.user_id,item.updated_at);
+      return '<div class="group-shared-update"><div><strong>'+esc(item.display_name)+' shared an update</strong><div class="hint">Updated '+esc(new Date(item.updated_at).toLocaleString('en-IN'))+'</div></div><div class="group-update-actions"><button class="btn btn-small btn-primary" data-action="view-group-data" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(item.user_id)+'">Open</button>'+(pending?'<button class="btn btn-small" data-action="dismiss-group-update" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(item.user_id)+'" data-updated-at="'+esc(item.updated_at)+'">Close</button>':'')+'</div></div>';
+    }).join('');
     const adminActions=admin?'<button class="btn btn-small" data-action="rotate-group-code" data-group-id="'+esc(group.id)+'">Create / replace invite code</button><button class="btn btn-small btn-danger" data-action="delete-group" data-group-id="'+esc(group.id)+'">Delete group</button>':'<button class="btn btn-small btn-danger" data-action="leave-group" data-group-id="'+esc(group.id)+'">Leave group</button>';
-    const sync=group.my_can_share_data?'<button class="btn btn-small btn-primary" data-action="sync-group-data" data-group-id="'+esc(group.id)+'">Sync my records now</button>':'';
-    return '<section class="settings-card" style="margin-bottom:12px"><div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h3>'+esc(group.name)+'</h3><p>'+(admin?'You are the original and permanent admin.':'You are an approved member.')+' Sharing permission: <strong>'+(group.my_can_share_data?'ON':'OFF')+'</strong>.</p></div><span class="status safe">'+(admin?'Admin':'Member')+'</span></div><div class="note" style="margin:10px 0">'+(admin?'You control membership and each employee’s sharing permission. The admin role cannot be transferred.':'The admin controls whether your records may be shared. Your own records remain local until the admin turns sharing on.')+'</div><div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px">'+adminActions+sync+'<button class="btn btn-small" data-action="refresh-groups">Refresh</button></div><h4 style="margin:12px 0 4px">Members and sharing permissions</h4>'+(memberRows||'<p class="hint">No other members yet.</p>')+'<h4 style="margin:14px 0 4px">Shared data available to this group</h4>'+(sharedRows||'<p class="hint">No member has shared records yet. The admin must enable sharing first.</p>')+'</section>';
+    const canShare=group.my_can_share_data===true,updatesOn=group.my_share_updates_enabled===true;
+    const shareToggle=canShare
+      ? '<div class="group-share-preference"><div><strong>Share all my data updates with everyone in this group</strong><p class="hint">When enabled, every saved update to medicines, batches, stock history, alerts, equipment and certificates is shared. Other members receive an Open / Close update card. Your personal profile, PIN, sign-in and device settings are never shared.</p></div><button class="btn btn-small '+(updatesOn?'btn-primary':'')+'" data-action="toggle-my-group-updates" data-group-id="'+esc(group.id)+'" data-enabled="'+(updatesOn?'false':'true')+'">'+(updatesOn?'Sharing ON · Turn off':'Sharing OFF · Turn on')+'</button></div>'
+      : '<div class="note warning-note" style="margin:10px 0">The admin has not granted your account permission to share data yet. Your local records remain private on this device.</div>';
+    const sync=canShare&&updatesOn?'<button class="btn btn-small btn-primary" data-action="sync-group-data" data-group-id="'+esc(group.id)+'">Share my latest records now</button>':'';
+    return '<section class="settings-card" style="margin-bottom:12px"><div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h3>'+esc(group.name)+'</h3><p>'+(admin?'You are the original and permanent admin.':'You are an approved member.')+' Admin permission: <strong>'+(canShare?'ON':'OFF')+'</strong>. Your update sharing: <strong>'+(updatesOn?'ON':'OFF')+'</strong>.</p></div><span class="status safe">'+(admin?'Admin':'Member')+'</span></div><div class="note" style="margin:10px 0">'+(admin?'You control membership and each employee’s permission. Each employee separately chooses whether to share updates. Admin ownership cannot be transferred.':'The admin controls your permission. You control whether your updates are shared with everyone in this group.')+'</div>'+shareToggle+'<div style="display:flex;gap:7px;flex-wrap:wrap;margin:10px 0">'+adminActions+sync+'<button class="btn btn-small" data-action="refresh-groups">Refresh</button></div><h4 style="margin:12px 0 4px">Members and permissions</h4>'+(memberRows||'<p class="hint">No other members yet.</p>')+'<h4 style="margin:14px 0 4px">Shared updates</h4>'+(sharedRows||'<p class="hint">No shared updates yet. Once a member is approved by the admin and turns on their sharing option, their updates will appear here.</p>')+'</section>';
   }
   async function loadGroupsPage(){
     const host=$('#groupContent');if(!host)return;
     if(!isGroupsAccountReady()){host.innerHTML='<div class="note warning-note">Sign in with Google and connect to the internet to create or join a group. Your personal records are still saved locally on this device.</div><button class="btn btn-primary" type="button" data-action="auth-signin">Continue with Google</button>';groupsCache=[];return}
     host.innerHTML='<p class="hint">Checking group membership…</p>';
-    try{const result=await callGroups('list_groups');groupsCache=Array.isArray(result.groups)?result.groups:[];if(page!=='groups'||!$('#groupContent'))return;$('#groupContent').innerHTML=groupsCache.length?groupsCache.map(groupCardHtml).join(''):'<div class="empty"><div class="empty-icon">👥</div><strong>No groups yet</strong><p>Create a group for your pharmacy team or enter an invitation code to request access to an existing group.</p></div>';queueGroupSync()}
+    try{const result=await callGroups('list_groups');groupsCache=Array.isArray(result.groups)?result.groups:[];refreshPendingGroupUpdates(groupsCache);if(page!=='groups'||!$('#groupContent'))return;$('#groupContent').innerHTML=groupsCache.length?groupsCache.map(groupCardHtml).join(''):'<div class="empty"><div class="empty-icon">👥</div><strong>No groups yet</strong><p>Create a group for your pharmacy team or enter an invitation code to request access to an existing group.</p></div>';queueGroupSync()}
     catch(error){if(page==='groups'&&$('#groupContent'))$('#groupContent').innerHTML='<div class="note warning-note">'+esc(error.message||'Could not load groups.')+'</div><button class="btn" type="button" data-action="refresh-groups">Try again</button>'}
   }
   function openCreateGroupDialog(){
@@ -1118,21 +1155,52 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   function queueGroupSync(){
     if(groupSyncTimer)clearTimeout(groupSyncTimer);
-    if(!isGroupsAccountReady()||!groupsCache.some(group=>group.my_status==='accepted'&&group.my_can_share_data))return;
+    if(!isGroupsAccountReady()||!groupsCache.some(group=>group.my_status==='accepted'&&group.my_can_share_data&&group.my_share_updates_enabled))return;
     groupSyncTimer=setTimeout(()=>syncSharedGroupData(true),1800);
   }
   async function syncSharedGroupData(silent=false,onlyGroupId=''){
     if(groupSyncBusy||!isGroupsAccountReady())return;
-    const targets=groupsCache.filter(group=>group.my_status==='accepted'&&group.my_can_share_data&&(!onlyGroupId||group.id===onlyGroupId));
+    const targets=groupsCache.filter(group=>group.my_status==='accepted'&&group.my_can_share_data&&group.my_share_updates_enabled&&(!onlyGroupId||group.id===onlyGroupId));
     if(!targets.length){if(!silent)toast('The admin has not enabled record sharing for your account.');return}
     groupSyncBusy=true;
     try{const payload=JSON.parse(JSON.stringify(state));for(const group of targets)await callGroups('sync_data',{group_id:group.id,data:payload});if(!silent)toast('Your full business records were synced to the approved group(s).')}
     catch(error){console.warn('Group data sync:',error.message);if(!silent)toast(error.message||'Group sync failed. Your local records are unchanged.')}
     finally{groupSyncBusy=false}
   }
+  function openSharedPreview(data,meta){
+    if(!data||!meta)return;
+    if(sharedPreviewMode)closeSharedPreview(false);
+    sharedPreviewOriginalState=state;
+    sharedPreviewReturnPage=page;
+    sharedPreviewMeta={...meta};
+    const base=defaultState();
+    state={...base,...JSON.parse(JSON.stringify(data)),settings:{...base.settings,...(data.settings||{})},
+      products:data.products,batches:data.batches,movements:Array.isArray(data.movements)?data.movements:[],
+      discarded:Array.isArray(data.discarded)?data.discarded:[],alerts:Array.isArray(data.alerts)?data.alerts:[],
+      equipment:Array.isArray(data.equipment)?data.equipment:[],certificates:Array.isArray(data.certificates)?data.certificates:[]};
+    sharedPreviewMode=true;
+    page='dashboard';pageHistory=[];
+    document.body.classList.add('shared-preview-mode');
+    render();
+    toast('Read-only shared preview opened. Your own inventory has not been changed.');
+  }
+  function closeSharedPreview(showMessage=true){
+    if(!sharedPreviewMode)return;
+    state=sharedPreviewOriginalState||state;
+    sharedPreviewOriginalState=null;sharedPreviewMeta=null;sharedPreviewMode=false;
+    document.body.classList.remove('shared-preview-mode');
+    page=sharedPreviewReturnPage||'dashboard';pageHistory=[];
+    render();
+    if(showMessage)toast('Shared preview closed. Your original local data is back.');
+  }
   async function openGroupSharedData(groupId,userId){
-    try{const result=await callGroups('get_group_data',{group_id:groupId,user_id:userId});const data=validateBackupPayload({data:result.data});pendingGroupSnapshot={groupId,userId,data,updatedAt:result.updated_at,displayName:result.display_name};const counts=groupSharedCounts(data);openModal('<div class="modal-head"><div><h2>Shared records from '+esc(result.display_name||'Member')+'</h2><p>Updated '+esc(new Date(result.updated_at).toLocaleString('en-IN'))+'</p></div><button class="x-btn" data-close aria-label="Close">×</button></div><div class="modal-body"><p>The shared record set has passed MedStock backup validation.</p><div class="note">'+esc(counts)+'</div><p class="hint">Restoring replaces your current local records. Make a separate encrypted backup first. Download creates another password-protected JSON copy.</p></div><div class="modal-foot"><button class="btn" type="button" data-action="download-group-data">Download encrypted copy</button><button class="btn btn-primary" type="button" data-action="restore-group-data">Restore on this device</button></div>')}
-    catch(error){toast(error.message||'Could not load shared data.')}
+    try{
+      const result=await callGroups('get_group_data',{group_id:groupId,user_id:userId});
+      const data=validateBackupPayload({data:result.data});
+      const meta={groupId,userId,updatedAt:result.updated_at,displayName:result.display_name||'Group member'};
+      markGroupUpdateSeen(groupId,userId,result.updated_at);
+      openSharedPreview(data,meta);
+    }catch(error){toast(error.message||'Could not open the shared preview.')}
   }
   async function downloadGroupSnapshot(){
     if(!pendingGroupSnapshot)return;
@@ -1149,11 +1217,76 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!save()){state=previousState;render();toast('Shared data was not restored because this device could not save it.');return}
     pendingGroupSnapshot=null;closeModal();render();toast('Shared data was restored and saved on this device.');
   }
+
+  const GROUP_UPDATE_SEEN_KEY='medstock-group-update-seen-v1';
+  let pendingGroupUpdates=[],groupUpdatesPollBusy=false,groupUpdatesPollTimer=null;
+  function readGroupUpdateSeen(){try{const value=JSON.parse(localStorage.getItem(GROUP_UPDATE_SEEN_KEY)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch{return {}}}
+  function writeGroupUpdateSeen(value){try{localStorage.setItem(GROUP_UPDATE_SEEN_KEY,JSON.stringify(value))}catch(error){console.warn('Could not save the group update read state:',error)}}
+  function groupUpdateKey(groupId,userId){return String(groupId)+':'+String(userId)}
+  function isGroupUpdatePending(groupId,userId,updatedAt){return pendingGroupUpdates.some(item=>item.groupId===groupId&&item.userId===userId&&item.updatedAt===updatedAt)}
+  function refreshPendingGroupUpdates(groups){
+    const seen=readGroupUpdateSeen(),pending=[],ownId=authSession?.user?.id||'';
+    for(const group of groups||[])for(const item of group.shared_data||[]){
+      if(!item.user_id||item.user_id===ownId||!item.updated_at)continue;
+      const key=groupUpdateKey(group.id,item.user_id),last=seen[key],stamp=Date.parse(item.updated_at);
+      if(!last){pending.push({...item,groupId:group.id,groupName:group.name});continue}
+      if(Number.isFinite(stamp)&&stamp>Date.parse(last))pending.push({...item,groupId:group.id,groupName:group.name});
+    }
+    pendingGroupUpdates=pending.sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at));
+  }
+  function markGroupUpdateSeen(groupId,userId,updatedAt){
+    const seen=readGroupUpdateSeen();seen[groupUpdateKey(groupId,userId)]=updatedAt;writeGroupUpdateSeen(seen);
+    pendingGroupUpdates=pendingGroupUpdates.filter(item=>!(item.groupId===groupId&&item.userId===userId));
+    if(!sharedPreviewMode)render();
+  }
+  function dismissGroupUpdate(groupId,userId,updatedAt){markGroupUpdateSeen(groupId,userId,updatedAt);toast('Update closed. You can still open the shared preview from the Groups page.')}
+  function groupUpdateNoticeMarkup(){
+    if(sharedPreviewMode||!pendingGroupUpdates.length)return '';
+    return '<section class="group-update-notice" aria-label="New shared group updates">'+pendingGroupUpdates.map(item=>'<div class="group-update-notice-row"><div class="group-update-avatar">'+esc(String(item.display_name||'M').charAt(0).toUpperCase())+'</div><div class="group-update-copy"><strong>'+esc(item.display_name||'A group member')+' shared an update</strong><span>'+esc(item.groupName||'Group')+' · '+esc(new Date(item.updated_at).toLocaleString('en-IN'))+'</span></div><div class="group-update-actions"><button class="btn btn-small btn-primary" data-action="view-group-data" data-group-id="'+esc(item.groupId)+'" data-user-id="'+esc(item.user_id)+'">Open</button><button class="btn btn-small" data-action="dismiss-group-update" data-group-id="'+esc(item.groupId)+'" data-user-id="'+esc(item.user_id)+'" data-updated-at="'+esc(item.updated_at)+'">Close</button></div></div>').join('')+'</section>';
+  }
+  async function refreshGroupUpdates(silent=true){
+    if(groupUpdatesPollBusy||sharedPreviewMode||!isGroupsAccountReady()||!navigator.onLine)return;
+    groupUpdatesPollBusy=true;
+    try{
+      const before=pendingGroupUpdates.map(item=>groupUpdateKey(item.groupId,item.user_id)+'@'+item.updated_at).join('|');
+      const result=await callGroups('list_groups');groupsCache=Array.isArray(result.groups)?result.groups:[];
+      refreshPendingGroupUpdates(groupsCache);
+      const after=pendingGroupUpdates.map(item=>groupUpdateKey(item.groupId,item.user_id)+'@'+item.updated_at).join('|');
+      if(before!==after&&!sharedPreviewMode)render();
+      else if(page==='groups'&&$('#groupContent'))$('#groupContent').innerHTML=groupsCache.map(groupCardHtml).join('');
+    }catch(error){if(!silent)toast(error.message||'Could not check for group updates.')}
+    finally{groupUpdatesPollBusy=false}
+  }
+  function startGroupUpdatePolling(){
+    if(groupUpdatesPollTimer||typeof document==='undefined')return;
+    groupUpdatesPollTimer=setInterval(()=>{if(!document.hidden&&!sharedPreviewMode)refreshGroupUpdates(true)},45000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!sharedPreviewMode)refreshGroupUpdates(true)});
+  }
+  async function toggleMyGroupUpdates(groupId,enabled){
+    try{
+      await callGroups('set_my_updates',{group_id:groupId,enabled});
+      toast(enabled?'Your full business-record updates are now shared with this group.':'Your future updates are private. Your saved group copy has been removed.');
+      await loadGroupsPage();
+      if(enabled)await syncSharedGroupData(false,groupId);
+    }catch(error){toast(error.message||'Could not change your group sharing preference.')}
+  }
+
   async function groupAdminAction(action,groupId,userId,extra={}){
     try{await callGroups(action,{group_id:groupId,user_id:userId,...extra});toast('Group settings updated.');await loadGroupsPage()}
     catch(error){toast(error.message||'Group action failed.')}
   }
   if(typeof document!=='undefined'){
+  document.addEventListener('click',event=>{
+    if(!sharedPreviewMode)return;
+    const closeButton=event.target.closest?.('[data-action="close-shared-preview"]');
+    if(closeButton){event.preventDefault();event.stopImmediatePropagation();closeSharedPreview();return}
+    const navigation=event.target.closest?.('.nav-btn[data-page],[data-page-link]');
+    if(navigation){const target=navigation.dataset.page||navigation.dataset.pageLink;if(!SHARED_PREVIEW_PAGES.has(target)){event.preventDefault();event.stopImmediatePropagation();toast('That section is private and is not available in shared preview.')}return}
+    const actionButton=event.target.closest?.('[data-action]');
+    if(actionButton){event.preventDefault();event.stopImmediatePropagation();toast('Shared data is read-only. Close the preview to edit your own records.');}
+  },true);
+  document.addEventListener('submit',event=>{if(sharedPreviewMode){event.preventDefault();event.stopImmediatePropagation();toast('Shared data is read-only. Close the preview to make changes.')}},true);
+  startGroupUpdatePolling();
   document.addEventListener('click',event=>{
     const button=event.target.closest?.('[data-action]');if(!button)return;const action=button.dataset.action;
     if(action==='new-group')openCreateGroupDialog();
@@ -1169,8 +1302,10 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(action==='leave-group'&&confirm('Leave this group? Your shared group copy will be removed. Your personal local records will remain on this device.'))groupAdminAction('leave_group',button.dataset.groupId,'');
     if(action==='sync-group-data')syncSharedGroupData(false,button.dataset.groupId);
     if(action==='view-group-data')openGroupSharedData(button.dataset.groupId,button.dataset.userId);
+    if(action==='dismiss-group-update')dismissGroupUpdate(button.dataset.groupId,button.dataset.userId,button.dataset.updatedAt);
+    if(action==='toggle-my-group-updates'){const enabled=button.dataset.enabled==='true';if(confirm((enabled?'Share all supported business records and future updates with every approved member of this group?':'Stop sharing future updates and remove your saved group copy? Your local records will remain unchanged.')))toggleMyGroupUpdates(button.dataset.groupId,enabled)}
+    if(action==='close-shared-preview')closeSharedPreview();
     if(action==='download-group-data')downloadGroupSnapshot();
-    if(action==='restore-group-data')restoreGroupSnapshot();
   });
   document.addEventListener('submit',event=>{if(event.target.id==='createGroupForm')submitCreateGroup(event);if(event.target.id==='joinGroupForm')submitJoinGroup(event)});
   }
@@ -1692,7 +1827,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     });
   }
 
-  function render(){generateAlerts();updateHeader();applyFontSize();applyTheme();const main=$('#main');const html={profile:profilePage,dashboard:dash,inventory,movements:()=>movementsPage(false),discarded:discardedPage,alerts:notificationsPage,equipment:equipmentPage,reports:reportsPage,settings:settingsPage,groups:groupsPage,notifications:notificationsPage,certificates:certificatesPage}[page]();main.innerHTML=html;ensureAccessibleControlNames(main);if(page==='groups')loadGroupsPage();if(page==='settings')setTimeout(refreshNotificationPermissionStatus,0);if(page==='certificates')$('#certificateExcelImportFile')?.addEventListener('change',event=>importRecordSheet(event,'certificates'));if(page==='equipment')$('#equipmentExcelImportFile')?.addEventListener('change',event=>importRecordSheet(event,'equipment'));if(page==='inventory'){const q=$('#inventorySearch');q.addEventListener('input',e=>{inventorySearch=e.target.value;const pos=e.target.selectionStart;render();const nq=$('#inventorySearch');nq.focus();nq.setSelectionRange(pos,pos)});$('#inventoryFilter').value=inventoryFilter;$('#inventoryFilter').addEventListener('change',e=>{inventoryFilter=e.target.value;render()});const categorySelect=$('#inventoryCategoryFilter');const categoryOptions=[...new Set(state.products.map(p=>String(p.category||'Other').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));categorySelect.innerHTML='<option value="all">All categories</option>'+categoryOptions.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');categorySelect.value=inventoryCategoryFilter;categorySelect.addEventListener('change',e=>{inventoryCategoryFilter=e.target.value;render()});$('#liveStockImportFile').addEventListener('change',importLiveStock)}if(page==='alerts'||page==='notifications'){$('#alertFilter').value=alertFilter;$('#alertFilter').addEventListener('change',e=>{alertFilter=e.target.value;render()});$('#expiryWindowFilter').value=expiryWindow;$('#expiryWindowFilter').addEventListener('change',e=>{expiryWindow=e.target.value;render()});$('#expirySort').value=expirySort;$('#expirySort').addEventListener('change',e=>{expirySort=e.target.value;render()})}if(page==='discarded'){$('#discardReasonFilter').value=discardedReasonFilter;$('#discardReasonFilter').addEventListener('change',e=>{discardedReasonFilter=e.target.value;render()});$('#discardSort').value=discardedSort;$('#discardSort').addEventListener('change',e=>{discardedSort=e.target.value;render()});$('#discardSearch').addEventListener('input',e=>{discardedSearch=e.target.value;render();const q=$('#discardSearch');q.focus();q.setSelectionRange(q.value.length,q.value.length)});$('#discardFrom').addEventListener('change',e=>{discardedFrom=e.target.value;render()});$('#discardTo').addEventListener('change',e=>{discardedTo=e.target.value;render()})}if(page==='profile')$('#profileForm')?.addEventListener('submit',saveProfile);if(page==='settings'){const lockOnOpen=$('#lockOnOpen');if(lockOnOpen){lockOnOpen.checked=state.settings.lockOnOpen!==false;lockOnOpen.addEventListener('change',()=>{const previous=state.settings.lockOnOpen!==false;state.settings.lockOnOpen=lockOnOpen.checked;if(!save()){state.settings.lockOnOpen=previous;lockOnOpen.checked=previous;return}try{localStorage.setItem('medstock-lock-on-open',lockOnOpen.checked?'1':'0')}catch{}if(!state.settings.lockOnOpen)appLockNeedsReauth=false;toast(state.settings.lockOnOpen?'App lock will be required when reopening or returning from the background.':'App lock on reopening and background return is turned off.')})}const reminderToggle=$('#deviceRemindersToggle');if(reminderToggle)reminderToggle.addEventListener('change',()=>{if(reminderToggle.checked)requestNotifications();else disableDeviceNotifications()});$('#settingsForm').addEventListener('submit',saveSettings);$('#restoreFile').addEventListener('change',restoreBackup);$('#excelImportFile').addEventListener('change',importExcel);$('#excelImportFileSample').addEventListener('change',importExcel);const crashOptIn=$('#crashReportsOptIn');if(crashOptIn){crashOptIn.checked=isCrashReportingEnabled();crashOptIn.addEventListener('change',()=>setCrashReportingEnabled(crashOptIn.checked))}}if(page==='notifications'){$('#notificationFilter').value=notificationFilter;$('#notificationFilter').addEventListener('change',e=>{notificationFilter=e.target.value;render()})}}
+  function render(){generateAlerts();updateHeader();applyFontSize();applyTheme();const main=$('#main');const html={profile:profilePage,dashboard:dash,inventory,movements:()=>movementsPage(false),discarded:discardedPage,alerts:notificationsPage,equipment:equipmentPage,reports:reportsPage,settings:settingsPage,groups:groupsPage,notifications:notificationsPage,certificates:certificatesPage}[page]();const previewBanner=sharedPreviewMode?'<div class="shared-preview-banner" role="status"><div class="shared-preview-title"><strong>Viewing '+esc(sharedPreviewMeta?.displayName||'group member')+'’s shared data</strong><span>Read-only preview · Your own records are safe and unchanged</span></div><button class="btn btn-small" type="button" data-action="close-shared-preview" aria-label="Close shared preview">× Close</button></div>':'';main.innerHTML=previewBanner+groupUpdateNoticeMarkup()+html;ensureAccessibleControlNames(main);document.body.classList.toggle('shared-preview-mode',sharedPreviewMode);if(page==='groups')loadGroupsPage();if(page==='settings')setTimeout(refreshNotificationPermissionStatus,0);if(page==='certificates')$('#certificateExcelImportFile')?.addEventListener('change',event=>importRecordSheet(event,'certificates'));if(page==='equipment')$('#equipmentExcelImportFile')?.addEventListener('change',event=>importRecordSheet(event,'equipment'));if(page==='inventory'){const q=$('#inventorySearch');q.addEventListener('input',e=>{inventorySearch=e.target.value;const pos=e.target.selectionStart;render();const nq=$('#inventorySearch');nq.focus();nq.setSelectionRange(pos,pos)});$('#inventoryFilter').value=inventoryFilter;$('#inventoryFilter').addEventListener('change',e=>{inventoryFilter=e.target.value;render()});const categorySelect=$('#inventoryCategoryFilter');const categoryOptions=[...new Set(state.products.map(p=>String(p.category||'Other').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));categorySelect.innerHTML='<option value="all">All categories</option>'+categoryOptions.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');categorySelect.value=inventoryCategoryFilter;categorySelect.addEventListener('change',e=>{inventoryCategoryFilter=e.target.value;render()});$('#liveStockImportFile').addEventListener('change',importLiveStock)}if(page==='alerts'||page==='notifications'){$('#alertFilter').value=alertFilter;$('#alertFilter').addEventListener('change',e=>{alertFilter=e.target.value;render()});$('#expiryWindowFilter').value=expiryWindow;$('#expiryWindowFilter').addEventListener('change',e=>{expiryWindow=e.target.value;render()});$('#expirySort').value=expirySort;$('#expirySort').addEventListener('change',e=>{expirySort=e.target.value;render()})}if(page==='discarded'){$('#discardReasonFilter').value=discardedReasonFilter;$('#discardReasonFilter').addEventListener('change',e=>{discardedReasonFilter=e.target.value;render()});$('#discardSort').value=discardedSort;$('#discardSort').addEventListener('change',e=>{discardedSort=e.target.value;render()});$('#discardSearch').addEventListener('input',e=>{discardedSearch=e.target.value;render();const q=$('#discardSearch');q.focus();q.setSelectionRange(q.value.length,q.value.length)});$('#discardFrom').addEventListener('change',e=>{discardedFrom=e.target.value;render()});$('#discardTo').addEventListener('change',e=>{discardedTo=e.target.value;render()})}if(page==='profile')$('#profileForm')?.addEventListener('submit',saveProfile);if(page==='settings'){const lockOnOpen=$('#lockOnOpen');if(lockOnOpen){lockOnOpen.checked=state.settings.lockOnOpen!==false;lockOnOpen.addEventListener('change',()=>{const previous=state.settings.lockOnOpen!==false;state.settings.lockOnOpen=lockOnOpen.checked;if(!save()){state.settings.lockOnOpen=previous;lockOnOpen.checked=previous;return}try{localStorage.setItem('medstock-lock-on-open',lockOnOpen.checked?'1':'0')}catch{}if(!state.settings.lockOnOpen)appLockNeedsReauth=false;toast(state.settings.lockOnOpen?'App lock will be required when reopening or returning from the background.':'App lock on reopening and background return is turned off.')})}const reminderToggle=$('#deviceRemindersToggle');if(reminderToggle)reminderToggle.addEventListener('change',()=>{if(reminderToggle.checked)requestNotifications();else disableDeviceNotifications()});$('#settingsForm').addEventListener('submit',saveSettings);$('#restoreFile').addEventListener('change',restoreBackup);$('#excelImportFile').addEventListener('change',importExcel);$('#excelImportFileSample').addEventListener('change',importExcel);const crashOptIn=$('#crashReportsOptIn');if(crashOptIn){crashOptIn.checked=isCrashReportingEnabled();crashOptIn.addEventListener('change',()=>setCrashReportingEnabled(crashOptIn.checked))}}if(page==='notifications'){$('#notificationFilter').value=notificationFilter;$('#notificationFilter').addEventListener('change',e=>{notificationFilter=e.target.value;render()})}}
   let modalReturnFocus=null;
   let modalHeadingIdSequence=0;
   function modalFocusableElements(){
