@@ -44,7 +44,8 @@ const expectedMigrations = [
   "20261228102220_phase2_team_inbox_demo_escalation.sql",
   "20261229212213_disable_local_only_cloud_features.sql",
   "20270101060527_medstock_groups.sql",
-  "20270101063234_medstock_group_update_sharing.sql"
+  "20270101063234_medstock_group_update_sharing.sql",
+  "20270101070000_medstock_groups_readiness_indexes.sql"
 ];
 const actualMigrations = fs.readdirSync(path.join(root,'supabase','migrations'))
   .filter(name => name.endsWith('.sql')).sort();
@@ -55,7 +56,7 @@ assert.equal(read('index.html'), read('www/index.html'), 'www app HTML must matc
 assert.match(read('index.html'), /const MEDSTOCK_APP_VERSION='3\.16\.0';/);
 assert.equal(read('service-worker.js'), read('public/service-worker.js'));
 assert.equal(read('service-worker.js'), read('www/service-worker.js'));
-assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v23';"));
+assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v24';"));
 const capacitor = JSON.parse(read('capacitor.config.json'));
 assert.equal(capacitor.android.zoomEnabled, true, 'Android WebView zoom must remain enabled as in the 3.16.0 APK.');
 for (const resource of [
