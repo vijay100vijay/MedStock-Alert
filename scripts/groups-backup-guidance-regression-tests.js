@@ -88,6 +88,9 @@ assert.ok(app.includes('SHARED_PREVIEW_PAGES') && app.includes("sharedPreviewMod
 assert.ok(app.includes("data-action='close-shared-preview'") || app.includes('data-action="close-shared-preview"'), 'Shared preview must have a top Close control.');
 assert.ok(app.includes('Share all my data updates with everyone in this group'), 'Group settings must provide a member-controlled full-data sharing opt-in.');
 assert.ok(app.includes('function groupUpdateNoticeMarkup()') && app.includes('data-action="dismiss-group-update"'), 'New incoming group updates must show Open and Close notices.');
+assert.ok(app.includes('Your original local data is back.'), 'Closing a shared preview must restore the original local view.');
+assert.ok(app.includes('data-action="toggle-my-group-updates"') && app.includes('set_my_updates'), 'Each approved member must be able to opt in or out of updates.');
+assert.ok(app.includes('function dismissGroupUpdate(groupId,userId,updatedAt)'), 'Members must be able to close an update notice without deleting their own or the sender’s records.');
 assert.ok(app.includes('setInterval(()=>{if(!document.hidden&&!sharedPreviewMode)refreshGroupUpdates(true)},45000)'), 'New group updates must be polled while the app is open.');
 
 assert.ok(app.includes('queueGroupSync();return true'), 'Local saves must schedule a permitted group sync.');
@@ -95,6 +98,6 @@ assert.ok(app.includes('Your personal records are still saved locally on this de
   'Groups UI must reassure users that the local copy remains on-device.');
 assert.ok(privacy.includes('Sharing is off by default') && privacy.includes('cannot retract information already viewed'),
   'Privacy policy must explain optional Groups and limits of revoking shared information.');
-assert.ok(sw.includes("const CACHE='medstock-alert-v22';"), 'The app cache must be bumped so devices fetch the new app HTML.');
+assert.ok(sw.includes("const CACHE='medstock-alert-v23';"), 'The app cache must be bumped so devices fetch the new app HTML.');
 
 process.stdout.write('PASS Groups permissions, invitation code security, local-first sharing, backup/restore guidance and separate tours.\n');
