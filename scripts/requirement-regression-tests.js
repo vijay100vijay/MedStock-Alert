@@ -85,7 +85,7 @@ function testExistingLocalDataAndPermanentSigningSetup(){
  const resources=fs.readFileSync(path.join(root,'scripts/add-android-resources.js'),'utf8');
  assert.ok(resources.includes('this.registerPlugin(MedStockSettingsPlugin.class)'));
  const serviceWorker=fs.readFileSync(path.join(root,'service-worker.js'),'utf8');
- assert.ok(serviceWorker.includes("const CACHE='medstock-alert-v21'"));
+ assert.ok(serviceWorker.includes("const CACHE='medstock-alert-v22'"));
  assert.ok(!serviceWorker.includes("'./vendor/supabase.js'")&&!serviceWorker.includes("'./vendor/xlsx.full.min.js'"));
  const ignore=fs.readFileSync(path.join(root,'.gitignore'),'utf8');
  for(const x of ['*.jks','*.keystore','*.p12','*.pfx','key.properties'])assert.ok(ignore.includes(x));
