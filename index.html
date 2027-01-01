@@ -1839,7 +1839,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
           nativeGoogleOAuthCloseTimer=null;
           if(!nativeGoogleOAuthPending)return;
           finishNativeGoogleOAuth();
-          toast('Google sign-in was closed before MedStock received a response. If you completed Google sign-in, check the Supabase redirect URL and try again.');
+          toast('Google sign-in did not return to MedStock. Check that com.medstock.alert://login-callback is listed in Supabase Authentication > URL Configuration > Redirect URLs. The Google provider callback must remain https://arginrgfbqfygtvshhfv.supabase.co/auth/v1/callback.');
         },4500);
       });
       await browser.open({url});
