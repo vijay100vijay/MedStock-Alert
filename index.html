@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2d2FuthxCIM6xxX2kkP/uezF3lCs2MWPttO58FfWYkg=' 'sha256-sqC9P78tdpRFifpq6eNPJU/duuwS/1qrOub5u9MuCtI=' 'sha256-Irvj6JIF62GS6FmsCYpALeXpWmKqEaqY9iPvdd2mugs=' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2d2FuthxCIM6xxX2kkP/uezF3lCs2MWPttO58FfWYkg=' 'sha256-sqC9P78tdpRFifpq6eNPJU/duuwS/1qrOub5u9MuCtI=' 'sha256-Irvj6JIF62GS6FmsCYpALeXpWmKqEaqY9iPvdd2mugs=' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://arginrgfbqfygtvshhfv.supabase.co wss://arginrgfbqfygtvshhfv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -1416,7 +1416,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const MEDSTOCK_APP_VERSION='3.16.0';
   // Public client configuration for the production MedStock Supabase project.
   // Publishable keys are safe for client apps; database access must still be protected by RLS.
-  const DEFAULT_SUPABASE_CONFIG=Object.freeze({url:'https://xvsagsfuejuzfkkysdgv.supabase.co',anonKey:'sb_publishable_XfgEEdMPGbrNOU-UoZk4QA_4TZA2PgE'});
+  const DEFAULT_SUPABASE_CONFIG=Object.freeze({url:'https://arginrgfbqfygtvshhfv.supabase.co',anonKey:'sb_publishable_UXul__VbvxnYpsHphy4hrg_YVZyrLjH'});
   if(!localStorage.getItem(AUTH_CONFIG_KEY)){localStorage.setItem(AUTH_CONFIG_KEY,JSON.stringify(DEFAULT_SUPABASE_CONFIG));}
 
   const LOCAL_ONLY_WORKSPACE=true;
@@ -1479,6 +1479,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     try{config=JSON.parse(localStorage.getItem(AUTH_CONFIG_KEY)||'{}')||{}}catch{}
     let hostname='';
     try{hostname=new URL(String(config.url||'')).hostname.toLowerCase()}catch{}
+    if(hostname==='xvsagsfuejuzfkkysdgv.supabase.co'){config={...DEFAULT_SUPABASE_CONFIG};try{localStorage.setItem(AUTH_CONFIG_KEY,JSON.stringify(config))}catch{};hostname='arginrgfbqfygtvshhfv.supabase.co';}
     const loopbackHosts=['localhost','127.0.0.1','0.0.0.0','::1','[::1]'];
     // Older installs may have cached a local development URL. A phone cannot reach the developer's localhost.
     // Repair only an invalid/loopback config; never overwrite a valid user configuration.
@@ -1764,7 +1765,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   const NATIVE_GOOGLE_OAUTH_PENDING_KEY='medstock-native-google-oauth-pending-v1';
   const NATIVE_GOOGLE_OAUTH_PENDING_TTL_MS=30*60*1000;
-  let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null,nativeGoogleOAuthCloseTimer=null,googleOAuthStarting=false;
+  let nativeGoogleOAuthPending=false,nativeGoogleOAuthListener=null,nativeGoogleOAuthCloseTimer=null,googleOAuthStarting=false,nativeAuthCallbackPromise=null,nativeAuthCallbackCode='';
   function markNativeGoogleOAuthPending(){
     try{localStorage.setItem(NATIVE_GOOGLE_OAUTH_PENDING_KEY,JSON.stringify({startedAt:Date.now(),version:1}))}
     catch(error){throw new Error('MedStock could not safely save the pending Google sign-in. Please check this device storage and try again.')}
@@ -1803,7 +1804,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
           nativeGoogleOAuthCloseTimer=null;
           if(!nativeGoogleOAuthPending)return;
           finishNativeGoogleOAuth();
-          toast('Google sign-in did not return to MedStock. Add com.medstock.alert://login-callback to Supabase Authentication > URL Configuration > Redirect URLs, then try again. Keep the Google provider callback as https://xvsagsfuejuzfkkysdgv.supabase.co/auth/v1/callback.');
+          toast('Google sign-in did not return to MedStock. Add com.medstock.alert://login-callback to Supabase Authentication > URL Configuration > Redirect URLs, then try again. Keep the Google provider callback as https://arginrgfbqfygtvshhfv.supabase.co/auth/v1/callback.');
         },1800);
       });
       await browser.open({url});
@@ -1813,24 +1814,44 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!url)return false;
     let callback;try{callback=new URL(String(url))}catch{return false}
     if(callback.protocol!=='com.medstock.alert:'||callback.hostname!=='login-callback')return false;
-    // A timestamped local marker survives Android process death and rejects unsolicited deep links.
-    if(!isNativeGoogleOAuthPending())return false;
     const query=callback.searchParams,fragment=new URLSearchParams(callback.hash.replace(/^#/,'')); 
     const providerError=query.get('error_description')||fragment.get('error_description')||query.get('error')||fragment.get('error');
-    if(providerError){finishNativeGoogleOAuth();throw new Error(providerError)}
-    const code=query.get('code')||fragment.get('code');
-    if(!code){finishNativeGoogleOAuth();throw new Error('Google returned to MedStock without an authorisation code. Please start Google sign-in again.')}
-    try{
-      const client=await getSupabaseClient();
-      const {error}=await client.auth.exchangeCodeForSession(code);
-      if(error)throw error;
-      const {data:sessionResult,error:sessionError}=await client.auth.getSession();
-      if(sessionError)throw sessionError;
-      if(!sessionResult?.session?.user)throw new Error('Google returned to MedStock, but no authenticated session was created. Please try signing in again.');
+    if(!isNativeGoogleOAuthPending())return false;
+    if(providerError){
       finishNativeGoogleOAuth();
       try{await window.MedStockBrowser?.close?.()}catch{}
-      toast('Google sign-in completed. Setting up your local MedStock profile.');return true;
-    }catch(error){finishNativeGoogleOAuth();throw error}
+      throw new Error(providerError);
+    }
+    const code=query.get('code')||fragment.get('code');
+    if(!code){
+      finishNativeGoogleOAuth();
+      try{await window.MedStockBrowser?.close?.()}catch{}
+      throw new Error('Google returned to MedStock without an authorisation code. Check that Supabase Redirect URLs includes com.medstock.alert://login-callback, then try again.');
+    }
+    // appUrlOpen and getLaunchUrl can deliver the same deep link during an Android cold start.
+    // Share one in-flight exchange and clear the persistent pending marker after the first success.
+    if(nativeAuthCallbackPromise&&nativeAuthCallbackCode===code)return nativeAuthCallbackPromise;
+    nativeAuthCallbackCode=code;
+    nativeAuthCallbackPromise=(async()=>{
+      try{
+        const client=await getSupabaseClient();
+        const {error}=await client.auth.exchangeCodeForSession(code);
+        if(error)throw error;
+        const {data:sessionResult,error:sessionError}=await client.auth.getSession();
+        if(sessionError)throw sessionError;
+        if(!sessionResult?.session?.user)throw new Error('Google returned to MedStock, but no authenticated session was created. Please try signing in again.');
+        finishNativeGoogleOAuth();
+        try{await window.MedStockBrowser?.close?.()}catch{}
+        toast('Google sign-in completed. Setting up your local MedStock profile.');
+        return true;
+      }catch(error){
+        finishNativeGoogleOAuth();
+        try{await window.MedStockBrowser?.close?.()}catch{}
+        throw error;
+      }
+    })();
+    try{return await nativeAuthCallbackPromise}
+    finally{nativeAuthCallbackPromise=null;nativeAuthCallbackCode=''}
   }
   async function setupNativeDeepLinks(){
     const cap=window.Capacitor,app=window.MedStockApp;if(!cap||typeof cap.getPlatform!=='function'||cap.getPlatform()!=='android'||!app||nativeDeepLinkInitialized)return;
@@ -1841,7 +1862,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       nativeDeepLinkInitialized=false;
       throw new Error('Android sign-in callback listener could not be registered. Reinstall the latest MedStock APK and try again.');
     }
-    try{const launch=await app.getLaunchUrl();if(launch?.url)await handleNativeAuthCallback(launch.url)}catch(error){console.warn('Native launch URL was not an OAuth callback:',error.message)}
+    try{const launch=await app.getLaunchUrl();if(launch?.url)await handleNativeAuthCallback(launch.url)}catch(error){if(isNativeGoogleOAuthPending())toast('Google sign-in could not finish: '+(error.message||'callback failed'));else console.warn('Native launch URL was not an OAuth callback:',error.message)}
   }
   function isAndroidUserAgent(){return /Android/i.test(navigator.userAgent||'')}
   function isLoopbackAuthOrigin(){return ['localhost','127.0.0.1','0.0.0.0','::1'].includes(String(location.hostname||'').toLowerCase())}
