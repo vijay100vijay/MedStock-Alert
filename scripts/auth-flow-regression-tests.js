@@ -9,7 +9,7 @@ assert.ok(app.includes("hostname==='xvsagsfuejuzfkkysdgv.supabase.co'"),'Existin
 assert.ok(app.includes("connect-src 'self' https://arginrgfbqfygtvshhfv.supabase.co wss://arginrgfbqfygtvshhfv.supabase.co"),'The Android CSP must allow the requested Supabase project.');
 assert.ok(app.includes("flowType:'pkce'")&&app.includes('persistSession:true'),'Supabase must use persistent PKCE sessions.');
 const crypto=require('node:crypto');
-const mainInlineScript=[...app.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script\\s*>/gi)].map(match=>match[1]).find(content=>content.trim());
+const mainInlineScript=[...app.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(match=>match[1]).find(content=>content.trim());
 assert.ok(mainInlineScript,'The main app script must remain inline in the existing app shell.');
 const mainInlineHash='sha256-'+crypto.createHash('sha256').update(mainInlineScript,'utf8').digest('base64');
 const csp=app.match(/http-equiv=\"Content-Security-Policy\" content=\"([^\"]+)\"/);
