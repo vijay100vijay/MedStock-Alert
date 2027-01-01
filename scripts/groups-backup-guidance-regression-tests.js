@@ -46,7 +46,7 @@ for (const action of ['respond_request','set_sharing','remove_member','delete_gr
 assert.ok(edge.includes('can_share_data: false'), 'New members must default to no data sharing.');
 assert.ok(edge.includes('if (!membership.can_share_data)'), 'Data uploads must be blocked until the admin grants permission.');
 assert.ok(edge.includes("action === \"sync_data\"") || edge.includes("action === 'sync_data'"), 'Members must be able to sync their permitted business records.');
-assert.ok(edge.includes("action === 'get_group_data'"), 'Approved members must be able to read shared group snapshots.');
+assert.ok(edge.includes('action === "get_group_data"') || edge.includes("action === 'get_group_data'"), 'Approved members must be able to read shared group snapshots.');
 assert.ok(edge.includes('onConflict: "group_id,user_id"'), 'Member snapshots must update per member and group.');
 for (const field of ['products','batches','movements','discarded','alerts','equipment','certificates','settings']) {
   assert.ok(edge.includes(field), 'Shared record schema is missing ' + field + '.');
