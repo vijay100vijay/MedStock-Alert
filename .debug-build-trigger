@@ -7,3 +7,5 @@ Retry debug APK after updating preflight callback validation to the active Supab
 Five-minute Android foreground stability soak after install and launch; duplicate dependency entry removed.
 
 Rebuild from the fully regression-verified repair branch after Supabase security hardening and index migrations.
+
+Rebuild 3.16.0 debug APK after Groups UI, pending-member privacy guard, CSP and source-tracked Groups migrations; run five-minute emulator foreground soak.
