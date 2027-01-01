@@ -19,12 +19,12 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Check out current main source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -71,7 +71,7 @@ jobs:
           unzip -t "$RUNNER_TEMP/MedStock-Alert-v3.16.0-source.zip" >/dev/null
 
       - name: Upload complete current 3.16.0 source ZIP
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: MedStock-Alert-v3.16.0-source
           path: ${{ runner.temp }}/MedStock-Alert-v3.16.0-source.zip
