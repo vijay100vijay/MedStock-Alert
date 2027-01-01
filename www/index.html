@@ -784,7 +784,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const SHARED_PREVIEW_PAGES=new Set(['dashboard','inventory','movements','discarded','notifications','equipment','reports','certificates']);
   const nav=(p,options={})=>{
     if(p==='alerts')p='notifications';
-    if(sharedPreviewMode&&!SHARED_PREVIEW_PAGES.has(p)){toast('Settings, Groups and profile controls are unavailable while viewing someone else’s data.');return false}
+    if(document.body?.classList?.contains('shared-preview-mode')&&!SHARED_PREVIEW_PAGES.has(p)){toast('Settings, Groups and profile controls are unavailable while viewing someone else’s data.');return false}
     if(dataRecoveryRequired||!MENU_PAGES.has(p))return false;
     if(p!==page){if(options.replace)pageHistory=[];else{pageHistory.push(page);if(pageHistory.length>40)pageHistory.shift()}page=p}
     setActiveNavigation();
