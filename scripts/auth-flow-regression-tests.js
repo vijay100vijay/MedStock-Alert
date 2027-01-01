@@ -21,6 +21,7 @@ assert.ok(nativeOAuth.includes("return shouldUseNativeGoogleOAuth()?'com.medstoc
 assert.ok(nativeOAuth.includes('skipBrowserRedirect:true')&&nativeOAuth.includes("await browser.open({url})"),'Android OAuth must open the returned URL in Capacitor Browser.');
 assert.ok(nativeOAuth.includes("app.addListener('appUrlOpen'")&&nativeOAuth.includes('app.getLaunchUrl()'),'Android OAuth must handle warm and cold-start deep links.');
 assert.ok(nativeOAuth.includes('nativeAuthCallbackPromise')&&nativeOAuth.includes('exchangeCodeForSession(code)'),'A duplicate Android callback must share one PKCE code exchange.');
+assert.ok(nativeOAuth.includes('Google sign-in is disabled in this Supabase project.'),'A disabled Supabase Google provider must produce a clear user-facing error.');
 assert.ok(nativeOAuth.includes('window.MedStockBrowser?.close?.()'),'The external browser must close after callback processing.');
 assert.ok(app.includes('4–12 digit PIN')&&app.includes('pattern="[0-9]{4,12}"'),'First-login PIN setup must remain 4–12 digits.');
 assert.ok(!app.includes('https://xvsagsfuejuzfkkysdgv.supabase.co/auth/v1/callback'),'The previous project must not remain in the provider callback guidance.');
