@@ -41,7 +41,7 @@ assert.ok(edge.includes('data.created_by !== userId'), 'Admin operations must ve
 assert.ok(edge.includes('Only the original group creator can perform this admin action') && edge.includes('Admin ownership cannot be transferred'),
   'Admin ownership must remain permanently with the original creator.');
 for (const action of ['respond_request','set_sharing','remove_member','delete_group','rotate_code']) {
-  assert.ok(edge.includes("action === '" + action + "'"), 'Missing Groups admin action: ' + action);
+  assert.ok(edge.includes('action === "' + action + '"') || edge.includes("action === '" + action + "'"), 'Missing Groups admin action: ' + action);
 }
 assert.ok(edge.includes('can_share_data: false'), 'New members must default to no data sharing.');
 assert.ok(edge.includes('if (!membership.can_share_data)'), 'Data uploads must be blocked until the admin grants permission.');
