@@ -66,5 +66,5 @@ assert.ok(deny.includes('deny_direct_api_access'));
 assert.ok(deny.includes('to anon, authenticated using (false) with check (false)'));
 for(const mirror of ['public/index.html','www/index.html'])assert.equal(read(mirror),app,mirror+' must mirror the canonical Groups-enabled app.');
 const headers=read('public/_headers');
-assert.ok(headers.includes("'sha256-Ai4o1+0cXt4j9PLG6lhjVYrguy8Ju3U1Ryd4wxzEW+g='"),'CSP must permit the current inline app script.');
+assert.ok(headers.includes("'sha256-mhgo+AKHKmnM7Rx4lIRIKOK1mkRociXoYj+xipNCQhY='"),'CSP must permit the current inline app script.');
 console.log('PASS MedStock Groups: create/join, admin approval, explicit consent, manual sync, membership management, private snapshots and tracked server setup.');
