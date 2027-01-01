@@ -11,3 +11,6 @@ verify_jwt = true
 
 [functions.medstock-scheduler]
 verify_jwt = true
+
+[functions.medstock-groups]
+verify_jwt = true
