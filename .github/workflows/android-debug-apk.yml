@@ -14,7 +14,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: medstock-v316-debug-apk-${{ github.ref }}
+  group: medstock-v316-debug-apk-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
