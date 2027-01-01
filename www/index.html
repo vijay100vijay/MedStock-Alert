@@ -1894,7 +1894,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       if(error)throw error;
     }catch(error){
       finishNativeGoogleOAuth();
-      toast(authNetworkError(error)?'No internet connection. Connect and try again.':(error.message||'Google sign-in failed. Check the Google OAuth provider and redirect URLs.'));
+      const detail=String(error?.message||'');
+      const message=authNetworkError(error)?'No internet connection. Connect and try again.':(/provider is not enabled/i.test(detail)?'Google sign-in is disabled in this Supabase project. Enable Google under Supabase Authentication > Providers > Google, then try again.':(detail||'Google sign-in failed. Check the Google OAuth provider and redirect URLs.'));
+      toast(message);
     }finally{
       if(!nativeGoogleOAuthPending)finishNativeGoogleOAuth();
     }
