@@ -149,6 +149,8 @@ Deno.serve(async (req: Request) => {
       const code = cleanText(input.code, 10).toUpperCase();
       if (!/^[0-9]{5}[A-Z]{5}$/.test(code)) return ok({ error: "Enter the complete 10-character code: 5 numbers followed by 5 letters." }, 400);
       const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+      const { error: cleanupError } = await admin.from("medstock_group_join_attempts").delete().eq("user_id", userId).lt("attempted_at", since);
+      if (cleanupError) throw cleanupError;
       const { count, error: rateError } = await admin.from("medstock_group_join_attempts")
         .select("id", { count: "exact", head: true }).eq("user_id", userId).gte("attempted_at", since);
       if (rateError) throw rateError;
