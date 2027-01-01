@@ -293,7 +293,7 @@ if (!appHtml.includes('function canExportLiveStock()') || !appHtml.includes('fun
 if (!appHtml.includes('nativeGoogleOAuthCloseTimer') ||
     !appHtml.includes('Google sign-in did not return to MedStock') ||
     !appHtml.includes('Add com.medstock.alert://login-callback') ||
-    !appHtml.includes('https://xvsagsfuejuzfkkysdgv.supabase.co/auth/v1/callback') ||
+    !appHtml.includes('https://arginrgfbqfygtvshhfv.supabase.co/auth/v1/callback') ||
     !appHtml.includes('},1800);') ||
      !appHtml.includes('if(googleOAuthStarting)return') ||
      !appHtml.includes("button.disabled=true;button.setAttribute('aria-busy','true')") ||
