@@ -121,6 +121,7 @@ jobs:
               node scripts/phase1-cloud-team-regression-tests.js
               node scripts/phase2-team-alert-regression-tests.js
               node scripts/phase3-realtime-regression-tests.js
+              node scripts/groups-regression-tests.js
               node scripts/apk-source-alignment-regression-tests.js
               ;;
             *)
