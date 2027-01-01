@@ -212,9 +212,15 @@ Deno.serve(async (req: Request) => {
         const memberNames = new Map((members || []).map((m) => [m.user_id, m.display_name]));
         groups.push({
           ...group, my_status: own.status, my_role: own.role, my_can_share_data: own.can_share_data, my_share_updates_enabled: own.share_updates_enabled,
-          members: (members || []).filter((m) => m.status === "accepted" || (own.role === "admin" && m.status === "pending")),
-          shared_data: (shared || []).filter((s) => (members || []).some((m) => m.user_id === s.user_id && m.status === "accepted" && m.can_share_data && m.share_updates_enabled))
-            .map((s) => ({ user_id: s.user_id, display_name: memberNames.get(s.user_id) || "Member", updated_at: s.updated_at })),
+          // Pending applicants may see the group name and their own request status,
+          // but must not learn other members or whether anyone has shared records.
+          members: own.status === "accepted"
+            ? (members || []).filter((m) => m.status === "accepted" || (own.role === "admin" && m.status === "pending"))
+            : [],
+          shared_data: own.status === "accepted"
+            ? (shared || []).filter((s) => (members || []).some((m) => m.user_id === s.user_id && m.status === "accepted" && m.can_share_data && m.share_updates_enabled))
+              .map((s) => ({ user_id: s.user_id, display_name: memberNames.get(s.user_id) || "Member", updated_at: s.updated_at }))
+            : [],
         });
       }
       return ok({ groups });
