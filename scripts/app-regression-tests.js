@@ -835,7 +835,8 @@ async function testPlayStoreAccountDeletionAndPrivacy() {
     assert.ok(fs.existsSync(file),'Missing public privacy policy: '+relative);
     const content=fs.readFileSync(file,'utf8');
     assert.ok(content.includes('Privacy Policy')&&content.includes('local browser/device storage'),'Privacy policy must disclose the local data store.');
-    assert.ok(content.includes('Supabase')&&content.includes('Google')&&content.includes('All inventory, stock history, certificates and equipment records are stored')&&content.includes('does not provide manual or automated email or WhatsApp messaging'));
+    assert.ok(content.includes('Supabase')&&content.includes('Google')&&content.includes('Inventory, stock history, certificates and equipment records are stored')&&content.includes('does not provide manual or automated email or WhatsApp messaging'));
+    assert.ok(content.includes('Optional Groups can store a separate shared snapshot')&&content.includes('admin grants that member permission')&&content.includes('member independently enables')&&content.includes('cannot retract information already viewed'), 'Privacy policy must accurately disclose optional two-step Groups sharing and limits of revoking it.');
     assert.ok(content.includes('delete-account.html'),'Privacy policy must link to account deletion.');
   }
   for(const relative of ['delete-account.html','www/delete-account.html','public/delete-account.html']){
