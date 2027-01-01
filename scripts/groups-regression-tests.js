@@ -26,6 +26,7 @@ assert.ok(backend.includes('if (authError || !authData.user)'),'Invalid sessions
 assert.ok(backend.includes('const serviceKey = envKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY")'));
 assert.ok(backend.includes('async function isCreator(groupId: string)'),'Admin actions must verify original group ownership.');
 assert.ok(backend.includes('async function acceptedMember(groupId: string)'),'Member actions must require approved membership.');
+assert.ok(backend.includes('members: own.status === "accepted"')&&backend.includes('shared_data: own.status === "accepted"'),'Pending join requests must not disclose members or shared-record metadata.');
 assert.ok(backend.includes('if ((count || 0) >= 8)'),'Invitation-code attempts must be rate limited.');
 assert.ok(backend.includes('for (const key of ["lowStockDefault", "customCategories"])'),'Server payload allowlist must exclude identity and profile settings.');
 assert.ok(!backend.includes('"orgName"'),'Group snapshots must not publish organisation/profile fields.');
