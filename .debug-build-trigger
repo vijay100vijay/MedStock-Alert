@@ -1,1 +1,3 @@
 debug build: notification refresh, correct line breaks, unique alert counts, singular grammar and exponential PIN lockout; regression matrix passed.
+
+Google OAuth PKCE callback and CSP regression suite passed; build the repair-branch debug APK.
