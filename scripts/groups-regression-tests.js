@@ -41,7 +41,7 @@ assert.ok(sharePayload.includes('certificates:clone(state.certificates)')&&share
 assert.ok(app.includes("if(action==='groups-sync-data')")&&app.includes('Upload a snapshot of your current business records'));
 assert.ok(!app.includes('scheduleGroupSync')&&!app.includes('groupsAutoSync'),'Groups must not background-sync inventory.');
 assert.ok(app.includes('Share my records')&&app.includes('Stop sharing updates'));
-assert.ok(app.includes('Your local inventory will not be deleted'));
+assert.ok(app.includes('Your local inventory on this device will not be deleted'));
 assert.ok(config.includes('[functions.medstock-groups]')&&config.includes('verify_jwt = true'),'The Groups Edge Function must require JWT verification.');
 for(const migration of [
   '20270101060527_medstock_groups.sql',
