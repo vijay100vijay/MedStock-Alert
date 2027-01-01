@@ -8,6 +8,8 @@ assert.ok(app.includes("url:'https://arginrgfbqfygtvshhfv.supabase.co'"),'The ap
 assert.ok(app.includes("hostname==='xvsagsfuejuzfkkysdgv.supabase.co'"),'Existing installs must migrate from the previous built-in Supabase project.');
 assert.ok(app.includes("connect-src 'self' https://arginrgfbqfygtvshhfv.supabase.co wss://arginrgfbqfygtvshhfv.supabase.co"),'The Android CSP must allow the requested Supabase project.');
 assert.ok(app.includes("flowType:'pkce'")&&app.includes('persistSession:true'),'Supabase must use persistent PKCE sessions.');
+const packageJson=JSON.parse(fs.readFileSync(path.join(__dirname,'..','package.json'),'utf8'));
+assert.equal(packageJson.dependencies['@capacitor/browser'],'9.0.3','The native OAuth Browser plugin must be a direct pinned dependency.');
 const nativeOAuth=section('function authRedirectUrl(){','async function signOut(){');
 assert.ok(nativeOAuth.includes("return shouldUseNativeGoogleOAuth()?'com.medstock.alert://login-callback':window.location.origin"),'Native and web redirect URLs must be selected correctly.');
 assert.ok(nativeOAuth.includes('skipBrowserRedirect:true')&&nativeOAuth.includes("await browser.open({url})"),'Android OAuth must open the returned URL in Capacitor Browser.');
