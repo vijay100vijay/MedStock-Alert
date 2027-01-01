@@ -3,3 +3,5 @@ debug build: notification refresh, correct line breaks, unique alert counts, sin
 Google OAuth PKCE callback and CSP regression suite passed; build the repair-branch debug APK.
 
 Retry debug APK after updating preflight callback validation to the active Supabase project.
+
+Five-minute Android foreground stability soak after install and launch; duplicate dependency entry removed.
