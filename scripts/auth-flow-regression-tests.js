@@ -4,6 +4,19 @@ const app=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 function section(start,end){const a=app.indexOf(start),b=app.indexOf(end,a);assert.ok(a>=0&&b>a,'Missing source section '+start);return app.slice(a,b)}
 assert.ok(app.includes("function isGoogleAuthSession(session){const meta=session?.user?.app_metadata||{};return meta.provider==='google'}"));
 assert.ok(app.includes("signInWithOAuth({provider:'google'")&&!app.includes('signInWithPassword(')&&!app.includes('submitEmailAuth(')&&!app.includes('signInWithOtp('));
+assert.ok(app.includes("url:'https://arginrgfbqfygtvshhfv.supabase.co'"),'The app must use the requested Supabase auth-test project.');
+assert.ok(app.includes("hostname==='xvsagsfuejuzfkkysdgv.supabase.co'"),'Existing installs must migrate from the previous built-in Supabase project.');
+assert.ok(app.includes("connect-src 'self' https://arginrgfbqfygtvshhfv.supabase.co wss://arginrgfbqfygtvshhfv.supabase.co"),'The Android CSP must allow the requested Supabase project.');
+assert.ok(app.includes("flowType:'pkce'")&&app.includes('persistSession:true'),'Supabase must use persistent PKCE sessions.');
+const nativeOAuth=section('function authRedirectUrl(){','async function signOut(){');
+assert.ok(nativeOAuth.includes("return shouldUseNativeGoogleOAuth()?'com.medstock.alert://login-callback':window.location.origin"),'Native and web redirect URLs must be selected correctly.');
+assert.ok(nativeOAuth.includes('skipBrowserRedirect:true')&&nativeOAuth.includes("await browser.open({url})"),'Android OAuth must open the returned URL in Capacitor Browser.');
+assert.ok(nativeOAuth.includes("app.addListener('appUrlOpen'")&&nativeOAuth.includes('app.getLaunchUrl()'),'Android OAuth must handle warm and cold-start deep links.');
+assert.ok(nativeOAuth.includes('nativeAuthCallbackPromise')&&nativeOAuth.includes('exchangeCodeForSession(code)'),'A duplicate Android callback must share one PKCE code exchange.');
+assert.ok(nativeOAuth.includes('window.MedStockBrowser?.close?.()'),'The external browser must close after callback processing.');
+assert.ok(app.includes('4–12 digit PIN')&&app.includes('pattern="[0-9]{4,12}"'),'First-login PIN setup must remain 4–12 digits.');
+assert.ok(!app.includes('https://xvsagsfuejuzfkkysdgv.supabase.co/auth/v1/callback'),'The previous project must not remain in the provider callback guidance.');
+
 const login=section('function authModal(){','let nativeGoogleOAuthPending=');
 assert.ok(login.includes('data-action="auth-google"')&&login.includes('Continue with Google'));
 const auth=section('async function handleCloudAuthChange(session){','function renderCloudControls()');
