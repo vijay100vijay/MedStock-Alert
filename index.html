@@ -1269,9 +1269,18 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   async function shareGroupInvite(button){
     const code=String(button.dataset.code||''),groupName=String(button.dataset.groupName||'Group');
     const message='Join my '+groupName+' team on MedStock Alert. Open Groups, choose “Join a Group”, and enter this invitation code: '+code+'. The admin must approve your request.';
+    if(window.MedStockShare?.share){
+      try{
+        await window.MedStockShare.share({title:'Join '+groupName+' on MedStock Alert',text:message,dialogTitle:'Share MedStock group invitation'});
+        toast('Invitation shared.');
+        return;
+      }catch(error){
+        if(error?.name==='AbortError'||/cancel/i.test(String(error?.message||''))){toast('Invitation sharing cancelled.');return}
+      }
+    }
     if(navigator.share){
       try{await navigator.share({title:'Join '+groupName+' on MedStock Alert',text:message});toast('Invitation shared.')}
-      catch(error){if(error?.name!=='AbortError')toast('Could not open the Android Share sheet. You can copy the code instead.')}
+      catch(error){if(error?.name!=='AbortError')toast('Could not open the Share sheet. You can copy the code instead.')}
       return;
     }
     try{await copyGroupInviteText(message);toast('Invitation details copied.')}

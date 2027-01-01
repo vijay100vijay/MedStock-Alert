@@ -104,7 +104,7 @@ assert.ok(sw.includes("const CACHE='medstock-alert-v24';"), 'The app cache must 
 assert.ok(app.includes('class="groups-hero"') && app.includes('data-action="new-group"') && app.includes('data-action="join-group"'), 'Groups must offer distinct Telegram-inspired Create a Group and Join a Group actions.');
 assert.ok(app.includes('id="groupsSearch"') && app.includes('function filterGroupsList()'), 'Members must be able to search their groups.');
 assert.ok(app.includes('function checkGroupsServer(force=false)') && app.includes("callGroups('health_check')"), 'Groups screen must check the database/API setup before listing groups.');
-assert.ok(app.includes('data-action="share-group-code"') && app.includes('navigator.share'), 'Admins must be able to share invitation details with the Android Share sheet.');
+assert.ok(app.includes('data-action="share-group-code"') && app.includes('window.MedStockShare?.share') && app.includes('navigator.share'), 'Admins must be able to share invitation details with the native Android Share sheet and browser fallback.');
 assert.ok(edge.includes('action === "health_check"') && edge.includes('GROUPS_SCHEMA_NOT_READY'), 'Groups Edge Function must expose an authenticated server-readiness check.');
 assert.ok(privacy.includes('Optional Groups can store a separate shared snapshot') && privacy.includes('cannot retract information'), 'Privacy policy must accurately explain optional group snapshots and revocation limits.');
 
