@@ -9,6 +9,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const app = read('index.html');
 const edge = read('supabase/functions/medstock-groups/index.ts');
 const migration = read('supabase/migrations/20270101060527_medstock_groups.sql');
+const updateMigration = read('supabase/migrations/20270101063234_medstock_group_update_sharing.sql');
 const privacy = read('privacy.html');
 const sw = read('service-worker.js');
 const config = read('supabase/config.toml');
@@ -45,6 +46,11 @@ for (const action of ['respond_request','set_sharing','remove_member','delete_gr
 }
 assert.ok(edge.includes('can_share_data: false'), 'New members must default to no data sharing.');
 assert.ok(edge.includes('if (!membership.can_share_data)'), 'Data uploads must be blocked until the admin grants permission.');
+assert.ok(edge.includes('action === "set_my_updates"'), 'Each member must control their own update-sharing opt-in.');
+assert.ok(edge.includes('membership.can_share_data || !membership.share_updates_enabled'), 'Uploads must require both admin permission and member opt-in.');
+assert.ok(edge.includes('share_updates_enabled'), 'Only members who opted in may be listed and viewed as shared-data sources.');
+assert.ok(updateMigration.includes('add column if not exists share_updates_enabled boolean not null default false'), 'Member sharing consent must default to OFF in the database.');
+
 assert.ok(edge.includes("action === \"sync_data\"") || edge.includes("action === 'sync_data'"), 'Members must be able to sync their permitted business records.');
 assert.ok(edge.includes('action === "get_group_data"') || edge.includes("action === 'get_group_data'"), 'Approved members must be able to read shared group snapshots.');
 assert.ok(edge.includes('onConflict: "group_id,user_id"'), 'Member snapshots must update per member and group.');
@@ -75,6 +81,15 @@ assert.ok(app.includes("payload={app:'MedStock Alert',version:2,exportedAt:new D
 assert.ok(app.includes("if(!confirm('Restore this validated backup? Current local data will be replaced."),
   'Restore must retain validation and an overwrite warning.');
 assert.ok(app.includes('function validateBackupPayload(root)'), 'Backup restore validation must remain enabled.');
+assert.ok(app.includes('function openSharedPreview(data,meta)') && app.includes('function closeSharedPreview(showMessage=true)'), 'Shared records must open in a closable full-app preview.');
+assert.ok(app.includes('Read-only preview') && app.includes('Your own records are safe and unchanged'), 'The shared preview must clearly state that it is read-only and leaves local records unchanged.');
+assert.ok(app.includes('function save(){if(sharedPreviewMode){'), 'Local save must be blocked while shared preview is open.');
+assert.ok(app.includes('SHARED_PREVIEW_PAGES') && app.includes("sharedPreviewMode&&!SHARED_PREVIEW_PAGES.has(p)"), 'Settings, Groups and profile pages must be unavailable during shared preview.');
+assert.ok(app.includes("data-action='close-shared-preview'") || app.includes('data-action="close-shared-preview"'), 'Shared preview must have a top Close control.');
+assert.ok(app.includes('Share all my data updates with everyone in this group'), 'Group settings must provide a member-controlled full-data sharing opt-in.');
+assert.ok(app.includes('function groupUpdateNoticeMarkup()') && app.includes('data-action="dismiss-group-update"'), 'New incoming group updates must show Open and Close notices.');
+assert.ok(app.includes('setInterval(()=>{if(!document.hidden&&!sharedPreviewMode)refreshGroupUpdates(true)},45000)'), 'New group updates must be polled while the app is open.');
+
 assert.ok(app.includes('queueGroupSync();return true'), 'Local saves must schedule a permitted group sync.');
 assert.ok(app.includes('Your personal records are still saved locally on this device'),
   'Groups UI must reassure users that the local copy remains on-device.');
