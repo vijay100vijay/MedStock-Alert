@@ -90,7 +90,8 @@ assert.ok(app.includes('Read-only preview') && app.includes('Your own records ar
 assert.ok(app.includes("function save(){if(dataRecoveryRequired&&!recoveryWriteAllowed){") && app.includes("document.body?.classList?.contains('shared-preview-mode')"), 'Local save must be blocked while shared preview is open.');
 assert.ok(app.includes('SHARED_PREVIEW_PAGES') && app.includes("document.body?.classList?.contains('shared-preview-mode')&&!SHARED_PREVIEW_PAGES.has(p)"), 'Settings, Groups and profile pages must be unavailable during shared preview.');
 assert.ok(app.includes("data-action='close-shared-preview'") || app.includes('data-action="close-shared-preview"'), 'Shared preview must have a top Close control.');
-assert.ok(app.includes('Share all my data updates with everyone in this group'), 'Group settings must provide a member-controlled full-data sharing opt-in.');
+assert.ok(app.includes('Share my business-record updates with the original group admin'), 'Group settings must provide a member-controlled full-data sharing opt-in.');
+assert.ok(!app.includes('everyone in this group') && privacy.includes("Only the original group admin can open a member's shared snapshot") && privacy.includes('made available only to the original group admin'), 'Groups UI and privacy notice must match admin-only shared-snapshot access.');
 assert.ok(app.includes('function groupUpdateNoticeMarkup()') && app.includes('data-action="dismiss-group-update"'), 'New incoming group updates must show Open and Close notices.');
 assert.ok(app.includes('Your original local data is back.'), 'Closing a shared preview must restore the original local view.');
 assert.ok(app.includes('data-action="toggle-my-group-updates"') && app.includes('set_my_updates'), 'Each approved member must be able to opt in or out of updates.');
@@ -102,7 +103,7 @@ assert.ok(app.includes('Your personal records are still saved locally on this de
   'Groups UI must reassure users that the local copy remains on-device.');
 assert.ok(privacy.includes('Sharing is off by default') && privacy.includes('cannot retract information'),
   'Privacy policy must explain optional Groups and limits of revoking shared information.');
-assert.ok(sw.includes("const CACHE='medstock-alert-v24';"), 'The app cache must be bumped so devices fetch the new app HTML.');
+assert.ok(sw.includes("const CACHE='medstock-alert-v25';"), 'The app cache must be bumped so devices fetch the new app HTML.');
 assert.ok(app.includes('class="groups-hero"') && app.includes('data-action="new-group"') && app.includes('data-action="join-group"'), 'Groups must offer distinct Telegram-inspired Create a Group and Join a Group actions.');
 assert.ok(app.includes('id="groupsSearch"') && app.includes('function filterGroupsList()'), 'Members must be able to search their groups.');
 assert.ok(app.includes('function checkGroupsServer(force=false)') && app.includes("callGroups('health_check')"), 'Groups screen must check the database/API setup before listing groups.');
