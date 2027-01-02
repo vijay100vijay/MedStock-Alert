@@ -35,14 +35,15 @@ function loadModule(){const win={};return new Function('window','crypto','setTim
  assert.ok(first.backupId);assert.equal(h.rows.length,1);
  const sameDay=await api.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:{...fixture,settings:{userName:'Changed'}},now:d1late});
  assert.equal(sameDay.skipped,true);assert.equal(h.rows.length,1,'One immutable snapshot per local calendar day.');
+ await api.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:fixture,now:new Date(2027,0,5,0,5)});
  const restored=await api.restoreLatest({client:h.client,userId:'user-1'});assert.deepEqual(restored.data,fixture);
- const latest=h.rows[0],saved=h.objects.get(latest.storage_path);
+ const latest=h.rows.slice().sort((a,b)=>b.created_at.localeCompare(a.created_at))[0],saved=h.objects.get(latest.storage_path);
  h.objects.set(latest.storage_path,saved.replace('"AES-256-GCM"','"AES-256-GCMx"'));
  assert.deepEqual((await api.restoreLatest({client:h.client,userId:'user-1'})).data,fixture,'Tampering must never silently replace local data.');
  assert.deepEqual(await api.restoreLatest({client:h.client,userId:'another-user'}),{found:false});
 
  // Simulate 28 uninstalls/reinstalls within one month. Cloud records survive app instances.
- for(let day=5;day<=31;day++){
+ for(let day=2;day<=31;day++){
    const newInstall=loadModule();
    await newInstall.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:fixture,now:new Date(2027,0,day,0,10)});
  }
@@ -50,7 +51,7 @@ function loadModule(){const win={};return new Function('window','crypto','setTim
  const lastDay=new Date(2027,1,1,0,10);
  const newInstall=loadModule();
  await newInstall.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:fixture,now:lastDay});
- assert.equal(h.rows.length,30,'The 31st daily backup leaves exactly 30 retained versions.');
+ assert.equal(h.rows.length,30,'The 31st successful daily backup leaves exactly 30 retained versions.');
  const sorted=h.rows.slice().sort((a,b)=>a.created_at.localeCompare(b.created_at));
  assert.equal(sorted.length,30);
  assert.ok(!h.objects.has(sorted[0].storage_path),'Oldest snapshot pruned only after the 31st verified daily backup.');
