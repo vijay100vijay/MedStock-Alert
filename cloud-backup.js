@@ -90,7 +90,7 @@
   async function uploadObject(client,userId,objectPath,blob,upsert=false){
     const signedUrl=await requestR2Access(client,userId,'put',objectPath);
     if(signedUrl){
-      const response=await fetch(signedUrl,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:blob});
+      const response=await fetch(signedUrl,{method:'PUT',headers:{'Content-Type':'application/octet-stream','Cache-Control':'no-store'},body:blob});
       if(!response.ok)throw new Error('Encrypted R2 upload failed with HTTP '+response.status+'.');
       return 'r2';
     }
