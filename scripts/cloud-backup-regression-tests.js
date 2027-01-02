@@ -13,6 +13,7 @@ const keyFunction = fs.readFileSync(path.join(root, 'supabase/functions/medstock
 function fakeClient() {
   const objects = new Map();
   const rows = [];
+  const preferences = new Map();
   const key = Buffer.from(webcrypto.getRandomValues(new Uint8Array(32))).toString('base64');
   const client = {
     functions: {
@@ -33,6 +34,22 @@ function fakeClient() {
       }
     },
     from(table) {
+      if (table === 'medstock_backup_preferences') {
+        return {
+          select() {
+            const query = {
+              filters: [],
+              eq(field, value) { this.filters.push([field, value]); return this; },
+              maybeSingle() {
+                const owner = this.filters.find(([field]) => field === 'user_id')?.[1];
+                return Promise.resolve({ data: owner ? preferences.get(owner) || null : null, error: null });
+              }
+            };
+            return query;
+          },
+          async upsert(row) { preferences.set(row.user_id, { ...(preferences.get(row.user_id) || {}), ...row }); return { error: null }; }
+        };
+      }
       assert.equal(table, 'medstock_backup_metadata');
       return {
         select() {
