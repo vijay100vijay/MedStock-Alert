@@ -4,8 +4,8 @@
   const TABLE='medstock_backup_metadata';
   const FORMAT='medstock-cloud-backup';
   const MAX_BYTES=50*1024*1024;
-  const RETAIN_BACKUPS=28;
-  const SLOT_MS=12*60*60*1000;
+  const RETAIN_BACKUPS=30;
+  const DAILY_INTERVAL_MS=24*60*60*1000;
   let timer=null,pending=null,lastOptions=null,waiters=[],queue=Promise.resolve();
 
   function bytesToBase64(bytes){
@@ -25,7 +25,8 @@
     return Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('');
   }
   function slotKey(date=new Date()){
-    return '12h-'+Math.floor(date.getTime()/SLOT_MS);
+    const year=date.getFullYear(),month=String(date.getMonth()+1).padStart(2,'0'),day=String(date.getDate()).padStart(2,'0');
+    return 'daily-'+year+'-'+month+'-'+day;
   }
   async function compressPayload(bytes){
     if(typeof CompressionStream==='undefined')return {bytes,compression:'none'};
@@ -87,14 +88,14 @@
     const {data,error}=await client.from(TABLE).select('backup_id,user_id,storage_path,created_at').eq('user_id',userId).order('created_at',{ascending:false});
     if(error)throw new Error('Could not read backup retention history: '+error.message);
     const rows=Array.isArray(data)?data:[];
-    // Retention is based on successful snapshots, not calendar dates. Missed days never
-    // consume a slot and an old recovery point survives until 28 newer verified copies exist.
+    // Keep the latest 30 successful daily snapshots. Missing days do not consume slots.
     for(const row of rows.slice(RETAIN_BACKUPS))await deleteMetadataAndObject(client,row);
     return Math.min(rows.length,RETAIN_BACKUPS);
   }
   async function createOne(client,userId,snapshot,period,createdAt=new Date()){
     const {data:previous,error:previousError}=await client.from(TABLE).select('backup_id,user_id,storage_path').eq('user_id',userId).eq('backup_type','daily').eq('period_key',period).maybeSingle();
     if(previousError)throw new Error('Could not inspect the existing backup: '+previousError.message);
+    if(previous)return {skipped:true,reason:'already-backed-up-today',backupId:previous.backup_id};
     const encrypted=await encrypt(client,userId,snapshot);
     const backupId=crypto.randomUUID();
     const path=userId+'/daily/'+period+'/'+backupId+'.msbak';
@@ -111,17 +112,13 @@
       throw new Error('Uploaded cloud backup failed its integrity verification.');
     }
     const row={backup_id:backupId,user_id:userId,backup_type:'daily',period_key:period,storage_path:path,sha256:encrypted.sha256,byte_size:encrypted.byteSize,schema_version:1,created_at:createdAt.toISOString()};
-    const {error:metadataError}=await client.from(TABLE).upsert(row,{onConflict:'user_id,backup_type,period_key'});
+    const {error:metadataError}=await client.from(TABLE).insert(row);
     if(metadataError){
       await client.storage.from(BUCKET).remove([path]).catch(()=>{});
       throw new Error('Cloud backup could not be verified in backup history: '+metadataError.message);
     }
-    // Only after the new object is downloaded, hash-verified, and referenced by metadata
-    // may the previous object for this same 12-hour slot be removed.
-    if(previous?.storage_path&&previous.storage_path!==path){
-      const {error:oldDeleteError}=await client.storage.from(BUCKET).remove([previous.storage_path]);
-      if(oldDeleteError)console.warn('Previous backup revision remains temporarily stored:',oldDeleteError.message);
-    }
+    // The daily key is immutable: repeated installs or sign-ins on the same day
+    // never replace that day's first verified recovery point.
     await prune(client,userId);
     return {backupId,type:'daily',period,createdAt:row.created_at,byteSize:row.byte_size};
   }
@@ -134,7 +131,7 @@
     const period=slotKey(now);
     const {data,error}=await client.from(TABLE).select('backup_id,created_at').eq('user_id',userId).eq('backup_type','daily').eq('period_key',period).maybeSingle();
     if(error)throw new Error('Could not check the current 12-hour backup slot: '+error.message);
-    if(data)return {skipped:true,reason:'already-backed-up-in-this-12-hour-slot',backupId:data.backup_id};
+    if(data)return {skipped:true,reason:'already-backed-up-today',backupId:data.backup_id};
     return backupNow({client,userId,snapshot,now});
   }
   async function restoreLatest({client,userId}){
@@ -179,5 +176,5 @@
     queue=work.catch(()=>{});
   },15*60*1000);
   if(periodicTimer&&typeof periodicTimer.unref==='function')periodicTimer.unref();
-  root.MedStockCloudBackup=Object.freeze({backupNow,ensureBackupSlot,ensureDailyBackup:ensureBackupSlot,restoreLatest,schedule,flush,FORMAT,MAX_BYTES,RETAIN_BACKUPS,SLOT_MS});
+  root.MedStockCloudBackup=Object.freeze({backupNow,ensureBackupSlot,ensureDailyBackup:ensureBackupSlot,restoreLatest,schedule,flush,FORMAT,MAX_BYTES,RETAIN_BACKUPS,DAILY_INTERVAL_MS});
 })(typeof window!=='undefined'?window:globalThis);
