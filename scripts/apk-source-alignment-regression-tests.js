@@ -19,7 +19,7 @@ for (const name of ['privacy.html', 'delete-account.html', 'terms.html', 'icon.s
   const copies = [name, 'public/' + name, 'www/' + name].map(read);
   assert.ok(copies.every(value => value === copies[0]), 'Root/public/www copies must match for ' + name + '.');
 }
-assert.ok(read('service-worker.js').includes("medstock-alert-v21"), 'Service-worker cache version must remain synchronised with the inspected APK.');
+assert.ok(read('service-worker.js').includes("medstock-alert-v23"), 'Service-worker cache version must remain synchronised with the inspected APK.');
 
 const capacitor = json('capacitor.config.json');
 assert.equal(capacitor.appId, 'com.medstock.alert');
