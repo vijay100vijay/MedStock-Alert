@@ -63,6 +63,7 @@ const groups = [
     name: 'backup-accessibility-and-deletion',
     scripts: [
       'backup-restore-regression-tests.js',
+      'cloud-backup-regression-tests.js',
       'accessibility-regression-tests.js',
       'external-deletion-page-regression-tests.js'
     ]
