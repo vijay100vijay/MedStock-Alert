@@ -118,6 +118,14 @@
     const weekly=existingWeekly?null:await createOne(client,userId,snapshot,'weekly',weekKey);
     return {daily,weekly};
   }
+  async function ensureDailyBackup({client,userId,snapshot,now=new Date()}){
+    if(!client||!userId||!snapshot)throw new Error('A signed-in user and inventory snapshot are required for cloud backup.');
+    const period=dateKey(now);
+    const {data,error}=await client.from(TABLE).select('backup_id').eq('user_id',userId).eq('backup_type','daily').eq('period_key',period).maybeSingle();
+    if(error)throw new Error('Could not check today’s cloud backup: '+error.message);
+    if(data)return {skipped:true,reason:'already-backed-up-today'};
+    return backupNow({client,userId,snapshot,now});
+  }
   async function restoreLatest({client,userId}){
     if(!client||!userId)throw new Error('A signed-in Google account is required to restore cloud backup.');
     const {data:rows,error}=await client.from(TABLE).select('backup_id,user_id,storage_path,backup_type,period_key,sha256,byte_size,schema_version,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(11);
@@ -151,5 +159,5 @@
     return promise;
   }
   function flush(){return runPending()}
-  root.MedStockCloudBackup=Object.freeze({backupNow,restoreLatest,schedule,flush,FORMAT,MAX_BYTES});
+  root.MedStockCloudBackup=Object.freeze({backupNow,ensureDailyBackup,restoreLatest,schedule,flush,FORMAT,MAX_BYTES});
 })(typeof window!=='undefined'?window:globalThis);
