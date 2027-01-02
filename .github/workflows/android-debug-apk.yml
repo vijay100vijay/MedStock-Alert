@@ -3,7 +3,7 @@ name: Build MedStock Alert 3.16.0 Debug APK from selected branch
 on:
   workflow_dispatch:
   push:
-    branches: [main, digest-format-popup-2026-12, fix/notification-newline-rendering]
+    branches: [main, digest-format-popup-2026-12, fix/notification-newline-rendering, cloud-backup-test]
     paths: [.debug-build-trigger]
   workflow_run:
     workflows: ["MedStock Alert parallel feature and security regression"]
