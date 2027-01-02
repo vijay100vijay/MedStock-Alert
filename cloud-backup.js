@@ -78,14 +78,57 @@
     if(decoded?.schemaVersion!==1||decoded.userId!==userId||!decoded.data||typeof decoded.data!=='object')throw new Error('Cloud backup contents are invalid.');
     return decoded.data;
   }
+  async function requestR2Access(client,userId,operation,objectPath){
+    const {data,error}=await client.functions.invoke('medstock-r2-storage-url',{body:{operation,key:objectPath}});
+    if(error)throw new Error('Secure cloud storage access could not be prepared: '+(error.message||'request failed'));
+    if(data?.backend==='supabase'&&data?.configured===false)return null;
+    if(data?.backend!=='r2'||data?.configured!==true||typeof data.url!=='string'||data.operation!==operation||data.key!==objectPath)throw new Error('Cloud storage returned an invalid signed operation.');
+    let signed;
+    try{signed=new URL(data.url)}catch{throw new Error('Cloud storage returned an invalid signed URL.')}
+    if(signed.protocol!=='https:'||!signed.hostname.endsWith('.r2.cloudflarestorage.com'))throw new Error('Cloud storage signed URL is not an approved R2 endpoint.');
+    return data.url;
+  }
+  async function uploadObject(client,userId,objectPath,blob){
+    const signedUrl=await requestR2Access(client,userId,'put',objectPath);
+    if(signedUrl){
+      const response=await fetch(signedUrl,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:blob});
+      if(!response.ok)throw new Error('Encrypted R2 upload failed with HTTP '+response.status+'.');
+      return 'r2';
+    }
+    const {error}=await client.storage.from(BUCKET).upload(objectPath,blob,{contentType:'application/octet-stream',upsert:false,cacheControl:'no-store'});
+    if(error)throw new Error('Cloud backup upload failed: '+error.message);
+    return 'supabase';
+  }
+  async function downloadObject(client,userId,objectPath,backend='supabase'){
+    if(backend==='r2'){
+      const signedUrl=await requestR2Access(client,userId,'get',objectPath);
+      if(!signedUrl)throw new Error('This backup is stored in R2, but R2 access is not configured. The existing backup was not changed.');
+      const response=await fetch(signedUrl,{method:'GET'});
+      if(!response.ok)throw new Error('Encrypted R2 download failed with HTTP '+response.status+'.');
+      return await response.blob();
+    }
+    const {data,error}=await client.storage.from(BUCKET).download(objectPath);
+    if(error||!data)throw new Error(error?.message||'Cloud backup download failed.');
+    return data;
+  }
+  async function removeObject(client,userId,objectPath,backend='supabase'){
+    if(backend==='r2'){
+      const signedUrl=await requestR2Access(client,userId,'delete',objectPath);
+      if(!signedUrl)throw new Error('This backup is stored in R2, but R2 access is not configured. It was not deleted.');
+      const response=await fetch(signedUrl,{method:'DELETE'});
+      if(!response.ok)throw new Error('Encrypted R2 deletion failed with HTTP '+response.status+'.');
+      return;
+    }
+    const {error}=await client.storage.from(BUCKET).remove([objectPath]);
+    if(error)throw new Error(error.message);
+  }
   async function deleteMetadataAndObject(client,row){
-    const {error:storageError}=await client.storage.from(BUCKET).remove([row.storage_path]);
-    if(storageError)throw new Error('Could not safely remove an old encrypted backup file: '+storageError.message);
+    await removeObject(client,row.user_id,row.storage_path,row.storage_backend||'supabase').catch(error=>{throw new Error('Could not safely remove an old encrypted backup file: '+error.message)});
     const {error}=await client.from(TABLE).delete().eq('backup_id',row.backup_id).eq('user_id',row.user_id);
     if(error)throw new Error('Could not remove an old backup record: '+error.message);
   }
   async function prune(client,userId){
-    const {data,error}=await client.from(TABLE).select('backup_id,user_id,storage_path,created_at').eq('user_id',userId).order('created_at',{ascending:false});
+    const {data,error}=await client.from(TABLE).select('backup_id,user_id,storage_path,storage_backend,created_at').eq('user_id',userId).order('created_at',{ascending:false});
     if(error)throw new Error('Could not read backup retention history: '+error.message);
     const rows=Array.isArray(data)?data:[];
     // Keep the latest 30 successful daily snapshots. Missing days do not consume slots.
@@ -99,22 +142,18 @@
     const encrypted=prepared||await encrypt(client,userId,snapshot);
     const backupId=crypto.randomUUID();
     const path=userId+'/daily/'+period+'/'+backupId+'.msbak';
-    const {error:uploadError}=await client.storage.from(BUCKET).upload(path,new Blob([encrypted.text],{type:'application/octet-stream'}),{contentType:'application/octet-stream',upsert:false});
-    if(uploadError)throw new Error('Cloud backup upload failed: '+uploadError.message);
-    const {data:uploadedBlob,error:verifyError}=await client.storage.from(BUCKET).download(path);
-    if(verifyError||!uploadedBlob){
-      await client.storage.from(BUCKET).remove([path]);
-      throw new Error('Uploaded cloud backup could not be verified: '+(verifyError?.message||'missing object'));
-    }
+    const storageBackend=await uploadObject(client,userId,path,new Blob([encrypted.text],{type:'application/octet-stream'}));
+    let uploadedBlob;
+    try{uploadedBlob=await downloadObject(client,userId,path,storageBackend)}catch(error){await removeObject(client,userId,path,storageBackend).catch(()=>{});throw new Error('Uploaded cloud backup could not be verified: '+error.message)}
     const uploadedText=await uploadedBlob.text();
     if(await digestHex(new TextEncoder().encode(uploadedText))!==encrypted.sha256){
-      await client.storage.from(BUCKET).remove([path]);
+      await removeObject(client,userId,path,storageBackend).catch(()=>{});
       throw new Error('Uploaded cloud backup failed its integrity verification.');
     }
-    const row={backup_id:backupId,user_id:userId,backup_type:'daily',period_key:period,storage_path:path,sha256:encrypted.sha256,byte_size:encrypted.byteSize,schema_version:1,created_at:createdAt.toISOString()};
+    const row={backup_id:backupId,user_id:userId,backup_type:'daily',period_key:period,storage_path:path,storage_backend:storageBackend,sha256:encrypted.sha256,byte_size:encrypted.byteSize,schema_version:1,created_at:createdAt.toISOString()};
     const {error:metadataError}=await client.from(TABLE).insert(row);
     if(metadataError){
-      await client.storage.from(BUCKET).remove([path]).catch(()=>{});
+      await removeObject(client,userId,path,storageBackend).catch(()=>{});
       // Another signed-in device may have completed today's immutable snapshot
       // between our preflight check and insert. Keep that first verified copy.
       const {data:existing,error:lookupError}=await client.from(TABLE).select('backup_id').eq('user_id',userId).eq('backup_type','daily').eq('period_key',period).maybeSingle();
@@ -128,9 +167,7 @@
   }
   async function uploadLatestSnapshot(client,userId,encrypted){
     const latestPath=userId+'/latest/current.msbak';
-    const {error}=await client.storage.from(BUCKET).upload(latestPath,new Blob([encrypted.text],{type:'application/octet-stream'}),{contentType:'application/octet-stream',upsert:true,cacheControl:'no-store'});
-    if(error)throw new Error('Could not update the latest encrypted cloud snapshot: '+error.message);
-    return latestPath;
+    return await uploadObject(client,userId,latestPath,new Blob([encrypted.text],{type:'application/octet-stream'}));
   }
   async function backupNow({client,userId,snapshot,now=new Date()}){
     if(!client||!userId||!snapshot)throw new Error('A signed-in user and inventory snapshot are required for cloud backup.');
@@ -156,14 +193,13 @@
   }
   async function restoreLatest({client,userId}){
     if(!client||!userId)throw new Error('A signed-in Google account is required to restore cloud backup.');
-    const {data:rows,error}=await client.from(TABLE).select('backup_id,user_id,storage_path,backup_type,period_key,sha256,byte_size,schema_version,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(RETAIN_BACKUPS);
+    const {data:rows,error}=await client.from(TABLE).select('backup_id,user_id,storage_path,storage_backend,backup_type,period_key,sha256,byte_size,schema_version,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(RETAIN_BACKUPS);
     if(error)throw new Error('Could not check cloud backup history: '+error.message);
     if(!rows?.length)return {found:false};
     let lastError=null;
     for(const row of rows){
       try{
-        const {data:blob,error:downloadError}=await client.storage.from(BUCKET).download(row.storage_path);
-        if(downloadError||!blob)throw new Error(downloadError?.message||'download failed');
+        const blob=await downloadObject(client,userId,row.storage_path,row.storage_backend||'supabase');
         const data=await decrypt(client,userId,await blob.text(),row.sha256);
         return {found:true,data,backup:{type:row.backup_type,createdAt:row.created_at,backupId:row.backup_id}};
       }catch(error){lastError=error;console.warn('A cloud backup version failed verification; checking the next retained version.',error.message)}
