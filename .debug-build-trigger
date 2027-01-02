@@ -1,1 +1,1 @@
-debug build: notification refresh, correct line breaks, unique alert counts, singular grammar and exponential PIN lockout; regression matrix passed.
+debug build: manual Save My Data to Cloud button, 24-hour verified-save cooldown, sidebar warning on section pages, Quick and Full Tour guidance; cloud-backup regression workflow passed; build only a debuggable APK from cloud-backup-test; do not create or replace signed release APK/AAB.
