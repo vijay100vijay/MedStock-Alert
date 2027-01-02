@@ -8,7 +8,7 @@ on:
   workflow_run:
     workflows: ["MedStock Alert parallel feature and security regression"]
     types: [completed]
-    branches: [main, digest-format-popup-2026-12, fix/notification-newline-rendering]
+    branches: [main, digest-format-popup-2026-12, fix/notification-newline-rendering, cloud-backup-test]
 
 permissions:
   contents: read
@@ -115,6 +115,7 @@ jobs:
           node scripts/verify-android-apk-abis.js "$APK" debug
           for asset in \
             'assets/public/native-bridge.js' \
+            'assets/public/cloud-backup.js' \
             'assets/public/vendor/supabase.js' \
             'assets/public/vendor/xlsx.full.min.js' \
             'assets/public/index.html' \
