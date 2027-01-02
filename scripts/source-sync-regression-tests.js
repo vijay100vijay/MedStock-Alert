@@ -56,7 +56,7 @@ assert.equal(read('index.html'), read('www/index.html'), 'www app HTML must matc
 assert.match(read('index.html'), /const MEDSTOCK_APP_VERSION='3\.16\.0';/);
 assert.equal(read('service-worker.js'), read('public/service-worker.js'));
 assert.equal(read('service-worker.js'), read('www/service-worker.js'));
-assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v24';"));
+assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v25';"));
 const capacitor = JSON.parse(read('capacitor.config.json'));
 assert.equal(capacitor.android.zoomEnabled, true, 'Android WebView zoom must remain enabled as in the 3.16.0 APK.');
 for (const resource of [
