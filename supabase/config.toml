@@ -1,4 +1,4 @@
-project_id = "xvsagsfuejuzfkkysdgv"
+project_id = "arginrgfbqfygtvshhfv"
 
 [functions.device-approval]
 verify_jwt = false
@@ -10,4 +10,7 @@ verify_jwt = false
 verify_jwt = true
 
 [functions.medstock-scheduler]
+verify_jwt = true
+
+[functions.medstock-backup-key]
 verify_jwt = true
