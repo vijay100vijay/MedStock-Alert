@@ -3,6 +3,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const buildInputValidation = require('./build-input-validation');
 
 const root = path.resolve(__dirname, '..');
@@ -49,8 +50,10 @@ if (androidResources && (
   androidResources.includes('android.permission.USE_EXACT_ALARM')
 )) errors.push('Android resources must declare camera, notification, boot and user-controlled SCHEDULE_EXACT_ALARM permissions, retain ML Kit barcode support and avoid restricted USE_EXACT_ALARM.');
 if (androidResources && !androidResources.includes('WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)')) errors.push('Native WebView debugging must be enabled only in debug variants.');
+if (androidResources && (!androidResources.includes('configureBackgroundRunnerRepositories') || !androidResources.includes('@capacitor/background-runner/android/src/main/libs'))) errors.push('Generated Android Gradle files must include the Capacitor Background Runner AAR repository.');
 if (androidResources && (!androidResources.includes('android:allowBackup') || !androidResources.includes('@xml/backup_rules') || !androidResources.includes('@xml/data_extraction_rules') || !androidResources.includes('function configureBackupProtection'))) errors.push('Android backup must be disabled and both legacy and Android 12+ data-extraction rules must be generated.');
 read('scripts/android-backup-regression-tests.js');
+read('scripts/background-cloud-backup-regression-tests.js');
 read('scripts/issues-27-33-regression-tests.js');
 
 read('scripts/check-android-sdk.js');
@@ -113,6 +116,21 @@ if (pkg) {
 }
 
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
+function verifyInlineScriptHashes(html, relativePath) {
+  if (!html) return;
+  const csp = html.match(/<meta\\s+http-equiv=["']Content-Security-Policy["']\\s+content=["']([^"']+)["']/i);
+  if (!csp) { errors.push(relativePath + ' must declare a Content-Security-Policy meta tag.'); return; }
+  const scriptPolicy = csp[1].match(/(?:^|;)\\s*script-src\\s+([^;]+)/i);
+  if (!scriptPolicy) { errors.push(relativePath + ' must declare script-src in Content-Security-Policy.'); return; }
+  const allowed = new Set([...scriptPolicy[1].matchAll(/'sha256-([^']+)'/g)].map(match => match[1]));
+  const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+  for (let i = 0; i < scripts.length; i += 1) {
+    if (/\\bsrc\\s*=/.test(scripts[i][1])) continue;
+    const digest = createHash('sha256').update(scripts[i][2], 'utf8').digest('base64');
+    if (!allowed.has(digest)) errors.push(relativePath + ' inline script #' + (i + 1) + ' is not authorized by its CSP SHA-256 hash.');
+  }
+}
+verifyInlineScriptHashes(appHtml, 'www/index.html');
 const compactAppHtml = appHtml.replace(/\s+/g,'');
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
 if (!appHtml.includes('const MENU_PAGES=new Set(') || !appHtml.includes('function handleApplicationBack()') || !appHtml.includes("window.MedStockApp?.addListener?.('backButton'")) errors.push('Menu navigation and Android Back handling are required.');
