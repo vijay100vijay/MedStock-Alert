@@ -126,7 +126,7 @@ function verifyInlineScriptHashes(html, relativePath) {
 }
 verifyInlineScriptHashes(appHtml, 'www/index.html');
 const compactAppHtml = appHtml.replace(/\s+/g,'');
-if (appHtml && (!appHtml.includes('data-action="save-my-data-to-cloud"') || !appHtml.includes('window.MedStockCloudBackup.backupNow') || appHtml.includes('queueCloudBackup(') || appHtml.includes('ensureDailyCloudBackup('))) errors.push('Cloud backup must be user-triggered from the Save My Data to Cloud action, not automatic scheduling.');
+if (appHtml && (!appHtml.includes('data-action="save-my-data-to-cloud"') || !appHtml.includes('window.MedStockCloudBackup.backupNow') || !appHtml.includes("if(a==='save-my-data-to-cloud')await saveMyDataToCloud();") || appHtml.includes('queueCloudBackup(') || appHtml.includes('ensureDailyCloudBackup(') || appHtml.includes('queueCloudBackupLatest(') || appHtml.includes('flushCloudBackupLatest(') || appHtml.includes('saveLatestSnapshot('))) errors.push('Cloud backup must be user-triggered from the Save My Data to Cloud action, not automatic scheduling.');
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
 if (!appHtml.includes('const MENU_PAGES=new Set(') || !appHtml.includes('function handleApplicationBack()') || !appHtml.includes("window.MedStockApp?.addListener?.('backButton'")) errors.push('Menu navigation and Android Back handling are required.');
 if (!appHtml.includes('function keepFocusedControlVisible(target)') || !appHtml.includes("document.addEventListener('focusin',event=>keepFocusedControlVisible(event.target))")) errors.push('Keyboard focus must scroll form fields and their Save controls into view.');
