@@ -60,7 +60,7 @@ async function testDates() {
   assert.equal(sane('2207-12-31'),false);
   assert.equal(sane('2027-02-31'),false);
   assert.equal(sane('2027-02-28','2027-02-31'),false);
-  assert.equal(sane('2027-01-01',indiaTodayISO()),true);
+  assert.equal(sane('2027-12-31',indiaTodayISO()),true);
   assert.equal(sane('2027-01-01','2027-02-01'),false);
   const futureMfg=iso(new Date(Date.now()+10*86400000));
   assert.equal(sane('2027-12-31',futureMfg),false);
