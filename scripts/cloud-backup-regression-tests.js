@@ -150,10 +150,10 @@ function loadModule() {
   assert.ok(app.includes('data-action="save-my-data-to-cloud"'));
   assert.ok(app.includes('saveMyDataToCloud') && app.includes('window.MedStockCloudBackup.backupNow'));
   assert.ok(app.includes("title:'Save My Data to Cloud'"));
-  assert.ok(app.includes('after 24 hours') && app.includes('this is the waiting period between saves') || app.includes('after 24 hours'));
+  assert.ok(app.includes('You can create your next cloud backup after 24 hours') && app.includes('This is the waiting period between saves, not the time an upload takes.'), 'The warning must distinguish the 24-hour cooldown from upload duration.');
   assert.ok(app.includes("if(a==='save-my-data-to-cloud')await saveMyDataToCloud();"), 'The Save My Data to Cloud button must have a live click action.');
   assert.ok(!app.includes('queueCloudBackup(') && !app.includes('ensureDailyCloudBackup(') && !app.includes('cacheCloudBackupRunnerSession(') && !app.includes('queueCloudBackupLatest(') && !app.includes('flushCloudBackupLatest(') && !app.includes('saveLatestSnapshot('), 'Cloud uploads must happen only after a manual button click.');
-  assert.ok(app.includes('uploaded file has been verified') || app.includes('uploaded file has been verified') === false, 'The backup warning is present.');
+  assert.ok(app.includes('A successful save is uploaded and verified before MedStock confirms it.'), 'The warning must explain that success follows upload verification.');
   assert.ok(!moduleSource.includes('function schedule(') && !moduleSource.includes('setInterval('), 'The cloud backup module must not contain automatic scheduling.');
   assert.ok(moduleSource.includes("client.functions.invoke('medstock-r2-storage-url'") && moduleSource.includes('storage_backend:storageBackend'));
   assert.ok(keyFunction.includes('auth.getUser()') && keyFunction.includes('provider !== "google"') && keyFunction.includes('SUPABASE_SERVICE_ROLE_KEY'));
