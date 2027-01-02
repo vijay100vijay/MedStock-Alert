@@ -72,5 +72,24 @@ try {
   assert.ok(insertedRepository.includes("google()") && insertedRepository.includes("mavenCentral()"));
 
   console.log('PASS  Android Background Runner Gradle AAR repository is added safely and idempotently');
+  const gradleWithFlatDir = `repositories {
+    flatDir {
+      dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+  }`;
+  const backgroundGradle = configureBackgroundRunnerRepositories(gradleWithFlatDir);
+  assert.ok(backgroundGradle.includes("../../node_modules/@capacitor/background-runner/android/src/main/libs"));
+  assert.equal(configureBackgroundRunnerRepositories(backgroundGradle), backgroundGradle, 'Background Runner repository setup must be idempotent.');
+
+  const gradleWithoutFlatDir = `repositories {
+    google()
+    mavenCentral()
+  }`;
+  const insertedRepository = configureBackgroundRunnerRepositories(gradleWithoutFlatDir);
+  assert.ok(insertedRepository.includes("flatDir {"));
+  assert.ok(insertedRepository.includes("../../node_modules/@capacitor/background-runner/android/src/main/libs"));
+  assert.ok(insertedRepository.includes("google()") && insertedRepository.includes("mavenCentral()"));
+
+  console.log('PASS  Android Background Runner Gradle AAR repository is added safely and idempotently');
   console.log('PASS  Android branding replaces duplicate generated PNG resources; backup exclusions are applied idempotently');
 } finally { fs.rmSync(root, { recursive: true, force: true }); }
