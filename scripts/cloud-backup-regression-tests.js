@@ -96,7 +96,7 @@ function loadModule() {
   assert.equal(history.rows[0].storage_backend, 'supabase');
 
   const objectCountAfterFirst = history.objects.size;
-  const blockedAt = new Date(firstSaveAt.getTime() + 23 * 60 * 60 * 60 * 1000 + 59 * 60 * 1000);
+  const blockedAt = new Date(firstSaveAt.getTime() + 23 * 60 * 60 * 1000 + 59 * 60 * 1000);
   const blocked = await api.backupNow({ client: history.client, userId: 'google-user-1', snapshot: { ...fixture, settings: { userName: 'Changed' } }, now: new Date(firstSaveAt.getTime() + 23 * 60 * 60 * 1000 + 59 * 60 * 1000) });
   assert.equal(blocked.skipped, true);
   assert.equal(blocked.reason, 'cooldown');
