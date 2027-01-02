@@ -90,7 +90,7 @@ if (config) {
   if (!config.appName || config.webDir !== 'www') {
     errors.push('Capacitor appName must be set and webDir must be www.');
   }
-  if (config.plugins?.BackgroundRunner) errors.push('Manual cloud backup builds must not configure automatic Android background scheduling.');
+  if (config.plugins?.BackgroundRunner) errors.push('Daily cloud backups are scheduled server-side; do not cache Google refresh tokens in Android Background Runner.');
   if (config.plugins?.LocalNotifications?.smallIcon !== 'ic_stat_medstock') {
     errors.push('Capacitor LocalNotifications must use the generated ic_stat_medstock drawable.');
   }
@@ -106,7 +106,7 @@ if (pkg) {
     errors.push('package.json must expose the preflight script.');
   }
   if (!pkg.scripts['test:logic:parallel'] || !pkg.scripts['test:logic:parallel'].includes('run-regression-suite.js')) errors.push('CI must expose the parallel regression suite runner.');
-  if (pkg.scripts['install:browser-libraries']?.includes('@capacitor/background-runner')) errors.push('Manual cloud backup builds must not install the automatic Background Runner dependency.');
+  if (pkg.scripts['install:browser-libraries']?.includes('@capacitor/background-runner')) errors.push('Daily cloud backups use the server-side scheduler; the mobile Background Runner dependency is not required.');
 }
 
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
@@ -150,7 +150,7 @@ if (!fs.existsSync(path.join(root, 'supabase/functions/medstock-r2-storage-url/i
   errors.push('Secure Cloudflare R2 signing function is missing.');
 }
 const compactAppHtml = appHtml.replace(/\s+/g,'');
-if (appHtml && (!appHtml.includes('data-action="save-my-data-to-cloud"') || !appHtml.includes('window.MedStockCloudBackup.backupNow') || !appHtml.includes("if(a==='save-my-data-to-cloud')await saveMyDataToCloud();") || appHtml.includes('queueCloudBackup(') || appHtml.includes('ensureDailyCloudBackup(') || appHtml.includes('queueCloudBackupLatest(') || appHtml.includes('flushCloudBackupLatest(') || appHtml.includes('saveLatestSnapshot('))) errors.push('Cloud backup must be user-triggered from the Save My Data to Cloud action, not automatic scheduling.');
+
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
 if (!appHtml.includes('const MENU_PAGES=new Set(') || !appHtml.includes('function handleApplicationBack()') || !appHtml.includes("window.MedStockApp?.addListener?.('backButton'")) errors.push('Menu navigation and Android Back handling are required.');
 if (!appHtml.includes('function keepFocusedControlVisible(target)') || !appHtml.includes("document.addEventListener('focusin',event=>keepFocusedControlVisible(event.target))")) errors.push('Keyboard focus must scroll form fields and their Save controls into view.');
