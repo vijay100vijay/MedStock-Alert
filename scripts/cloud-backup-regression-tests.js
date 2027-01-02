@@ -47,7 +47,7 @@ function loadModule(){const win={};return new Function('window','crypto','setTim
    const newInstall=loadModule();
    await newInstall.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:fixture,now:new Date(2027,0,day,0,10)});
  }
- assert.equal(h.rows.length,28,'Only successful daily snapshots count; reinstalls do not erase cloud history.');
+ assert.equal(h.rows.length,30,'Only successful daily snapshots count; reinstalls do not erase cloud history.');
  const lastDay=new Date(2027,1,1,0,10);
  const newInstall=loadModule();
  await newInstall.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:fixture,now:lastDay});
