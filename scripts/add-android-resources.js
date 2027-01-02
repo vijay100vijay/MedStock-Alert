@@ -170,7 +170,7 @@ function configureBackgroundRunnerRepositories(gradleFile) {
     }
     if (close < 0) throw new Error('Could not safely locate the Gradle flatDir repository block.');
     return source.slice(0, close) +
-      "        dirs '" + runnerLibs + "'\\n" + source.slice(close);
+      "        dirs '" + runnerLibs + "'\n" + source.slice(close);
   }
 
   const repositoriesStart = source.search(/\brepositories\s*\{/);
