@@ -11,6 +11,7 @@ assert.ok(app.includes("if(action==='open-team-dashboard')openGroupTeamDashboard
 assert.ok(app.includes("group.created_by!==authSession?.user?.id"),'Dashboard must be guarded by original admin identity.');
 assert.ok(app.includes("callGroups('get_group_data',{group_id:groupId,user_id:item.user_id})"),'Dashboard must load server-approved shared snapshots.');
 assert.ok(app.includes('Only records explicitly shared by approved members are included'),'Dashboard must explain the consent boundary.');
+assert.ok(app.includes('Groups support up to six people including the original admin')&&app.includes("const memberCountLabel=acceptedCount+' / 6 members'"),'The six-person group limit must be visible in the UI.');
 for(const section of ['INVENTORY PRODUCTS','INVENTORY BATCHES','EQUIPMENT','CERTIFICATES','ALERT RECORDS'])assert.ok(app.includes(section),'Missing dashboard section '+section);
 assert.ok(app.includes("admin?'<div class=\"group-card-section-title\"><h4>Members and permissions</h4>"),'Employee UI must not show the admin-only member roster.');
 assert.ok(edge.includes('members: own.status === "accepted" && own.role === "admin"'),'Backend roster metadata must be admin-only.');
