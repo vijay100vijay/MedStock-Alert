@@ -6,7 +6,7 @@
   const MAX_BYTES=50*1024*1024;
   const RETAIN_BACKUPS=28;
   const SLOT_MS=12*60*60*1000;
-  let timer=null,pending=null,waiters=[],queue=Promise.resolve();
+  let timer=null,pending=null,lastOptions=null,waiters=[],queue=Promise.resolve();
 
   function bytesToBase64(bytes){
     let binary='';
@@ -163,6 +163,7 @@
     return work;
   }
   function schedule(options){
+    lastOptions=options;
     pending=options;
     if(timer!==null)clearTimeout(timer);
     const promise=new Promise((resolve,reject)=>waiters.push({resolve,reject}));
@@ -170,5 +171,13 @@
     return promise;
   }
   function flush(){return runPending()}
+  // Recheck the current 12-hour slot while the WebView is active. Android may
+  // suspend JavaScript in the background; app-resume hooks also check the slot.
+  const periodicTimer=setInterval(()=>{
+    if(!lastOptions)return;
+    const work=queue.then(()=>ensureBackupSlot(lastOptions));
+    queue=work.catch(()=>{});
+  },15*60*1000);
+  if(periodicTimer&&typeof periodicTimer.unref==='function')periodicTimer.unref();
   root.MedStockCloudBackup=Object.freeze({backupNow,ensureBackupSlot,ensureDailyBackup:ensureBackupSlot,restoreLatest,schedule,flush,FORMAT,MAX_BYTES,RETAIN_BACKUPS,SLOT_MS});
 })(typeof window!=='undefined'?window:globalThis);
