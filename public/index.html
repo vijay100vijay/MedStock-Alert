@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2d2FuthxCIM6xxX2kkP/uezF3lCs2MWPttO58FfWYkg=' 'sha256-sqC9P78tdpRFifpq6eNPJU/duuwS/1qrOub5u9MuCtI=' 'sha256-Irvj6JIF62GS6FmsCYpALeXpWmKqEaqY9iPvdd2mugs=' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4=' 'sha256-0cNLHr/koOSbGVT7iBgpYBxYfoojfHeay5fIXu4oKu8='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2d2FuthxCIM6xxX2kkP/uezF3lCs2MWPttO58FfWYkg=' 'sha256-sqC9P78tdpRFifpq6eNPJU/duuwS/1qrOub5u9MuCtI=' 'sha256-Irvj6JIF62GS6FmsCYpALeXpWmKqEaqY9iPvdd2mugs=' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4=' 'sha256-QgY0HH8FZgm50FxH5u+Pr3srLdCr8dpZm2FGyuUDfhU='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -1433,6 +1433,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   let cloudBackupRestoreBlocked=false,cloudBackupRestoreInProgress=false,cloudBackupAuthPromise=null,cloudBackupRunnerCacheTimer=null;
   let googleMfaGatePromise=null,googleMfaPromptActive=false,googleMfaPendingFactorId='',googleMfaPendingSecret='';
   const DEVICE_ID_KEY='medstock-device-id-v1';
+  const CLOUD_BACKUP_OWNER_KEY='medstock-cloud-backup-owner-v1';
+  function currentCloudBackupOwner(){try{return localStorage.getItem(CLOUD_BACKUP_OWNER_KEY)||''}catch{return ''}}
+  function rememberCloudBackupOwner(userId){if(!userId)return;try{localStorage.setItem(CLOUD_BACKUP_OWNER_KEY,String(userId))}catch{}}
   function cloudHasLocalRecords(){return ['products','batches','movements','discarded','alerts','equipment','certificates'].some(k=>Array.isArray(state[k])&&state[k].length>0)}
   function clearLegacyCloudWorkspaceState(){
     try{if(cloudSyncTimer)clearTimeout(cloudSyncTimer)}catch{}
@@ -1482,6 +1485,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   function queueCloudBackup(snapshot=state){
     if(!MEDSTOCK_CLOUD_BACKUP_TEST||cloudBackupRestoreBlocked||cloudBackupRestoreInProgress||dataRecoveryRequired||!authSession?.user||!supabaseClient||!window.MedStockCloudBackup)return;
     if(!cloudHasLocalRecords())return;
+    rememberCloudBackupOwner(authSession.user.id);
     const payload=buildCloudBackupSnapshot(snapshot);
     cacheCloudBackupRunnerSession(authSession);
     window.MedStockCloudBackup.schedule({client:supabaseClient,userId:authSession.user.id,snapshot:payload})
@@ -1489,7 +1493,23 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   async function restorePersonalCloudBackup(session){
     if(!MEDSTOCK_CLOUD_BACKUP_TEST||!session?.user||!window.MedStockCloudBackup||dataRecoveryRequired)return;
-    if(cloudHasLocalRecords()){cloudBackupRestoreBlocked=false;return}
+    if(cloudHasLocalRecords()){
+      const owner=currentCloudBackupOwner();
+      if(owner&&owner!==session.user.id){cloudBackupRestoreBlocked=true;toast('This device already contains inventory associated with another Google account. Existing records were preserved and cloud restore/upload was paused.');return}
+      if(owner===session.user.id){cloudBackupRestoreBlocked=false;return}
+      if(cloudBackupAuthPromise)return cloudBackupAuthPromise;
+      cloudBackupAuthPromise=(async()=>{
+        cloudBackupRestoreInProgress=true;
+        try{
+          const client=supabaseClient||await getSupabaseClient();
+          const hasBackup=await window.MedStockCloudBackup.hasAnyBackup({client,userId:session.user.id});
+          if(hasBackup){cloudBackupRestoreBlocked=true;toast('Existing local inventory was preserved. A cloud backup also exists, so automatic restore/upload was paused to prevent replacing either copy.');}
+          else{rememberCloudBackupOwner(session.user.id);cloudBackupRestoreBlocked=false;}
+        }catch(error){cloudBackupRestoreBlocked=true;console.warn('Could not safely compare local and cloud backup history:',error);toast('Cloud backup history could not be checked. Your local inventory was preserved and automatic cloud uploads are paused.');}
+        finally{cloudBackupRestoreInProgress=false;cloudBackupAuthPromise=null;}
+      })();
+      return cloudBackupAuthPromise;
+    }
     if(cloudBackupAuthPromise)return cloudBackupAuthPromise;
     cloudBackupAuthPromise=(async()=>{
       cloudBackupRestoreInProgress=true;
@@ -1501,9 +1521,10 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
           const defaults=defaultState();
           state={...defaults,...restored,settings:{...defaults.settings,...(restored.settings||{})}};
           await persistLocalInventorySnapshot(state);
+          rememberCloudBackupOwner(session.user.id);
           updateHeader();render();
           toast('Your MedStock cloud backup was restored successfully.');
-        }
+        }else rememberCloudBackupOwner(session.user.id);
         cloudBackupRestoreBlocked=false;
       }catch(error){
         cloudBackupRestoreBlocked=true;
@@ -1522,6 +1543,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   function ensureDailyCloudBackup(){
     if(!MEDSTOCK_CLOUD_BACKUP_TEST||cloudBackupRestoreBlocked||cloudBackupRestoreInProgress||dataRecoveryRequired||!authSession?.user||!supabaseClient||!window.MedStockCloudBackup||!cloudHasLocalRecords())return;
+    rememberCloudBackupOwner(authSession.user.id);
     cacheCloudBackupRunnerSession(authSession);
     window.MedStockCloudBackup.ensureDailyBackup({client:supabaseClient,userId:authSession.user.id,snapshot:buildCloudBackupSnapshot(state)})
       .catch(error=>console.warn('Daily MedStock cloud backup could not be checked:',error.message));
