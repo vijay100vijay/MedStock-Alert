@@ -11,6 +11,16 @@ on:
       - 'scripts/cloud-backup-regression-tests.js'
       - 'supabase/migrations/**'
       - '.github/workflows/cloud-backup-tests.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'cloud-backup.js'
+      - 'www/cloud-backup.js'
+      - 'www/index.html'
+      - 'scripts/cloud-backup-regression-tests.js'
+      - 'supabase/migrations/**'
+      - '.github/workflows/cloud-backup-tests.yml'
   workflow_dispatch:
 
 jobs:
