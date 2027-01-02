@@ -500,9 +500,11 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   const money=(n)=>'₹'+roundMoney(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
   const esc=(v)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const defaultState=()=>({settings:{orgName:'My Organisation',userName:'',profileNameSet:false,dob:'',lowStockDefault:10,fontSize:'medium',theme:'light',reminderTime:'09:00',dailyReminderEnabled:false,safetyAlerts:true,customCategories:[],reminderDays:{'1d':true,'7d':true,'30d':true,'45d':true,'90d':true},browserNotifications:false,deviceNotificationsEnabled:false,emailNotificationsEnabled:false,whatsappNotificationsEnabled:false,emailRecipients:'',whatsappRecipient:'',},products:[],batches:[],movements:[],discarded:[],alerts:[],equipment:[],certificates:[]});
-  let state=await load();
+  let state=defaultState();
   let lastPersistedState=cloneLocalInventory(state);
   let secureWriteQueue=Promise.resolve();
+  state=await load();
+  lastPersistedState=cloneLocalInventory(state);
   if(state.settings.lockOnOpen===undefined){let legacyLockPreference=null;try{legacyLockPreference=localStorage.getItem('medstock-lock-on-open')}catch{}state.settings.lockOnOpen=legacyLockPreference==='0'?false:true;}
   applyFontSize(); applyTheme(); let page='dashboard'; let pageHistory=[]; let notificationFilter='all'; let certificateSort='near',certificateCategory='all',equipmentSort='name'; let inventoryFilter='all'; let inventorySearch=''; let inventoryCategoryFilter='all'; let historyTab='all'; let alertFilter='all';
   let expiryWindow='all'; let expirySort='nearest'; let discardedReasonFilter='all'; let discardedSort='newest'; let discardedSearch=''; let discardedFrom=''; let discardedTo='';
@@ -570,12 +572,11 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     secureWriteQueue=operation.catch(()=>{});
     await operation;
     lastPersistedState=cloneLocalInventory(snapshot);
-    if(!cloudBackupRestoreInProgress)queueCloudBackup(snapshot);
   }
   async function save(){
     if(dataRecoveryRequired&&!recoveryWriteAllowed){updateHeader();toast('Saved data is protected. Restore a backup, export the damaged data, or deliberately start fresh before making changes.');return false}
     const snapshot=cloneLocalInventory(state);
-    try{await persistLocalInventorySnapshot(snapshot)}
+    try{await persistLocalInventorySnapshot(snapshot);queueCloudBackup(snapshot)}
     catch(error){
       state=cloneLocalInventory(lastPersistedState);
       updateHeader();
@@ -1164,7 +1165,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   async function saveLocalWorkspace(rollbackState=null){
     if(dataRecoveryRequired&&!recoveryWriteAllowed){if(rollbackState)state=rollbackState;updateHeader();toast('Saved data is protected. Restore a backup, export the damaged data, or deliberately start fresh before making changes.');return false}
     const snapshot=cloneLocalInventory(state);
-    try{await persistLocalInventorySnapshot(snapshot)}
+    try{await persistLocalInventorySnapshot(snapshot);queueCloudBackup(snapshot)}
     catch(error){
       if(rollbackState)state=rollbackState;
       else state=cloneLocalInventory(lastPersistedState);
