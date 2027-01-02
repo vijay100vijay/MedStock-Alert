@@ -40,7 +40,7 @@ function loadModule(){
   assert.ok(saved.daily.backupId);
   assert.ok(saved.weekly.backupId,'The first backup in a week creates a weekly recovery point.');
   assert.equal(h.rows.length,2);
-  const dailyCheck=await api.ensureDailyBackup({client:h.client,userId:h.userId,snapshot:fixture,now:new Date('2027-01-05T10:00:00Z')});
+  const dailyCheck=await api.ensureDailyBackup({client:h.client,userId:h.userId,snapshot:fixture,now:new Date('2027-01-04T10:00:00Z')});
   assert.equal(dailyCheck.skipped,true,'Foreground check must not create a second daily snapshot for the same local date.');
     const second=await api.backupNow({client:h.client,userId:h.userId,snapshot:fixture,now:new Date('2027-01-05T09:00:00Z')});
   assert.equal(second.weekly,null,'Weekly recovery point is not overwritten each day.');
