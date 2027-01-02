@@ -125,6 +125,30 @@ function verifyInlineScriptHashes(html, relativePath) {
   }
 }
 verifyInlineScriptHashes(appHtml, 'www/index.html');
+if (appHtml && (!appHtml.includes('queueCloudBackupLatest') || !appHtml.includes('saveLatestSnapshot') || appHtml.includes('save-my-data-to-cloud'))) {
+  errors.push('Cloud backup must upload automatically after local saves and must not require a manual backup button.');
+}
+if (appHtml && !appHtml.includes('CLOUD_SNAPSHOT_MAX_BYTES=50*1024*1024')) {
+  errors.push('App cloud snapshot preflight must match the 50 MiB encrypted upload allowance.');
+}
+for (const relativePath of ['index.html', 'www/index.html', 'public/index.html']) {
+  const mirror = fs.existsSync(path.join(root, relativePath)) ? fs.readFileSync(path.join(root, relativePath), 'utf8') : '';
+  if (mirror && (mirror.includes('save-my-data-to-cloud') || !mirror.includes('queueCloudBackupLatest'))) {
+    errors.push(relativePath + ' must use automatic cloud backup, not a manual backup action.');
+  }
+}
+for (const relativePath of ['cloud-backup.js', 'www/cloud-backup.js', 'public/cloud-backup.js']) {
+  const mirror = fs.existsSync(path.join(root, relativePath)) ? fs.readFileSync(path.join(root, relativePath), 'utf8') : '';
+  if (mirror && (!mirror.includes('saveLatestSnapshot') || mirror.includes('getBackupCooldown'))) {
+    errors.push(relativePath + ' must implement latest-snapshot uploads without a rolling 24-hour cooldown.');
+  }
+}
+if (!fs.existsSync(path.join(root, 'supabase/functions/medstock-cloud-backup-cron/index.ts'))) {
+  errors.push('Server-side local-time daily backup scheduler is missing.');
+}
+if (!fs.existsSync(path.join(root, 'supabase/functions/medstock-r2-storage-url/index.ts'))) {
+  errors.push('Secure Cloudflare R2 signing function is missing.');
+}
 const compactAppHtml = appHtml.replace(/\s+/g,'');
 if (appHtml && (!appHtml.includes('data-action="save-my-data-to-cloud"') || !appHtml.includes('window.MedStockCloudBackup.backupNow') || !appHtml.includes("if(a==='save-my-data-to-cloud')await saveMyDataToCloud();") || appHtml.includes('queueCloudBackup(') || appHtml.includes('ensureDailyCloudBackup(') || appHtml.includes('queueCloudBackupLatest(') || appHtml.includes('flushCloudBackupLatest(') || appHtml.includes('saveLatestSnapshot('))) errors.push('Cloud backup must be user-triggered from the Save My Data to Cloud action, not automatic scheduling.');
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
