@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2d2FuthxCIM6xxX2kkP/uezF3lCs2MWPttO58FfWYkg=' 'sha256-sqC9P78tdpRFifpq6eNPJU/duuwS/1qrOub5u9MuCtI=' 'sha256-Irvj6JIF62GS6FmsCYpALeXpWmKqEaqY9iPvdd2mugs=' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4=' 'sha256-FYczxGAux0YWuqgGIaHJjkVMe4gP1glYFN/r4W6nEfU='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2d2FuthxCIM6xxX2kkP/uezF3lCs2MWPttO58FfWYkg=' 'sha256-sqC9P78tdpRFifpq6eNPJU/duuwS/1qrOub5u9MuCtI=' 'sha256-Irvj6JIF62GS6FmsCYpALeXpWmKqEaqY9iPvdd2mugs=' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4=' 'sha256-0cNLHr/koOSbGVT7iBgpYBxYfoojfHeay5fIXu4oKu8='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -1430,7 +1430,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   let cloudOrgId='',cloudOrgName='',cloudOrgRole='',cloudVersion=0,cloudMemberships=[],cloudSyncTimer=null,cloudSyncBusy=false,cloudApplying=false,cloudBootstrapPromise=null;
   let supabaseClient=null,supabaseClientPromise=null,supabaseLoadPromise=null,authSession=null,nativeDeepLinkInitialized=false;
   let deviceApprovalStatus='unknown',deviceApprovalCheckPromise=null;
-  let cloudBackupRestoreBlocked=false,cloudBackupRestoreInProgress=false,cloudBackupAuthPromise=null;
+  let cloudBackupRestoreBlocked=false,cloudBackupRestoreInProgress=false,cloudBackupAuthPromise=null,cloudBackupRunnerCacheTimer=null;
   let googleMfaGatePromise=null,googleMfaPromptActive=false,googleMfaPendingFactorId='',googleMfaPendingSecret='';
   const DEVICE_ID_KEY='medstock-device-id-v1';
   function cloudHasLocalRecords(){return ['products','batches','movements','discarded','alerts','equipment','certificates'].some(k=>Array.isArray(state[k])&&state[k].length>0)}
@@ -1443,6 +1443,21 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   function setCloudStatus(){const pill=$('.mode-pill');if(pill)pill.textContent=MEDSTOCK_CLOUD_BACKUP_TEST?'PERSONAL TEST BACKUP':'LOCAL WORKSPACE'}
   const CLOUD_SNAPSHOT_MAX_BYTES=50*1024*1024,CLOUD_SNAPSHOT_SAFETY_MARGIN_BYTES=131072;
+  function cacheCloudBackupRunnerSession(session=authSession){
+    const runner=window.MedStockBackgroundRunner;
+    if(!MEDSTOCK_CLOUD_BACKUP_TEST||!session?.user||!session.refresh_token||!runner?.dispatchEvent)return;
+    if(cloudBackupRunnerCacheTimer!==null)clearTimeout(cloudBackupRunnerCacheTimer);
+    cloudBackupRunnerCacheTimer=setTimeout(()=>{
+      cloudBackupRunnerCacheTimer=null;
+      runner.dispatchEvent({label:'com.medstock.alert.cloudbackup',event:'medstockCloudBackupCache',details:{userId:session.user.id,refreshToken:session.refresh_token,supabaseUrl:DEFAULT_SUPABASE_CONFIG.url,anonKey:DEFAULT_SUPABASE_CONFIG.anonKey}})
+        .catch(error=>console.warn('Automatic background backup session could not be refreshed:',error?.message||'unknown error'));
+    },2500);
+  }
+  function clearCloudBackupRunnerSession(){
+    if(cloudBackupRunnerCacheTimer!==null){clearTimeout(cloudBackupRunnerCacheTimer);cloudBackupRunnerCacheTimer=null}
+    const runner=window.MedStockBackgroundRunner;
+    if(runner?.dispatchEvent)runner.dispatchEvent({label:'com.medstock.alert.cloudbackup',event:'medstockCloudBackupClear',details:{}}).catch(()=>{});
+  }
   function estimateCloudSnapshotBytes(payload){
     const json=JSON.stringify(payload);
     if(typeof json!=='string')throw new Error('Backup data could not be serialised.');
@@ -1468,6 +1483,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(!MEDSTOCK_CLOUD_BACKUP_TEST||cloudBackupRestoreBlocked||cloudBackupRestoreInProgress||dataRecoveryRequired||!authSession?.user||!supabaseClient||!window.MedStockCloudBackup)return;
     if(!cloudHasLocalRecords())return;
     const payload=buildCloudBackupSnapshot(snapshot);
+    cacheCloudBackupRunnerSession(authSession);
     window.MedStockCloudBackup.schedule({client:supabaseClient,userId:authSession.user.id,snapshot:payload})
       .catch(error=>console.warn('MedStock cloud backup did not complete; local inventory remains saved:',error.message));
   }
@@ -1506,6 +1522,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   function ensureDailyCloudBackup(){
     if(!MEDSTOCK_CLOUD_BACKUP_TEST||cloudBackupRestoreBlocked||cloudBackupRestoreInProgress||dataRecoveryRequired||!authSession?.user||!supabaseClient||!window.MedStockCloudBackup||!cloudHasLocalRecords())return;
+    cacheCloudBackupRunnerSession(authSession);
     window.MedStockCloudBackup.ensureDailyBackup({client:supabaseClient,userId:authSession.user.id,snapshot:buildCloudBackupSnapshot(state)})
       .catch(error=>console.warn('Daily MedStock cloud backup could not be checked:',error.message));
   }
@@ -1515,7 +1532,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   async function handleCloudAuthChange(session){
     if(dataRecoveryRequired){setCloudStatus();return}
     if(session?.user&&!isGoogleAuthSession(session)){
-      authSession=null;
+      authSession=null;clearCloudBackupRunnerSession();
       try{await supabaseClient?.auth?.signOut?.({scope:'local'})}catch{}
       updateHeader();updateAuthButtons();setCloudStatus();setTimeout(showWelcomeLogin,0);return;
     }
@@ -1534,6 +1551,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       updateHeader();updateAuthButtons();render();startNotificationPermissionFlow();offerPinSetup();setCloudStatus();
       if(!cloudBackupRestoreBlocked)queueCloudBackup(state);
     }else{
+      clearCloudBackupRunnerSession();
       deviceApprovalStatus='unknown';setCloudStatus();updateHeader();updateAuthButtons();setTimeout(showWelcomeLogin,0);
     }
   }
