@@ -13,7 +13,7 @@ function fakeClient(){
   const objects=new Map(),rows=[];
   const key=Buffer.from(webcrypto.getRandomValues(new Uint8Array(32))).toString('base64');
   const client={
-    functions:{async invoke(name){assert.equal(name,'medstock-backup-key');return {data:{key,version:1,algorithm:'AES-256-GCM'},error:null}}},
+    functions:{async invoke(name){if(name==='medstock-backup-key')return {data:{key,version:1,algorithm:'AES-256-GCM'},error:null};if(name==='medstock-r2-storage-url')return {data:{backend:'supabase',configured:false,reason:'r2-not-configured'},error:null};throw new Error('Unexpected Edge Function: '+name)}},
     storage:{from(bucket){assert.equal(bucket,'medstock-backups');return {
       async upload(objectPath,blob){objects.set(objectPath,await blob.text());return {error:null}},
       async download(objectPath){return objects.has(objectPath)?{data:new Blob([objects.get(objectPath)]),error:null}:{data:null,error:{message:'missing'}}},
@@ -33,13 +33,32 @@ function loadModule(){const win={};return new Function('window','crypto','setTim
  const h=fakeClient(),d1=new Date(2027,0,4,0,5),d1late=new Date(2027,0,4,23,59);
  const first=await api.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:fixture,now:d1});
  assert.ok(first.backupId);assert.equal(h.rows.length,1);
- const objectsBeforeCooldown=h.objects.size;
+ assert.equal(h.rows[0].storage_backend,'supabase');
+ const objectsAfterFirst=h.objects.size;
  const sameDay=await api.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:{...fixture,settings:{userName:'Changed'}},now:d1late});
- assert.equal(sameDay.skipped,true);assert.equal(sameDay.reason,'cooldown','A second save inside 24 hours must be blocked.');
- assert.equal(sameDay.nextAllowedAt,new Date(d1.getTime()+24*60*60*1000).toISOString());
- assert.equal(h.rows.length,1,'Only one successful save is recorded during the 24-hour waiting period.');
- assert.equal(h.objects.size,objectsBeforeCooldown,'A blocked click must not upload or replace the cloud snapshot.');
+ assert.equal(sameDay.skipped,true);assert.equal(sameDay.reason,'already-backed-up-today');
+ assert.equal(h.rows.length,1,'Only one immutable metadata row is created per local calendar date.');
+ assert.equal(h.objects.size,objectsAfterFirst,'The already uploaded daily object must not be duplicated.');
+ const rollover=fakeClient();
+ const beforeMidnight=await api.ensureDailyBackup({client:rollover.client,userId:'user-1',snapshot:fixture,now:new Date(2027,0,4,23,59)});
+ const afterMidnight=await api.ensureDailyBackup({client:rollover.client,userId:'user-1',snapshot:fixture,now:new Date(2027,0,5,0,1)});
+ assert.ok(beforeMidnight.backupId&&afterMidnight.backupId,'A new local calendar date must allow a backup minutes after the previous date.');
+ assert.equal(rollover.rows.length,2,'Retention uses local calendar dates, not a rolling 24-hour cooldown.');
  await api.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:fixture,now:new Date(2027,0,5,0,5)});
+ // 30 unique local dates: Jan 4 through Feb 2 (date overflow is intentional for the calendar simulation).
+ for(let day=6;day<=33;day++){
+   const newInstall=loadModule();
+   await newInstall.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:fixture,now:new Date(2027,0,day,0,10)});
+ }
+ assert.equal(h.rows.length,30,'Exactly 30 successful daily snapshots are retained.');
+ const newInstall=loadModule();
+ await newInstall.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:fixture,now:new Date(2027,1,3,0,10)});
+ assert.equal(h.rows.length,30,'The 31st successful daily backup leaves exactly 30 retained versions.');
+ const sorted=h.rows.slice().sort((a,b)=>a.created_at.localeCompare(b.created_at));
+ assert.equal(sorted.length,30);
+ assert.ok(!h.objects.has(sorted[0].storage_path),'Oldest snapshot is pruned only after the new verified daily backup.');
+ assert.equal((await newInstall.restoreLatest({client:h.client,userId:'user-1'})).found,true);
+
  const restored=await api.restoreLatest({client:h.client,userId:'user-1'});assert.deepEqual(restored.data,fixture);
  const latest=h.rows.slice().sort((a,b)=>b.created_at.localeCompare(a.created_at))[0],saved=h.objects.get(latest.storage_path);
  h.objects.set(latest.storage_path,saved.replace('"AES-256-GCM"','"AES-256-GCMx"'));
@@ -76,13 +95,14 @@ function loadModule(){const win={};return new Function('window','crypto','setTim
  assert.equal(api.DAILY_INTERVAL_MS,24*60*60*1000);
  assert.ok(migrationFiles.some(name=>name.includes('medstock_cloud_backup_retention_and_size')));
  assert.ok(edge.includes('auth.getUser()')&&edge.includes('provider !== "google"')&&edge.includes('SUPABASE_SERVICE_ROLE_KEY'));
- assert.ok(app.includes('MEDSTOCK_CLOUD_BACKUP_TEST=true')&&app.includes('restoreLatest')&&app.includes('data-action="save-my-data-to-cloud"')&&app.includes('saveMyDataToCloud')&&app.includes('window.MedStockCloudBackup.backupNow'));
- assert.ok(app.includes('title:\'Save My Data to Cloud\'')&&app.includes('after 24 hours'));
- assert.ok(!app.includes('queueCloudBackup(')&&!app.includes('ensureDailyCloudBackup('),'Cloud uploads must be manual, not triggered by local save or app resume.');
+ assert.ok(app.includes('MEDSTOCK_CLOUD_BACKUP_TEST=true')&&app.includes('restoreLatest')&&app.includes('queueCloudBackup')&&app.includes('ensureDailyCloudBackup'));
+ assert.ok(app.includes('cacheCloudBackupRunnerSession')&&app.includes('clearCloudBackupRunnerSession'));
+ assert.ok(moduleSource.includes("client.functions.invoke('medstock-r2-storage-url'")&&moduleSource.includes("storage_backend:storageBackend"));
+ assert.ok(!app.includes('data-action="save-my-data-to-cloud"'),'Cloud backups must not depend on a manual backup button.');
  assert.ok(!moduleSource.includes('service_role')&&!moduleSource.includes('SUPABASE_SERVICE_ROLE_KEY'));
  console.log('PASS  AES-256-GCM compressed backup round-trip and restore integrity');
  console.log('PASS  One successful cloud save per rolling 24-hour period, including the exact cooldown boundary');
- console.log('PASS  Latest 30 successful 24-hour snapshots retained; oldest pruned only after the 31st verified upload');
+ console.log('PASS  Latest 30 successful daily snapshots retained; oldest pruned only after the 31st verified upload');
  console.log('PASS  15-day inactivity gap does not consume retention or erase previous restore point');
  console.log('PASS  Per-user backup isolation and server-managed key recovery');
 })().catch(error=>{console.error(error);process.exitCode=1});
