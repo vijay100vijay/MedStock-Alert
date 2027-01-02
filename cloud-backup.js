@@ -127,7 +127,7 @@
     if(error)throw new Error('Could not remove an old backup record: '+error.message);
   }
   async function prune(client,userId){
-    const {data,error}=await client.from(TABLE).select('backup_id,user_id,storage_path,storage_backend,created_at').eq('user_id',userId).order('created_at',{ascending:false});
+    const {data,error}=await client.from(TABLE).select('backup_id,user_id,storage_path,storage_backend,created_at').eq('user_id',userId).eq('backup_type','daily').order('created_at',{ascending:false});
     if(error)throw new Error('Could not read backup retention history: '+error.message);
     const rows=Array.isArray(data)?data:[];
     // Keep the latest 30 successful daily snapshots. Missing days do not consume slots.
@@ -165,37 +165,61 @@
     return {backupId,type:'daily',period,createdAt:row.created_at,byteSize:row.byte_size};
   }
   async function uploadLatestSnapshot(client,userId,encrypted){
-    const latestPath=userId+'/latest/current.msbak';
-    return await uploadObject(client,userId,latestPath,new Blob([encrypted.text],{type:'application/octet-stream'}),true);
+    const latestPath=userId+'/latest/'+crypto.randomUUID()+'.msbak';
+    const storageBackend=await uploadObject(client,userId,latestPath,new Blob([encrypted.text],{type:'application/octet-stream'}),false);
+    try{
+      const uploaded=await downloadObject(client,userId,latestPath,storageBackend);
+      const uploadedBytes=new Uint8Array(await uploaded.arrayBuffer());
+      if(await digestHex(uploadedBytes)!==encrypted.sha256)throw new Error('The latest encrypted cloud snapshot failed SHA-256 verification.');
+    }catch(error){
+      await removeObject(client,userId,latestPath,storageBackend).catch(()=>{});
+      throw new Error('The latest cloud snapshot could not be verified: '+error.message);
+    }
+    const timezoneName=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch{return 'UTC'}})();
+    const {data:previous,error:previousError}=await client.from('medstock_backup_preferences')
+      .select('latest_storage_path,latest_storage_backend').eq('user_id',userId).maybeSingle();
+    if(previousError){
+      await removeObject(client,userId,latestPath,storageBackend).catch(()=>{});
+      throw new Error('Could not inspect the previous latest snapshot pointer: '+previousError.message);
+    }
+    const {error:preferenceError}=await client.from('medstock_backup_preferences').upsert({
+      user_id:userId,
+      timezone_name:timezoneName,
+      latest_storage_backend:storageBackend,
+      latest_storage_path:latestPath,
+      latest_sha256:encrypted.sha256,
+      latest_byte_size:encrypted.byteSize
+    },{onConflict:'user_id'});
+    if(preferenceError){
+      await removeObject(client,userId,latestPath,storageBackend).catch(()=>{});
+      throw new Error('The latest encrypted snapshot is uploaded but its safe recovery pointer could not be updated: '+preferenceError.message);
+    }
+    const previousPath=previous?.latest_storage_path;
+    const previousBackend=previous?.latest_storage_backend||'supabase';
+    if(previousPath&&previousPath!==latestPath){
+      await removeObject(client,userId,previousPath,previousBackend).catch(error=>console.warn('Old latest snapshot cleanup will be retried later:',error.message));
+    }
+    return {storageBackend,storagePath:latestPath,byteSize:encrypted.byteSize,sha256:encrypted.sha256};
   }
-  async function getBackupCooldown(client,userId,now=new Date()){
-    const {data,error}=await client.from(TABLE).select('backup_id,created_at').eq('user_id',userId).eq('backup_type','daily').order('created_at',{ascending:false}).limit(1);
-    if(error)throw new Error('Could not check the last successful cloud save: '+error.message);
-    const latest=Array.isArray(data)&&data.length?data[0]:null;
-    if(!latest)return null;
-    const lastSavedAt=Date.parse(latest.created_at||'');
-    if(!Number.isFinite(lastSavedAt))throw new Error('The last cloud backup timestamp could not be verified. No new backup was started.');
-    const nextAllowedAt=lastSavedAt+DAILY_INTERVAL_MS;
-    if(now.getTime()<nextAllowedAt)return {skipped:true,reason:'cooldown',backupId:latest.backup_id,lastSavedAt:new Date(lastSavedAt).toISOString(),nextAllowedAt:new Date(nextAllowedAt).toISOString(),remainingMs:nextAllowedAt-now.getTime()};
-    return null;
+  async function saveLatestSnapshot({client,userId,snapshot}){
+    if(!client||!userId||!snapshot)throw new Error('A signed-in Google account and inventory snapshot are required for automatic cloud backup.');
+    const encrypted=await encrypt(client,userId,snapshot);
+    const uploaded=await uploadLatestSnapshot(client,userId,encrypted);
+    return {saved:true,backend:uploaded.storageBackend,byteSize:uploaded.byteSize,sha256:uploaded.sha256};
   }
   async function backupNow({client,userId,snapshot,now=new Date()}){
     if(!client||!userId||!snapshot)throw new Error('A signed-in user and inventory snapshot are required for cloud backup.');
-    const cooldown=await getBackupCooldown(client,userId,now);
-    if(cooldown)return cooldown;
     const encrypted=await encrypt(client,userId,snapshot);
     await uploadLatestSnapshot(client,userId,encrypted);
     return createOne(client,userId,snapshot,slotKey(now),now,encrypted);
   }
   async function ensureBackupSlot({client,userId,snapshot,now=new Date()}){
     if(!client||!userId||!snapshot)throw new Error('A signed-in user and inventory snapshot are required for cloud backup.');
-    const cooldown=await getBackupCooldown(client,userId,now);
-    if(cooldown)return cooldown;
     const period=slotKey(now);
     const encrypted=await encrypt(client,userId,snapshot);
     await uploadLatestSnapshot(client,userId,encrypted);
     const {data,error}=await client.from(TABLE).select('backup_id,created_at').eq('user_id',userId).eq('backup_type','daily').eq('period_key',period).maybeSingle();
-    if(error)throw new Error('Could not check the current daily cloud backup: '+error.message);
+    if(error)throw new Error('Could not check the current local calendar-day backup: '+error.message);
     if(data)return {skipped:true,reason:'already-backed-up-today',backupId:data.backup_id};
     return createOne(client,userId,snapshot,period,now,encrypted);
   }
@@ -220,5 +244,5 @@
     }
     throw new Error('No retained cloud backup could be verified. '+(lastError?.message||''));
   }
-  root.MedStockCloudBackup=Object.freeze({backupNow,ensureBackupSlot,ensureDailyBackup:ensureBackupSlot,hasAnyBackup,restoreLatest,FORMAT,MAX_BYTES,RETAIN_BACKUPS,DAILY_INTERVAL_MS});
+  root.MedStockCloudBackup=Object.freeze({saveLatestSnapshot,backupNow,ensureBackupSlot,ensureDailyBackup:ensureBackupSlot,hasAnyBackup,restoreLatest,FORMAT,MAX_BYTES,RETAIN_BACKUPS,DAILY_INTERVAL_MS});
 })(typeof window!=='undefined'?window:globalThis);
