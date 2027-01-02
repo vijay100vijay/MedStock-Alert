@@ -1177,7 +1177,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       toast('Could not encrypt and save these records. Your previous saved data was preserved. Check device storage and try again.');
       return false;
     }
-    updateHeader();queueNativeNotificationRefresh();return true;
+    updateHeader();queueNativeNotificationRefresh();queueCloudBackupLatest(snapshot);return true;
   }
   function canManageCertificates(){return true;}
   function certificateDaysLeft(value){return value?daysBetween(dateObj(todayISO()),dateObj(value)):null}
