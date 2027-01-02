@@ -220,4 +220,5 @@
     }
     throw new Error('No retained cloud backup could be verified. '+(lastError?.message||''));
   }
+  root.MedStockCloudBackup=Object.freeze({backupNow,ensureBackupSlot,ensureDailyBackup:ensureBackupSlot,hasAnyBackup,restoreLatest,FORMAT,MAX_BYTES,RETAIN_BACKUPS,DAILY_INTERVAL_MS});
 })(typeof window!=='undefined'?window:globalThis);
