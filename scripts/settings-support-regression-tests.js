@@ -8,7 +8,7 @@ const faqStart=app.indexOf('id="settingsFaqTitle"'),faqEnd=app.indexOf('id="sett
 assert.ok(faqStart>=0&&faqEnd>faqStart,'Searchable FAQ section must be present.');
 const faq=app.slice(faqStart,faqEnd);
 assert.equal((faq.match(/<details class="settings-faq-item" data-faq-item>/g)||[]).length,16,'Settings must show 16 up-to-date FAQ answers, including Groups guidance.');
-for(const text of ['Watch tour','English narration, captions and eight chapter buttons','Equipment or Certificates','MRP per unit','1, 3, 7, 30, 45 and 90 days','exact scheduling only when Android grants Alarms & reminders access','Close the welcome sign-in screen','Share all my data updates with everyone in this group'])assert.ok(faq.includes(text),'FAQ must explain '+text+'.');
+for(const text of ['Watch tour','English narration, captions and eight chapter buttons','Equipment or Certificates','MRP per unit','1, 3, 7, 30, 45 and 90 days','exact scheduling only when Android grants Alarms & reminders access','Close the welcome sign-in screen','Share my business-record updates with the original group admin'])assert.ok(faq.includes(text),'FAQ must explain '+text+'.');
 assert.ok(settings.includes('mailto:medstockalert01@gmail.com'),'Support email is not a sign-in method.');
 assert.ok(settings.includes('id="appTheme"')&&settings.includes('value="dark"')&&settings.includes('value="light"'));
 assert.ok(settings.includes('id="appFontSize"')&&settings.includes('id="defaultReminder3d"')&&settings.includes('id="defaultReminder90d"')&&settings.includes('id="settingsAllowReminders"'));
