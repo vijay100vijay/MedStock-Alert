@@ -53,7 +53,7 @@ function safeGroupPayload(value: unknown): Json {
   // reminder schedules and device notification choices are never shared.
   const rawSettings = (input.settings || {}) as Json;
   const settings: Json = {};
-  for (const key of ["orgName", "lowStockDefault", "customCategories"]) {
+  for (const key of ["lowStockDefault", "customCategories"]) {
     if (Object.prototype.hasOwnProperty.call(rawSettings, key)) settings[key] = rawSettings[key];
   }
 
@@ -97,6 +97,13 @@ Deno.serve(async (req: Request) => {
   const { data: authData, error: authError } = await caller.auth.getUser(tokenMatch[1]);
   if (authError || !authData.user) return ok({ error: "Your Google session is not valid. Sign in again." }, 401);
   const user = authData.user;
+  const authProviders = new Set([
+    user.app_metadata?.provider,
+    ...(user.identities || []).map((identity) => identity.provider),
+  ].filter((provider) => typeof provider === "string"));
+  if (!authProviders.has("google")) {
+    return ok({ error: "Only verified Google accounts can use MedStock Groups." }, 403);
+  }
   const userId = user.id;
   const displayName = cleanText(user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "Member", 80) || "Member";
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -212,9 +219,15 @@ Deno.serve(async (req: Request) => {
         const memberNames = new Map((members || []).map((m) => [m.user_id, m.display_name]));
         groups.push({
           ...group, my_status: own.status, my_role: own.role, my_can_share_data: own.can_share_data, my_share_updates_enabled: own.share_updates_enabled,
-          members: (members || []).filter((m) => m.status === "accepted" || (own.role === "admin" && m.status === "pending")),
-          shared_data: (shared || []).filter((s) => (members || []).some((m) => m.user_id === s.user_id && m.status === "accepted" && m.can_share_data && m.share_updates_enabled))
-            .map((s) => ({ user_id: s.user_id, display_name: memberNames.get(s.user_id) || "Member", updated_at: s.updated_at })),
+          // Pending applicants may see the group name and their own request status,
+          // but must not learn other members or whether anyone has shared records.
+          members: own.status === "accepted" && own.role === "admin"
+            ? (members || []).filter((m) => m.status === "accepted" || m.status === "pending")
+            : [],
+          shared_data: own.status === "accepted" && own.role === "admin"
+            ? (shared || []).filter((s) => (members || []).some((m) => m.user_id === s.user_id && m.status === "accepted" && m.can_share_data && m.share_updates_enabled))
+              .map((s) => ({ user_id: s.user_id, display_name: memberNames.get(s.user_id) || "Member", updated_at: s.updated_at }))
+            : [],
         });
       }
       return ok({ groups });
@@ -331,7 +344,8 @@ Deno.serve(async (req: Request) => {
     if (action === "get_group_data") {
       const groupId = input.group_id, memberId = input.user_id;
       if (!isUuid(groupId) || !isUuid(memberId)) return ok({ error: "Invalid group or member." }, 400);
-      await acceptedMember(groupId);
+      // Only the original group creator (the permanent admin) may read any member's shared records.
+      await isCreator(groupId);
       const { data: sourceMember, error: sourceError } = await admin.from("medstock_group_members")
         .select("status,can_share_data,share_updates_enabled,display_name").eq("group_id", groupId).eq("user_id", memberId).maybeSingle();
       if (sourceError) throw sourceError;
