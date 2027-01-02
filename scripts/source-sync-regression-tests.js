@@ -45,7 +45,8 @@ const expectedMigrations = [
   "20261229212213_disable_local_only_cloud_features.sql",
   "20270101060527_medstock_groups.sql",
   "20270101063234_medstock_group_update_sharing.sql",
-  "20270101070000_medstock_groups_readiness_indexes.sql"
+  "20270101070000_medstock_groups_readiness_indexes.sql",
+  "20270102162713_harden_medstock_groups_security.sql"
 ];
 const actualMigrations = fs.readdirSync(path.join(root,'supabase','migrations'))
   .filter(name => name.endsWith('.sql')).sort();
