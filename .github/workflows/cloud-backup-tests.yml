@@ -5,35 +5,84 @@ on:
     branches:
       - cloud-backup-test
     paths:
+      - 'index.html'
+      - 'www/index.html'
+      - 'public/index.html'
       - 'cloud-backup.js'
       - 'www/cloud-backup.js'
-      - 'www/index.html'
+      - 'public/cloud-backup.js'
+      - 'runners/**'
+      - 'www/runners/**'
+      - 'public/runners/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/native-bridge-entry.js'
+      - 'scripts/preflight.js'
+      - 'scripts/add-android-resources.js'
+      - 'scripts/android-backup-regression-tests.js'
       - 'scripts/cloud-backup-regression-tests.js'
+      - 'scripts/background-cloud-backup-regression-tests.js'
       - 'supabase/migrations/**'
+      - 'supabase/functions/medstock-daily-cloud-backup/**'
       - '.github/workflows/cloud-backup-tests.yml'
   pull_request:
     branches:
       - main
     paths:
+      - 'index.html'
+      - 'www/index.html'
+      - 'public/index.html'
       - 'cloud-backup.js'
       - 'www/cloud-backup.js'
-      - 'www/index.html'
+      - 'public/cloud-backup.js'
+      - 'runners/**'
+      - 'www/runners/**'
+      - 'public/runners/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/native-bridge-entry.js'
+      - 'scripts/preflight.js'
+      - 'scripts/add-android-resources.js'
+      - 'scripts/android-backup-regression-tests.js'
       - 'scripts/cloud-backup-regression-tests.js'
+      - 'scripts/background-cloud-backup-regression-tests.js'
       - 'supabase/migrations/**'
+      - 'supabase/functions/medstock-daily-cloud-backup/**'
       - '.github/workflows/cloud-backup-tests.yml'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   daily-backup-retention:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out test branch
         uses: actions/checkout@v4
         with:
-          ref: cloud-backup-test
-      - name: Set up Node.js
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || 'cloud-backup-test' }}
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - name: Run daily backup retention regression tests
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install pinned browser and background-runner libraries
+        run: npm run install:browser-libraries
+      - name: Build local browser libraries
+        run: npm run build:vendor-libs
+      - name: Build native bridge
+        run: npm run build:native-bridge
+      - name: Verify source mirrors, CSP hashes and background runner configuration
+        run: node scripts/preflight.js
+      - name: Test daily backup encryption, immutable snapshots and retention
         run: node scripts/cloud-backup-regression-tests.js
+      - name: Test headless daily runner, session rotation and sign-out
+        run: node scripts/background-cloud-backup-regression-tests.js
+      - name: Test Android backup policy and Background Runner Gradle setup
+        run: node scripts/android-backup-regression-tests.js
