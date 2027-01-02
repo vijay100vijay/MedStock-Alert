@@ -126,14 +126,14 @@ function loadModule() {
   }
   assert.equal(history.rows.length, 30, 'The account retains exactly 30 successful recovery points.');
   const oldestBeforePrune = history.rows.slice().sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
-  const 31stInstall = loadModule();
+  const thirtyFirstInstall = loadModule();
   const 31stSaveAt = new Date(firstSaveAt.getTime() + 30 * 24 * 60 * 60 * 1000);
-  const 31st = await 31stInstall.backupNow({ client: history.client, userId: 'google-user-1', snapshot: fixture, now: 31stSaveAt });
+  const 31st = await thirtyFirstInstall.backupNow({ client: history.client, userId: 'google-user-1', snapshot: fixture, now: 31stSaveAt });
   assert.ok(31st.backupId);
   assert.equal(history.rows.length, 30, 'The 31st verified save prunes the oldest recovery point.');
   assert.ok(!history.rows.some(row => row.backup_id === oldestBeforePrune.backup_id));
   assert.ok(!history.objects.has(oldestBeforePrune.storage_path), 'The oldest file is deleted only after a new verified save.');
-  assert.equal((await 31stInstall.restoreLatest({ client: history.client, userId: 'google-user-1' })).found, true);
+  assert.equal((await thirtyFirstInstall.restoreLatest({ client: history.client, userId: 'google-user-1' })).found, true);
 
   const gap = fakeClient();
   await api.backupNow({ client: gap.client, userId: 'google-user-1', snapshot: fixture, now: new Date(2027, 0, 1, 10) });
