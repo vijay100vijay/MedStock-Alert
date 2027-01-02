@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { configureBackupProtection, installBrandingResources } = require('./add-android-resources');
+const { configureBackupProtection, installBrandingResources, configureBackgroundRunnerRepositories } = require('./add-android-resources');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'medstock-android-backup-'));
 try {
   const appMain = path.join(root, 'app', 'src', 'main');
@@ -53,5 +53,24 @@ try {
   assert.equal(configured.split('android:dataExtractionRules=').length - 1, 1);
   assert.equal(fs.readFileSync(path.join(xmlDir, 'backup_rules.xml'), 'utf8'), legacy);
   assert.equal(fs.readFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), 'utf8'), extraction);
+  const gradleWithFlatDir = `repositories {
+    flatDir {
+      dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+  }`;
+  const backgroundGradle = configureBackgroundRunnerRepositories(gradleWithFlatDir);
+  assert.ok(backgroundGradle.includes("../../node_modules/@capacitor/background-runner/android/src/main/libs"));
+  assert.equal(configureBackgroundRunnerRepositories(backgroundGradle), backgroundGradle, 'Background Runner repository setup must be idempotent.');
+
+  const gradleWithoutFlatDir = `repositories {
+    google()
+    mavenCentral()
+  }`;
+  const insertedRepository = configureBackgroundRunnerRepositories(gradleWithoutFlatDir);
+  assert.ok(insertedRepository.includes("flatDir {"));
+  assert.ok(insertedRepository.includes("../../node_modules/@capacitor/background-runner/android/src/main/libs"));
+  assert.ok(insertedRepository.includes("google()") && insertedRepository.includes("mavenCentral()"));
+
+  console.log('PASS  Android Background Runner Gradle AAR repository is added safely and idempotently');
   console.log('PASS  Android branding replaces duplicate generated PNG resources; backup exclusions are applied idempotently');
 } finally { fs.rmSync(root, { recursive: true, force: true }); }
