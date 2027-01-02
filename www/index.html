@@ -1442,7 +1442,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return true;
   }
   function setCloudStatus(){const pill=$('.mode-pill');if(pill)pill.textContent=MEDSTOCK_CLOUD_BACKUP_TEST?'PERSONAL TEST BACKUP':'LOCAL WORKSPACE'}
-  const CLOUD_SNAPSHOT_MAX_BYTES=8000000,CLOUD_SNAPSHOT_SAFETY_MARGIN_BYTES=131072;
+  const CLOUD_SNAPSHOT_MAX_BYTES=50*1024*1024,CLOUD_SNAPSHOT_SAFETY_MARGIN_BYTES=131072;
   function estimateCloudSnapshotBytes(payload){
     const json=JSON.stringify(payload);
     if(typeof json!=='string')throw new Error('Backup data could not be serialised.');
