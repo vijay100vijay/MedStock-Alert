@@ -1506,7 +1506,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.hidden)flushCloudBackup()});
   if(typeof window.addEventListener==='function')window.addEventListener('pagehide',flushCloudBackup);
-  window.MedStockApp?.addListener?.('appStateChange',event=>{if(!event?.isActive)flushCloudBackup()});
+  if(typeof window!=='undefined')window.MedStockApp?.addListener?.('appStateChange',event=>{if(!event?.isActive)flushCloudBackup()});
   async function handleCloudAuthChange(session){
     if(dataRecoveryRequired){setCloudStatus();return}
     if(session?.user&&!isGoogleAuthSession(session)){
