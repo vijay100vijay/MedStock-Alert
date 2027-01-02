@@ -6,7 +6,6 @@
   const MAX_BYTES=50*1024*1024;
   const RETAIN_BACKUPS=30;
   const DAILY_INTERVAL_MS=24*60*60*1000;
-  let timer=null,pending=null,lastOptions=null,waiters=[],queue=Promise.resolve();
 
   function bytesToBase64(bytes){
     let binary='';
@@ -221,31 +220,5 @@
     }
     throw new Error('No retained cloud backup could be verified. '+(lastError?.message||''));
   }
-  function runPending(){
-    if(timer!==null){clearTimeout(timer);timer=null}
-    if(!pending)return queue;
-    const current=pending,callbacks=waiters.splice(0);pending=null;
-    const work=queue.then(()=>ensureBackupSlot(current));
-    queue=work.catch(()=>{});
-    work.then(result=>callbacks.forEach(x=>x.resolve(result)),error=>callbacks.forEach(x=>x.reject(error)));
-    return work;
-  }
-  function schedule(options){
-    lastOptions=options;
-    pending=options;
-    if(timer!==null)clearTimeout(timer);
-    const promise=new Promise((resolve,reject)=>waiters.push({resolve,reject}));
-    timer=setTimeout(()=>{runPending().catch(()=>{})},2200);
-    return promise;
-  }
-  function flush(){return runPending()}
-  // Recheck the current local calendar day while the WebView is active. Android may
-  // suspend JavaScript in the background; app-resume hooks also check the slot.
-  const periodicTimer=setInterval(()=>{
-    if(!lastOptions)return;
-    const work=queue.then(()=>ensureBackupSlot(lastOptions));
-    queue=work.catch(()=>{});
-  },15*60*1000);
-  if(periodicTimer&&typeof periodicTimer.unref==='function')periodicTimer.unref();
-  root.MedStockCloudBackup=Object.freeze({backupNow,ensureBackupSlot,ensureDailyBackup:ensureBackupSlot,hasAnyBackup,restoreLatest,schedule,flush,FORMAT,MAX_BYTES,RETAIN_BACKUPS,DAILY_INTERVAL_MS});
+  root.MedStockCloudBackup=Object.freeze({backupNow,ensureBackupSlot,ensureDailyBackup:ensureBackupSlot,hasAnyBackup,restoreLatest,FORMAT,MAX_BYTES,RETAIN_BACKUPS,DAILY_INTERVAL_MS});
 })(typeof window!=='undefined'?window:globalThis);
