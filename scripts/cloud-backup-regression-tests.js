@@ -81,7 +81,7 @@ function loadModule(){const win={};return new Function('window','crypto','setTim
  assert.equal(api.DAILY_INTERVAL_MS,24*60*60*1000);
  assert.ok(migrationFiles.some(name=>name.includes('medstock_cloud_backup_retention_and_size')));
  assert.ok(edge.includes('auth.getUser()')&&edge.includes('provider !== "google"')&&edge.includes('SUPABASE_SERVICE_ROLE_KEY'));
- assert.ok(app.includes('MEDSTOCK_CLOUD_BACKUP_TEST=true')&&app.includes('restoreLatest')&&app.includes('data-action=\"save-my-data-to-cloud\"')&&app.includes('saveMyDataToCloud')&&app.includes('window.MedStockCloudBackup.backupNow'));
+ assert.ok(app.includes('MEDSTOCK_CLOUD_BACKUP_TEST=true')&&app.includes('restoreLatest')&&app.includes('data-action="save-my-data-to-cloud"')&&app.includes('saveMyDataToCloud')&&app.includes('window.MedStockCloudBackup.backupNow'));
  assert.ok(app.includes('title:\'Save My Data to Cloud\'')&&app.includes('after 24 hours'));
  assert.ok(!app.includes('queueCloudBackup(')&&!app.includes('ensureDailyCloudBackup('),'Cloud uploads must be manual, not triggered by local save or app resume.');
  assert.ok(!moduleSource.includes('service_role')&&!moduleSource.includes('SUPABASE_SERVICE_ROLE_KEY'));
