@@ -11,9 +11,6 @@ on:
       - 'cloud-backup.js'
       - 'www/cloud-backup.js'
       - 'public/cloud-backup.js'
-      - 'runners/**'
-      - 'www/runners/**'
-      - 'public/runners/**'
       - 'capacitor.config.json'
       - 'package.json'
       - 'package-lock.json'
@@ -22,7 +19,6 @@ on:
       - 'scripts/add-android-resources.js'
       - 'scripts/android-backup-regression-tests.js'
       - 'scripts/cloud-backup-regression-tests.js'
-      - 'scripts/background-cloud-backup-regression-tests.js'
       - 'supabase/migrations/**'
       - 'supabase/functions/medstock-daily-cloud-backup/**'
       - '.github/workflows/cloud-backup-tests.yml'
@@ -72,17 +68,15 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Install pinned browser and background-runner libraries
+      - name: Install pinned browser libraries
         run: npm run install:browser-libraries
       - name: Build local browser libraries
         run: npm run build:vendor-libs
       - name: Build native bridge
         run: npm run build:native-bridge
-      - name: Verify source mirrors, CSP hashes and background runner configuration
+      - name: Verify source mirrors, CSP hashes and manual backup configuration
         run: node scripts/preflight.js
       - name: Test daily backup encryption, immutable snapshots and retention
         run: node scripts/cloud-backup-regression-tests.js
-      - name: Test headless daily runner, session rotation and sign-out
-        run: node scripts/background-cloud-backup-regression-tests.js
-      - name: Test Android backup policy and Background Runner Gradle setup
+      - name: Test Android local-backup protection
         run: node scripts/android-backup-regression-tests.js
