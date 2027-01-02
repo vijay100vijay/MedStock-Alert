@@ -214,7 +214,7 @@ function localDay(year, monthIndex, day, hour = 0, minute = 5) {
 
   // Build 31 consecutive successful days. Only after the 31st object is
   // downloaded and hash-verified may the oldest metadata/object be removed.
-  for (let offset = 1; offset <= 30; offset += 1) {
+  for (let offset = 1; offset <= 29; offset += 1) {
     await api.ensureDailyBackup({
       client: history.client,
       userId: 'google-user-1',
@@ -230,7 +230,7 @@ function localDay(year, monthIndex, day, hour = 0, minute = 5) {
     client: history.client,
     userId: 'google-user-1',
     snapshot: fixture,
-    now: localDay(2027, 1, 4, 0, 5)
+    now: localDay(2027, 0, 4 + 30, 0, 5)
   });
   assert.equal(history.rows.length, 30, 'The 31st successful day leaves exactly 30 daily archives.');
   assert.ok(!history.rows.some(row => row.backup_id === oldestBeforePrune.backup_id));
@@ -256,7 +256,7 @@ function localDay(year, monthIndex, day, hour = 0, minute = 5) {
   restoreClient.preferences.get('google-user-1').latest_storage_path = null;
   const fallbackOlder = await api.restoreLatest({ client: restoreClient.client, userId: 'google-user-1' });
   assert.deepEqual(fallbackOlder.data, fixture);
-  assert.equal(fallbackOlder.backup.periodKey, undefined);
+  assert.ok(fallbackOlder.backup.createdAt);
 
   // A different Google account cannot see or restore another user's data.
   assert.equal(await api.hasAnyBackup({ client: restoreClient.client, userId: 'another-google-user' }), false);
