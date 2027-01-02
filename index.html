@@ -407,7 +407,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       <button class="nav-btn" data-page="equipment"><span class="nav-icon">⚙</span>Equipment care</button>
       <button class="nav-btn" data-page="reports"><span class="nav-icon">▥</span>Reports</button>
       <button class="nav-btn" data-page="settings"><span class="nav-icon">⚙</span>Settings & backup</button>
-      <button class="nav-btn" data-page="groups"><span class="nav-icon">👥</span>Groups</button>
+      <button class="nav-btn" data-page="groups"><span class="nav-icon">👥</span>My Team</button>
       <button class="nav-btn" data-page="certificates"><span class="nav-icon">▤</span>Certificate</button>
       <div class="sidebar-bottom"><strong>Inventory integrity</strong><p>Batch-wise records and stock movements stay saved in this browser. Export a backup regularly.</p></div>
     </aside>
@@ -1138,7 +1138,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     return result.data||{};
   }
   function groupsPage(){
-    return pageHead('Groups','Create a private MedStock team or join one with an invitation code. Share business records only when both the admin and each member opt in.')+
+    return pageHead('My Team','Create a private MedStock team or join one with an invitation code. Share business records only when both the admin and each member opt in.')+
       '<section class="groups-hero" id="groupsIntro"><div class="groups-hero-copy"><div class="eyebrow">MEDSTOCK TEAM SPACE</div><h2>Bring your pharmacy team together</h2><p>Create a group for your staff or join an existing team using an invitation code. The original creator manages membership. Shared data stays separate from each person’s local workspace.</p><div class="groups-server-status" id="groupsServerStatus" role="status" aria-live="polite">Checking Groups server…</div><div class="groups-hero-foot"><span class="hint">Sharing is OFF by default.</span><button class="btn btn-small" type="button" data-action="start-groups-tour">▶ How Groups work</button><button class="btn btn-small" type="button" data-action="check-groups-server">Check server</button></div></div><div class="groups-hero-actions"><button class="group-action-card" type="button" data-action="new-group"><span class="group-action-icon">＋</span><span><strong>Create a Group</strong><small>Start a new team and invite employees.</small></span></button><button class="group-action-card" type="button" data-action="join-group"><span class="group-action-icon">⇥</span><span><strong>Join a Group</strong><small>Enter a 10-character invitation code.</small></span></button></div></section>'+
       '<section class="groups-list-tools"><div><h2>Your groups</h2><p>Open a group to review its members, permissions and shared updates.</p></div><label class="groups-search-wrap" for="groupsSearch"><span aria-hidden="true">⌕</span><input class="field" id="groupsSearch" type="search" autocomplete="off" placeholder="Search your groups"></label></section>'+
       '<p class="groups-list-count" id="groupsCount" aria-live="polite">Loading groups…</p><section id="groupContent" aria-live="polite"><p class="hint">Connecting to the Groups server…</p></section><div class="empty groups-search-empty" id="groupsSearchEmpty"><strong>No matching groups</strong><p>Try another group name.</p></div>';
@@ -1166,19 +1166,19 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const initials=groupInitials(groupName);
     const sharedByUser=new Map((group.shared_data||[]).map(item=>[item.user_id,item]));
     const memberList=Array.isArray(group.members)?group.members:[];
-    const acceptedCount=memberList.filter(member=>member.status==='accepted').length;
-    const pendingCount=memberList.filter(member=>member.status==='pending').length;
-    const sharingCount=memberList.filter(member=>member.status==='accepted'&&member.can_share_data===true&&member.share_updates_enabled===true).length;
+    const acceptedCount=admin?memberList.filter(member=>member.status==='accepted').length:0;
+    const pendingCount=admin?memberList.filter(member=>member.status==='pending').length:0;
+    const sharingCount=admin?memberList.filter(member=>member.status==='accepted'&&member.can_share_data===true&&member.share_updates_enabled===true).length:0;
     const search=esc(groupName.toLocaleLowerCase());
     if(group.my_status==='pending')return '<section class="group-card" data-group-card data-group-search="'+search+'"><div class="group-card-heading"><div class="group-avatar">'+initials+'</div><div class="group-card-title"><h3>'+esc(groupName)+'</h3><p>Waiting for the group admin to approve your request.</p></div><span class="status upcoming">Request pending</span></div></section>';
     if(group.my_status==='declined')return '<section class="group-card" data-group-card data-group-search="'+search+'"><div class="group-card-heading"><div class="group-avatar">'+initials+'</div><div class="group-card-title"><h3>'+esc(groupName)+'</h3><p>Ask the admin for a current invitation code to request access again.</p></div><span class="status upcoming">Request declined</span></div></section>';
-    const memberRows=memberList.map(member=>groupMemberHtml(group,member,admin,sharedByUser)).join('');
-    const sharedRows=(group.shared_data||[]).filter(item=>item.user_id!==authSession?.user?.id).map(item=>{
+    const memberRows=admin?memberList.map(member=>groupMemberHtml(group,member,true,sharedByUser)).join(''):'';
+    const sharedRows=admin?(group.shared_data||[]).filter(item=>item.user_id!==authSession?.user?.id).map(item=>{
       const pending=isGroupUpdatePending(group.id,item.user_id,item.updated_at);
       return '<div class="group-shared-update"><div class="group-update-avatar">'+esc(groupInitials(item.display_name||'Member'))+'</div><div class="group-update-copy"><strong>'+esc(item.display_name)+' shared an update</strong><span>Updated '+esc(new Date(item.updated_at).toLocaleString('en-IN'))+'</span></div><div class="group-update-actions"><button class="btn btn-small btn-primary" data-action="view-group-data" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(item.user_id)+'">Open</button>'+(pending?'<button class="btn btn-small" data-action="dismiss-group-update" data-group-id="'+esc(group.id)+'" data-user-id="'+esc(item.user_id)+'" data-updated-at="'+esc(item.updated_at)+'">Close</button>':'')+'</div></div>';
-    }).join('');
+    }).join(''):'';
     const adminActions=admin
-      ? '<button class="btn btn-small" data-action="rotate-group-code" data-group-id="'+esc(group.id)+'">Share / replace invite code</button><button class="btn btn-small btn-danger" data-action="delete-group" data-group-id="'+esc(group.id)+'">Delete group</button>'
+      ? '<button class="btn btn-small btn-primary" data-action="open-team-dashboard" data-group-id="'+esc(group.id)+'">Team dashboard</button><button class="btn btn-small" data-action="rotate-group-code" data-group-id="'+esc(group.id)+'">Share / replace invite code</button><button class="btn btn-small btn-danger" data-action="delete-group" data-group-id="'+esc(group.id)+'">Delete group</button>'
       : '<button class="btn btn-small btn-danger" data-action="leave-group" data-group-id="'+esc(group.id)+'">Leave group</button>';
     const canShare=group.my_can_share_data===true,updatesOn=group.my_share_updates_enabled===true;
     const shareToggle=canShare
@@ -1187,7 +1187,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     const sync=canShare&&updatesOn?'<button class="btn btn-small btn-primary" data-action="sync-group-data" data-group-id="'+esc(group.id)+'">Share my latest records</button>':'';
     const memberCountLabel=acceptedCount+' '+(acceptedCount===1?'member':'members');
     const pendingLabel=pendingCount?' · '+pendingCount+' request'+(pendingCount===1?'':'s'):'';
-    return '<section class="group-card" data-group-card data-group-search="'+search+'"><div class="group-card-heading"><div class="group-avatar">'+initials+'</div><div class="group-card-title"><h3>'+esc(groupName)+'</h3><p>'+(admin?'You created this group · Permanent admin':'You are an approved member')+'</p></div><span class="status safe">'+(admin?'Admin':'Member')+'</span></div><div class="group-card-stats"><span class="group-stat-chip">👥 '+memberCountLabel+pendingLabel+'</span><span class="group-stat-chip">Sharing enabled: '+sharingCount+'</span><span class="group-stat-chip">'+(updatesOn?'Your updates are shared':'Your updates are private')+'</span></div><div class="note" style="margin:10px 0">'+(admin?'You manage membership and decide who may share. Each member separately chooses whether to share updates. Admin ownership cannot be transferred.':'The admin controls your permission. You control whether your updates are shared with everyone in this group.')+'</div>'+shareToggle+'<div class="group-invite-actions">'+adminActions+sync+'<button class="btn btn-small" data-action="refresh-groups">Refresh</button></div><div class="group-card-section-title"><h4>Members and permissions</h4><span class="hint">'+acceptedCount+' approved · '+pendingCount+' pending</span></div>'+(memberRows||'<p class="hint">No members are listed yet.</p>')+'<div class="group-card-section-title"><h4>Shared updates</h4></div>'+(sharedRows||'<p class="hint">No shared updates yet. Updates appear after the admin grants permission and a member opts in.</p>')+'</section>';
+    return `<section class="group-card" data-group-card data-group-search="${search}"><div class="group-card-heading"><div class="group-avatar">${initials}</div><div class="group-card-title"><h3>${esc(groupName)}</h3><p>${admin?'You created this group · Permanent admin':'You are an approved member'}</p></div><span class="status safe">${admin?'Admin':'Member'}</span></div><div class="group-card-stats">${admin?'<span class="group-stat-chip">👥 '+memberCountLabel+pendingLabel+'</span><span class="group-stat-chip">Sharing enabled: '+sharingCount+'</span>':''}<span class="group-stat-chip">${updatesOn?'Your updates are shared':'Your updates are private'}</span></div><div class="note" style="margin:10px 0">${admin?'You manage membership and decide who may share. Each member separately chooses whether to share updates. Admin ownership cannot be transferred.':'The admin controls your permission. You control whether your updates are shared with everyone in this group.'}</div>${shareToggle}<div class="group-invite-actions">${adminActions}${sync}<button class="btn btn-small" data-action="refresh-groups">Refresh</button></div>${admin?'<div class="group-card-section-title"><h4>Members and permissions</h4><span class="hint">'+acceptedCount+' approved · '+pendingCount+' pending</span></div>'+(memberRows||'<p class="hint">No members are listed yet.</p>')+'<div class="group-card-section-title"><h4>Shared updates</h4></div>'+(sharedRows||'<p class="hint">No shared updates yet. Updates appear after the admin grants permission and a member opts in.</p>'):'<div class="note" style="margin-top:12px">Only the team admin can view the member roster and other members’ shared records. Your local records remain private unless you choose to share them.</div>'}</section>`;
   }
   async function checkGroupsServer(force=false){
     const status=$('#groupsServerStatus');
@@ -1268,7 +1268,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   async function shareGroupInvite(button){
     const code=String(button.dataset.code||''),groupName=String(button.dataset.groupName||'Group');
-    const message='Join my '+groupName+' team on MedStock Alert. Open Groups, choose “Join a Group”, and enter this invitation code: '+code+'. The admin must approve your request.';
+    const message='Join my '+groupName+' team on MedStock Alert. Open My Team, choose “Join a Group”, and enter this invitation code: '+code+'. The admin must approve your request.';
     if(window.MedStockShare?.share){
       try{
         await window.MedStockShare.share({title:'Join '+groupName+' on MedStock Alert',text:message,dialogTitle:'Share MedStock group invitation'});
@@ -1344,6 +1344,34 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       markGroupUpdateSeen(groupId,userId,result.updated_at);
       openSharedPreview(data,meta);
     }catch(error){toast(error.message||'Could not open the shared preview.')}
+  }
+  async function openGroupTeamDashboard(groupId){
+    const group=groupsCache.find(item=>item.id===groupId);
+    if(!group||group.created_by!==authSession?.user?.id){toast('Only the original team admin can open the team dashboard.');return}
+    const shared=Array.isArray(group.shared_data)?group.shared_data:[];
+    openModal('<div class="modal-head"><div><div class="eyebrow">ADMIN TEAM OVERVIEW</div><h2>'+esc(group.name||'My Team')+' dashboard</h2><p>Only records explicitly shared by approved members are included. Private local records are not accessed.</p></div><button class="x-btn" data-close aria-label="Close">×</button></div><div class="modal-body"><p class="hint" role="status">Loading each opted-in member’s shared summary…</p><div class="empty">Please wait while the shared records are checked.</div></div>',true);
+    try{
+      const results=await Promise.all(shared.map(async item=>{
+        try{
+          const result=await callGroups('get_group_data',{group_id:groupId,user_id:item.user_id});
+          const data=validateBackupPayload({data:result.data});
+          return {userId:item.user_id,displayName:result.display_name||item.display_name||'Member',updatedAt:result.updated_at||item.updated_at,data,error:''};
+        }catch(error){return {userId:item.user_id,displayName:item.display_name||'Member',updatedAt:item.updated_at,data:null,error:String(error?.message||'Shared data unavailable.')}}
+      }));
+      const available=results.filter(item=>item.data);
+      const sum=key=>available.reduce((total,item)=>total+(Array.isArray(item.data[key])?item.data[key].length:0),0);
+      const totals={products:sum('products'),batches:sum('batches'),equipment:sum('equipment'),certificates:sum('certificates'),alerts:sum('alerts')};
+      const metric=(label,value)=>'<div class="mini-stat"><span>'+label+'</span><strong>'+value.toLocaleString('en-IN')+'</strong></div>';
+      const memberRows=results.map(item=>{
+        const d=item.data||{},counts=item.data?['products','batches','equipment','certificates','alerts'].map(key=>key+': '+(Array.isArray(d[key])?d[key].length:0)).join(' · '):'Shared records unavailable';
+        return '<div class="list-row" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div style="min-width:180px;flex:1"><strong>'+esc(item.displayName)+'</strong><div class="hint">'+esc(counts)+'</div><div class="hint">'+(item.error?esc(item.error):'Updated '+esc(new Date(item.updatedAt).toLocaleString('en-IN')) )+'</div></div>'+(item.data?'<button class="btn btn-small" data-action="view-group-data" data-group-id="'+esc(groupId)+'" data-user-id="'+esc(item.userId)+'">Open read-only records</button>':'')+'</div>';
+      }).join('');
+      const alertRows=available.flatMap(item=>(Array.isArray(item.data.alerts)?item.data.alerts:[]).slice(0,50).map(alert=>({member:item.displayName,title:String(alert?.title||alert?.type||'Alert'),message:String(alert?.message||alert?.description||'')}))).slice(0,30);
+      const alertMarkup=alertRows.length?'<div class="table-wrap"><table><thead><tr><th>Member</th><th>Alert</th><th>Details</th></tr></thead><tbody>'+alertRows.map(a=>'<tr><td>'+esc(a.member)+'</td><td>'+esc(a.title)+'</td><td>'+esc(a.message)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="hint">No shared alert records are available.</p>';
+      const modal=$('#modal');
+      if(!modal||!$('#modalBackdrop')?.classList.contains('open'))return;
+      modal.innerHTML='<div class="modal-head"><div><div class="eyebrow">ADMIN TEAM OVERVIEW</div><h2>'+esc(group.name||'My Team')+' dashboard</h2><p>Summary of approved members who have explicitly enabled data sharing. Private records are excluded.</p></div><button class="x-btn" data-close aria-label="Close">×</button></div><div class="modal-body"><div class="metrics" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+metric('INVENTORY PRODUCTS',totals.products)+metric('INVENTORY BATCHES',totals.batches)+metric('EQUIPMENT',totals.equipment)+metric('CERTIFICATES',totals.certificates)+metric('ALERT RECORDS',totals.alerts)+metric('SHARING MEMBERS',available.length)+'</div><div class="group-card-section-title"><h4>Member-wise shared records</h4><span class="hint">'+available.length+' of '+results.length+' available</span></div>'+(memberRows||'<p class="hint">No member has shared records yet. Grant permission and let each member opt in.</p>')+'<div class="group-card-section-title"><h4>Shared alerts</h4></div>'+alertMarkup+'<p class="hint">This is a read-only team overview. It does not merge or overwrite anyone’s local inventory.</p></div><div class="modal-foot"><button class="btn" type="button" data-close>Close dashboard</button></div>';
+    }catch(error){const modal=$('#modal');if(modal)modal.innerHTML='<div class="modal-head"><h2>Team dashboard unavailable</h2><button class="x-btn" data-close aria-label="Close">×</button></div><div class="modal-body"><div class="note warning-note">'+esc(error.message||'Could not load the shared team overview.')+'</div></div><div class="modal-foot"><button class="btn" data-close>Close</button></div>'}
   }
   async function downloadGroupSnapshot(){
     if(!pendingGroupSnapshot)return;
@@ -1435,6 +1463,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(action==='new-group')openCreateGroupDialog();
     if(action==='join-group')openJoinGroupDialog();
     if(action==='refresh-groups')loadGroupsPage();
+    if(action==='open-team-dashboard')openGroupTeamDashboard(button.dataset.groupId);
     if(action==='check-groups-server')loadGroupsPage(true);
     if(action==='copy-group-code'){const code=button.dataset.code||'';copyGroupInviteText(code).then(()=>toast('Invitation code copied.')).catch(error=>toast(error.message||'Copy was blocked.'))}
     if(action==='share-group-code')shareGroupInvite(button);
