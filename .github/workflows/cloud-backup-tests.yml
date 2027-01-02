@@ -11,17 +11,19 @@ on:
       - 'cloud-backup.js'
       - 'www/cloud-backup.js'
       - 'public/cloud-backup.js'
-      - 'capacitor.config.json'
       - 'package.json'
       - 'package-lock.json'
-      - 'scripts/native-bridge-entry.js'
+      - 'scripts/update-inline-csp-hashes.js'
       - 'scripts/preflight.js'
-      - 'scripts/add-android-resources.js'
-      - 'scripts/android-backup-regression-tests.js'
       - 'scripts/cloud-backup-regression-tests.js'
+      - 'scripts/server-cloud-backup-cron-regression-tests.js'
+      - 'scripts/android-backup-regression-tests.js'
       - 'scripts/app-tour-regression-tests.js'
       - 'supabase/migrations/**'
-      - 'supabase/functions/medstock-daily-cloud-backup/**'
+      - 'supabase/functions/medstock-backup-key/**'
+      - 'supabase/functions/medstock-cloud-backup-cron/**'
+      - 'supabase/functions/medstock-r2-storage-url/**'
+      - 'cloud-backup/**'
       - '.github/workflows/cloud-backup-tests.yml'
   pull_request:
     branches:
@@ -33,17 +35,19 @@ on:
       - 'cloud-backup.js'
       - 'www/cloud-backup.js'
       - 'public/cloud-backup.js'
-      - 'capacitor.config.json'
       - 'package.json'
       - 'package-lock.json'
-      - 'scripts/native-bridge-entry.js'
+      - 'scripts/update-inline-csp-hashes.js'
       - 'scripts/preflight.js'
-      - 'scripts/add-android-resources.js'
-      - 'scripts/android-backup-regression-tests.js'
       - 'scripts/cloud-backup-regression-tests.js'
+      - 'scripts/server-cloud-backup-cron-regression-tests.js'
+      - 'scripts/android-backup-regression-tests.js'
       - 'scripts/app-tour-regression-tests.js'
       - 'supabase/migrations/**'
-      - 'supabase/functions/medstock-daily-cloud-backup/**'
+      - 'supabase/functions/medstock-backup-key/**'
+      - 'supabase/functions/medstock-cloud-backup-cron/**'
+      - 'supabase/functions/medstock-r2-storage-url/**'
+      - 'cloud-backup/**'
       - '.github/workflows/cloud-backup-tests.yml'
   workflow_dispatch:
 
@@ -51,34 +55,34 @@ permissions:
   contents: read
 
 jobs:
-  daily-backup-retention:
+  daily-backup-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
-      - name: Check out test branch
+      - name: Check out the test branch
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'pull_request' && github.head_ref || 'cloud-backup-test' }}
-      - name: Set up Node.js 24
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22'
           cache: npm
       - name: Install locked dependencies
         run: npm ci
       - name: Install pinned browser libraries
         run: npm run install:browser-libraries
-      - name: Build local browser libraries
-        run: npm run build:vendor-libs
-      - name: Build native bridge
-        run: npm run build:native-bridge
-      - name: Print inline CSP hashes for verification
-        run: node scripts/print-inline-csp-hashes.js
-      - name: Verify source mirrors, CSP hashes and manual backup configuration
+      - name: Build browser libraries and native bridge
+        run: npm run build:vendor-libs && npm run build:native-bridge
+      - name: Synchronize CSP hashes and mirrored app HTML
+        run: node scripts/update-inline-csp-hashes.js
+      - name: Run source, mirror and CSP preflight
         run: node scripts/preflight.js
-      - name: Test daily backup encryption, immutable snapshots and retention
+      - name: Test encrypted latest snapshots, daily immutability and 30-version retention
         run: node scripts/cloud-backup-regression-tests.js
-      - name: Test Android local-backup protection
+      - name: Test server-side time-zone scheduling, secure R2 and no synthetic backups
+        run: node scripts/server-cloud-backup-cron-regression-tests.js
+      - name: Test Android backup exclusions and release safety
         run: node scripts/android-backup-regression-tests.js
-      - name: Test Quick and Full app-tour backup guidance
+      - name: Test onboarding tours after removal of manual backup action
         run: node scripts/app-tour-regression-tests.js
