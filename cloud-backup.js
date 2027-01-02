@@ -132,21 +132,8 @@
     if(error)throw new Error('Could not update the latest encrypted cloud snapshot: '+error.message);
     return latestPath;
   }
-  async function getBackupCooldown(client,userId,now=new Date()){
-    const {data,error}=await client.from(TABLE).select('backup_id,created_at').eq('user_id',userId).eq('backup_type','daily').order('created_at',{ascending:false}).limit(1);
-    if(error)throw new Error('Could not check the last successful cloud save: '+error.message);
-    const latest=Array.isArray(data)&&data.length?data[0]:null;
-    if(!latest)return null;
-    const lastSavedAt=Date.parse(latest.created_at||'');
-    if(!Number.isFinite(lastSavedAt))throw new Error('The last cloud backup timestamp could not be verified. No new backup was started.');
-    const nextAllowedAt=lastSavedAt+DAILY_INTERVAL_MS;
-    if(now.getTime()<nextAllowedAt)return {skipped:true,reason:'cooldown',backupId:latest.backup_id,lastSavedAt:new Date(lastSavedAt).toISOString(),nextAllowedAt:new Date(nextAllowedAt).toISOString(),remainingMs:nextAllowedAt-now.getTime()};
-    return null;
-  }
   async function backupNow({client,userId,snapshot,now=new Date()}){
     if(!client||!userId||!snapshot)throw new Error('A signed-in user and inventory snapshot are required for cloud backup.');
-    const cooldown=await getBackupCooldown(client,userId,now);
-    if(cooldown)return cooldown;
     const encrypted=await encrypt(client,userId,snapshot);
     await uploadLatestSnapshot(client,userId,encrypted);
     return createOne(client,userId,snapshot,slotKey(now),now,encrypted);
