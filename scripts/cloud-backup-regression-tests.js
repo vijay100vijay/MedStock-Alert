@@ -47,10 +47,10 @@ function loadModule(){
   h.objects.set(newest.storage_path,original.replace('"AES-256-GCM"','"AES-256-GCMx"'));
   const afterTamper=await api.restoreLatest({client:h.client,userId:h.userId});
   assert.deepEqual(afterTamper.data,fixture,'A tampered latest backup falls back to a retained valid backup.');
-  await assert.rejects(api.restoreLatest({client:h.client,userId:'other-user'}),/No retained cloud backup could be verified|Could not check cloud backup history/);
+  await assert.deepEqual(await api.restoreLatest({client:h.client,userId:'other-user'}),{found:false},'A different account must not discover this user backup metadata.');
   assert.ok(migration.includes("medstock_backup_metadata")&&migration.includes("medstock-backups")&&migration.includes("auth.uid()"));
   assert.ok(migration.includes("medstock_get_backup_data_key")&&migration.includes("vault.decrypted_secrets")&&migration.includes("service_role"));
-  assert.ok(edge.includes('auth.getUser()')&&edge.includes("provider !== \\"google\\"")&&edge.includes('SUPABASE_SERVICE_ROLE_KEY'));
+  assert.ok(edge.includes('auth.getUser()')&&edge.includes('provider !== "google"')&&edge.includes('SUPABASE_SERVICE_ROLE_KEY'));
   assert.ok(app.includes('MEDSTOCK_CLOUD_BACKUP_TEST=true')&&app.includes('restoreLatest')&&app.includes('scheduleCloudBackup'));
   assert.ok(!moduleSource.includes('service_role')&&!moduleSource.includes('SUPABASE_SERVICE_ROLE_KEY'));
   console.log('PASS  AES-256-GCM cloud backup round-trip and authenticated key recovery');
