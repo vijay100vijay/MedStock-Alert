@@ -127,9 +127,9 @@ function loadModule() {
   assert.equal(history.rows.length, 30, 'The account retains exactly 30 successful recovery points.');
   const oldestBeforePrune = history.rows.slice().sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
   const thirtyFirstInstall = loadModule();
-  const 31stSaveAt = new Date(firstSaveAt.getTime() + 30 * 24 * 60 * 60 * 1000);
-  const 31st = await thirtyFirstInstall.backupNow({ client: history.client, userId: 'google-user-1', snapshot: fixture, now: 31stSaveAt });
-  assert.ok(31st.backupId);
+  const thirtyFirstSaveAt = new Date(firstSaveAt.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const thirtyFirst = await thirtyFirstInstall.backupNow({ client: history.client, userId: 'google-user-1', snapshot: fixture, now: thirtyFirstSaveAt });
+  assert.ok(thirtyFirst.backupId);
   assert.equal(history.rows.length, 30, 'The 31st verified save prunes the oldest recovery point.');
   assert.ok(!history.rows.some(row => row.backup_id === oldestBeforePrune.backup_id));
   assert.ok(!history.objects.has(oldestBeforePrune.storage_path), 'The oldest file is deleted only after a new verified save.');
