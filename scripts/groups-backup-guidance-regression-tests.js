@@ -59,8 +59,10 @@ assert.ok(edge.includes('onConflict: "group_id,user_id"'), 'Member snapshots mus
 for (const field of ['products','batches','movements','discarded','alerts','equipment','certificates','settings']) {
   assert.ok(edge.includes(field), 'Shared record schema is missing ' + field + '.');
 }
-assert.ok(edge.includes('for (const key of ["orgName", "lowStockDefault", "customCategories"])'),
-  'Only organisation-wide low-stock and category settings may be shared.');
+assert.ok(edge.includes('for (const key of ["lowStockDefault", "customCategories"])'),
+  'Only low-stock defaults and custom categories may be shared.');
+assert.ok(!edge.slice(edge.indexOf('const settings: Json = {}'), edge.indexOf('return {')).includes('orgName'),
+  'Organisation identity must not be included in shared settings.');
 assert.ok(!edge.slice(edge.indexOf('const settings: Json = {}'), edge.indexOf('return {')).includes('userName'),
   'Personal user name must not be part of shared settings.');
 assert.ok(migration.includes('enable row level security'), 'Groups tables must have RLS enabled.');
