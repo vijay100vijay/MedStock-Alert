@@ -4,6 +4,7 @@ create table if not exists public.medstock_backup_preferences (
   user_id uuid primary key references auth.users(id) on delete cascade,
   timezone_name text not null default 'UTC',
   latest_storage_backend text not null default 'supabase',
+  latest_storage_path text,
   latest_sha256 text not null,
   latest_byte_size bigint not null,
   latest_uploaded_at timestamptz not null default now(),
