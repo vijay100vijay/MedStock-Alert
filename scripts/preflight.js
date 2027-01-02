@@ -36,7 +36,9 @@ if (pkgText) {
 read('scripts/run-regression-suite.js');
 read('scripts/build-native-bridge.js');
 const bridgeEntry = read('scripts/native-bridge-entry.js');
-if (bridgeEntry && !bridgeEntry.includes('window.MedStockBarcodeScanner')) errors.push('The native bridge must expose the ML Kit barcode scanner.');
+if (bridgeEntry && (!bridgeEntry.includes('window.MedStockBarcodeScanner') || !bridgeEntry.includes('window.MedStockBackgroundRunner'))) errors.push('The native bridge must expose the ML Kit scanner and Capacitor Background Runner.');
+const backgroundRunnerSource = read('runners/medstock-cloud-backup.js');
+if (backgroundRunnerSource && (!backgroundRunnerSource.includes("addEventListener('medstockCloudBackupTick'") || !backgroundRunnerSource.includes('medstock-daily-cloud-backup') || !backgroundRunnerSource.includes('CapacitorKV'))) errors.push('The headless daily cloud backup runner is incomplete.');
 const androidResources = read('scripts/add-android-resources.js');
 if (androidResources && (
   !androidResources.includes('android.permission.CAMERA') ||
@@ -74,6 +76,8 @@ for (const [source, mirror] of [
   ['native-bridge.js', 'public/native-bridge.js'],
   ['cloud-backup.js', 'www/cloud-backup.js'],
   ['cloud-backup.js', 'public/cloud-backup.js'],
+  ['runners/medstock-cloud-backup.js', 'www/runners/medstock-cloud-backup.js'],
+  ['runners/medstock-cloud-backup.js', 'public/runners/medstock-cloud-backup.js'],
   ['privacy.html', 'www/privacy.html'],
   ['privacy.html', 'public/privacy.html'],
   ['delete-account.html', 'www/delete-account.html'],
@@ -89,6 +93,7 @@ if (config) {
   if (!config.appName || config.webDir !== 'www') {
     errors.push('Capacitor appName must be set and webDir must be www.');
   }
+  if (config.plugins?.BackgroundRunner?.label !== 'com.medstock.alert.cloudbackup' || config.plugins?.BackgroundRunner?.src !== 'runners/medstock-cloud-backup.js' || config.plugins?.BackgroundRunner?.interval !== 1440 || config.plugins?.BackgroundRunner?.repeat !== true || config.plugins?.BackgroundRunner?.autoStart !== true) errors.push('Capacitor Background Runner must be configured to run the automatic daily cloud backup task.');
   if (config.plugins?.LocalNotifications?.smallIcon !== 'ic_stat_medstock') {
     errors.push('Capacitor LocalNotifications must use the generated ic_stat_medstock drawable.');
   }
@@ -104,6 +109,7 @@ if (pkg) {
     errors.push('package.json must expose the preflight script.');
   }
   if (!pkg.scripts['test:logic:parallel'] || !pkg.scripts['test:logic:parallel'].includes('run-regression-suite.js')) errors.push('CI must expose the parallel regression suite runner.');
+  if (!pkg.scripts['install:browser-libraries'] || !pkg.scripts['install:browser-libraries'].includes('@capacitor/background-runner@4.1.0')) errors.push('The pinned Capacitor Background Runner must be installed before native builds.');
 }
 
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
