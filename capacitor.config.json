@@ -11,14 +11,6 @@
     "LocalNotifications": {
       "smallIcon": "ic_stat_medstock",
       "iconColor": "#0F8B83"
-    },
-    "BackgroundRunner": {
-      "label": "com.medstock.alert.cloudbackup",
-      "src": "runners/medstock-cloud-backup.js",
-      "event": "medstockCloudBackupTick",
-      "repeat": true,
-      "interval": 1440,
-      "autoStart": true
     }
   }
 }
