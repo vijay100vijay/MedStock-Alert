@@ -1,0 +1,23 @@
+[
+  {
+    "AllowedOrigins": [
+      "https://localhost",
+      "capacitor://localhost",
+      "http://localhost"
+    ],
+    "AllowedMethods": [
+      "GET",
+      "PUT",
+      "DELETE",
+      "HEAD"
+    ],
+    "AllowedHeaders": [
+      "content-type",
+      "cache-control"
+    ],
+    "ExposeHeaders": [
+      "etag"
+    ],
+    "MaxAgeSeconds": 3600
+  }
+]

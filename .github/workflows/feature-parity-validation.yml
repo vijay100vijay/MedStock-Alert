@@ -3,7 +3,7 @@ name: MedStock Alert parallel feature and security regression
 on:
   workflow_dispatch:
   push:
-    branches: [main, digest-format-popup-2026-12, fix/notification-newline-rendering]
+    branches: [main, digest-format-popup-2026-12, fix/notification-newline-rendering, cloud-backup-test]
     paths:
       - "index.html"
       - "public/index.html"
@@ -112,6 +112,7 @@ jobs:
               ;;
             backup-restore)
               node scripts/backup-restore-regression-tests.js
+              node scripts/cloud-backup-regression-tests.js
               ;;
             accessibility-and-deletion)
               node scripts/accessibility-regression-tests.js

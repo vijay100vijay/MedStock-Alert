@@ -147,6 +147,7 @@ function configureLocalNotificationRestoreOnAppUpdate() {
   }
 }
 
+
 function main() {
   if (!fs.existsSync(path.join(projectRoot, 'android', 'app', 'src', 'main'))) {
     throw new Error('Android platform is missing. Run npx cap add android first.');
@@ -195,6 +196,8 @@ function main() {
   manifest = configureOAuthDeepLink(manifest);
 
   fs.writeFileSync(manifestPath, manifest, 'utf8');
+
+
 
   // Re-apply the WebView debugging policy after Capacitor initializes BridgeActivity.
   // Remote WebView inspection is enabled in debug builds and disabled in release builds.

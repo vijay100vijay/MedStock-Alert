@@ -3,6 +3,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const buildInputValidation = require('./build-input-validation');
 
 const root = path.resolve(__dirname, '..');
@@ -72,6 +73,8 @@ for (const [source, mirror] of [
   ['icon.svg', 'public/icon.svg'],
   ['native-bridge.js', 'www/native-bridge.js'],
   ['native-bridge.js', 'public/native-bridge.js'],
+  ['cloud-backup.js', 'www/cloud-backup.js'],
+  ['cloud-backup.js', 'public/cloud-backup.js'],
   ['privacy.html', 'www/privacy.html'],
   ['privacy.html', 'public/privacy.html'],
   ['delete-account.html', 'www/delete-account.html'],
@@ -87,6 +90,7 @@ if (config) {
   if (!config.appName || config.webDir !== 'www') {
     errors.push('Capacitor appName must be set and webDir must be www.');
   }
+  if (config.plugins?.BackgroundRunner) errors.push('Daily cloud backups are scheduled server-side; do not cache Google refresh tokens in Android Background Runner.');
   if (config.plugins?.LocalNotifications?.smallIcon !== 'ic_stat_medstock') {
     errors.push('Capacitor LocalNotifications must use the generated ic_stat_medstock drawable.');
   }
@@ -102,10 +106,51 @@ if (pkg) {
     errors.push('package.json must expose the preflight script.');
   }
   if (!pkg.scripts['test:logic:parallel'] || !pkg.scripts['test:logic:parallel'].includes('run-regression-suite.js')) errors.push('CI must expose the parallel regression suite runner.');
+  if (pkg.scripts['install:browser-libraries']?.includes('@capacitor/background-runner')) errors.push('Daily cloud backups use the server-side scheduler; the mobile Background Runner dependency is not required.');
 }
 
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
+function verifyInlineScriptHashes(html, relativePath) {
+  if (!html) return;
+  const csp = html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i);
+  if (!csp) { errors.push(relativePath + ' must declare a Content-Security-Policy meta tag.'); return; }
+  const scriptPolicy = csp[1].match(/(?:^|;)\s*script-src\s+([^;]+)/i);
+  if (!scriptPolicy) { errors.push(relativePath + ' must declare script-src in Content-Security-Policy.'); return; }
+  const allowed = new Set([...scriptPolicy[1].matchAll(/'sha256-([^']+)'/g)].map(match => match[1]));
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  for (let i = 0; i < scripts.length; i += 1) {
+    if (/\bsrc\s*=/.test(scripts[i][1])) continue;
+    const digest = createHash('sha256').update(scripts[i][2], 'utf8').digest('base64');
+    if (!allowed.has(digest)) errors.push(relativePath + ' inline script #' + (i + 1) + ' is not authorized by its CSP SHA-256 hash.');
+  }
+}
+verifyInlineScriptHashes(appHtml, 'www/index.html');
+if (appHtml && (!appHtml.includes('queueCloudBackupLatest') || !appHtml.includes('saveLatestSnapshot') || appHtml.includes('save-my-data-to-cloud'))) {
+  errors.push('Cloud backup must upload automatically after local saves and must not require a manual backup button.');
+}
+if (appHtml && !appHtml.includes('CLOUD_SNAPSHOT_MAX_BYTES=50*1024*1024')) {
+  errors.push('App cloud snapshot preflight must match the 50 MiB encrypted upload allowance.');
+}
+for (const relativePath of ['index.html', 'www/index.html', 'public/index.html']) {
+  const mirror = fs.existsSync(path.join(root, relativePath)) ? fs.readFileSync(path.join(root, relativePath), 'utf8') : '';
+  if (mirror && (mirror.includes('save-my-data-to-cloud') || !mirror.includes('queueCloudBackupLatest'))) {
+    errors.push(relativePath + ' must use automatic cloud backup, not a manual backup action.');
+  }
+}
+for (const relativePath of ['cloud-backup.js', 'www/cloud-backup.js', 'public/cloud-backup.js']) {
+  const mirror = fs.existsSync(path.join(root, relativePath)) ? fs.readFileSync(path.join(root, relativePath), 'utf8') : '';
+  if (mirror && (!mirror.includes('saveLatestSnapshot') || mirror.includes('getBackupCooldown'))) {
+    errors.push(relativePath + ' must implement latest-snapshot uploads without a rolling 24-hour cooldown.');
+  }
+}
+if (!fs.existsSync(path.join(root, 'supabase/functions/medstock-cloud-backup-cron/index.ts'))) {
+  errors.push('Server-side local-time daily backup scheduler is missing.');
+}
+if (!fs.existsSync(path.join(root, 'supabase/functions/medstock-r2-storage-url/index.ts'))) {
+  errors.push('Secure Cloudflare R2 signing function is missing.');
+}
 const compactAppHtml = appHtml.replace(/\s+/g,'');
+
 if (!/native-bridge\.js/.test(appHtml)) errors.push('The app HTML must load native-bridge.js before the main app script.');
 if (!appHtml.includes('const MENU_PAGES=new Set(') || !appHtml.includes('function handleApplicationBack()') || !appHtml.includes("window.MedStockApp?.addListener?.('backButton'")) errors.push('Menu navigation and Android Back handling are required.');
 if (!appHtml.includes('function keepFocusedControlVisible(target)') || !appHtml.includes("document.addEventListener('focusin',event=>keepFocusedControlVisible(event.target))")) errors.push('Keyboard focus must scroll form fields and their Save controls into view.');

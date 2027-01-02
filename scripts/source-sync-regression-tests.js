@@ -42,7 +42,8 @@ const expectedMigrations = [
   "20261228100936_phase1_backup_action_categories_staff_audit.sql",
   "20261228101220_phase1_harden_legacy_notification_action_permissions.sql",
   "20261228102220_phase2_team_inbox_demo_escalation.sql",
-  "20261229212213_disable_local_only_cloud_features.sql"
+  "20261229212213_disable_local_only_cloud_features.sql",
+  "20270102090000_medstock_personal_cloud_backups.sql"
 ];
 const actualMigrations = fs.readdirSync(path.join(root,'supabase','migrations'))
   .filter(name => name.endsWith('.sql')).sort();
@@ -50,10 +51,13 @@ const actualMigrations = fs.readdirSync(path.join(root,'supabase','migrations'))
 assert.deepEqual(actualMigrations, expectedMigrations, 'Tracked migrations must mirror the active MedStock database history.');
 assert.equal(read('index.html'), read('public/index.html'), 'public app HTML must match canonical HTML.');
 assert.equal(read('index.html'), read('www/index.html'), 'www app HTML must match canonical HTML.');
+assert.equal(read('cloud-backup.js'), read('public/cloud-backup.js'), 'public cloud backup client must match canonical source.');
+assert.equal(read('cloud-backup.js'), read('www/cloud-backup.js'), 'Android cloud backup client must match canonical source.');
+assert.ok(read('index.html').includes('<script src="cloud-backup.js"></script>'), 'App HTML must load the encrypted cloud backup client.');
 assert.match(read('index.html'), /const MEDSTOCK_APP_VERSION='3\.16\.0';/);
 assert.equal(read('service-worker.js'), read('public/service-worker.js'));
 assert.equal(read('service-worker.js'), read('www/service-worker.js'));
-assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v21';"));
+assert.ok(read('service-worker.js').includes("const CACHE='medstock-alert-v23';"));
 const capacitor = JSON.parse(read('capacitor.config.json'));
 assert.equal(capacitor.android.zoomEnabled, true, 'Android WebView zoom must remain enabled as in the 3.16.0 APK.');
 for (const resource of [
