@@ -3,7 +3,7 @@ name: MedStock Alert parallel feature and security regression
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/team-dashboard-security-test-2027-01-02]
     paths:
       - "index.html"
       - "public/index.html"
@@ -156,6 +156,8 @@ jobs:
               node scripts/external-deletion-page-regression-tests.js
               ;;
             cloud-team-and-apk-alignment)
+              node scripts/groups-team-dashboard-regression-tests.js
+              node scripts/groups-backup-guidance-regression-tests.js
               node scripts/phase1-cloud-team-regression-tests.js
               node scripts/phase2-team-alert-regression-tests.js
               node scripts/phase3-realtime-regression-tests.js
