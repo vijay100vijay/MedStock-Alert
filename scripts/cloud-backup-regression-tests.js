@@ -64,7 +64,7 @@ function loadModule(){const win={};return new Function('window','crypto','setTim
  assert.equal(gap.rows.length,2);
  assert.equal(api.RETAIN_BACKUPS,30);
  // Keep the app-side preflight and encrypted backup engine aligned at 50 MiB.
- const appSize=app.match(/const CLOUD_SNAPSHOT_MAX_BYTES=(\\d+)\\*1024\\*1024/);
+ const appSize=app.match(/const CLOUD_SNAPSHOT_MAX_BYTES=(\d+)\*1024\*1024/);
  assert.ok(appSize,'App-side cloud backup size preflight must be present.');
  assert.equal(Number(appSize[1]),50,'App-side preflight must allow 50 MiB.');
  assert.equal(api.MAX_BYTES,50*1024*1024,'Encrypted backup engine must use the same 50 MiB limit.');
