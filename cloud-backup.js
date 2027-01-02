@@ -115,6 +115,10 @@
     const {error:metadataError}=await client.from(TABLE).insert(row);
     if(metadataError){
       await client.storage.from(BUCKET).remove([path]).catch(()=>{});
+      // Another signed-in device may have completed today's immutable snapshot
+      // between our preflight check and insert. Keep that first verified copy.
+      const {data:existing,error:lookupError}=await client.from(TABLE).select('backup_id').eq('user_id',userId).eq('backup_type','daily').eq('period_key',period).maybeSingle();
+      if(!lookupError&&existing)return {skipped:true,reason:'already-backed-up-today',backupId:existing.backup_id};
       throw new Error('Cloud backup could not be verified in backup history: '+metadataError.message);
     }
     // The daily key is immutable: repeated installs or sign-ins on the same day
