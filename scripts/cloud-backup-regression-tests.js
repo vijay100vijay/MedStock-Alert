@@ -51,6 +51,15 @@ function loadModule(){
   const afterTamper=await api.restoreLatest({client:h.client,userId:h.userId});
   assert.deepEqual(afterTamper.data,fixture,'A tampered latest backup falls back to a retained valid backup.');
   assert.deepEqual(await api.restoreLatest({client:h.client,userId:'other-user'}),{found:false},'A different account must not discover this user backup metadata.');
+  const retention=fakeClient();
+  const firstWeek=new Date('2027-01-04T09:00:00Z');
+  for(let i=0;i<9;i++){
+    const date=new Date(firstWeek.getTime()+i*7*86400000);
+    await api.backupNow({client:retention.client,userId:retention.userId,snapshot:fixture,now:date});
+  }
+  assert.equal(retention.rows.filter(row=>row.backup_type==='daily').length,7,'Retention keeps seven daily snapshots.');
+  assert.equal(retention.rows.filter(row=>row.backup_type==='weekly').length,4,'Retention keeps four weekly snapshots.');
+  assert.equal(retention.rows.length,11,'Retention keeps exactly eleven verified recovery points.');
   assert.ok(migration.includes("medstock_backup_metadata")&&migration.includes("medstock-backups")&&migration.includes("auth.uid()"));
   assert.ok(migration.includes("medstock_get_backup_data_key")&&migration.includes("vault.decrypted_secrets")&&migration.includes("service_role"));
   assert.ok(edge.includes('auth.getUser()')&&edge.includes('provider !== "google"')&&edge.includes('SUPABASE_SERVICE_ROLE_KEY'));
