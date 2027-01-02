@@ -225,16 +225,37 @@
   }
   async function hasAnyBackup({client,userId}){
     if(!client||!userId)throw new Error('A signed-in Google account is required to check cloud backup history.');
+    const {data:latest,error:latestError}=await client.from('medstock_backup_preferences')
+      .select('latest_storage_path').eq('user_id',userId).maybeSingle();
+    if(latestError)throw new Error('Could not check latest cloud snapshot history: '+latestError.message);
+    if(latest?.latest_storage_path)return true;
     const {data,error}=await client.from(TABLE).select('backup_id').eq('user_id',userId).order('created_at',{ascending:false}).limit(1);
     if(error)throw new Error('Could not check cloud backup history: '+error.message);
     return Array.isArray(data)&&data.length>0;
   }
   async function restoreLatest({client,userId}){
     if(!client||!userId)throw new Error('A signed-in Google account is required to restore cloud backup.');
+    let lastError=null;
+    const {data:latest,error:latestError}=await client.from('medstock_backup_preferences')
+      .select('latest_storage_path,latest_storage_backend,latest_sha256,latest_uploaded_at')
+      .eq('user_id',userId).maybeSingle();
+    if(latestError)throw new Error('Could not check the latest encrypted cloud snapshot: '+latestError.message);
+    if(latest?.latest_storage_path){
+      try{
+        const blob=await downloadObject(client,userId,latest.latest_storage_path,latest.latest_storage_backend||'supabase');
+        const data=await decrypt(client,userId,await blob.text(),latest.latest_sha256);
+        return {found:true,data,backup:{type:'latest',createdAt:latest.latest_uploaded_at||null,backupId:null}};
+      }catch(error){
+        lastError=error;
+        console.warn('Latest cloud snapshot failed verification; checking retained daily backups.',error.message);
+      }
+    }
     const {data:rows,error}=await client.from(TABLE).select('backup_id,user_id,storage_path,storage_backend,backup_type,period_key,sha256,byte_size,schema_version,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(RETAIN_BACKUPS);
     if(error)throw new Error('Could not check cloud backup history: '+error.message);
-    if(!rows?.length)return {found:false};
-    let lastError=null;
+    if(!rows?.length){
+      if(lastError)throw new Error('Latest cloud snapshot could not be verified and no daily recovery copy exists. '+lastError.message);
+      return {found:false};
+    }
     for(const row of rows){
       try{
         const blob=await downloadObject(client,userId,row.storage_path,row.storage_backend||'supabase');
