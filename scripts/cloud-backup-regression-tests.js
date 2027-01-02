@@ -63,6 +63,12 @@ function loadModule(){const win={};return new Function('window','crypto','setTim
  await api.ensureDailyBackup({client:gap.client,userId:'user-1',snapshot:fixture,now:new Date(2027,0,16,10)});
  assert.equal(gap.rows.length,2);
  assert.equal(api.RETAIN_BACKUPS,30);
+ // Keep the app-side preflight and encrypted backup engine aligned at 50 MiB.
+ const appSize=app.match(/const CLOUD_SNAPSHOT_MAX_BYTES=(\\d+)\\*1024\\*1024/);
+ assert.ok(appSize,'App-side cloud backup size preflight must be present.');
+ assert.equal(Number(appSize[1]),50,'App-side preflight must allow 50 MiB.');
+ assert.equal(api.MAX_BYTES,50*1024*1024,'Encrypted backup engine must use the same 50 MiB limit.');
+
  assert.equal(api.DAILY_INTERVAL_MS,24*60*60*1000);
  assert.ok(migrationFiles.some(name=>name.includes('medstock_cloud_backup_retention_and_size')));
  assert.ok(edge.includes('auth.getUser()')&&edge.includes('provider !== "google"')&&edge.includes('SUPABASE_SERVICE_ROLE_KEY'));
