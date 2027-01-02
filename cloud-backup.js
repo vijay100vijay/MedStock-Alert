@@ -101,8 +101,10 @@
   async function backupNow({client,userId,snapshot,now=new Date()}){
     if(!client||!userId||!snapshot)throw new Error('A signed-in user and inventory snapshot are required for cloud backup.');
     const daily=await createOne(client,userId,snapshot,'daily',dateKey(now));
-    let weekly=null;
-    if(now.getDay()===1)weekly=await createOne(client,userId,snapshot,'weekly',isoWeekKey(now));
+    const weekKey=isoWeekKey(now);
+    const {data:existingWeekly,error:weeklyError}=await client.from(TABLE).select('backup_id').eq('user_id',userId).eq('backup_type','weekly').eq('period_key',weekKey).maybeSingle();
+    if(weeklyError)throw new Error('Could not inspect weekly backup history: '+weeklyError.message);
+    const weekly=existingWeekly?null:await createOne(client,userId,snapshot,'weekly',weekKey);
     return {daily,weekly};
   }
   async function restoreLatest({client,userId}){
@@ -121,19 +123,22 @@
     }
     throw new Error('No retained cloud backup could be verified. '+(lastError?.message||''));
   }
+  function runPending(){
+    if(timer!==null){clearTimeout(timer);timer=null}
+    if(!pending)return queue;
+    const current=pending,callbacks=waiters.splice(0);pending=null;
+    const work=queue.then(()=>backupNow(current));
+    queue=work.catch(()=>{});
+    work.then(result=>callbacks.forEach(x=>x.resolve(result)),error=>callbacks.forEach(x=>x.reject(error)));
+    return work;
+  }
   function schedule(options){
     pending=options;
     if(timer!==null)clearTimeout(timer);
-    return new Promise((resolve,reject)=>{
-      waiters.push({resolve,reject});
-      timer=setTimeout(()=>{
-        timer=null;
-        const current=pending,callbacks=waiters.splice(0);pending=null;
-        const work=queue.then(()=>backupNow(current));
-        queue=work.catch(()=>{});
-        work.then(result=>callbacks.forEach(x=>x.resolve(result)),error=>callbacks.forEach(x=>x.reject(error)));
-      },2200);
-    });
+    const promise=new Promise((resolve,reject)=>waiters.push({resolve,reject}));
+    timer=setTimeout(()=>{runPending().catch(()=>{})},2200);
+    return promise;
   }
-  root.MedStockCloudBackup=Object.freeze({backupNow,restoreLatest,schedule,FORMAT,MAX_BYTES});
+  function flush(){return runPending()}
+  root.MedStockCloudBackup=Object.freeze({backupNow,restoreLatest,schedule,flush,FORMAT,MAX_BYTES});
 })(typeof window!=='undefined'?window:globalThis);
