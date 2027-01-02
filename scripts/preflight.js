@@ -118,14 +118,14 @@ if (pkg) {
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
 function verifyInlineScriptHashes(html, relativePath) {
   if (!html) return;
-  const csp = html.match(/<meta\\s+http-equiv=["']Content-Security-Policy["']\\s+content=["']([^"']+)["']/i);
+  const csp = html.match(/<meta\s+http-equiv=["']Content-Security-Policy["']\s+content=["']([^"']+)["']/i);
   if (!csp) { errors.push(relativePath + ' must declare a Content-Security-Policy meta tag.'); return; }
-  const scriptPolicy = csp[1].match(/(?:^|;)\\s*script-src\\s+([^;]+)/i);
+  const scriptPolicy = csp[1].match(/(?:^|;)\s*script-src\s+([^;]+)/i);
   if (!scriptPolicy) { errors.push(relativePath + ' must declare script-src in Content-Security-Policy.'); return; }
   const allowed = new Set([...scriptPolicy[1].matchAll(/'sha256-([^']+)'/g)].map(match => match[1]));
-  const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   for (let i = 0; i < scripts.length; i += 1) {
-    if (/\\bsrc\\s*=/.test(scripts[i][1])) continue;
+    if (/\bsrc\s*=/.test(scripts[i][1])) continue;
     const digest = createHash('sha256').update(scripts[i][2], 'utf8').digest('base64');
     if (!allowed.has(digest)) errors.push(relativePath + ' inline script #' + (i + 1) + ' is not authorized by its CSP SHA-256 hash.');
   }
