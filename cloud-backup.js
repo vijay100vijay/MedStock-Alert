@@ -92,11 +92,11 @@
     for(const row of rows.slice(RETAIN_BACKUPS))await deleteMetadataAndObject(client,row);
     return Math.min(rows.length,RETAIN_BACKUPS);
   }
-  async function createOne(client,userId,snapshot,period,createdAt=new Date()){
+  async function createOne(client,userId,snapshot,period,createdAt=new Date(),prepared=null){
     const {data:previous,error:previousError}=await client.from(TABLE).select('backup_id,user_id,storage_path').eq('user_id',userId).eq('backup_type','daily').eq('period_key',period).maybeSingle();
     if(previousError)throw new Error('Could not inspect the existing backup: '+previousError.message);
     if(previous)return {skipped:true,reason:'already-backed-up-today',backupId:previous.backup_id};
-    const encrypted=await encrypt(client,userId,snapshot);
+    const encrypted=prepared||await encrypt(client,userId,snapshot);
     const backupId=crypto.randomUUID();
     const path=userId+'/daily/'+period+'/'+backupId+'.msbak';
     const {error:uploadError}=await client.storage.from(BUCKET).upload(path,new Blob([encrypted.text],{type:'application/octet-stream'}),{contentType:'application/octet-stream',upsert:false});
@@ -126,17 +126,27 @@
     await prune(client,userId);
     return {backupId,type:'daily',period,createdAt:row.created_at,byteSize:row.byte_size};
   }
+  async function uploadLatestSnapshot(client,userId,encrypted){
+    const latestPath=userId+'/latest/current.msbak';
+    const {error}=await client.storage.from(BUCKET).upload(latestPath,new Blob([encrypted.text],{type:'application/octet-stream'}),{contentType:'application/octet-stream',upsert:true,cacheControl:'no-store'});
+    if(error)throw new Error('Could not update the latest encrypted cloud snapshot: '+error.message);
+    return latestPath;
+  }
   async function backupNow({client,userId,snapshot,now=new Date()}){
     if(!client||!userId||!snapshot)throw new Error('A signed-in user and inventory snapshot are required for cloud backup.');
-    return createOne(client,userId,snapshot,slotKey(now),now);
+    const encrypted=await encrypt(client,userId,snapshot);
+    await uploadLatestSnapshot(client,userId,encrypted);
+    return createOne(client,userId,snapshot,slotKey(now),now,encrypted);
   }
   async function ensureBackupSlot({client,userId,snapshot,now=new Date()}){
     if(!client||!userId||!snapshot)throw new Error('A signed-in user and inventory snapshot are required for cloud backup.');
     const period=slotKey(now);
+    const encrypted=await encrypt(client,userId,snapshot);
+    await uploadLatestSnapshot(client,userId,encrypted);
     const {data,error}=await client.from(TABLE).select('backup_id,created_at').eq('user_id',userId).eq('backup_type','daily').eq('period_key',period).maybeSingle();
-    if(error)throw new Error('Could not check the current 12-hour backup slot: '+error.message);
-    if(data)return {skipped:true,reason:'already-backed-up-today',backupId:data.backup_id};
-    return backupNow({client,userId,snapshot,now});
+    if(error)throw new Error('Could not check the current local calendar-day backup: '+error.message);
+    if(data)return {skipped:true,reason:'already-backed-up-today',backupId:data.backup_id,latestSnapshotUpdated:true};
+    return createOne(client,userId,snapshot,period,now,encrypted);
   }
   async function restoreLatest({client,userId}){
     if(!client||!userId)throw new Error('A signed-in Google account is required to restore cloud backup.');
@@ -172,7 +182,7 @@
     return promise;
   }
   function flush(){return runPending()}
-  // Recheck the current 12-hour slot while the WebView is active. Android may
+  // Recheck the current local calendar day while the WebView is active. Android may
   // suspend JavaScript in the background; app-resume hooks also check the slot.
   const periodicTimer=setInterval(()=>{
     if(!lastOptions)return;
