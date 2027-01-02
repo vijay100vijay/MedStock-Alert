@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),app=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const edge=fs.readFileSync(path.join(root,'supabase/functions/medstock-groups/index.ts'),'utf8');
-const migration=fs.readFileSync(path.join(root,'supabase/migrations/20270102100000_harden_medstock_groups_security.sql'),'utf8');
+const migration=fs.readFileSync(path.join(root,'supabase/migrations/20270102162713_harden_medstock_groups_security.sql'),'utf8');
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 assert.ok(app.includes('data-page="groups"><span class="nav-icon">👥</span>My Team</button'),'Sidebar must expose My Team.');
 assert.ok(app.includes("function openGroupTeamDashboard(groupId)"),'Admin team dashboard function is missing.');
