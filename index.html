@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2d2FuthxCIM6xxX2kkP/uezF3lCs2MWPttO58FfWYkg=' 'sha256-sqC9P78tdpRFifpq6eNPJU/duuwS/1qrOub5u9MuCtI=' 'sha256-Irvj6JIF62GS6FmsCYpALeXpWmKqEaqY9iPvdd2mugs=' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4=' 'sha256-QgY0HH8FZgm50FxH5u+Pr3srLdCr8dpZm2FGyuUDfhU='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2d2FuthxCIM6xxX2kkP/uezF3lCs2MWPttO58FfWYkg=' 'sha256-sqC9P78tdpRFifpq6eNPJU/duuwS/1qrOub5u9MuCtI=' 'sha256-Irvj6JIF62GS6FmsCYpALeXpWmKqEaqY9iPvdd2mugs=' 'sha256-//0kxv/P437PCR+DgS/vVd2tBkP4a/Bh5e/g7ssnsTE=' 'sha256-bNckxWo34yNB+SQfWFS0GYm+aMIpCfJwdflPjDQdtus=' 'sha256-5kffUVF9Xy2MvsG6DHvzIrFXrV9b4317FwRDbQArwnI=' 'sha256-HsfB+x78E/m+F6d0JldtySD7bdJ3RKXAu6JgH/XjRxI=' 'sha256-+M/aLLjBiELJpJcFmRMmSe2NGk3/4APaZm/y2Gx99v4=' 'sha256-S9sLJ9inZaCOYzxFiRrXWpdwJb0/VWpM3UIEmXiAJYI='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://xvsagsfuejuzfkkysdgv.supabase.co wss://xvsagsfuejuzfkkysdgv.supabase.co https://*.supabase.co wss://*.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes" />
   <meta name="theme-color" content="#102b3f" />
   <meta name="description" content="Business inventory and batch-wise expiry management for pharmacies and medical organisations." />
@@ -275,6 +275,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
 
   
     .dashboard-tour-card{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 15px;margin:0 0 16px;background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:13px;box-shadow:var(--shadow)}
+    .cloud-backup-warning{margin:0 0 18px;line-height:1.55}.cloud-backup-cta{white-space:normal}.cloud-backup-warning strong{margin-right:3px}
     .dashboard-tour-card strong{display:block;color:var(--ink);font-size:max(13px,calc(12px * var(--app-font-scale,1)))}
     .dashboard-tour-card p{margin:4px 0 0;color:var(--muted);font-size:max(13px,calc(10px * var(--app-font-scale,1)));line-height:1.45}
     .dashboard-tour-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex:none}
@@ -576,7 +577,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   async function save(){
     if(dataRecoveryRequired&&!recoveryWriteAllowed){updateHeader();toast('Saved data is protected. Restore a backup, export the damaged data, or deliberately start fresh before making changes.');return false}
     const snapshot=cloneLocalInventory(state);
-    try{await persistLocalInventorySnapshot(snapshot);queueCloudBackup(snapshot)}
+    try{await persistLocalInventorySnapshot(snapshot)}
     catch(error){
       state=cloneLocalInventory(lastPersistedState);
       updateHeader();
@@ -1044,7 +1045,9 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     if(event.key==='Escape'&&$('#tourGuidePanel')){event.preventDefault?.();closeTourGuide();return}
     if(event.key==='Escape'&&mobileSidebarOpen){event.preventDefault?.();setMobileSidebarOpen(false)}
   });
-    function pageHead(title,sub,actions=''){return `<div class="page-head"><div><div class="eyebrow">MedStock Alert / ${esc(title)}</div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><div class="head-actions">${actions}</div></div>`}
+    function cloudBackupHeaderAction(){return MEDSTOCK_CLOUD_BACKUP_TEST?`<button class="btn btn-primary cloud-backup-cta" type="button" data-action="save-my-data-to-cloud" aria-label="Save My Data to Cloud">☁ Save My Data to Cloud</button>`:''}
+  function cloudBackupWarningHtml(){return MEDSTOCK_CLOUD_BACKUP_TEST?`<div class="note warning-note cloud-backup-warning" role="note"><strong>⚠ Cloud backup reminder:</strong> A successful save is uploaded and verified before MedStock confirms it. You can create your next cloud backup after 24 hours. This is the waiting period between saves, not the time an upload takes. Keep the app online until you see confirmation.</div>`:''}
+  function pageHead(title,sub,actions=''){return `<div class="page-head"><div><div class="eyebrow">MedStock Alert / ${esc(title)}</div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><div class="head-actions">${actions}${cloudBackupHeaderAction()}</div></div>${cloudBackupWarningHtml()}`}
   function metric(label,value,foot,icon,color=''){return `<div class="metric ${color}"><div class="metric-top"><span>${label}</span><span class="metric-icon">${icon}</span></div><div class="metric-value">${value}</div><div class="metric-foot">${foot}</div></div>`}
   function statusPill(s){return `<span class="status ${s.key}">${esc(s.label)}</span>`}
   function alertRows(items,limit=5){if(!items.length)return `<div class="empty"><div class="empty-icon">✓</div><strong>No unreviewed reminder events</strong><p>The expiry watchlist still shows every batch with stock approaching or past its expiry date.</p></div>`;return `<div class="alert-list">${items.slice(0,limit).map(a=>{const b=state.batches.find(x=>x.id===a.batchId);const p=b?productOf(b):{name:'Removed batch'};const c=a.stage==='expired'||a.stage==='1d'?'red':a.stage==='7d'?'amber':'blue';return `<div class="alert-row"><span class="alert-dot ${c}"></span><div class="alert-content"><strong>${esc(p.name)} · ${esc(a.title)}</strong><p>${esc(a.message)}</p></div><span class="alert-date">${new Date(a.createdAt).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}</span></div>`}).join('')}</div>`}
@@ -1165,7 +1168,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   async function saveLocalWorkspace(rollbackState=null){
     if(dataRecoveryRequired&&!recoveryWriteAllowed){if(rollbackState)state=rollbackState;updateHeader();toast('Saved data is protected. Restore a backup, export the damaged data, or deliberately start fresh before making changes.');return false}
     const snapshot=cloneLocalInventory(state);
-    try{await persistLocalInventorySnapshot(snapshot);queueCloudBackup(snapshot)}
+    try{await persistLocalInventorySnapshot(snapshot)}
     catch(error){
       if(rollbackState)state=rollbackState;
       else state=cloneLocalInventory(lastPersistedState);
@@ -1446,16 +1449,6 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   function setCloudStatus(){const pill=$('.mode-pill');if(pill)pill.textContent=MEDSTOCK_CLOUD_BACKUP_TEST?'PERSONAL TEST BACKUP':'LOCAL WORKSPACE'}
   const CLOUD_SNAPSHOT_MAX_BYTES=50*1024*1024,CLOUD_SNAPSHOT_SAFETY_MARGIN_BYTES=131072;
-  function cacheCloudBackupRunnerSession(session=authSession){
-    const runner=window.MedStockBackgroundRunner;
-    if(!MEDSTOCK_CLOUD_BACKUP_TEST||!session?.user||!session.refresh_token||!runner?.dispatchEvent)return;
-    if(cloudBackupRunnerCacheTimer!==null)clearTimeout(cloudBackupRunnerCacheTimer);
-    cloudBackupRunnerCacheTimer=setTimeout(()=>{
-      cloudBackupRunnerCacheTimer=null;
-      runner.dispatchEvent({label:'com.medstock.alert.cloudbackup',event:'medstockCloudBackupCache',details:{userId:session.user.id,refreshToken:session.refresh_token,supabaseUrl:DEFAULT_SUPABASE_CONFIG.url,anonKey:DEFAULT_SUPABASE_CONFIG.anonKey}})
-        .catch(error=>console.warn('Automatic background backup session could not be refreshed:',error?.message||'unknown error'));
-    },2500);
-  }
   function clearCloudBackupRunnerSession(){
     if(cloudBackupRunnerCacheTimer!==null){clearTimeout(cloudBackupRunnerCacheTimer);cloudBackupRunnerCacheTimer=null}
     const runner=window.MedStockBackgroundRunner;
@@ -1482,14 +1475,49 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     for(const key of keys)payload[key]=Array.isArray(source[key])?clean(source[key]):[];
     return payload;
   }
-  function queueCloudBackup(snapshot=state){
-    if(!MEDSTOCK_CLOUD_BACKUP_TEST||cloudBackupRestoreBlocked||cloudBackupRestoreInProgress||dataRecoveryRequired||!authSession?.user||!supabaseClient||!window.MedStockCloudBackup)return;
-    if(!cloudHasLocalRecords())return;
-    rememberCloudBackupOwner(authSession.user.id);
-    const payload=buildCloudBackupSnapshot(snapshot);
-    cacheCloudBackupRunnerSession(authSession);
-    window.MedStockCloudBackup.schedule({client:supabaseClient,userId:authSession.user.id,snapshot:payload})
-      .catch(error=>console.warn('MedStock cloud backup did not complete; local inventory remains saved:',error.message));
+  let cloudBackupSaveInProgress=false;
+  function cloudBackupDateText(value){
+    const date=new Date(value);
+    return Number.isFinite(date.getTime())?date.toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'the next 24-hour window';
+  }
+  async function saveMyDataToCloud(){
+    if(cloudBackupSaveInProgress)return;
+    if(!MEDSTOCK_CLOUD_BACKUP_TEST||!window.MedStockCloudBackup){toast('Cloud backup is not available in this build.');return}
+    if(!authSession?.user||!isGoogleAuthSession(authSession)){toast('Sign in with Google before saving a cloud backup.');authModal();return}
+    if(dataRecoveryRequired){toast('Your local data needs recovery before it can be backed up.');return}
+    if(cloudBackupRestoreInProgress){toast('Please wait until the current cloud restore finishes.');return}
+    if(!cloudHasLocalRecords()){toast('There are no saved inventory records on this device yet.');return}
+    cloudBackupSaveInProgress=true;
+    const buttons=[...document.querySelectorAll('[data-action="save-my-data-to-cloud"]')];
+    const originalLabels=buttons.map(button=>button.textContent);
+    buttons.forEach(button=>{button.disabled=true;button.textContent='Saving securely…'});
+    try{
+      const userId=authSession.user.id;
+      rememberCloudBackupOwner(userId);
+      const client=supabaseClient||await getSupabaseClient();
+      if(!client)throw new Error('Cloud connection is unavailable.');
+      if(authSession?.user?.id!==userId)throw new Error('The signed-in Google account changed. Please try again.');
+      const snapshot=buildCloudBackupSnapshot(state);
+      const result=await window.MedStockCloudBackup.backupNow({client,userId,snapshot});
+      if(result?.skipped&&result.reason==='cooldown'){
+        toast('Your previous cloud save is safe. You can save again after '+cloudBackupDateText(result.nextAllowedAt)+'.');
+        return;
+      }
+      if(result?.skipped){
+        toast('A verified cloud copy already exists for this period. Please wait until the 24-hour window has passed.');
+        return;
+      }
+      if(!result?.backupId)throw new Error('The cloud service did not confirm a verified backup.');
+      const savedAt=result.createdAt||new Date().toISOString();
+      const nextAllowedAt=new Date(new Date(savedAt).getTime()+window.MedStockCloudBackup.DAILY_INTERVAL_MS).toISOString();
+      toast('Your data is saved and verified in the cloud. Next save: '+cloudBackupDateText(nextAllowedAt)+'.');
+    }catch(error){
+      console.error('Manual MedStock cloud backup failed:',error);
+      toast('Cloud save could not be completed. Your on-device data is safe. Check your connection and try again.');
+    }finally{
+      cloudBackupSaveInProgress=false;
+      buttons.forEach((button,index)=>{button.disabled=false;button.textContent=originalLabels[index]||'☁ Save My Data to Cloud'});
+    }
   }
   async function restorePersonalCloudBackup(session){
     if(!MEDSTOCK_CLOUD_BACKUP_TEST||!session?.user||!window.MedStockCloudBackup||dataRecoveryRequired)return;
@@ -1537,20 +1565,6 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     })();
     return cloudBackupAuthPromise;
   }
-  function flushCloudBackup(){
-    if(!MEDSTOCK_CLOUD_BACKUP_TEST||!authSession?.user||!window.MedStockCloudBackup)return;
-    window.MedStockCloudBackup.flush().catch(error=>console.warn('Pending MedStock cloud backup remains queued:',error.message));
-  }
-  function ensureDailyCloudBackup(){
-    if(!MEDSTOCK_CLOUD_BACKUP_TEST||cloudBackupRestoreBlocked||cloudBackupRestoreInProgress||dataRecoveryRequired||!authSession?.user||!supabaseClient||!window.MedStockCloudBackup||!cloudHasLocalRecords())return;
-    rememberCloudBackupOwner(authSession.user.id);
-    cacheCloudBackupRunnerSession(authSession);
-    window.MedStockCloudBackup.ensureDailyBackup({client:supabaseClient,userId:authSession.user.id,snapshot:buildCloudBackupSnapshot(state)})
-      .catch(error=>console.warn('Daily MedStock cloud backup could not be checked:',error.message));
-  }
-  if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.hidden)flushCloudBackup();else ensureDailyCloudBackup()});
-  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('pagehide',flushCloudBackup);
-  if(typeof window!=='undefined')window.MedStockApp?.addListener?.('appStateChange',event=>{if(!event?.isActive)flushCloudBackup();else ensureDailyCloudBackup()});
   async function handleCloudAuthChange(session){
     if(dataRecoveryRequired){setCloudStatus();return}
     if(session?.user&&!isGoogleAuthSession(session)){
@@ -1571,7 +1585,6 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
       }
       deviceApprovalStatus='not-required';
       updateHeader();updateAuthButtons();render();startNotificationPermissionFlow();offerPinSetup();setCloudStatus();
-      if(!cloudBackupRestoreBlocked)queueCloudBackup(state);
     }else{
       clearCloudBackupRunnerSession();
       deviceApprovalStatus='unknown';setCloudStatus();updateHeader();updateAuthButtons();setTimeout(showWelcomeLogin,0);
@@ -3754,6 +3767,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   }
   const tourSteps=[
     {page:'dashboard',target:'.metrics .metric:first-child',title:'Dashboard',body:'See stock totals, low stock, upcoming expiry and recent activity in one place. Use the dashboard cards to open the sections that need attention.',tip:'Review expired and urgent stock first.'},
+    {page:'dashboard',target:'.cloud-backup-cta',title:'Save My Data to Cloud',body:'Tap Save My Data to Cloud to create an encrypted recovery copy of the inventory currently saved on this device. MedStock confirms the save only after the uploaded file has been verified.',tip:'One successful save is allowed every 24 hours. The upload happens first; the 24-hour waiting period starts after confirmation.'},
     {page:'inventory',target:'#inventorySearch',title:'Live inventory',body:'Search products and batches by name, batch number, manufacturer or supplier. Open Manage on a batch to record a stock movement.',tip:'Check the batch and available quantity before saving.'},
     {page:'inventory',target:'[data-action="add-stock"]',title:'Add a batch',body:'Medicine name, manufacturer, strength / dosage form, batch / lot number and quantity are required. Use Add product / batch to register a new item, then enter its expiry details and reminder choices carefully.',tip:'Check the pack label and expiry date before saving.'},
     {page:'movements',target:'.panel .tabs',title:'Stock history',body:'Review received, dispatched, returned, adjusted and transferred stock in the movement ledger. Use the tabs to move between all movements and discarded history.',tip:'Use the ledger to investigate balance changes.'},
@@ -3766,7 +3780,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     {page:'settings',target:'#settingsAccountAccessBtn',title:'Account access',body:'To begin, sign in with Google, create your profile name and set your 4–12 digit device PIN.',tip:'Invite trusted staff and assign only the access they need.'}
   ];
   let tourIndex=0,tourSpeechRun=0,activeTourTarget=null,tourPositionFrame=0,tourMode='full';
-  function activeTourSteps(){return tourMode==='quick'?[tourSteps[0],tourSteps[1],tourSteps[5],tourSteps[9]]:tourSteps}
+  function activeTourSteps(){return tourMode==='quick'?tourSteps.filter(step=>['Dashboard','Save My Data to Cloud','Live inventory','Expiry alerts','Settings'].includes(step.title)):tourSteps}
   function clearTourHighlight(){
     if(activeTourTarget){activeTourTarget.classList.remove('tour-target-highlight');activeTourTarget.removeAttribute('data-tour-current-target')}
     activeTourTarget=null;
@@ -3865,7 +3879,7 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
     render();
     toast('All local MedStock data has been permanently deleted from this device.');
   }
-  document.addEventListener('click',async e=>{if(dataRecoveryRequired&&!e.target.closest('[data-action="restore-damaged-backup"],[data-action="export-damaged-data"],[data-action="start-fresh-data"],[data-action="cancel-backup-password"]'))return;const close=e.target.closest('[data-close]');if(close){closeModal();return}const pl=e.target.closest('[data-page-link]');if(pl){nav(pl.dataset.pageLink);return}const btn=e.target.closest('[data-action]');if(!btn)return;const a=btn.dataset.action;if(a==='close-welcome-login')closeWelcomeLogin();if(a==='cancel-backup-password')cancelBackupPasswordDialog();if(a==='restore-damaged-backup')$('#damagedRestoreFile')?.click();if(a==='export-damaged-data')exportDamagedData();if(a==='start-fresh-data')startFreshAfterDataRecovery();if(a==='add-stock')addStockModal();if(a==='add-equipment')addEquipmentModal();if(a==='edit-equipment')editEquipment(btn.dataset.id);if(a==='delete-equipment')await deleteEquipment(btn.dataset.id);if(a==='add-certificate')addCertificateModal();if(a==='renew-certificate')renewCertificate(btn.dataset.id);if(a==='delete-certificate')await deleteCertificate(btn.dataset.id);if(a==='save-app-lock')await saveAppLock();if(a==='lock-app')lockApplication(true,true);if(a==='disable-app-lock')disableAppLock();if(a==='forgot-pin')forgotAppPin();if(a==='scan-barcode')scanBarcodeForAddStock();if(a==='cancel-barcode-scan')stopBarcodeScan();if(a==='stock-action')stockActionModal(btn.dataset.id);if(a==='delete-batch')await deleteBatch(btn.dataset.id);if(a==='seed')await seed();if(a==='delete-samples')await deleteSampleData();if(a==='start-tour-first-run'){finishFirstRunTourOffer('started');startTour()}if(a==='skip-tour-first-run'){finishFirstRunTourOffer('skipped');render();toast('You can take the app tour anytime from the Dashboard.')}if(a==='start-quick-tour')startTour('quick');if(a==='start-full-tour')startTour('full');if(a==='start-tour')startTour('full');if(a==='save-reminder-settings')await saveReminderSettings();if(a==='save-reminder-time')await saveReminderTimePreferences();if(a==='reminder-time-default')await handleReminderTimeChoice('default');if(a==='reminder-time-custom')await handleReminderTimeChoice('custom');if(a==='reminder-time-save')await handleReminderTimeChoice('save');if(a==='reminder-time-back')await handleReminderTimeChoice('back');if(a==='fix-reminder-timing')fixReminderTiming();if(a==='setup-reminder-done')handleReminderSetupAction('setupDone');if(a==='open-battery-settings')openBatteryReminderSettings();if(a==='open-exact-alarm-settings')openExactAlarmSettings();if(a==='restore-batch')await restoreBatch(btn.dataset.id);if(a==='export-live-stock-csv')exportLiveStockCSV();if(a==='tour-speak')speakTourStep(btn.dataset.step);if(a==='tour-stop-speech')stopTourSpeech();if(a==='tour-chapter')showTourStep(Number(btn.dataset.step));if(a==='tour-next'){if(tourIndex<activeTourSteps().length-1)showTourStep(tourIndex+1);else{closeTourGuide();toast('App tour completed.')}}if(a==='tour-prev')showTourStep(tourIndex-1);if(a==='tour-skip'){closeTourGuide();toast('App tour skipped.')}if(a==='tour-exit'){closeTourGuide();toast('App tour closed.')}if(a==='export-csv')exportCSV();if(a==='export-movements')exportMovements();if(a==='export-excel')exportExcel();if(a==='export-certificates-excel')exportRecordSheet('certificates');if(a==='export-equipment-excel')exportRecordSheet('equipment');if(a==='export-discarded-excel')exportDiscardedExcel();if(a==='export-live-stock-excel')exportLiveStockExcel();if(a==='reset-discard-filters'){discardedSearch='';discardedReasonFilter='all';discardedSort='newest';discardedFrom='';discardedTo='';render()}if(a==='backup')backup();if(a==='clear-data')await clearData();if(a==='request-notifications')await requestNotifications();if(a==='decline-notifications')await disableDeviceNotifications();if(a==='privacy-reject')rejectPrivacyAcceptance();if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}if(a==='disable-device-notifications')await disableDeviceNotifications();if(a==='auth-signin')authModal();if(a==='edit-profile')editProfileModal();if(a==='mfa-signout')signOutFromGoogleMfa();if(a==='mfa-retry')retryGoogleMfa();if(a==='copy-mfa-secret'){if(googleMfaPendingSecret)navigator.clipboard?.writeText(googleMfaPendingSecret).then(()=>toast('Authenticator setup key copied.')).catch(()=>toast('Could not copy the setup key.'))}if(a==='auth-signout')signOut();if(a==='delete-account')deleteMedStockAccount();if(a==='auth-google')authGoogle();if(a==='view-notification')viewNotification(btn.dataset.id);if(a==='read-notification')await reviewAlert(btn.dataset.id);if(a==='mark-all-notifications-read')await markAllNotificationsRead();if(a==='open-notifications')nav('notifications');if(a==='refresh-alerts'){const n=await generateAlerts();render();toast(n?`${n} new reminder(s) generated.`:'Expiry checks are up to date.')}if(a==='review-alert')await reviewAlert(btn.dataset.id)});
+  document.addEventListener('click',async e=>{if(dataRecoveryRequired&&!e.target.closest('[data-action="restore-damaged-backup"],[data-action="export-damaged-data"],[data-action="start-fresh-data"],[data-action="cancel-backup-password"]'))return;const close=e.target.closest('[data-close]');if(close){closeModal();return}const pl=e.target.closest('[data-page-link]');if(pl){nav(pl.dataset.pageLink);return}const btn=e.target.closest('[data-action]');if(!btn)return;const a=btn.dataset.action;if(a==='close-welcome-login')closeWelcomeLogin();if(a==='cancel-backup-password')cancelBackupPasswordDialog();if(a==='restore-damaged-backup')$('#damagedRestoreFile')?.click();if(a==='export-damaged-data')exportDamagedData();if(a==='start-fresh-data')startFreshAfterDataRecovery();if(a==='add-stock')addStockModal();if(a==='add-equipment')addEquipmentModal();if(a==='edit-equipment')editEquipment(btn.dataset.id);if(a==='delete-equipment')await deleteEquipment(btn.dataset.id);if(a==='add-certificate')addCertificateModal();if(a==='renew-certificate')renewCertificate(btn.dataset.id);if(a==='delete-certificate')await deleteCertificate(btn.dataset.id);if(a==='save-app-lock')await saveAppLock();if(a==='lock-app')lockApplication(true,true);if(a==='disable-app-lock')disableAppLock();if(a==='forgot-pin')forgotAppPin();if(a==='scan-barcode')scanBarcodeForAddStock();if(a==='cancel-barcode-scan')stopBarcodeScan();if(a==='stock-action')stockActionModal(btn.dataset.id);if(a==='delete-batch')await deleteBatch(btn.dataset.id);if(a==='seed')await seed();if(a==='delete-samples')await deleteSampleData();if(a==='start-tour-first-run'){finishFirstRunTourOffer('started');startTour()}if(a==='skip-tour-first-run'){finishFirstRunTourOffer('skipped');render();toast('You can take the app tour anytime from the Dashboard.')}if(a==='start-quick-tour')startTour('quick');if(a==='start-full-tour')startTour('full');if(a==='start-tour')startTour('full');if(a==='save-reminder-settings')await saveReminderSettings();if(a==='save-reminder-time')await saveReminderTimePreferences();if(a==='reminder-time-default')await handleReminderTimeChoice('default');if(a==='reminder-time-custom')await handleReminderTimeChoice('custom');if(a==='reminder-time-save')await handleReminderTimeChoice('save');if(a==='reminder-time-back')await handleReminderTimeChoice('back');if(a==='fix-reminder-timing')fixReminderTiming();if(a==='setup-reminder-done')handleReminderSetupAction('setupDone');if(a==='open-battery-settings')openBatteryReminderSettings();if(a==='open-exact-alarm-settings')openExactAlarmSettings();if(a==='restore-batch')await restoreBatch(btn.dataset.id);if(a==='export-live-stock-csv')exportLiveStockCSV();if(a==='tour-speak')speakTourStep(btn.dataset.step);if(a==='tour-stop-speech')stopTourSpeech();if(a==='tour-chapter')showTourStep(Number(btn.dataset.step));if(a==='tour-next'){if(tourIndex<activeTourSteps().length-1)showTourStep(tourIndex+1);else{closeTourGuide();toast('App tour completed.')}}if(a==='tour-prev')showTourStep(tourIndex-1);if(a==='tour-skip'){closeTourGuide();toast('App tour skipped.')}if(a==='tour-exit'){closeTourGuide();toast('App tour closed.')}if(a==='export-csv')exportCSV();if(a==='export-movements')exportMovements();if(a==='export-excel')exportExcel();if(a==='export-certificates-excel')exportRecordSheet('certificates');if(a==='export-equipment-excel')exportRecordSheet('equipment');if(a==='export-discarded-excel')exportDiscardedExcel();if(a==='export-live-stock-excel')exportLiveStockExcel();if(a==='reset-discard-filters'){discardedSearch='';discardedReasonFilter='all';discardedSort='newest';discardedFrom='';discardedTo='';render()}if(a==='save-my-data-to-cloud')await saveMyDataToCloud();if(a==='backup')backup();if(a==='clear-data')await clearData();if(a==='request-notifications')await requestNotifications();if(a==='decline-notifications')await disableDeviceNotifications();if(a==='privacy-reject')rejectPrivacyAcceptance();if(a==='dismiss-notification-banner'){localStorage.setItem(NOTIFICATION_BANNER_DISMISSED_KEY,'1');updateNotificationPermissionBanner(false)}if(a==='disable-device-notifications')await disableDeviceNotifications();if(a==='auth-signin')authModal();if(a==='edit-profile')editProfileModal();if(a==='mfa-signout')signOutFromGoogleMfa();if(a==='mfa-retry')retryGoogleMfa();if(a==='copy-mfa-secret'){if(googleMfaPendingSecret)navigator.clipboard?.writeText(googleMfaPendingSecret).then(()=>toast('Authenticator setup key copied.')).catch(()=>toast('Could not copy the setup key.'))}if(a==='auth-signout')signOut();if(a==='delete-account')deleteMedStockAccount();if(a==='auth-google')authGoogle();if(a==='view-notification')viewNotification(btn.dataset.id);if(a==='read-notification')await reviewAlert(btn.dataset.id);if(a==='mark-all-notifications-read')await markAllNotificationsRead();if(a==='open-notifications')nav('notifications');if(a==='refresh-alerts'){const n=await generateAlerts();render();toast(n?`${n} new reminder(s) generated.`:'Expiry checks are up to date.')}if(a==='review-alert')await reviewAlert(btn.dataset.id)});
   async function refreshExpiryStateOnResume(){
     const created=await generateAlerts();
     const modalOpen=$('#modalBackdrop')?.classList.contains('open');
