@@ -147,54 +147,6 @@ function configureLocalNotificationRestoreOnAppUpdate() {
   }
 }
 
-function configureBackgroundRunnerRepositories(gradleFile) {
-  const source = String(gradleFile || '');
-  const runnerLibs = "../../node_modules/@capacitor/background-runner/android/src/main/libs";
-  if (source.includes(runnerLibs)) return source;
-
-  const flatDirStart = source.search(/\bflatDir\s*\{/);
-  if (flatDirStart >= 0) {
-    const opening = source.indexOf('{', flatDirStart);
-    let depth = 0, quote = '', escaped = false, close = -1;
-    for (let i = opening; i < source.length; i += 1) {
-      const ch = source[i];
-      if (quote) {
-        if (escaped) escaped = false;
-        else if (ch === '\\') escaped = true;
-        else if (ch === quote) quote = '';
-        continue;
-      }
-      if (ch === "'" || ch === '"') { quote = ch; continue; }
-      if (ch === '{') depth += 1;
-      else if (ch === '}' && --depth === 0) { close = i; break; }
-    }
-    if (close < 0) throw new Error('Could not safely locate the Gradle flatDir repository block.');
-    return source.slice(0, close) +
-      "        dirs '" + runnerLibs + "'\n" + source.slice(close);
-  }
-
-  const repositoriesStart = source.search(/\brepositories\s*\{/);
-  if (repositoriesStart < 0) {
-    throw new Error('Could not find the Android app repositories block required by Capacitor Background Runner.');
-  }
-  const opening = source.indexOf('{', repositoriesStart);
-  let depth = 0, quote = '', escaped = false, close = -1;
-  for (let i = opening; i < source.length; i += 1) {
-    const ch = source[i];
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (ch === '\\') escaped = true;
-      else if (ch === quote) quote = '';
-      continue;
-    }
-    if (ch === "'" || ch === '"') { quote = ch; continue; }
-    if (ch === '{') depth += 1;
-    else if (ch === '}' && --depth === 0) { close = i; break; }
-  }
-  if (close < 0) throw new Error('Could not safely locate the Android repositories block.');
-  const block = "\n    flatDir {\n        dirs '" + runnerLibs + "', 'libs'\n    }\n";
-  return source.slice(0, close) + block + source.slice(close);
-}
 
 function main() {
   if (!fs.existsSync(path.join(projectRoot, 'android', 'app', 'src', 'main'))) {
@@ -245,12 +197,7 @@ function main() {
 
   fs.writeFileSync(manifestPath, manifest, 'utf8');
 
-  // Capacitor Background Runner ships Android AAR libraries via flatDir.
-  const appGradlePath = path.join(projectRoot, 'android', 'app', 'build.gradle');
-  if (!fs.existsSync(appGradlePath)) throw new Error('Generated Android app/build.gradle is missing; cannot configure Background Runner repositories.');
-  const appGradle = fs.readFileSync(appGradlePath, 'utf8');
-  const configuredAppGradle = configureBackgroundRunnerRepositories(appGradle);
-  fs.writeFileSync(appGradlePath, configuredAppGradle, 'utf8');
+
 
   // Re-apply the WebView debugging policy after Capacitor initializes BridgeActivity.
   // Remote WebView inspection is enabled in debug builds and disabled in release builds.
@@ -354,4 +301,4 @@ function configureShareFilePaths(filePaths) {
     ''
   ].join('\n');
 }
-module.exports = { configureBackupProtection, configureOAuthDeepLink, configureLocalNotificationRestoreOnAppUpdate, installBrandingResources, configureShareFilePaths, configureBackgroundRunnerRepositories };
+module.exports = { configureBackupProtection, configureOAuthDeepLink, configureLocalNotificationRestoreOnAppUpdate, installBrandingResources, configureShareFilePaths };
