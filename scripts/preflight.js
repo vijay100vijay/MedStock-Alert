@@ -112,7 +112,7 @@ if (pkg) {
 const appHtml = fs.existsSync(path.join(root, 'www/index.html')) ? fs.readFileSync(path.join(root, 'www/index.html'), 'utf8') : '';
 function verifyInlineScriptHashes(html, relativePath) {
   if (!html) return;
-  const csp = html.match(/<meta\\s+http-equiv=\"Content-Security-Policy\"\\s+content=\"([^\"]+)\"/i);
+  const csp = html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i);
   if (!csp) { errors.push(relativePath + ' must declare a Content-Security-Policy meta tag.'); return; }
   const scriptPolicy = csp[1].match(/(?:^|;)\s*script-src\s+([^;]+)/i);
   if (!scriptPolicy) { errors.push(relativePath + ' must declare script-src in Content-Security-Policy.'); return; }
