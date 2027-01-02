@@ -92,7 +92,7 @@
     for(const row of rows.slice(RETAIN_BACKUPS))await deleteMetadataAndObject(client,row);
     return Math.min(rows.length,RETAIN_BACKUPS);
   }
-  async function createOne(client,userId,snapshot,period){
+  async function createOne(client,userId,snapshot,period,createdAt=new Date()){
     const {data:previous,error:previousError}=await client.from(TABLE).select('backup_id,user_id,storage_path').eq('user_id',userId).eq('backup_type','daily').eq('period_key',period).maybeSingle();
     if(previousError)throw new Error('Could not inspect the existing backup: '+previousError.message);
     const encrypted=await encrypt(client,userId,snapshot);
@@ -110,7 +110,7 @@
       await client.storage.from(BUCKET).remove([path]);
       throw new Error('Uploaded cloud backup failed its integrity verification.');
     }
-    const row={backup_id:backupId,user_id:userId,backup_type:'daily',period_key:period,storage_path:path,sha256:encrypted.sha256,byte_size:encrypted.byteSize,schema_version:1,created_at:new Date().toISOString()};
+    const row={backup_id:backupId,user_id:userId,backup_type:'daily',period_key:period,storage_path:path,sha256:encrypted.sha256,byte_size:encrypted.byteSize,schema_version:1,created_at:createdAt.toISOString()};
     const {error:metadataError}=await client.from(TABLE).upsert(row,{onConflict:'user_id,backup_type,period_key'});
     if(metadataError){
       await client.storage.from(BUCKET).remove([path]).catch(()=>{});
@@ -127,7 +127,7 @@
   }
   async function backupNow({client,userId,snapshot,now=new Date()}){
     if(!client||!userId||!snapshot)throw new Error('A signed-in user and inventory snapshot are required for cloud backup.');
-    return createOne(client,userId,snapshot,slotKey(now));
+    return createOne(client,userId,snapshot,slotKey(now),now);
   }
   async function ensureBackupSlot({client,userId,snapshot,now=new Date()}){
     if(!client||!userId||!snapshot)throw new Error('A signed-in user and inventory snapshot are required for cloud backup.');
