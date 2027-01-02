@@ -148,6 +148,12 @@
     if(data)return {skipped:true,reason:'already-backed-up-today',backupId:data.backup_id,latestSnapshotUpdated:true};
     return createOne(client,userId,snapshot,period,now,encrypted);
   }
+  async function hasAnyBackup({client,userId}){
+    if(!client||!userId)throw new Error('A signed-in Google account is required to check cloud backup history.');
+    const {data,error}=await client.from(TABLE).select('backup_id').eq('user_id',userId).order('created_at',{ascending:false}).limit(1);
+    if(error)throw new Error('Could not check cloud backup history: '+error.message);
+    return Array.isArray(data)&&data.length>0;
+  }
   async function restoreLatest({client,userId}){
     if(!client||!userId)throw new Error('A signed-in Google account is required to restore cloud backup.');
     const {data:rows,error}=await client.from(TABLE).select('backup_id,user_id,storage_path,backup_type,period_key,sha256,byte_size,schema_version,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(RETAIN_BACKUPS);
@@ -190,5 +196,5 @@
     queue=work.catch(()=>{});
   },15*60*1000);
   if(periodicTimer&&typeof periodicTimer.unref==='function')periodicTimer.unref();
-  root.MedStockCloudBackup=Object.freeze({backupNow,ensureBackupSlot,ensureDailyBackup:ensureBackupSlot,restoreLatest,schedule,flush,FORMAT,MAX_BYTES,RETAIN_BACKUPS,DAILY_INTERVAL_MS});
+  root.MedStockCloudBackup=Object.freeze({backupNow,ensureBackupSlot,ensureDailyBackup:ensureBackupSlot,hasAnyBackup,restoreLatest,schedule,flush,FORMAT,MAX_BYTES,RETAIN_BACKUPS,DAILY_INTERVAL_MS});
 })(typeof window!=='undefined'?window:globalThis);
