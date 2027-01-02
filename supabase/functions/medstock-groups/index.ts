@@ -330,7 +330,7 @@ Deno.serve(async (req: Request) => {
       const groupId = input.group_id;
       if (!isUuid(groupId)) return ok({ error: "Invalid group." }, 400);
       const membership = await acceptedMember(groupId);
-      if (!membership.can_share_data || !membership.share_updates_enabled) return ok({ error: "Turn on “Share all my data updates with everyone in this group” and make sure the admin has enabled your permission. Your records remain on this device." }, 403);
+      if (!membership.can_share_data || !membership.share_updates_enabled) return ok({ error: "Turn on “Share my business-record updates with the original group admin” after the admin has enabled your permission. Your records remain on this device." }, 403);
       const payload = safeGroupPayload(input.data);
       const serialized = JSON.stringify(payload);
       if (new TextEncoder().encode(serialized).length > 8 * 1024 * 1024) return ok({ error: "Your shareable records exceed the 8 MB group limit." }, 413);
