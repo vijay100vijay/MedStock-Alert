@@ -25,6 +25,9 @@ function response(status,body){
   assert.ok(app.includes('cacheCloudBackupRunnerSession'));
   assert.ok(app.includes('clearCloudBackupRunnerSession'));
   assert.ok(app.includes('CLOUD_SNAPSHOT_MAX_BYTES=50*1024*1024'));
+  assert.ok(app.includes('CLOUD_BACKUP_OWNER_KEY'));
+  assert.ok(app.includes('Existing local inventory was preserved. A cloud backup also exists'));
+  assert.ok(runnerSource.includes('const MAX_RESPONSE_CHARS = 20000'));
 
   const events={};
   const values=new Map();
@@ -49,9 +52,10 @@ function response(status,body){
     remove(key){values.delete(key)}
   };
   const log={info(){},warn(){},error(){},debug(){}};
+  class FixedDate extends Date { constructor(...args){super(...(args.length?args:['2027-01-02T12:00:00.000Z']))} }
   new Function('addEventListener','CapacitorKV','fetch','console','Date','JSON','String','Error','Promise','RegExp','Math',
     runnerSource
-  )((name,handler)=>{events[name]=handler},kv,fakeFetch,log,Date,JSON,String,Error,Promise,RegExp,Math);
+  )((name,handler)=>{events[name]=handler},kv,fakeFetch,log,FixedDate,JSON,String,Error,Promise,RegExp,Math);
 
   let cached;
   await events.medstockCloudBackupCache(value=>{cached=value},error=>{throw new Error(error)},{
