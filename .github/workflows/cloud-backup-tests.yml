@@ -74,6 +74,8 @@ jobs:
         run: npm run build:vendor-libs
       - name: Build native bridge
         run: npm run build:native-bridge
+      - name: Print inline CSP hashes for verification
+        run: node scripts/print-inline-csp-hashes.js
       - name: Verify source mirrors, CSP hashes and manual backup configuration
         run: node scripts/preflight.js
       - name: Test daily backup encryption, immutable snapshots and retention
