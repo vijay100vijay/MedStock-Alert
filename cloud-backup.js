@@ -140,8 +140,6 @@
   }
   async function ensureBackupSlot({client,userId,snapshot,now=new Date()}){
     if(!client||!userId||!snapshot)throw new Error('A signed-in user and inventory snapshot are required for cloud backup.');
-    const cooldown=await getBackupCooldown(client,userId,now);
-    if(cooldown)return cooldown;
     const period=slotKey(now);
     const encrypted=await encrypt(client,userId,snapshot);
     await uploadLatestSnapshot(client,userId,encrypted);
