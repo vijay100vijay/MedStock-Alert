@@ -38,8 +38,11 @@ function loadModule(){
   const h=fakeClient();
   const saved=await api.backupNow({client:h.client,userId:h.userId,snapshot:fixture,now:new Date('2027-01-04T09:00:00Z')});
   assert.ok(saved.daily.backupId);
-  assert.ok(saved.weekly.backupId,'Monday creates both daily and weekly recovery points.');
+  assert.ok(saved.weekly.backupId,'The first backup in a week creates a weekly recovery point.');
   assert.equal(h.rows.length,2);
+  const second=await api.backupNow({client:h.client,userId:h.userId,snapshot:fixture,now:new Date('2027-01-05T09:00:00Z')});
+  assert.equal(second.weekly,null,'Weekly recovery point is not overwritten each day.');
+  assert.equal(h.rows.filter(r=>r.backup_type==='weekly').length,1);
   const restored=await api.restoreLatest({client:h.client,userId:h.userId});
   assert.equal(restored.found,true);
   assert.deepEqual(restored.data,fixture);
@@ -47,11 +50,11 @@ function loadModule(){
   h.objects.set(newest.storage_path,original.replace('"AES-256-GCM"','"AES-256-GCMx"'));
   const afterTamper=await api.restoreLatest({client:h.client,userId:h.userId});
   assert.deepEqual(afterTamper.data,fixture,'A tampered latest backup falls back to a retained valid backup.');
-  await assert.deepEqual(await api.restoreLatest({client:h.client,userId:'other-user'}),{found:false},'A different account must not discover this user backup metadata.');
+  assert.deepEqual(await api.restoreLatest({client:h.client,userId:'other-user'}),{found:false},'A different account must not discover this user backup metadata.');
   assert.ok(migration.includes("medstock_backup_metadata")&&migration.includes("medstock-backups")&&migration.includes("auth.uid()"));
   assert.ok(migration.includes("medstock_get_backup_data_key")&&migration.includes("vault.decrypted_secrets")&&migration.includes("service_role"));
   assert.ok(edge.includes('auth.getUser()')&&edge.includes('provider !== "google"')&&edge.includes('SUPABASE_SERVICE_ROLE_KEY'));
-  assert.ok(app.includes('MEDSTOCK_CLOUD_BACKUP_TEST=true')&&app.includes('restoreLatest')&&app.includes('scheduleCloudBackup'));
+  assert.ok(app.includes('MEDSTOCK_CLOUD_BACKUP_TEST=true')&&app.includes('restoreLatest')&&app.includes('queueCloudBackup')&&app.includes('flushCloudBackup'));
   assert.ok(!moduleSource.includes('service_role')&&!moduleSource.includes('SUPABASE_SERVICE_ROLE_KEY'));
   console.log('PASS  AES-256-GCM cloud backup round-trip and authenticated key recovery');
   console.log('PASS  Daily + weekly snapshots, integrity fallback, and per-user isolation');
