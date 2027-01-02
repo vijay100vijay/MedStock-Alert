@@ -20,7 +20,7 @@ function safeObjectKey(userId: string, value: unknown): string | null {
   if (!value.startsWith(userId + "/") || value.startsWith("/") || value.includes("\\") || value.includes("%")) return null;
   const parts = value.split("/");
   if (parts.some((part) => !part || part === "." || part === ".." || !/^[A-Za-z0-9._-]+$/.test(part))) return null;
-  if (!/(?:^|\/)(?:latest\/current\.msbak|daily\/daily-\d{4}-\d{2}-\d{2}\/[A-Za-z0-9-]+\.msbak)$/.test(value)) return null;
+  if (!/(?:^|\/)(?:latest\/[A-Za-z0-9-]+\.msbak|daily\/daily-\d{4}-\d{2}-\d{2}\/[A-Za-z0-9-]+\.msbak)$/.test(value)) return null;
   return value;
 }
 
@@ -58,8 +58,12 @@ Deno.serve(async (request: Request) => {
     const accessKeyId = Deno.env.get("R2_ACCESS_KEY_ID");
     const secretAccessKey = Deno.env.get("R2_SECRET_ACCESS_KEY");
     const bucketName = Deno.env.get("R2_BUCKET_NAME");
-    if (!accountId || !accessKeyId || !secretAccessKey || !bucketName) {
+    const configuredCount = [accountId, accessKeyId, secretAccessKey, bucketName].filter(Boolean).length;
+    if (configuredCount === 0) {
       return json(200, { backend: "supabase", configured: false, reason: "r2-not-configured" });
+    }
+    if (configuredCount !== 4) {
+      return json(503, { error: "R2 configuration is incomplete. Existing backups were not changed." });
     }
 
     const s3 = new S3Client({
