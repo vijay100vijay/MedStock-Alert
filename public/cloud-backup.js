@@ -88,14 +88,14 @@
     if(signed.protocol!=='https:'||!signed.hostname.endsWith('.r2.cloudflarestorage.com'))throw new Error('Cloud storage signed URL is not an approved R2 endpoint.');
     return data.url;
   }
-  async function uploadObject(client,userId,objectPath,blob){
+  async function uploadObject(client,userId,objectPath,blob,upsert=false){
     const signedUrl=await requestR2Access(client,userId,'put',objectPath);
     if(signedUrl){
       const response=await fetch(signedUrl,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:blob});
       if(!response.ok)throw new Error('Encrypted R2 upload failed with HTTP '+response.status+'.');
       return 'r2';
     }
-    const {error}=await client.storage.from(BUCKET).upload(objectPath,blob,{contentType:'application/octet-stream',upsert:false,cacheControl:'no-store'});
+    const {error}=await client.storage.from(BUCKET).upload(objectPath,blob,{contentType:'application/octet-stream',upsert,cacheControl:'no-store'});
     if(error)throw new Error('Cloud backup upload failed: '+error.message);
     return 'supabase';
   }
@@ -167,7 +167,7 @@
   }
   async function uploadLatestSnapshot(client,userId,encrypted){
     const latestPath=userId+'/latest/current.msbak';
-    return await uploadObject(client,userId,latestPath,new Blob([encrypted.text],{type:'application/octet-stream'}));
+    return await uploadObject(client,userId,latestPath,new Blob([encrypted.text],{type:'application/octet-stream'}),true);
   }
   async function backupNow({client,userId,snapshot,now=new Date()}){
     if(!client||!userId||!snapshot)throw new Error('A signed-in user and inventory snapshot are required for cloud backup.');
