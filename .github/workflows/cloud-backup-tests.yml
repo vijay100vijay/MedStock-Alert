@@ -1,0 +1,29 @@
+name: Cloud backup daily-retention tests
+
+on:
+  push:
+    branches:
+      - cloud-backup-test
+    paths:
+      - 'cloud-backup.js'
+      - 'www/cloud-backup.js'
+      - 'www/index.html'
+      - 'scripts/cloud-backup-regression-tests.js'
+      - 'supabase/migrations/**'
+      - '.github/workflows/cloud-backup-tests.yml'
+  workflow_dispatch:
+
+jobs:
+  daily-backup-retention:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out test branch
+        uses: actions/checkout@v4
+        with:
+          ref: cloud-backup-test
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run daily backup retention regression tests
+        run: node scripts/cloud-backup-regression-tests.js
