@@ -1433,73 +1433,37 @@ html[data-theme="dark"] .note{background:#1b3445;color:#c0d0dc;border-color:#385
   let cloudOrgId='',cloudOrgName='',cloudOrgRole='',cloudVersion=0,cloudMemberships=[],cloudSyncTimer=null,cloudSyncBusy=false,cloudApplying=false,cloudBootstrapPromise=null;
   let supabaseClient=null,supabaseClientPromise=null,supabaseLoadPromise=null,authSession=null,nativeDeepLinkInitialized=false;
   let deviceApprovalStatus='unknown',deviceApprovalCheckPromise=null;
-  let cloudBackupRestoreBlocked=false,cloudBackupRestoreInProgress=false,cloudBackupAuthPromise=null,cloudBackupQueueTimer=null,cloudBackupUploadQueue=Promise.resolve();
-  let googleMfaGatePromise=null,googleMfaPromptActive=false,googleMfaPendingFactorId='',googleMfaPendingSecret='';
-  const DEVICE_ID_KEY='medstock-device-id-v1';
-  const CLOUD_BACKUP_OWNER_KEY='medstock-cloud-backup-owner-v1';
-  function currentCloudBackupOwner(){try{return localStorage.getItem(CLOUD_BACKUP_OWNER_KEY)||''}catch{return ''}}
-  function rememberCloudBackupOwner(userId){if(!userId)return;try{localStorage.setItem(CLOUD_BACKUP_OWNER_KEY,String(userId))}catch{}}
-  function cloudHasLocalRecords(){return ['products','batches','movements','discarded','alerts','equipment','certificates'].some(k=>Array.isArray(state[k])&&state[k].length>0)}
-  function clearLegacyCloudWorkspaceState(){
-    try{if(cloudSyncTimer)clearTimeout(cloudSyncTimer)}catch{}
-    cloudSyncTimer=null;cloudSyncBusy=false;cloudApplying=false;cloudBootstrapPromise=null;
-    cloudOrgId='';cloudOrgName='';cloudOrgRole='';cloudVersion=0;cloudMemberships=[];
-    for(const key of [CLOUD_ACTIVE_ORG_KEY,CLOUD_SYNC_META_KEY,CLOUD_LOCAL_EDIT_KEY]){try{localStorage.removeItem(key)}catch{}}
-    return true;
-  }
-  function setCloudStatus(){const pill=$('.mode-pill');if(pill)pill.textContent=MEDSTOCK_CLOUD_BACKUP_TEST?'PERSONAL TEST BACKUP':'LOCAL WORKSPACE'}
-  const CLOUD_SNAPSHOT_MAX_BYTES=50*1024*1024,CLOUD_SNAPSHOT_SAFETY_MARGIN_BYTES=131072;
-  function estimateCloudSnapshotBytes(payload){
-    const json=JSON.stringify(payload);
-    if(typeof json!=='string')throw new Error('Backup data could not be serialised.');
-    let structuralWhitespace=0,inString=false,escaped=false;
-    for(let i=0;i<json.length;i++){
-      const character=json[i];
-      if(inString){if(escaped)escaped=false;else if(character==='\\')escaped=true;else if(character==='"')inString=false;continue}
-      if(character==='"'){inString=true;continue}
-      if(character===','||character===':')structuralWhitespace++;
-    }
-    return new TextEncoder().encode(json).byteLength+structuralWhitespace+CLOUD_SNAPSHOT_SAFETY_MARGIN_BYTES;
-  }
-  function buildCloudBackupSnapshot(source=state){
-    const keys=['products','batches','movements','discarded','alerts','equipment','certificates'];
-    const settings=JSON.parse(JSON.stringify(source.settings||{}));
-    const sensitive=/^(pin|pinHash|pinSalt|pinCode|appPin|password|accessToken|refreshToken|oauthToken|sessionToken|deviceKey|keystoreKey|secret|credential)$/i;
-    const clean=(value)=>{if(Array.isArray(value))return value.map(clean);if(!value||typeof value!=='object')return value;const out={};for(const [key,item] of Object.entries(value)){if(sensitive.test(key))continue;out[key]=clean(item)}return out};
-    const payload={settings:clean(settings)};
-    for(const key of keys)payload[key]=Array.isArray(source[key])?clean(source[key]):[];
-    return payload;
+  let cloudBackupRestoreBlocked=false,cloudBackupRestoreInProgress=false,cloudBackupAuthPromise=null,cloudBackupQueueTimer=null,cloudBackupUploadQueue=Promise.resolve(),cloudBackupPendingSnapshot=null,cloudBackupPendingUserId='';
+  function runPendingCloudBackup(){
+    if(cloudBackupQueueTimer!==null){clearTimeout(cloudBackupQueueTimer);cloudBackupQueueTimer=null}
+    const snapshot=cloudBackupPendingSnapshot,userId=cloudBackupPendingUserId;
+    cloudBackupPendingSnapshot=null;cloudBackupPendingUserId='';
+    if(!snapshot||!userId)return cloudBackupUploadQueue;
+    cloudBackupUploadQueue=cloudBackupUploadQueue.then(async()=>{
+      if(!authSession?.user||authSession.user.id!==userId||cloudBackupRestoreBlocked||dataRecoveryRequired)return;
+      const client=supabaseClient||await getSupabaseClient();
+      if(!client)throw new Error('Cloud connection is unavailable.');
+      const result=await window.MedStockCloudBackup.saveLatestSnapshot({client,userId,snapshot});
+      if(!result?.saved)throw new Error('Cloud service did not verify the latest encrypted snapshot.');
+    }).catch(error=>console.warn('Automatic MedStock cloud backup did not complete. Local inventory remains safely saved:',error?.message||error));
+    return cloudBackupUploadQueue;
   }
   function queueCloudBackupLatest(snapshot=state,delayMs=1200){
     if(!MEDSTOCK_CLOUD_BACKUP_TEST||cloudBackupRestoreBlocked||cloudBackupRestoreInProgress||dataRecoveryRequired||!authSession?.user||!isGoogleAuthSession(authSession)||!window.MedStockCloudBackup||!cloudHasLocalRecords())return;
-    const userId=authSession.user.id;
-    rememberCloudBackupOwner(userId);
-    const payload=buildCloudBackupSnapshot(snapshot);
-    if(estimateCloudSnapshotBytes(payload)>CLOUD_SNAPSHOT_MAX_BYTES){
-      console.warn('Automatic cloud backup skipped because the snapshot exceeds the 50 MiB encrypted-object allowance. Local inventory remains saved.');
-      return;
-    }
+    cloudBackupPendingUserId=authSession.user.id;
+    cloudBackupPendingSnapshot=buildCloudBackupSnapshot(snapshot);
+    rememberCloudBackupOwner(cloudBackupPendingUserId);
     if(cloudBackupQueueTimer!==null)clearTimeout(cloudBackupQueueTimer);
-    cloudBackupQueueTimer=setTimeout(()=>{
-      cloudBackupQueueTimer=null;
-      cloudBackupUploadQueue=cloudBackupUploadQueue.then(async()=>{
-        if(!authSession?.user||authSession.user.id!==userId||cloudBackupRestoreBlocked||dataRecoveryRequired)return;
-        const client=supabaseClient||await getSupabaseClient();
-        if(!client)throw new Error('Cloud connection is unavailable.');
-        const result=await window.MedStockCloudBackup.saveLatestSnapshot({client,userId,snapshot:payload});
-        if(!result?.saved)throw new Error('Cloud service did not verify the latest encrypted snapshot.');
-      }).catch(error=>console.warn('Automatic MedStock cloud backup did not complete. Local inventory remains safely saved:',error?.message||error));
-    },Math.max(0,Number(delayMs)||0));
+    cloudBackupQueueTimer=setTimeout(runPendingCloudBackup,Math.max(0,Number(delayMs)||0));
   }
   function flushCloudBackupLatest(){
-    if(cloudBackupQueueTimer===null)return;
-    clearTimeout(cloudBackupQueueTimer);
-    cloudBackupQueueTimer=null;
-    queueCloudBackupLatest(state,0);
+    if(cloudBackupQueueTimer!==null||cloudBackupPendingSnapshot)runPendingCloudBackup();
   }
   if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.hidden)flushCloudBackupLatest();else queueCloudBackupLatest(state,0)});
-  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('pagehide',flushCloudBackupLatest);
-  if(typeof window!=='undefined'&&typeof window.setInterval==='function')window.setInterval(()=>{if(typeof document==='undefined'||!document.hidden)queueCloudBackupLatest(state,0)},15*60*1000);
+  if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){
+    window.addEventListener('pagehide',flushCloudBackupLatest);
+    window.addEventListener('online',()=>queueCloudBackupLatest(state,0));
+  }
   if(typeof window!=='undefined')window.MedStockApp?.addListener?.('appStateChange',event=>{if(!event?.isActive)flushCloudBackupLatest();else queueCloudBackupLatest(state,0)});
   async function restorePersonalCloudBackup(session){
     if(!MEDSTOCK_CLOUD_BACKUP_TEST||!session?.user||!window.MedStockCloudBackup||dataRecoveryRequired)return;
