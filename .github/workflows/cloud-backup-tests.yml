@@ -19,6 +19,7 @@ on:
       - 'scripts/add-android-resources.js'
       - 'scripts/android-backup-regression-tests.js'
       - 'scripts/cloud-backup-regression-tests.js'
+      - 'scripts/app-tour-regression-tests.js'
       - 'supabase/migrations/**'
       - 'supabase/functions/medstock-daily-cloud-backup/**'
       - '.github/workflows/cloud-backup-tests.yml'
@@ -43,6 +44,7 @@ on:
       - 'scripts/add-android-resources.js'
       - 'scripts/android-backup-regression-tests.js'
       - 'scripts/cloud-backup-regression-tests.js'
+      - 'scripts/app-tour-regression-tests.js'
       - 'scripts/background-cloud-backup-regression-tests.js'
       - 'supabase/migrations/**'
       - 'supabase/functions/medstock-daily-cloud-backup/**'
@@ -82,3 +84,5 @@ jobs:
         run: node scripts/cloud-backup-regression-tests.js
       - name: Test Android local-backup protection
         run: node scripts/android-backup-regression-tests.js
+      - name: Test Quick and Full app-tour backup guidance
+        run: node scripts/app-tour-regression-tests.js
