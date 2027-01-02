@@ -269,7 +269,7 @@ async function testFailedRestoreNeverChangesExistingData() {
   console.log('PASS  Invalid, cancelled, quota-failed and over-25 MB restores preserve existing local data');
 }
 
-function testFiftyMebibyteCloudLimit() {
+function testEightMegabyteCloudLimit() {
   const fixture = create5000BatchFixture();
   const cloudPayload = {
     schemaVersion: 1,
@@ -283,8 +283,8 @@ function testFiftyMebibyteCloudLimit() {
   };
   const estimate = cloudSizeTools.estimateCloudSnapshotBytes(cloudPayload);
   assert.ok(estimate < cloudSizeTools.CLOUD_SNAPSHOT_MAX_BYTES, '5,000 batches and history in test fixture should fit the cloud snapshot guard.');
-  const oversized = cloudSizeTools.estimateCloudSnapshotBytes({ description: 'x'.repeat(51 * 1024 * 1024) });
-  assert.ok(oversized > cloudSizeTools.CLOUD_SNAPSHOT_MAX_BYTES, 'A snapshot above the 50 MiB object limit must be rejected by the client guard.');
+  const oversized = cloudSizeTools.estimateCloudSnapshotBytes({ description: 'x'.repeat(8_000_000) });
+  assert.ok(oversized > cloudSizeTools.CLOUD_SNAPSHOT_MAX_BYTES, 'A snapshot above the 8 MB limit must be rejected by the client guard.');
 
   assert.ok(html.includes('const LOCAL_ONLY_WORKSPACE=true'));
   assert.ok(!html.includes('async function pushCloudSnapshot(')&&!html.includes('function scheduleCloudSync('),'Cloud snapshot uploads must be absent from the app.');
@@ -292,11 +292,11 @@ function testFiftyMebibyteCloudLimit() {
   assert.ok(html.includes('async function save(){')&&persistence.includes('encryptLocalInventoryText(serialized)')&&persistence.includes('localStorage.setItem(KEY,encrypted)'),
     'Local inventory and settings must be written as encrypted snapshots, not plaintext JSON.');
   assert.ok(cloudMigration.includes('octet_length(p_payload::text)>8000000'), 'Legacy database snapshot RPC must retain its server-side size guard even though app access is revoked.');
-  console.log('PASS  Client preflight uses the 50 MiB encrypted-object ceiling; legacy inactive RPC guard remains unchanged');
+  console.log('PASS  Client preflight and server-side 8 MB cloud snapshot limits');
 }
 
 (async()=>{
   await test5000BatchBackupAndNewPhoneRestore();
   await testFailedRestoreNeverChangesExistingData();
-  testFiftyMebibyteCloudLimit();
+  testEightMegabyteCloudLimit();
 })().catch(error=>{console.error(error);process.exitCode=1});
