@@ -36,6 +36,11 @@ function loadModule(){const win={};return new Function('window','crypto','setTim
  const sameDay=await api.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:{...fixture,settings:{userName:'Changed'}},now:d1late});
  assert.equal(sameDay.skipped,true);assert.equal(h.rows.length,1,'One immutable snapshot per local calendar day.');
  await api.ensureDailyBackup({client:h.client,userId:'user-1',snapshot:fixture,now:new Date(2027,0,5,0,5)});
+ const rollover=fakeClient();
+ const beforeMidnight=await api.ensureDailyBackup({client:rollover.client,userId:'user-1',snapshot:fixture,now:new Date(2027,0,4,23,59)});
+ const afterMidnight=await api.ensureDailyBackup({client:rollover.client,userId:'user-1',snapshot:fixture,now:new Date(2027,0,5,0,1)});
+ assert.ok(beforeMidnight.backupId&&afterMidnight.backupId,'A new local calendar day must allow a backup even when only minutes have passed.');
+ assert.equal(rollover.rows.length,2,'Daily retention uses local calendar dates, not a rolling 24-hour cooldown.');
  const restored=await api.restoreLatest({client:h.client,userId:'user-1'});assert.deepEqual(restored.data,fixture);
  const latest=h.rows.slice().sort((a,b)=>b.created_at.localeCompare(a.created_at))[0],saved=h.objects.get(latest.storage_path);
  h.objects.set(latest.storage_path,saved.replace('"AES-256-GCM"','"AES-256-GCMx"'));
@@ -75,7 +80,7 @@ function loadModule(){const win={};return new Function('window','crypto','setTim
  assert.ok(app.includes('MEDSTOCK_CLOUD_BACKUP_TEST=true')&&app.includes('restoreLatest')&&app.includes('queueCloudBackup')&&app.includes('ensureDailyCloudBackup'));
  assert.ok(!moduleSource.includes('service_role')&&!moduleSource.includes('SUPABASE_SERVICE_ROLE_KEY'));
  console.log('PASS  AES-256-GCM compressed backup round-trip and restore integrity');
- console.log('PASS  One immutable backup per local calendar day, including repeated reinstall checks');
+ console.log('PASS  One immutable backup per local calendar day, including midnight rollover and repeated reinstall checks');
  console.log('PASS  30 successful daily snapshots retained; oldest pruned only after verified day 31 upload');
  console.log('PASS  15-day inactivity gap does not consume retention or erase previous restore point');
  console.log('PASS  Per-user backup isolation and server-managed key recovery');
