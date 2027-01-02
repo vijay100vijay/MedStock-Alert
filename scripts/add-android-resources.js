@@ -173,7 +173,7 @@ function configureBackgroundRunnerRepositories(gradleFile) {
       "        dirs '" + runnerLibs + "'\\n" + source.slice(close);
   }
 
-  const repositoriesStart = source.search(/\\brepositories\\s*\\{/);
+  const repositoriesStart = source.search(/\brepositories\s*\{/);
   if (repositoriesStart < 0) {
     throw new Error('Could not find the Android app repositories block required by Capacitor Background Runner.');
   }
@@ -183,7 +183,7 @@ function configureBackgroundRunnerRepositories(gradleFile) {
     const ch = source[i];
     if (quote) {
       if (escaped) escaped = false;
-      else if (ch === '\\\\') escaped = true;
+      else if (ch === '\\') escaped = true;
       else if (ch === quote) quote = '';
       continue;
     }
@@ -192,7 +192,7 @@ function configureBackgroundRunnerRepositories(gradleFile) {
     else if (ch === '}' && --depth === 0) { close = i; break; }
   }
   if (close < 0) throw new Error('Could not safely locate the Android repositories block.');
-  const block = "\\n    flatDir {\\n        dirs '" + runnerLibs + "', 'libs'\\n    }\\n";
+  const block = "\n    flatDir {\n        dirs '" + runnerLibs + "', 'libs'\n    }\n";
   return source.slice(0, close) + block + source.slice(close);
 }
 
