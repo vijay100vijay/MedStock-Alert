@@ -23,9 +23,10 @@ function collectInlineScriptHashes(document, fileName) {
 }
 
 function updateScriptSourceDirective(document, hashes, fileName) {
-  const meta = document.match(/<meta\\s+http-equiv=["']Content-Security-Policy["']\\s+content=["']([^"']*)["']\\s*\\/?\\s*>/i);
-  if (!meta) throw new Error(fileName + ' does not contain a Content-Security-Policy meta tag.');
-  const directives = meta[1].split(';').map(item => item.trim()).filter(Boolean);
+  const metaTag = document.match(/<meta\\b[^>]*http-equiv="Content-Security-Policy"[^>]*>/i);
+  const contentMatch = metaTag && metaTag[0].match(/\\bcontent="([^"]*)"/i);
+  if (!metaTag || !contentMatch) throw new Error(fileName + ' does not contain a readable Content-Security-Policy meta tag.');
+  const directives = contentMatch[1].split(';').map(item => item.trim()).filter(Boolean);
   const index = directives.findIndex(item => /^script-src\\s/i.test(item));
   if (index < 0) throw new Error(fileName + ' does not contain a script-src directive.');
   const parts = directives[index].split(/\\s+/);
@@ -33,8 +34,8 @@ function updateScriptSourceDirective(document, hashes, fileName) {
   const sources = parts.filter(item => !/^'sha256-[^']+'$/i.test(item));
   for (const hash of hashes) sources.push("'sha256-" + hash + "'");
   directives[index] = [directive, ...new Set(sources)].join(' ');
-  const newMeta = meta[0].replace(meta[1], directives.join('; '));
-  return document.replace(meta[0], newMeta);
+  const newMeta = metaTag[0].replace(contentMatch[1], directives.join('; '));
+  return document.replace(metaTag[0], newMeta);
 }
 
 const hashes = collectInlineScriptHashes(html, 'index.html');
