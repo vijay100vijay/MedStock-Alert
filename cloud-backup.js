@@ -62,10 +62,10 @@
     return decoded.data;
   }
   async function deleteMetadataAndObject(client,row){
+    const {error:storageError}=await client.storage.from(BUCKET).remove([row.storage_path]);
+    if(storageError)throw new Error('Could not safely remove an expired encrypted backup file: '+storageError.message);
     const {error}=await client.from(TABLE).delete().eq('backup_id',row.backup_id).eq('user_id',row.user_id);
     if(error)throw new Error('Could not remove an expired backup record: '+error.message);
-    const {error:storageError}=await client.storage.from(BUCKET).remove([row.storage_path]);
-    if(storageError)console.warn('An expired encrypted backup file could not be removed:',storageError.message);
   }
   async function prune(client,userId){
     const {data,error}=await client.from(TABLE).select('backup_id,user_id,storage_path,backup_type,created_at').eq('user_id',userId).order('created_at',{ascending:false});
@@ -85,6 +85,17 @@
     const path=userId+'/'+type+'/'+period+'/'+backupId+'.msbak';
     const {error:uploadError}=await client.storage.from(BUCKET).upload(path,new Blob([encrypted.text],{type:'application/octet-stream'}),{contentType:'application/octet-stream',upsert:false});
     if(uploadError)throw new Error('Cloud backup upload failed: '+uploadError.message);
+    const {data:uploadedBlob,error:verifyError}=await client.storage.from(BUCKET).download(path);
+    if(verifyError||!uploadedBlob) {
+      await client.storage.from(BUCKET).remove([path]);
+      throw new Error('Uploaded cloud backup could not be verified: '+(verifyError?.message||'missing object'));
+    }
+    const uploadedText=await uploadedBlob.text();
+    const uploadedHash=await digestHex(new TextEncoder().encode(uploadedText));
+    if(uploadedHash!==encrypted.sha256) {
+      await client.storage.from(BUCKET).remove([path]);
+      throw new Error('Uploaded cloud backup failed its integrity verification.');
+    }
     const row={backup_id:backupId,user_id:userId,backup_type:type,period_key:period,storage_path:path,sha256:encrypted.sha256,byte_size:encrypted.byteSize,schema_version:1,created_at:new Date().toISOString()};
     const {error:metadataError}=await client.from(TABLE).upsert(row,{onConflict:'user_id,backup_type,period_key'});
     if(metadataError){
